@@ -1,0 +1,54 @@
+name: pipeline-report
+
+services:
+  opengauss:
+    image: opengauss/opengauss-server:latest
+    container_name: report-opengauss
+    shm_size: 1g
+    environment:
+      GS_PASSWORD: Report@2026GaussDB
+      GS_USERNAME: report_user
+      GS_DB: report_system
+      GS_HOST_AUTH_METHOD: md5
+    ports:
+      - "15432:5432"
+    volumes:
+      - opengauss_data:/var/lib/opengauss
+    healthcheck:
+      test: ["CMD-SHELL", "su - omm -c \"gsql -d report_system -U report_user -W 'Report@2026GaussDB' -c 'SELECT 1'\" >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./backend
+    container_name: report-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: gaussdb
+      DB_HOST: opengauss
+      DB_PORT: 5432
+      DB_NAME: report_system
+      DB_USER: report_user
+      DB_PASSWORD: Report@2026GaussDB
+      REPORT_T1_TEMPLATE_PATH: /app/handover-samples/成本调查表_T1模板配置_20261115.json
+    volumes:
+      - ./docs/requirements/03_模板与样例:/app/handover-samples:ro
+    ports:
+      - "18080:8080"
+    depends_on:
+      opengauss:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: report-frontend
+    ports:
+      - "15173:80"
+    depends_on:
+      - backend
+
+volumes:
+  opengauss_data:

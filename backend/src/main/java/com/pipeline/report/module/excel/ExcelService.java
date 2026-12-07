@@ -1,0 +1,1057 @@
+package com.pipeline.report.module.excel;
+
+import com.pipeline.report.common.*;
+import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.query.QueryReportService;
+import com.pipeline.report.module.template.HeaderAssembler;
+import com.pipeline.report.module.template.TemplateService;
+import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.WorkbookUtil;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Consumer;
+
+/**
+ * 原版式 Excel 导出与标准回导服务（E01～E07 / F07 / AT19 / AT20 / AT27 / AT33 / AT44 / Q08）。
+ */
+@Service
+@RequiredArgsConstructor
+public class ExcelService {
+
+    private static final String META_SHEET = "__RPT_META__";
+    private static final int MAX_MERGED_SHEETS = 50;
+
+    private final JdbcTemplate jdbcTemplate;
+    private final SnowflakeIdGenerator idGenerator;
+    private final WriteGuardService writeGuard;
+    private final TemplateService templateService;
+    private final MaterialFillService fillService;
+    private final AuditLogService auditLogService;
+    private final QueryReportService queryReportService;
+
+    /**
+     * 导出查询报表原版式 Excel（含多级合并表头、千分位/百分比数值格式；支持多单位首列补编报单位及 exportAll 全量/当前页策略）。
+     */
+    @SuppressWarnings("unchecked")
+    public byte[] exportQueryReport(Long relUnitGid, String blockKey, List<String> compIds,
+                                    Map<String, Object> filters, int pageNo, int pageSize) {
+        Map<String, Object> qr = queryReportService.executeMaterialQuery(relUnitGid, blockKey, compIds, filters, pageNo, pageSize, true);
+        Map<String, Object> queryConfig = (Map<String, Object>) qr.getOrDefault("queryConfig", Map.of());
+        Map<String, Object> reportInfo = (Map<String, Object>) qr.getOrDefault("reportInfo", Map.of());
+        List<Map<String, Object>> allFields = (List<Map<String, Object>>) qr.getOrDefault("fields", List.of());
+        List<Map<String, Object>> exportFields = allFields.stream()
+                .filter(f -> f.get("exportable") == null || Boolean.TRUE.equals(f.get("exportable")))
+                .toList();
+        boolean multiOrgMode = Boolean.TRUE.equals(qr.get("multiOrgMode"));
+        boolean exportAll = !Boolean.FALSE.equals(queryConfig.get("exportAll"));
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) (exportAll
+                ? qr.getOrDefault("allMatchedRows", qr.getOrDefault("rows", List.of()))
+                : qr.getOrDefault("rows", List.of()));
+
+        int colOffset = multiOrgMode ? 1 : 0;
+        int colCount = Math.max(exportFields.size() + colOffset, 1);
+
+        return writeExport("生成查询报表 Excel 失败", wb -> {
+            String title = String.valueOf(qr.getOrDefault("materialName", qr.getOrDefault("tmplName", "查询报表导出")));
+            Sheet sheet = wb.createSheet(sanitizeSheetName(title));
+
+            CellStyle titleStyle = createTitleStyle(wb);
+            CellStyle headerStyle = createHeaderStyle(wb);
+            CellStyle textStyle = createDataStyle(wb, null);
+            CellStyle rawNumStyle = createDataStyle(wb, "General");
+            Map<String, CellStyle> styleCache = new HashMap<>();
+
+            int rowCursor = 0;
+
+            // 总标题
+            Row topTitleRow = sheet.createRow(rowCursor++);
+            Cell topCell = topTitleRow.createCell(0);
+            topCell.setCellValue(title);
+            topCell.setCellStyle(titleStyle);
+
+            // 子标题与计量单位
+            Row subRow = sheet.createRow(rowCursor++);
+            subRow.createCell(0).setCellValue(String.valueOf(reportInfo.getOrDefault("title", qr.getOrDefault("blockName", title))));
+            if (colCount > 1) {
+                subRow.createCell(colCount - 1).setCellValue(String.valueOf(reportInfo.getOrDefault("unitInfo", "")));
+            }
+
+            // 多级表头组装
+            HeaderAssembler.AssembledHeader header = HeaderAssembler.assemble(allFields, true);
+            int headerStartRow = rowCursor;
+            for (List<HeaderAssembler.HeaderGroup> level : header.getGroupLevels()) {
+                Row hRow = sheet.createRow(rowCursor++);
+                for (int c = 0; c < colCount; c++) {
+                    hRow.createCell(c).setCellStyle(headerStyle);
+                }
+                if (multiOrgMode) {
+                    hRow.getCell(0).setCellValue("编报单位");
+                }
+                for (HeaderAssembler.HeaderGroup grp : level) {
+                    int startCol = grp.getStartIndex() + colOffset;
+                    Cell cell = hRow.getCell(startCol);
+                    cell.setCellValue(grp.getCaption());
+                    if (grp.getColSpan() > 1) {
+                        sheet.addMergedRegion(new CellRangeAddress(
+                                hRow.getRowNum(), hRow.getRowNum(),
+                                startCol, startCol + grp.getColSpan() - 1));
+                    }
+                }
+            }
+            Row leafRow = sheet.createRow(rowCursor++);
+            if (multiOrgMode) {
+                Cell orgCell = leafRow.createCell(0);
+                orgCell.setCellValue("编报单位");
+                orgCell.setCellStyle(headerStyle);
+                if (leafRow.getRowNum() > headerStartRow) {
+                    sheet.addMergedRegion(new CellRangeAddress(headerStartRow, leafRow.getRowNum(), 0, 0));
+                }
+            }
+            for (int c = 0; c < exportFields.size(); c++) {
+                Cell cell = leafRow.createCell(c + colOffset);
+                cell.setCellValue(String.valueOf(exportFields.get(c).get("fieldName")));
+                cell.setCellStyle(headerStyle);
+            }
+
+            // 渲染查询结果行
+            for (Map<String, Object> dr : rows) {
+                Row xRow = sheet.createRow(rowCursor++);
+                if (multiOrgMode) {
+                    Cell oc = xRow.createCell(0);
+                    oc.setCellValue(String.valueOf(dr.getOrDefault("sourceCompName", dr.getOrDefault("sourceCompId", ""))));
+                    oc.setCellStyle(textStyle);
+                }
+                Map<String, Object> vals = (Map<String, Object>) dr.getOrDefault("values", Map.of());
+                for (int c = 0; c < exportFields.size(); c++) {
+                    Map<String, Object> f = exportFields.get(c);
+                    String fc = String.valueOf(f.get("fieldCode"));
+                    writeTypedCell(wb, xRow.createCell(c + colOffset), f, null, vals.get(fc), true, textStyle, rawNumStyle, styleCache);
+                }
+            }
+
+            String instr = String.valueOf(reportInfo.getOrDefault("instructions", ""));
+            if (!instr.isBlank()) {
+                Row instrRow = sheet.createRow(rowCursor++);
+                instrRow.createCell(0).setCellValue("说明：" + instr);
+            }
+
+            for (int c = 0; c < colCount; c++) {
+                sheet.setColumnWidth(c, 18 * 256);
+            }
+
+        });
+    }
+
+    public byte[] exportOriginalLayout(Long relUnitGid, String periodKey) {
+        return exportMaterial(relUnitGid, periodKey, "STANDARD");
+    }
+
+    public byte[] exportPresentationLayout(Long relUnitGid, String periodKey) {
+        return exportMaterial(relUnitGid, periodKey, "PRESENTATION");
+    }
+
+    public byte[] exportMaterial(Long relUnitGid, String periodKey, String exportMode) {
+        boolean presentation = "PRESENTATION".equals(exportMode);
+        if (!presentation && !"STANDARD".equals(exportMode)) {
+            throw new BizException("VALIDATION_ERROR", "不支持的导出模式：" + exportMode);
+        }
+        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        if (ctx.isQueryOnly()) {
+            if (presentation) throw new BizException("VALIDATION_ERROR", "正式展示版导出仅支持填报类资料");
+            return exportQueryReport(relUnitGid, null, null, Map.of(), 1, 500);
+        }
+        String period = effectivePeriod(periodKey);
+        Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        return writeExport("生成报表 Excel 失败", wb -> {
+            String title = sanitizeSheetName(String.valueOf(tmplDef.getOrDefault("tmplName", "报表导出")));
+            Sheet sheet = wb.createSheet(uniqueSheetName(wb, title));
+            List<Map<String, Object>> blocks = renderMaterialSheet(sheet, ctx, tmplDef, period, presentation);
+            Map<String, Object> meta = new LinkedHashMap<>();
+            meta.put("format", presentation ? "PIPELINE_PRESENTATION_EXCEL_V1" : "PIPELINE_STANDARD_EXCEL_V1");
+            meta.put("exportMode", exportMode);
+            meta.put("reimportable", !presentation);
+            meta.put("taskGid", String.valueOf(ctx.getTaskGid()));
+            meta.put("relUnitGid", String.valueOf(ctx.getRelUnitGid()));
+            meta.put("sourceCompId", ctx.getSourceCompId());
+            meta.put("tmplVersionGid", String.valueOf(ctx.getTmplVersionGid()));
+            meta.put("periodKey", period);
+            if (!presentation) {
+                meta.put("dataRev", ctx.getDataRev());
+                meta.put("blocks", blocks);
+            }
+            writeMetadata(wb, meta);
+            verifyExportRevision(ctx);
+        });
+    }
+
+    public byte[] exportMergedPresentation(List<Long> relUnitGids, String periodKey) {
+        if (relUnitGids == null || relUnitGids.isEmpty() || relUnitGids.stream().anyMatch(Objects::isNull)) {
+            throw new BizException("VALIDATION_ERROR", "请选择有效的填报资料进行合并导出");
+        }
+        Set<Long> uniqueIds = new LinkedHashSet<>(relUnitGids);
+        if (uniqueIds.size() > MAX_MERGED_SHEETS) {
+            throw new BizException("LIMIT_EXCEEDED", "单次合并导出最多支持 " + MAX_MERGED_SHEETS + " 张资料表");
+        }
+        List<WriteGuardService.InstanceContext> contexts = new ArrayList<>();
+        for (Long id : uniqueIds) {
+            WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(id);
+            if (ctx.isQueryOnly()) {
+                throw new BizException("VALIDATION_ERROR", "合并导出仅支持填报类资料，不支持混选只读查询表");
+            }
+            contexts.add(ctx);
+        }
+        String period = effectivePeriod(periodKey);
+        return writeExport("生成合并报表 Excel 失败", wb -> {
+            for (WriteGuardService.InstanceContext ctx : contexts) {
+                String materialName = jdbcTemplate.queryForObject(
+                        "SELECT PRJ_NAME FROM OOS_PC_SOURCE_INDEX WHERE SOURCE_INDEX_GID = ?",
+                        String.class, ctx.getSourceIndexGid());
+                Sheet sheet = wb.createSheet(uniqueSheetName(wb, materialName));
+                Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+                renderMaterialSheet(sheet, ctx, tmplDef, period, true);
+            }
+            writeMetadata(wb, Map.of("format", "PIPELINE_PRESENTATION_EXCEL_V1", "exportMode", "PRESENTATION",
+                    "merged", true, "reimportable", false));
+            contexts.forEach(this::verifyExportRevision);
+        });
+    }
+
+    /** 顺序生成导出表格，每张表在内存中最多保留最近的 200 行。 */
+    private static byte[] writeExport(String errorMessage, Consumer<Workbook> render) {
+        try (SXSSFWorkbook sxssf = new SXSSFWorkbook(200)) {
+            try {
+                render.accept(sxssf);
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                sxssf.write(bytes);
+                return bytes.toByteArray();
+            } finally {
+                sxssf.dispose();
+            }
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BizException("EXPORT_FAILED", errorMessage + "：" + e.getMessage());
+        }
+    }
+
+    private static String effectivePeriod(String periodKey) {
+        return periodKey == null || periodKey.isBlank() ? "TASK_PERIOD" : periodKey;
+    }
+
+    private void verifyExportRevision(WriteGuardService.InstanceContext start) {
+        if (!Objects.equals(start.getDataRev(), writeGuard.loadContext(start.getRelUnitGid()).getDataRev())) {
+            throw new BizException("REV_CONFLICT", "导出期间业务数据发生变更，请重新导出以保证文件一致性", null, true);
+        }
+    }
+
+    private static String uniqueSheetName(Workbook wb, String materialName) {
+        String base = WorkbookUtil.createSafeSheetName(materialName == null || materialName.isBlank() ? "报表" : materialName, '_');
+        String name = base;
+        for (int index = 2; META_SHEET.equalsIgnoreCase(name) || wb.getSheet(name) != null; index++) {
+            String suffix = "_" + index;
+            name = base.substring(0, Math.min(base.length(), 31 - suffix.length())) + suffix;
+        }
+        return name;
+    }
+
+    private static void writeMetadata(Workbook wb, Map<String, Object> metadata) {
+        Sheet sheet = wb.createSheet(META_SHEET);
+        wb.setSheetHidden(wb.getSheetIndex(sheet), true);
+        String json = JsonUtils.toJson(metadata);
+        // Excel 单元格限制为 32,767 个字符，标准回导元数据需分片。
+        for (int pos = 0; pos < json.length(); pos += 30000) {
+            sheet.createRow(pos / 30000).createCell(0).setCellValue(json.substring(pos, Math.min(pos + 30000, json.length())));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> renderMaterialSheet(Sheet sheet, WriteGuardService.InstanceContext ctx,
+                                                           Map<String, Object> tmplDef, String effPeriod, boolean presentation) {
+        Workbook wb = sheet.getWorkbook();
+        Long relUnitGid = ctx.getRelUnitGid();
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
+        Map<String, Object> manifest = (Map<String, Object>) tmplDef.getOrDefault("manifest", Map.of());
+        CellStyle titleStyle = createTitleStyle(wb);
+        CellStyle headerStyle = createHeaderStyle(wb);
+        CellStyle textStyle = createDataStyle(wb, null);
+        CellStyle rawNumStyle = createDataStyle(wb, "General");
+        Map<String, CellStyle> styleCache = new HashMap<>();
+
+        int rowCursor = 0;
+        List<Map<String, Object>> metaBlocks = new ArrayList<>();
+
+        // 文档总标题
+        Row topTitleRow = sheet.createRow(rowCursor++);
+        Cell topCell = topTitleRow.createCell(0);
+        topCell.setCellValue(String.valueOf(manifest.getOrDefault("reportTitle", tmplDef.get("tmplName"))));
+        topCell.setCellStyle(titleStyle);
+
+        for (Map<String, Object> block : blocks) {
+            String bk = String.valueOf(block.get("blockKey"));
+            String tableType = String.valueOf(block.get("tableType"));
+            Map<String, Object> reportInfo = (Map<String, Object>) block.getOrDefault("reportInfo", Map.of());
+            List<Map<String, Object>> allFields = (List<Map<String, Object>>) block.get("fields");
+            List<Map<String, Object>> exportFields = allFields.stream()
+                    .filter(f -> f.get("exportable") == null || Boolean.TRUE.equals(f.get("exportable")))
+                    .toList();
+            Map<String, Object> loaded = fillService.loadBlockRows(relUnitGid, block, effPeriod, 1, 100000);
+            List<Map<String, Object>> dataRows = (List<Map<String, Object>>) loaded.get("rows");
+            if (presentation) {
+                var resolved = DynamicHeaderExportResolver.resolve(block, exportFields, dataRows);
+                exportFields = resolved.resolvedFields();
+                dataRows = resolved.resolvedRows();
+            }
+            int colCount = Math.max(exportFields.size(), 1);
+
+            // 子标题与右上角计量单位
+            Row subRow = sheet.createRow(rowCursor++);
+            subRow.createCell(0).setCellValue(String.valueOf(reportInfo.getOrDefault("title", block.get("blockName"))));
+            if (colCount > 1) {
+                subRow.createCell(colCount - 1).setCellValue(String.valueOf(reportInfo.getOrDefault("unitInfo", "单位：万元")));
+            }
+
+            // 多层表头组装（仅针对 exportable=true 的列重新计算 startIndex 与 colSpan，满足 AT27）
+            HeaderAssembler.AssembledHeader header = HeaderAssembler.assemble(exportFields, true);
+            int headerStartRow = rowCursor;
+            for (List<HeaderAssembler.HeaderGroup> level : header.getGroupLevels()) {
+                Row hRow = sheet.createRow(rowCursor++);
+                for (int c = 0; c < colCount; c++) {
+                    Cell cell = hRow.createCell(c);
+                    cell.setCellStyle(headerStyle);
+                    if (presentation && hRow.getRowNum() == headerStartRow && c < exportFields.size()
+                            && HeaderAssembler.parseHeaderPath(exportFields.get(c).get("headerPath")).isEmpty()) {
+                        cell.setCellValue(header.getLeafTitles().get(c));
+                    }
+                }
+                for (HeaderAssembler.HeaderGroup grp : level) {
+                    Cell cell = hRow.getCell(grp.getStartIndex());
+                    cell.setCellValue(grp.getCaption());
+                    if (grp.getColSpan() > 1) {
+                        sheet.addMergedRegion(new CellRangeAddress(
+                                hRow.getRowNum(), hRow.getRowNum(),
+                                grp.getStartIndex(), grp.getStartIndex() + grp.getColSpan() - 1));
+                    }
+                }
+            }
+            Row leafRow = sheet.createRow(rowCursor++);
+            for (int c = 0; c < exportFields.size(); c++) {
+                Cell cell = leafRow.createCell(c);
+                cell.setCellStyle(headerStyle);
+                if (presentation && headerStartRow < leafRow.getRowNum()
+                        && HeaderAssembler.parseHeaderPath(exportFields.get(c).get("headerPath")).isEmpty()) {
+                    sheet.addMergedRegion(new CellRangeAddress(headerStartRow, leafRow.getRowNum(), c, c));
+                } else {
+                    cell.setCellValue(header.getLeafTitles().get(c));
+                }
+            }
+
+            // 渲染数据行（动态明细自动扩行并顺延后续块，满足 AT19）
+            int dataStartRow = rowCursor;
+            List<Map<String, Object>> rowMetas = new ArrayList<>();
+
+            for (Map<String, Object> dr : dataRows) {
+                Row xRow = sheet.createRow(rowCursor++);
+                Map<String, Object> vals = (Map<String, Object>) dr.getOrDefault("values", Map.of());
+                for (int c = 0; c < exportFields.size(); c++) {
+                    Map<String, Object> f = exportFields.get(c);
+                    String fc = String.valueOf(f.get("fieldCode"));
+                    String role = f.get("role") != null ? f.get("role").toString() : "";
+                    Object rawVal;
+                    if ("ITEM_CODE".equals(role)) {
+                        rawVal = dr.get("itemCode");
+                    } else if ("ITEM_NAME".equals(role)) {
+                        rawVal = dr.get("itemName");
+                    } else {
+                        rawVal = vals.get(fc);
+                    }
+                    writeTypedCell(wb, xRow.createCell(c), f, dr, rawVal, presentation, textStyle, rawNumStyle, styleCache);
+                }
+                if (!presentation) {
+                    rowMetas.add(Map.of(
+                            "rowNum", xRow.getRowNum(),
+                            "recordKey", dr.getOrDefault("recordKey", ""),
+                            "itemKey", dr.getOrDefault("itemKey", ""),
+                            "itemCode", dr.getOrDefault("itemCode", "")
+                    ));
+                }
+            }
+            int dataEndRow = rowCursor - 1;
+
+            // 底部填报说明
+            String instr = String.valueOf(reportInfo.getOrDefault("instructions", ""));
+            if (!instr.isBlank()) {
+                Row instrRow = sheet.createRow(rowCursor++);
+                instrRow.createCell(0).setCellValue("填报说明：" + instr);
+            }
+            rowCursor++; // 块间空行
+
+            if (!presentation) {
+                metaBlocks.add(Map.of(
+                        "blockKey", bk,
+                        "tableType", tableType,
+                        "dataStartRow", dataStartRow,
+                        "dataEndRow", dataEndRow,
+                        "fields", exportFields.stream().map(f -> Map.of(
+                                "fieldKey", f.get("fieldKey"),
+                                "fieldCode", f.get("fieldCode"),
+                                "role", f.getOrDefault("role", ""),
+                                "dataType", f.getOrDefault("dataType", "TEXT")
+                        )).toList(),
+                        "rows", rowMetas
+                ));
+            }
+        }
+
+        return metaBlocks;
+    }
+
+    /**
+     * 标准 Excel 回导预检（F07 / Q08 / AT20 / AT33）。
+     * 维度表默认按匹配键覆盖已导出映射字段（不删未导入列原值）；明细表支持 SYNC_KEYS / REPLACE_PERIOD / APPEND 三选一。
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode, List<String> keyFields) {
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null);
+        String effDetailMode = (detailImportMode != null && !detailImportMode.isBlank()) ? detailImportMode : "REPLACE_PERIOD";
+        if (!Set.of("SYNC_KEYS", "REPLACE_PERIOD", "APPEND").contains(effDetailMode)) {
+            throw new BizException("VALIDATION_ERROR", "不支持的明细标准导入模式: " + effDetailMode);
+        }
+
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(excelBytes))) {
+            Sheet metaSheet = wb.getSheet(META_SHEET);
+            if (metaSheet == null) {
+                throw new BizException("VALIDATION_ERROR", "上传文件缺少标准身份元数据工作表，请先导出与当前模板一致的标准 Excel");
+            }
+            StringBuilder sb = new StringBuilder();
+            for (Row r : metaSheet) {
+                Cell c = r.getCell(0);
+                if (c != null) sb.append(c.getStringCellValue());
+            }
+            Map<String, Object> meta = JsonUtils.parseMap(sb.toString());
+            if (Boolean.FALSE.equals(meta.get("reimportable")) || "PRESENTATION".equals(meta.get("exportMode"))
+                    || "PIPELINE_PRESENTATION_EXCEL_V1".equals(meta.get("format"))) {
+                throw new BizException("VALIDATION_ERROR",
+                        "当前文件为“替换表头合并导出”的正式展示版，不支持标准回导；如需离线修改并回导，请先使用“导出原版式Excel”");
+            }
+            long fileTmplVer = Long.parseLong(String.valueOf(meta.get("tmplVersionGid")));
+            if (fileTmplVer != ctx.getTmplVersionGid()) {
+                throw new BizException("BINDING_CHANGED",
+                        "Excel 模板版本(" + fileTmplVer + ")与当前任务采用版本(" + ctx.getTmplVersionGid() + ")不符，拒绝导入");
+            }
+            if (meta.get("sourceCompId") != null && !meta.get("sourceCompId").toString().isBlank()) {
+                String fileCompId = meta.get("sourceCompId").toString().trim();
+                if (!fileCompId.equals(ctx.getSourceCompId())) {
+                    throw new BizException("CONTEXT_MISMATCH",
+                            "该 Excel 导出自其他编报单位 (" + fileCompId + ")，禁止跨单位误导入至当前单位 (" + ctx.getSourceCompId() + ")");
+                }
+            }
+            String periodKey = String.valueOf(meta.getOrDefault("periodKey", "TASK_PERIOD"));
+            Sheet dataSheet = wb.getSheetAt(0);
+            List<Map<String, Object>> metaBlocks = (List<Map<String, Object>>) meta.get("blocks");
+
+            long execGid = idGenerator.nextId();
+            String user = UserContext.require().getUsername();
+            Timestamp now = Timestamp.from(Instant.now());
+            Timestamp expiresAt = Timestamp.from(Instant.now().plusSeconds(1800));
+            List<String> cleanKeyFields = keyFields == null ? List.of()
+                    : keyFields.stream().filter(Objects::nonNull).map(String::trim).filter(s -> !s.isBlank()).toList();
+
+            Map<String, Object> tmpl = templateService.getVersionDetail(ctx.getTmplVersionGid());
+            List<Map<String, Object>> tmplBlocks = (List<Map<String, Object>>) tmpl.get("blocks");
+            Map<String, Map<String, Object>> tmplBlockByKey = new LinkedHashMap<>();
+            Map<String, Map<String, Map<String, Object>>> itemsByBlock = new HashMap<>();
+            for (Map<String, Object> block : tmplBlocks) {
+                String bKey = String.valueOf(block.get("blockKey"));
+                tmplBlockByKey.put(bKey, block);
+                itemsByBlock.put(bKey, MaterialFillService.itemsByKey(block));
+            }
+
+            List<Map<String, Object>> blockSummaries = new ArrayList<>();
+            List<Object[]> stageBatchArgs = new ArrayList<>();
+            List<String> stageHashes = new ArrayList<>();
+            long seqNo = 1;
+            int totalRows = 0;
+            int totalInsert = 0;
+            int totalUpdate = 0;
+            int totalDelete = 0;
+
+            for (int mbIdx = 0; mbIdx < metaBlocks.size(); mbIdx++) {
+                Map<String, Object> mb = metaBlocks.get(mbIdx);
+                String bk = String.valueOf(mb.get("blockKey"));
+                String tableType = String.valueOf(mb.get("tableType"));
+                List<Map<String, Object>> cols = (List<Map<String, Object>>) mb.get("fields");
+                List<Map<String, Object>> rowMetas = (List<Map<String, Object>>) mb.get("rows");
+                Map<Integer, Map<String, Object>> metaByRowNum = new HashMap<>();
+                for (Map<String, Object> rm : rowMetas) {
+                    metaByRowNum.put(((Number) rm.get("rowNum")).intValue(), rm);
+                }
+
+                int startRow = ((Number) mb.get("dataStartRow")).intValue();
+                int endRow = ((Number) mb.get("dataEndRow")).intValue();
+                int maxAllowedRow = dataSheet.getLastRowNum();
+                if (mbIdx + 1 < metaBlocks.size()) {
+                    int nextStart = ((Number) metaBlocks.get(mbIdx + 1).get("dataStartRow")).intValue();
+                    maxAllowedRow = Math.min(maxAllowedRow, Math.max(endRow, nextStart - 2));
+                }
+                List<Map<String, Object>> parsedRows = new ArrayList<>();
+
+                int scanEnd = "DETAIL".equals(tableType) ? Math.max(endRow, maxAllowedRow) : endRow;
+                for (int rNum = startRow; rNum <= scanEnd; rNum++) {
+                    Row xRow = dataSheet.getRow(rNum);
+                    if (xRow == null) {
+                        if (rNum > endRow) break;
+                        continue;
+                    }
+                    Cell first = xRow.getCell(0);
+                    if (rNum > endRow && first != null && readCellAsString(first).startsWith("填报说明")) {
+                        break;
+                    }
+                    Map<String, Object> rm = metaByRowNum.get(rNum);
+                    Map<String, Object> values = new LinkedHashMap<>();
+                    Map<String, Object> item = rm == null ? null : itemsByBlock.getOrDefault(bk, Collections.emptyMap()).get(rm.get("itemKey"));
+                    boolean anyCellNonEmpty = false;
+                    for (int c = 0; c < cols.size(); c++) {
+                        Map<String, Object> col = cols.get(c);
+                        String role = String.valueOf(col.getOrDefault("role", ""));
+                        if ("ITEM_CODE".equals(role) || "ITEM_NAME".equals(role)) continue;
+                        String fc = String.valueOf(col.get("fieldCode"));
+                        String dt = MaterialFillService.cellDataType(col, item);
+                        Object val = readTypedCell(xRow.getCell(c), dt);
+                        if (val != null) anyCellNonEmpty = true;
+                        // 仅写入本次导出的列，未导出列不出现在 values 中，从而不隐式清空其旧值（AT20）
+                        values.put(fc, val);
+                    }
+                    if (!"DIMENSION".equals(tableType) && !anyCellNonEmpty) {
+                        continue;
+                    }
+                    Map<String, Object> pr = new LinkedHashMap<>();
+                    if (rm != null) {
+                        if (rm.get("itemKey") != null && !rm.get("itemKey").toString().isBlank()) {
+                            pr.put("itemKey", rm.get("itemKey"));
+                        }
+                        if (rm.get("recordKey") != null && !rm.get("recordKey").toString().isBlank()) {
+                            pr.put("recordKey", rm.get("recordKey"));
+                        }
+                    }
+                    pr.put("values", values);
+                    parsedRows.add(pr);
+                    totalRows++;
+                }
+
+                int blkIns = 0, blkUpd = 0, blkDel = 0;
+                if ("DIMENSION".equals(tableType)) {
+                    for (Map<String, Object> pr : parsedRows) {
+                        String recKey = pr.get("recordKey") != null ? pr.get("recordKey").toString() : null;
+                        String pJson = JsonUtils.toJson(pr);
+                        String pHash = JsonUtils.sha256(pJson);
+                        stageHashes.add(pHash);
+                        stageBatchArgs.add(new Object[]{
+                                idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, recKey, "UPDATE",
+                                pJson, pHash, now, user, now, user
+                        });
+                        blkUpd++;
+                    }
+                } else if ("DETAIL".equals(tableType)) {
+                    Map<String, Object> tmplBlock = tmplBlockByKey.get(bk);
+                    List<Map<String, Object>> curRows = tmplBlock != null
+                            ? (List<Map<String, Object>>) fillService.loadBlockRows(relUnitGid, tmplBlock, periodKey, 1, 100000).getOrDefault("rows", List.of())
+                            : List.of();
+                    if ("REPLACE_PERIOD".equals(effDetailMode)) {
+                        for (Map<String, Object> cr : curRows) {
+                            String delKey = String.valueOf(cr.get("recordKey"));
+                            String pJson = JsonUtils.toJson(Map.of("recordKey", delKey));
+                            String pHash = JsonUtils.sha256(pJson);
+                            stageHashes.add(pHash);
+                            stageBatchArgs.add(new Object[]{
+                                    idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, delKey, "DELETE",
+                                    pJson, pHash, now, user, now, user
+                            });
+                            blkDel++;
+                        }
+                        for (Map<String, Object> pr : parsedRows) {
+                            Map<String, Object> insPayload = Map.of("values", pr.get("values"));
+                            String pJson = JsonUtils.toJson(insPayload);
+                            String pHash = JsonUtils.sha256(pJson);
+                            stageHashes.add(pHash);
+                            stageBatchArgs.add(new Object[]{
+                                    idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, null, "INSERT",
+                                    pJson, pHash, now, user, now, user
+                            });
+                            blkIns++;
+                        }
+                    } else if ("APPEND".equals(effDetailMode)) {
+                        for (Map<String, Object> pr : parsedRows) {
+                            Map<String, Object> insPayload = Map.of("values", pr.get("values"));
+                            String pJson = JsonUtils.toJson(insPayload);
+                            String pHash = JsonUtils.sha256(pJson);
+                            stageHashes.add(pHash);
+                            stageBatchArgs.add(new Object[]{
+                                    idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, null, "INSERT",
+                                    pJson, pHash, now, user, now, user
+                            });
+                            blkIns++;
+                        }
+                    } else {
+                        // SYNC_KEYS：优先按组合业务主键 keyFields 匹配，未提供时按稳定 recordKey 同步（真正增/改/删）
+                        if (!cleanKeyFields.isEmpty()) {
+                            Map<String, String> existingRecKeyByBizKey = new LinkedHashMap<>();
+                            for (Map<String, Object> cr : curRows) {
+                                Map<String, Object> cv = (Map<String, Object>) cr.getOrDefault("values", Map.of());
+                                String bkVal = buildCompositeBizKey(cv, cleanKeyFields);
+                                if (bkVal != null) {
+                                    existingRecKeyByBizKey.putIfAbsent(bkVal, String.valueOf(cr.get("recordKey")));
+                                }
+                            }
+                            Set<String> matchedExistingRecKeys = new HashSet<>();
+                            Set<String> seenImportBizKeys = new HashSet<>();
+                            int rowIdx = 1;
+                            for (Map<String, Object> pr : parsedRows) {
+                                Map<String, Object> iv = (Map<String, Object>) pr.getOrDefault("values", Map.of());
+                                String bizKey = buildCompositeBizKey(iv, cleanKeyFields);
+                                if (bizKey == null) {
+                                    throw new BizException("VALIDATION_ERROR",
+                                            "按主键同步模式(SYNC_KEYS)下，块 [" + bk + "] 第 " + rowIdx + " 行缺少必填业务主键字段: " + cleanKeyFields);
+                                }
+                                if (!seenImportBizKeys.add(bizKey)) {
+                                    throw new BizException("DUPLICATE_KEY",
+                                            "上传 Excel 中块 [" + bk + "] 存在重复的业务主键 [" + bizKey + "]，拒绝同步导入");
+                                }
+                                String targetRecKey = existingRecKeyByBizKey.get(bizKey);
+                                Map<String, Object> stageRow = new LinkedHashMap<>();
+                                stageRow.put("values", iv);
+                                String op;
+                                if (targetRecKey != null) {
+                                    stageRow.put("recordKey", targetRecKey);
+                                    matchedExistingRecKeys.add(targetRecKey);
+                                    op = "UPDATE";
+                                    blkUpd++;
+                                } else {
+                                    op = "INSERT";
+                                    blkIns++;
+                                }
+                                String pJson = JsonUtils.toJson(stageRow);
+                                String pHash = JsonUtils.sha256(pJson);
+                                stageHashes.add(pHash);
+                                stageBatchArgs.add(new Object[]{
+                                        idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, targetRecKey, op,
+                                        pJson, pHash, now, user, now, user
+                                });
+                                rowIdx++;
+                            }
+                            // 库内存在但 Excel 中已删除的行 -> 标记 DELETE
+                            for (Map<String, Object> cr : curRows) {
+                                String oldRecKey = String.valueOf(cr.get("recordKey"));
+                                if (!matchedExistingRecKeys.contains(oldRecKey)) {
+                                    String pJson = JsonUtils.toJson(Map.of("recordKey", oldRecKey));
+                                    String pHash = JsonUtils.sha256(pJson);
+                                    stageHashes.add(pHash);
+                                    stageBatchArgs.add(new Object[]{
+                                            idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, oldRecKey, "DELETE",
+                                            pJson, pHash, now, user, now, user
+                                    });
+                                    blkDel++;
+                                }
+                            }
+                        } else {
+                            // 未传 keyFields：按元数据稳定 recordKey 匹配同步，同时删除已移除的旧 recordKey
+                            Set<String> existingRecKeys = new LinkedHashSet<>();
+                            for (Map<String, Object> cr : curRows) {
+                                existingRecKeys.add(String.valueOf(cr.get("recordKey")));
+                            }
+                            Set<String> seenRecKeys = new HashSet<>();
+                            for (Map<String, Object> pr : parsedRows) {
+                                String rk = pr.get("recordKey") != null ? pr.get("recordKey").toString() : null;
+                                Map<String, Object> stageRow = new LinkedHashMap<>();
+                                stageRow.put("values", pr.get("values"));
+                                String op;
+                                if (rk != null && existingRecKeys.contains(rk) && seenRecKeys.add(rk)) {
+                                    stageRow.put("recordKey", rk);
+                                    op = "UPDATE";
+                                    blkUpd++;
+                                } else {
+                                    rk = null;
+                                    op = "INSERT";
+                                    blkIns++;
+                                }
+                                String pJson = JsonUtils.toJson(stageRow);
+                                String pHash = JsonUtils.sha256(pJson);
+                                stageHashes.add(pHash);
+                                stageBatchArgs.add(new Object[]{
+                                        idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, rk, op,
+                                        pJson, pHash, now, user, now, user
+                                });
+                            }
+                            for (String oldRk : existingRecKeys) {
+                                if (!seenRecKeys.contains(oldRk)) {
+                                    String pJson = JsonUtils.toJson(Map.of("recordKey", oldRk));
+                                    String pHash = JsonUtils.sha256(pJson);
+                                    stageHashes.add(pHash);
+                                    stageBatchArgs.add(new Object[]{
+                                            idGenerator.nextId(), execGid, seqNo++, "DELTA", relUnitGid, bk, oldRk, "DELETE",
+                                            pJson, pHash, now, user, now, user
+                                    });
+                                    blkDel++;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                totalInsert += blkIns;
+                totalUpdate += blkUpd;
+                totalDelete += blkDel;
+                blockSummaries.add(Map.of(
+                        "blockKey", bk,
+                        "tableType", tableType,
+                        "rowCount", parsedRows.size(),
+                        "insertCount", blkIns,
+                        "updateCount", blkUpd,
+                        "deleteCount", blkDel
+                ));
+            }
+
+            String stageHash = JsonUtils.sha256(stageHashes);
+            Map<String, Object> ctxPayload = new LinkedHashMap<>();
+            ctxPayload.put("periodKey", periodKey);
+            ctxPayload.put("detailImportMode", effDetailMode);
+            ctxPayload.put("keyFields", cleanKeyFields);
+            ctxPayload.put("expectedDataRev", ctx.getDataRev());
+            ctxPayload.put("expectedBindingRev", ctx.getBindingRev());
+            ctxPayload.put("totalRows", totalRows);
+            ctxPayload.put("blocks", blockSummaries);
+
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_EXECUTION (EXEC_GID, TASK_GID, REL_UNIT_GID, EXEC_KIND, REQUEST_ID, REQUEST_HASH, " +
+                    "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, STAGE_HASH, EXPIRES_AT, RESULT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, 'IMPORT', ?, ?, 'PREVIEWED', ?, '{}', ?, ?, ?, ?, ?, ?, ?)",
+                    execGid, ctx.getTaskGid(), relUnitGid, "IMP_" + execGid, JsonUtils.sha256(ctxPayload),
+                    JsonUtils.toJson(ctxPayload), stageHash, expiresAt,
+                    JsonUtils.toJson(Map.of("totalRows", totalRows, "insertCount", totalInsert,
+                            "updateCount", totalUpdate, "deleteCount", totalDelete, "detailImportMode", effDetailMode)),
+                    now, user, now, user);
+
+            if (!stageBatchArgs.isEmpty()) {
+                jdbcTemplate.batchUpdate(
+                        "INSERT INTO OOS_PC_RPT_EXEC_STAGE (STAGE_GID, EXEC_GID, SEQ_NO, STAGE_KIND, TARGET_REL_UNIT_GID, " +
+                        "BLOCK_KEY, RECORD_KEY, OPERATION, PAYLOAD_JSON, PAYLOAD_HASH, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        stageBatchArgs);
+            }
+
+            Map<String, Object> resp = new LinkedHashMap<>();
+            resp.put("execGid", execGid);
+            resp.put("relUnitGid", relUnitGid);
+            resp.put("periodKey", periodKey);
+            resp.put("detailImportMode", effDetailMode);
+            resp.put("keyFields", cleanKeyFields);
+            resp.put("totalRows", totalRows);
+            resp.put("insertCount", totalInsert);
+            resp.put("updateCount", totalUpdate);
+            resp.put("deleteCount", totalDelete);
+            resp.put("blocks", blockSummaries);
+            return resp;
+        } catch (BizException be) {
+            throw be;
+        } catch (Exception e) {
+            throw new BizException("IMPORT_FAILED", "解析标准 Excel 失败: " + e.getMessage());
+        }
+    }
+
+    private String buildCompositeBizKey(Map<String, Object> values, List<String> keyFields) {
+        if (values == null || keyFields.isEmpty()) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < keyFields.size(); i++) {
+            Object v = values.get(keyFields.get(i));
+            if (v == null || v.toString().trim().isEmpty()) {
+                return null;
+            }
+            if (i > 0) sb.append("||");
+            sb.append(v.toString().trim());
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 确认提交标准 Excel 回导（从 OOS_PC_RPT_EXEC_STAGE 暂存表读取并单实例原子生效）。
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> commitImport(Long execGid) {
+        List<Map<String, Object>> execList = jdbcTemplate.queryForList(
+                "SELECT * FROM OOS_PC_RPT_EXECUTION WHERE EXEC_GID = ?", execGid);
+        if (execList.isEmpty()) {
+            throw new BizException("NOT_FOUND", "导入预检记录不存在: " + execGid);
+        }
+        Map<String, Object> exec = execList.get(0);
+        if (!"IMPORT".equals(exec.get("EXEC_KIND"))) {
+            throw new BizException("CONTEXT_MISMATCH", "执行记录类型不是 Excel 导入: " + exec.get("EXEC_KIND"));
+        }
+        if ("COMMITTED".equals(exec.get("EXEC_STATE"))) {
+            return Map.of("execGid", execGid, "status", "COMMITTED", "idempotent", true);
+        }
+        Object expAtObj = exec.get("EXPIRES_AT");
+        if (expAtObj instanceof Timestamp ts && ts.toInstant().isBefore(Instant.now())) {
+            throw new BizException("PREVIEW_EXPIRED", "导入预检已过期，请重新上传文件预检");
+        }
+
+        Long relUnitGid = ((Number) exec.get("REL_UNIT_GID")).longValue();
+        Map<String, Object> payload = JsonUtils.parseMap(exec.get("EXPECTED_CONTEXT_JSON"));
+        Integer expDataRev = ((Number) payload.get("expectedDataRev")).intValue();
+        Integer expBindingRev = ((Number) payload.get("expectedBindingRev")).intValue();
+        String periodKey = String.valueOf(payload.get("periodKey"));
+        String detailMode = String.valueOf(payload.get("detailImportMode"));
+
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expDataRev, expBindingRev);
+
+        // 读取暂存行并复核 STAGE_HASH 完整性
+        List<Map<String, Object>> stageRows = jdbcTemplate.queryForList(
+                "SELECT BLOCK_KEY, RECORD_KEY, OPERATION, PAYLOAD_JSON, PAYLOAD_HASH " +
+                "FROM OOS_PC_RPT_EXEC_STAGE WHERE EXEC_GID = ? ORDER BY SEQ_NO", execGid);
+        List<String> actualHashes = stageRows.stream().map(r -> String.valueOf(r.get("PAYLOAD_HASH"))).toList();
+        String expectedStageHash = exec.get("STAGE_HASH") != null ? exec.get("STAGE_HASH").toString() : null;
+        if (expectedStageHash != null && !expectedStageHash.equals(JsonUtils.sha256(actualHashes))) {
+            throw new BizException("STAGE_CORRUPTED", "导入暂存数据完整性校验失败，请重新上传预检");
+        }
+
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+        // 原子 CAS 锁定执行状态，防止并发重复提交
+        int locked = jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_EXECUTION SET EXEC_STATE = 'COMMITTED', LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                "WHERE EXEC_GID = ? AND EXEC_STATE = 'PREVIEWED'",
+                now, user, execGid);
+        if (locked == 0) {
+            throw new BizException("REV_CONFLICT", "导入任务状态已变更或已提交，请刷新查看", null, true);
+        }
+
+        Map<String, List<Map<String, Object>>> upsertByBlock = new LinkedHashMap<>();
+        Map<String, List<String>> deleteByBlock = new LinkedHashMap<>();
+        for (Map<String, Object> sr : stageRows) {
+            String bk = String.valueOf(sr.get("BLOCK_KEY"));
+            String op = String.valueOf(sr.get("OPERATION"));
+            Map<String, Object> pMap = JsonUtils.parseMap(sr.get("PAYLOAD_JSON"));
+            if ("DELETE".equals(op)) {
+                String delKey = sr.get("RECORD_KEY") != null ? sr.get("RECORD_KEY").toString()
+                        : (pMap.get("recordKey") != null ? pMap.get("recordKey").toString() : null);
+                if (delKey != null && !delKey.isBlank()) {
+                    deleteByBlock.computeIfAbsent(bk, k -> new ArrayList<>()).add(delKey);
+                }
+            } else {
+                upsertByBlock.computeIfAbsent(bk, k -> new ArrayList<>()).add(pMap);
+            }
+        }
+
+        Set<String> allBlocks = new LinkedHashSet<>();
+        allBlocks.addAll(upsertByBlock.keySet());
+        allBlocks.addAll(deleteByBlock.keySet());
+
+        int totalUpserted = 0;
+        int totalDeleted = 0;
+        for (String bk : allBlocks) {
+            List<Map<String, Object>> rows = upsertByBlock.getOrDefault(bk, List.of());
+            List<String> deleteKeys = deleteByBlock.getOrDefault(bk, List.of());
+            if (!rows.isEmpty() || !deleteKeys.isEmpty()) {
+                Map<String, Object> res = fillService.saveBlockData(relUnitGid, bk, Map.of(
+                        "periodKey", periodKey,
+                        "rows", rows,
+                        "deleteRecordKeys", deleteKeys
+                ));
+                totalUpserted += ((Number) res.get("upsertedCount")).intValue();
+                totalDeleted += ((Number) res.get("deletedCount")).intValue();
+            }
+        }
+
+        auditLogService.record(ctx.getTaskGid(), relUnitGid, execGid, "EXCEL_IMPORT", String.valueOf(execGid),
+                null, null, null,
+                Map.of("detailImportMode", detailMode, "totalUpserted", totalUpserted, "totalDeleted", totalDeleted),
+                "标准Excel回导提交");
+        return Map.of("execGid", execGid, "status", "COMMITTED",
+                "totalUpserted", totalUpserted, "totalDeleted", totalDeleted,
+                "dataRev", writeGuard.loadContext(relUnitGid).getDataRev());
+    }
+
+    private void writeTypedCell(Workbook wb, Cell cell, Map<String, Object> field, Map<String, Object> item, Object rawVal,
+                                boolean applyDisplayFormat, CellStyle textStyle, CellStyle rawNumStyle,
+                                Map<String, CellStyle> styleCache) {
+        Map<String, Object> cellCfg = MaterialFillService.cellConfigOf(field, item);
+        String kind = cellCfg.get("kind") != null && !cellCfg.get("kind").toString().isBlank()
+                ? cellCfg.get("kind").toString()
+                : String.valueOf(field.getOrDefault("defaultPurpose", "INPUT"));
+        if (rawVal == null || rawVal.toString().isBlank()) {
+            if (applyDisplayFormat && "FIXED_TEXT".equals(kind)) {
+                Object defVal = cellCfg.containsKey("defaultValue") ? cellCfg.get("defaultValue") : field.get("defaultValue");
+                if (defVal != null && !defVal.toString().isBlank()) {
+                    cell.setCellValue(defVal.toString());
+                }
+            }
+            cell.setCellStyle(textStyle);
+            return;
+        }
+        String dt = MaterialFillService.cellDataType(field, item);
+        if ("NUMBER".equals(dt) && !(applyDisplayFormat && "FIXED_TEXT".equals(kind))) {
+            BigDecimal bd = DecimalUtils.parse(rawVal);
+            if (bd != null) {
+                // 超过 15 位有效数字按文本无损导出；原版式(可回导)导出保持原值不做显示格式转换；展示版与查询表按单元格/字段显示格式与小数位渲染
+                if (bd.precision() > 15) {
+                    cell.setCellValue(bd.toPlainString());
+                    cell.setCellStyle(textStyle);
+                } else {
+                    cell.setCellValue(bd.doubleValue());
+                    if (!applyDisplayFormat) {
+                        cell.setCellStyle(rawNumStyle);
+                    } else {
+                        String dispFmt = cellCfg.get("displayFormat") != null && !cellCfg.get("displayFormat").toString().isBlank()
+                                ? cellCfg.get("displayFormat").toString()
+                                : String.valueOf(field.getOrDefault("displayFormat", "PLAIN"));
+                        int scale = resolveDisplayScale(cellCfg, field);
+                        cell.setCellStyle(resolveNumericStyle(wb, styleCache, dispFmt, scale));
+                    }
+                }
+                return;
+            }
+        }
+        cell.setCellValue(rawVal.toString());
+        cell.setCellStyle(textStyle);
+    }
+
+    private int resolveDisplayScale(Map<String, Object> cellCfg, Map<String, Object> field) {
+        Object raw = cellCfg.get("displayScale");
+        if (raw == null || raw.toString().isBlank()) {
+            raw = field.get("displayScale");
+        }
+        if (raw != null && !raw.toString().isBlank()) {
+            try {
+                int sc = Integer.parseInt(raw.toString().trim());
+                return Math.max(0, Math.min(sc, 6));
+            } catch (NumberFormatException ignored) {
+                // fallback
+            }
+        }
+        return 2;
+    }
+
+    private CellStyle resolveNumericStyle(Workbook wb, Map<String, CellStyle> cache, String dispFmt, int scale) {
+        String fmtKey = (dispFmt == null ? "PLAIN" : dispFmt.toUpperCase()) + ":" + scale;
+        return cache.computeIfAbsent(fmtKey, k -> {
+            String dec = scale > 0 ? "." + "0".repeat(scale) : "";
+            String excelPattern = switch (dispFmt == null ? "PLAIN" : dispFmt.toUpperCase()) {
+                case "PERCENT" -> "0" + dec + "%";
+                case "THOUSANDS" -> "#,##0" + dec;
+                default -> "0" + dec;
+            };
+            return createDataStyle(wb, excelPattern);
+        });
+    }
+
+    private Object readTypedCell(Cell cell, String dataType) {
+        if (cell == null || cell.getCellType() == CellType.BLANK) return null;
+        if ("NUMBER".equals(dataType)) {
+            if (cell.getCellType() == CellType.NUMERIC) {
+                return DecimalUtils.toCanonicalString(BigDecimal.valueOf(cell.getNumericCellValue()));
+            }
+            if (cell.getCellType() == CellType.FORMULA && cell.getCachedFormulaResultType() == CellType.NUMERIC) {
+                return DecimalUtils.toCanonicalString(BigDecimal.valueOf(cell.getNumericCellValue()));
+            }
+            String s = readCellAsString(cell).trim().replace(",", "").replace("￥", "").replace("¥", "").replace(" ", "");
+            if (s.isEmpty()) return null;
+            if (s.endsWith("%")) {
+                return DecimalUtils.toCanonicalString(new BigDecimal(s.substring(0, s.length() - 1)).divide(BigDecimal.valueOf(100)));
+            }
+            return DecimalUtils.toCanonicalString(new BigDecimal(s));
+        }
+        if ("DATE".equals(dataType)) {
+            if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+                java.time.LocalDate ld = cell.getLocalDateTimeCellValue().toLocalDate();
+                return ld.toString();
+            }
+            String s = readCellAsString(cell).trim();
+            return s.isBlank() ? null : s;
+        }
+        if ("BOOLEAN".equals(dataType)) {
+            if (cell.getCellType() == CellType.BOOLEAN) return cell.getBooleanCellValue();
+            if (cell.getCellType() == CellType.FORMULA && cell.getCachedFormulaResultType() == CellType.BOOLEAN) {
+                return cell.getBooleanCellValue();
+            }
+            String s = readCellAsString(cell).trim();
+            return "true".equalsIgnoreCase(s) || "是".equals(s) || "1".equals(s);
+        }
+        String s = readCellAsString(cell);
+        return s.isBlank() ? null : s;
+    }
+
+    private String readCellAsString(Cell cell) {
+        return switch (cell.getCellType()) {
+            case STRING -> cell.getStringCellValue();
+            case NUMERIC -> {
+                if (DateUtil.isCellDateFormatted(cell)) {
+                    yield cell.getLocalDateTimeCellValue().toLocalDate().toString();
+                }
+                yield DecimalUtils.toCanonicalString(BigDecimal.valueOf(cell.getNumericCellValue()));
+            }
+            case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
+            case FORMULA -> switch (cell.getCachedFormulaResultType()) {
+                case NUMERIC -> DecimalUtils.toCanonicalString(BigDecimal.valueOf(cell.getNumericCellValue()));
+                case STRING -> cell.getRichStringCellValue().getString();
+                case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
+                default -> "";
+            };
+            default -> "";
+        };
+    }
+
+    private CellStyle createTitleStyle(Workbook wb) {
+        CellStyle s = wb.createCellStyle();
+        Font f = wb.createFont();
+        f.setBold(true);
+        f.setFontHeightInPoints((short) 14);
+        s.setFont(f);
+        return s;
+    }
+
+    private CellStyle createHeaderStyle(Workbook wb) {
+        CellStyle s = wb.createCellStyle();
+        Font f = wb.createFont();
+        f.setBold(true);
+        s.setFont(f);
+        s.setAlignment(HorizontalAlignment.CENTER);
+        s.setVerticalAlignment(VerticalAlignment.CENTER);
+        s.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+        s.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        s.setBorderTop(BorderStyle.THIN);
+        s.setBorderBottom(BorderStyle.THIN);
+        s.setBorderLeft(BorderStyle.THIN);
+        s.setBorderRight(BorderStyle.THIN);
+        return s;
+    }
+
+    private CellStyle createDataStyle(Workbook wb, String format) {
+        CellStyle s = wb.createCellStyle();
+        s.setBorderTop(BorderStyle.THIN);
+        s.setBorderBottom(BorderStyle.THIN);
+        s.setBorderLeft(BorderStyle.THIN);
+        s.setBorderRight(BorderStyle.THIN);
+        if (format != null) {
+            s.setDataFormat(wb.createDataFormat().getFormat(format));
+        }
+        return s;
+    }
+
+    private String sanitizeSheetName(String name) {
+        String s = name.replaceAll("[\\\\/?*\\[\\]:]", "_");
+        return s.length() > 30 ? s.substring(0, 30) : s;
+    }
+}

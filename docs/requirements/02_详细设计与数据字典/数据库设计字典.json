@@ -1,0 +1,5990 @@
+{
+  "existing_source": "/Users/wulin/Documents/管网表结构.md",
+  "existing_sha256": "3febf2ac5fa7343573e359016eb779374da28a6fdf680e795a23291a93eb3448",
+  "existing": [
+    {
+      "code": "OOS_PC_AUDIT_TASKS",
+      "name": "监审任务",
+      "purpose": "复用监审任务 身份 监审起止年度及归档状态 不另建任务主表",
+      "kind": "直接复用",
+      "pk": "TASK_GID",
+      "fields": [
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有任务身份 与资料目录及实例任务必须一致；原说明 非空 主健",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SYS_PARAM_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审业务参数表主键的业务含义 用于本实体申报或原流程；原说明 电价成本分析业务参数表主键，保存监审任务对应测算模型主键信息编号",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_TITLE",
+          "type": "VARCHAR(1000)",
+          "required": "按原约束",
+          "purpose": "沿用任务标题的业务含义 用于本实体申报或原流程",
+          "example": "天然气管输成本监审任务",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_ENABLED",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否启用的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "STOP_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用停止日期的业务含义 用于本实体申报或原流程",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_REFERENCE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否引用的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_DEFAULT",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否默认的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "START_YEAR",
+          "type": "NUMERIC(4)",
+          "required": "按原约束",
+          "purpose": "沿用开始年份的业务含义 用于本实体申报或原流程",
+          "example": "2023",
+          "status": "既有字段"
+        },
+        {
+          "code": "END_YEAR",
+          "type": "NUMERIC(4)",
+          "required": "按原约束",
+          "purpose": "沿用结束年份的业务含义 用于本实体申报或原流程",
+          "example": "2025",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否删除的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "required": "按原约束",
+          "purpose": "沿用版本号的业务含义 用于本实体申报或原流程",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "ARCHIVAL_STATUS",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用归档状态的业务含义 用于本实体申报或原流程；原说明 代码值0未归档，代码值1已归档",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用原创建单位 审计归属 不替代SOURCE_COMP_ID编报单位",
+          "example": "CREATOR_ORG",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_AUDIT_TASK_SCOPE",
+      "name": "监审任务范围",
+      "purpose": "复用任务单位范围 下发和锁定 资料编报范围另由MATERIAL_SCOPE限定",
+      "kind": "直接复用",
+      "pk": "TASK_SCOPE_GID",
+      "fields": [
+        {
+          "code": "TASK_SCOPE_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用监审任务单位范围设置表的主键的业务含义 用于本实体申报或原流程；原说明 非空 主健",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有任务身份 与资料目录及实例任务必须一致",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_PUBLISH",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否发布的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "SOURCE_COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用上报单位代码的业务含义 用于本实体申报或原流程",
+          "example": "ORG_HQ",
+          "status": "既有字段"
+        },
+        {
+          "code": "STOP_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用停止日期的业务含义 用于本实体申报或原流程",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否删除的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "required": "按原约束",
+          "purpose": "沿用版本号的业务含义 用于本实体申报或原流程",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用原创建单位 审计归属 不替代SOURCE_COMP_ID编报单位",
+          "example": "CREATOR_ORG",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_LOCKED",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否锁定的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_AUDIT_DATA_VERSION",
+      "name": "监审数据版本表",
+      "purpose": "复用监审数据版本及所属任务 父版本不未经核实当复制来源 冻结复制状态由VERSION_EXT承接",
+      "kind": "直接复用",
+      "pk": "DATA_VERSION_GID",
+      "fields": [
+        {
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有监审数据版本 与关联资料实例版本必须一致；原说明 非空 主健",
+          "example": "2001",
+          "status": "既有字段"
+        },
+        {
+          "code": "MODEL_DATA_GID",
+          "type": "VARCHAR(36)",
+          "required": "按原约束",
+          "purpose": "沿用模型主键的业务含义 用于本实体申报或原流程",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "P_DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "原父版本关系 实际复制来源需确认等价或写扩展字段",
+          "example": "2000",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_DEFAULT",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否默认的业务含义 用于本实体申报或原流程；原说明 记录优化经营项目数据版本表是否默认版本数据，包含：0否 ，1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有任务身份 与资料目录及实例任务必须一致",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "DETAIL_DESC",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用详细说明的业务含义 用于本实体申报或原流程",
+          "example": "示例详细说明",
+          "status": "既有字段"
+        },
+        {
+          "code": "CAL_VERSION",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用测算版本的业务含义 用于本实体申报或原流程",
+          "example": "示例测算版本",
+          "status": "既有字段"
+        },
+        {
+          "code": "SETTLE_VERSION_NAME",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用测算版本名称的业务含义 用于本实体申报或原流程",
+          "example": "示例测算版本名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用原创建单位 审计归属 不替代SOURCE_COMP_ID编报单位",
+          "example": "CREATOR_ORG",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_VERSION_TYPE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用监审版本类型的业务含义 用于本实体申报或原流程；原说明 记录电价成本分析监审版本类型，代码值0监审版本，代码值1核价版本",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMPANY_CODE",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用网省编码的业务含义 用于本实体申报或原流程",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "MAP_STATE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用映射状态的业务含义 用于本实体申报或原流程；原说明 记录优化经营项目核价数据版本对应目标测算系统的模型映射状态，代码值0取消，代码值1启用",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "STRATEGY_TYPE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用策略类型的业务含义 用于本实体申报或原流程；原说明 用于优化经营项目核价版本数据查看权限的共享策略类型，代码值0管理范围，代码值1组织",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "BATCH_NO",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用批次号的业务含义 用于本实体申报或原流程",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_SOURCE_INDEX",
+      "name": "监审成本调查表目录设置表",
+      "purpose": "复用任务资料目录和报送要求 模板选择通过唯一TASK_BINDING关联",
+      "kind": "直接复用",
+      "pk": "SOURCE_INDEX_GID",
+      "fields": [
+        {
+          "code": "SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用监审成本调查表目录设置表主键的业务含义 用于本实体申报或原流程；原说明 非空 主健",
+          "example": "3001",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有任务身份 与资料目录及实例任务必须一致",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "P_SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用父级监审成本调查表目录表主键的业务含义 用于本实体申报或原流程",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SYS_PARAM_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审业务参数表主键的业务含义 用于本实体申报或原流程；原说明 对应CONFIG_GID",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_LEAF",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否末级的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "COST_MONITOR_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审调查表编码的业务含义 用于本实体申报或原流程",
+          "example": "示例成本监审调查表编码",
+          "status": "既有字段"
+        },
+        {
+          "code": "PRJ_NAME",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用项目名称的业务含义 用于本实体申报或原流程",
+          "example": "示例项目名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "LABEL_NAME",
+          "type": "VARCHAR(255)",
+          "required": "按原约束",
+          "purpose": "沿用标签名称的业务含义 用于本实体申报或原流程",
+          "example": "示例标签名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_REQUIRE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否必要的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "FILE_TYPE",
+          "type": "VARCHAR(20)",
+          "required": "按原约束",
+          "purpose": "沿用文件类型的业务含义 用于本实体申报或原流程",
+          "example": "示例文件类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_COM_ANN",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否分年度完成的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_EDIT",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否可编辑的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "STRUCT_FLAG",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用结构化数据标识的业务含义 用于本实体申报或原流程；原说明 结构化数据标识，代码值0非结构化，代码值1结构化",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "REPORT_CAL",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用上报口径的业务含义 用于本实体申报或原流程",
+          "example": "示例上报口径",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_NOT_CLCT",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否参与汇总的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "LOCAL_DATA",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否本地数据的业务含义 用于本实体申报或原流程；原说明 代码值0否，代码值1是",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "CLOSE_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用报送截止日期的业务含义 用于本实体申报或原流程",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用原创建单位 审计归属 不替代SOURCE_COMP_ID编报单位",
+          "example": "CREATOR_ORG",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "DATA_JSON",
+          "type": "TEXT",
+          "required": "按原约束",
+          "purpose": "沿用数据内容JSON的业务含义 用于本实体申报或原流程",
+          "example": "{} 按原结构",
+          "status": "既有字段"
+        },
+        {
+          "code": "TINY_REMARK",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用短备注的业务含义 用于本实体申报或原流程",
+          "example": "示例业务说明",
+          "status": "既有字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "name": "监审成本调查表上报状态记录表",
+      "purpose": "扩展为唯一资料实例 旧状态列只作摘要 版本隔离及整表修订为核心",
+      "kind": "现有扩展",
+      "pk": "REL_UNIT_GID",
+      "fields": [
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用监审成本调查表上报状态记录主键的业务含义 用于本实体申报或原流程；原说明 非空 主健",
+          "example": "5001",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有任务身份 与资料目录及实例任务必须一致",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用监审成本调查表目录设置表主键的业务含义 用于本实体申报或原流程",
+          "example": "3001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SOURCE_COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用上报单位的业务含义 用于本实体申报或原流程",
+          "example": "ORG_HQ",
+          "status": "既有字段"
+        },
+        {
+          "code": "REPORT_STATUS",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "原上报状态摘要 新流程需按已核实枚举投影 不授予取数资格；原说明 上报状态代码值0未上报，代码值1已上报",
+          "example": "沿用现有枚举映射",
+          "status": "既有字段"
+        },
+        {
+          "code": "REPO_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用上报时间的业务含义 用于本实体申报或原流程",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "DEAL_USER",
+          "type": "NUMERIC(10)",
+          "required": "按原约束",
+          "purpose": "原数字处理人摘要 经账号映射写入 实际办理人保存于动作事实",
+          "example": "101 账号映射后的数字ID",
+          "status": "既有字段"
+        },
+        {
+          "code": "UPLOAD_NUM",
+          "type": "NUMERIC(10)",
+          "required": "按原约束",
+          "purpose": "整份资料成功提报次数 幂等重放不得重复增加",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用原创建单位 审计归属 不替代SOURCE_COMP_ID编报单位",
+          "example": "CREATOR_ORG",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "RETURN_REASON",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用回退原因的业务含义 用于本实体申报或原流程",
+          "example": "示例业务说明",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用审核时间的业务含义 用于本实体申报或原流程",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_STATUS",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "原审核摘要 真实审批以当前统一轮次动作及修订为准；原说明 审核状态，代码值0未审核，代码值1已审核",
+          "example": "沿用现有枚举映射",
+          "status": "既有字段"
+        },
+        {
+          "code": "APPRROVE_USER",
+          "type": "NUMERIC(10)",
+          "required": "按原约束",
+          "purpose": "原数字审核人摘要 保留原拼写 不直接写字符串账号",
+          "example": "101 账号映射后的数字ID",
+          "status": "既有字段"
+        },
+        {
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "新链路必填",
+          "purpose": "分离不同监审数据版本的整表状态 防止D1审批串D2",
+          "example": "2001",
+          "status": "新增字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "新链路必填",
+          "purpose": "实例实际模板完整版本 必须服从任务绑定",
+          "example": "4101",
+          "status": "新增字段"
+        },
+        {
+          "code": "BINDING_REV",
+          "type": "NUMERIC(10)",
+          "required": "新链路必填",
+          "purpose": "实例采用修订 防过期写入及混版",
+          "example": "1",
+          "status": "新增字段"
+        },
+        {
+          "code": "DATA_REV",
+          "type": "NUMERIC(10)",
+          "required": "新链路必填",
+          "purpose": "整张资料受审修订 任一受审块实际改数递增",
+          "example": "7",
+          "status": "新增字段"
+        },
+        {
+          "code": "CURRENT_ROUND_GID",
+          "type": "NUMERIC(19)",
+          "required": "新链路必填",
+          "purpose": "当前统一审批轮次 所有块共享",
+          "example": "5401",
+          "status": "新增字段"
+        },
+        {
+          "code": "IS_FROZEN",
+          "type": "NUMERIC(2)",
+          "required": "新链路必填",
+          "purpose": "整张资料冻结 默认0 与版本冻结叠加",
+          "example": "0",
+          "status": "新增字段"
+        },
+        {
+          "code": "BUSINESS_STATE",
+          "type": "VARCHAR(32)",
+          "required": "新链路必填",
+          "purpose": "NOT_STARTED DATA NO_BUSINESS NOT_APPLICABLE等 不以空表代替声明",
+          "example": "DATA",
+          "status": "新增字段"
+        },
+        {
+          "code": "BLOCK_STATE_JSON",
+          "type": "JSON",
+          "required": "新链路必填",
+          "purpose": "所有适用块的修订 完整性 声明 校验及依赖状态",
+          "example": "{\"BASIC\":{\"dataRev\":3,\"completeness\":\"COMPLETE\"}}",
+          "status": "新增字段"
+        },
+        {
+          "code": "COPIED_FROM_REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "数据版本复制的来源实例 不继承其审批资格",
+          "example": "4991",
+          "status": "新增字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_ACCOUNT_ENTITY_REL",
+      "name": "监审会计主体相关性设置表",
+      "purpose": "保留会计主体及账套业务列 按资料实例保存独立申报记录",
+      "kind": "现有扩展",
+      "pk": "ACC_ENT_REL_GID",
+      "fields": [
+        {
+          "code": "ACC_ENT_REL_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用记录唯一编码的业务含义 用于本实体申报或原流程；原说明 非空 主健",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_MAIN_BIZ_POWER",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否主营业务的业务含义 用于本实体申报或原流程；原说明 对应 是否以成品油管输（天然气、原油）为主营业务",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACCT_BOOK_USED_NAME",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用账套曾用名的业务含义 用于本实体申报或原流程",
+          "example": "示例账套曾用名",
+          "status": "既有字段"
+        },
+        {
+          "code": "COST_RELA",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用成本相关性的业务含义 用于本实体申报或原流程；原说明 先留着，管网目前不用",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_ASSET_VE_RED",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否资产核减的业务含义 用于本实体申报或原流程；原说明 先留着，管网目前不用",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_COST_VE_RED",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否成本核减的业务含义 用于本实体申报或原流程；原说明 先留着，管网目前不用",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "CO_CODE",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用网省代码的业务含义 用于本实体申报或原流程；原说明 先留着，管网目前不用",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_BOOK_CODE",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用账簿编号的业务含义 用于本实体申报或原流程",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_BOOK_NAME",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用账簿名称的业务含义 用于本实体申报或原流程；原说明 会计主体名称",
+          "example": "示例账簿名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_BOO_NAME",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用账套名称的业务含义 用于本实体申报或原流程；原说明 会计账套名称",
+          "example": "示例账套名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACTI_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用启用时间的业务含义 用于本实体申报或原流程",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "STOP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用停用时间的业务含义 用于本实体申报或原流程",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "PAR_GROU_ACC",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用所属上级集团账户的业务含义 用于本实体申报或原流程；原说明 上级公司",
+          "example": "示例所属上级集团账户",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACCT_ENTITY_BIZ_SCOPE",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用会计主体经营范围的业务含义 用于本实体申报或原流程",
+          "example": "示例会计主体经营范围",
+          "status": "既有字段"
+        },
+        {
+          "code": "REMARK_ONE",
+          "type": "VARCHAR(4000)",
+          "required": "按原约束",
+          "purpose": "沿用备注1的业务含义 用于本实体申报或原流程",
+          "example": "示例业务说明",
+          "status": "既有字段"
+        },
+        {
+          "code": "REMARK_TWO",
+          "type": "VARCHAR(4000)",
+          "required": "按原约束",
+          "purpose": "沿用备注2的业务含义 用于本实体申报或原流程",
+          "example": "示例业务说明",
+          "status": "既有字段"
+        },
+        {
+          "code": "REMARK",
+          "type": "VARCHAR(4000)",
+          "required": "按原约束",
+          "purpose": "沿用备注的业务含义 用于本实体申报或原流程",
+          "example": "示例业务说明",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_ID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有会计主体任务列 显式映射TASK_GID语义 不新增同义任务列",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有监审数据版本 与关联资料实例版本必须一致",
+          "example": "2001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_RELA",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用资产相关性的业务含义 用于本实体申报或原流程；原说明 先留着，管网目前不用",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "required": "按原约束",
+          "purpose": "业务会计年度 不自动替代报送期间PERIOD_KEY",
+          "example": "2025",
+          "status": "既有字段"
+        },
+        {
+          "code": "CURR_DETAIL_LEVEL",
+          "type": "VARCHAR(20)",
+          "required": "按原约束",
+          "purpose": "沿用当前明细层级的业务含义 用于本实体申报或原流程",
+          "example": "示例当前明细层级",
+          "status": "既有字段"
+        },
+        {
+          "code": "USCI",
+          "type": "VARCHAR(100)",
+          "required": "按原约束",
+          "purpose": "沿用社会信用代码的业务含义 用于本实体申报或原流程",
+          "example": "示例社会信用代码",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACCT_ENTITY_NATURE",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用会计主体性质的业务含义 用于本实体申报或原流程",
+          "example": "1",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_BASE_UNIT",
+          "type": "NUMERIC(2)",
+          "required": "按原约束",
+          "purpose": "沿用是否基本单位的业务含义 用于本实体申报或原流程",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用责任中心编号的业务含义 用于本实体申报或原流程；原说明 新",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SHLD_RATIO",
+          "type": "NUMERIC(10,4)",
+          "required": "按原约束",
+          "purpose": "沿用上级公司持股比例的业务含义 用于本实体申报或原流程；原说明 新",
+          "example": "0.7500",
+          "status": "既有字段"
+        },
+        {
+          "code": "WORK_CONTENT",
+          "type": "VARCHAR(4000)",
+          "required": "按原约束",
+          "purpose": "沿用工作内容的业务含义 用于本实体申报或原流程；原说明 新",
+          "example": "示例工作内容",
+          "status": "既有字段"
+        },
+        {
+          "code": "STATION_NM",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用持有和运营的原油、成品油、天然气管道和储气库、LNG接收站名称的业务含义 用于本实体申报或原流程；原说明 新",
+          "example": "示例持有和运营的原油、成品油、天然气管道和储气库、LNG接收站名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用原创建单位 审计归属 不替代SOURCE_COMP_ID编报单位",
+          "example": "CREATOR_ORG",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议；原说明 0",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "新链路必填",
+          "purpose": "定位资料实例 从其解析任务数据版本及编报单位",
+          "example": "5001",
+          "status": "新增字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "同资料内实体块隔离 不用SPEC_TYPE代替",
+          "example": "RENTAL",
+          "status": "新增字段"
+        },
+        {
+          "code": "RECORD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "实例块内稳定申报记录身份 跨复制保持逻辑身份",
+          "example": "RENT_001",
+          "status": "新增字段"
+        },
+        {
+          "code": "PERIOD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "报送期间 独立于原会计年度月份",
+          "example": "YEAR:2025",
+          "status": "新增字段"
+        },
+        {
+          "code": "ROW_REV",
+          "type": "NUMERIC(10)",
+          "required": "新链路必填",
+          "purpose": "行修订用于并发定位 默认1",
+          "example": "1",
+          "status": "新增字段"
+        },
+        {
+          "code": "VALUE_STATE_JSON",
+          "type": "JSON",
+          "required": "新链路必填",
+          "purpose": "字段初始化 清空及允许的人工覆盖元数据 不代替物理业务列",
+          "example": "{\"f_rent_amount\":{\"state\":\"VALUE\"}}",
+          "status": "新增字段"
+        },
+        {
+          "code": "LINEAGE_JSON",
+          "type": "JSON",
+          "required": "新链路必填",
+          "purpose": "直接来源 最近执行及复制关系",
+          "example": "{\"origin\":\"COPY\",\"fromRelId\":\"4991\"}",
+          "status": "新增字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_SPEC_ASSET_CARD",
+      "name": "特殊资产卡片明细记录表",
+      "purpose": "保留特殊资产物理业务列 按实例块独立复制 不改源资产主档",
+      "kind": "现有扩展",
+      "pk": "SPEC_ASSET_CARD_GID",
+      "fields": [
+        {
+          "code": "SPEC_ASSET_CARD_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用特殊资产卡片明细记录表主键的业务含义 用于本实体申报或原流程；原说明 非空 主健",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有任务身份 与资料目录及实例任务必须一致",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有监审数据版本 与关联资料实例版本必须一致",
+          "example": "2001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SPEC_TYPE",
+          "type": "NUMERIC(4)",
+          "required": "按原约束",
+          "purpose": "沿用特殊业务类别 用于业务筛选 不能替代实例及块隔离；原说明 对应 特殊资产类型枚举(对应成本调查表的资产申报表)",
+          "example": "沿用登记业务类别码",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "实体业务所属单位内部ID 与实例编报单位分别维护；原说明 固定\\无形资产卡片字段",
+          "example": "ORG_A",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_CODE",
+          "type": "VARCHAR(60)",
+          "required": "按原约束",
+          "purpose": "业务所属单位代码 不是资料实例编报身份；原说明 固定\\无形资产卡片字段",
+          "example": "A001",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_NAME",
+          "type": "VARCHAR(150)",
+          "required": "按原约束",
+          "purpose": "沿用所属单位名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "A分公司",
+          "status": "既有字段"
+        },
+        {
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "required": "按原约束",
+          "purpose": "业务会计年度 不自动替代报送期间PERIOD_KEY；原说明 固定\\无形资产卡片字段",
+          "example": "2025",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用资产类型的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 / 00000001 固定资产 00000002 无形资产 00000004 使用权资产",
+          "example": "示例资产类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "资产业务编号 可跨单位或资料重复 不作全局申报身份；原说明 固定\\无形资产卡片字段",
+          "example": "ASSET_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASS_CAT_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用资产分类编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASS_CAT",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用资产目录名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例资产目录名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用资产名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例压缩机",
+          "status": "既有字段"
+        },
+        {
+          "code": "MEASUR_UNIT",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用计量单位名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例计量单位名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用责任中心编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用责任中心名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例责任中心名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "COST_CENTER_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用成本中心编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "COST_CEN_NAM",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用成本中心名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例成本中心名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "SPE_AND_MOD",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用规格型号的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例规格型号",
+          "status": "既有字段"
+        },
+        {
+          "code": "NUM_PLATE",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用车牌号的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例车牌号",
+          "status": "既有字段"
+        },
+        {
+          "code": "HERST",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用制造厂商的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例制造厂商",
+          "status": "既有字段"
+        },
+        {
+          "code": "BAR_CODE",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用条码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "COM_USE_DAT",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用投产日期的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASS_ADD_DAT",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用增加日期的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "DISCARD_BASE_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用报废基准日的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "ORIG_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用原资产编号的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSE_LOCA_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用存放安装地点编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSE_LOCA",
+          "type": "VARCHAR(4000)",
+          "required": "按原约束",
+          "purpose": "沿用存放安装地点名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例存放安装地点名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_TYPE_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用监审类别编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 / 业务系统字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用监审类别名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 / 业务系统字段",
+          "example": "示例监审类别名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "IMPAIR_RESON_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用减值原因编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "IMPAIR_RESON",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用减值原因名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例减值原因名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "BRANCH_LINE_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用分线编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "BRANCH_LINE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用分线名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例分线名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "PRICE_AREA_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用价区编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "PRICE_AREA_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用价区名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例价区名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "BRANCH_LINE_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用分线类型的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例分线类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "BRANCH_LINE_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用分线类型名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例分线类型名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "FUND_CHANNEL_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用资金渠道编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "FUND_CHANNEL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用资金渠道的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例资金渠道",
+          "status": "既有字段"
+        },
+        {
+          "code": "CREASE_RESON",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用增加原因的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例增加原因",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_STA_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用资产状态编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_STA",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用资产状态名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例资产状态名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "DEPR_METHOD",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用折旧方法的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例折旧方法",
+          "status": "既有字段"
+        },
+        {
+          "code": "USED_MONTHS",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用已用月份的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_EXPE_USE_MONTHS",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则尚可使用月数的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_ASSE_ORI_VAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则原值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_NET_VAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则净值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_DEP",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则累计折旧的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_IMPAIR_PROV",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用减值准备的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_DEP_PERIOD",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则折旧年限的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_RESI_RATE",
+          "type": "NUMERIC(19,4)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则残值率的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "0.1000",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_RESI_VAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则残值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_ACC_DEP_YEAR",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用会计准则年累折旧的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_DEP_COMP_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用会计准则提满折旧日期的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_ASSE_ORI_VAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则原值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_NET_VAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则净值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_ACC_DEP",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则累计折旧的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_DEP_PERIOD",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则折旧年限的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_RESI_RATE",
+          "type": "NUMERIC(19,4)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则残值率的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "0.1000",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_RESI_VAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则残值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_ACC_DEP_YEAR",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则年累折旧的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_DEP_COMP_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用成本监审准则提满折旧日期的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FIRST_ESTIM_REPORT_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用第一次资产评估报告资产编号的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "FIRST_ESTIM_REPORT_ACC_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第一次资产评估报告账面价值-原值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第一次资产评估报告账面价值-原值",
+          "status": "既有字段"
+        },
+        {
+          "code": "FIRST_ESTIM_REPORT_NO",
+          "type": "VARCHAR(1000)",
+          "required": "按原约束",
+          "purpose": "沿用第一次资产评估报告号的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "FIRST_ESTIM_REPORT_ACC_NETVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第一次资产评估报告账面价值-净值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第一次资产评估报告账面价值-净值",
+          "status": "既有字段"
+        },
+        {
+          "code": "FIRST_ESTIM_REPORT_EVAL_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第一次资产评估报告评估价值-原值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第一次资产评估报告评估价值-原值",
+          "status": "既有字段"
+        },
+        {
+          "code": "FIRST_ESTIM_REPORT_EVAL_NETVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第一次资产评估报告评估价值-净值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第一次资产评估报告评估价值-净值",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECOND_ESTIM_REPORT_NO",
+          "type": "VARCHAR(1000)",
+          "required": "按原约束",
+          "purpose": "沿用第二次资产评估报告号的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECOND_ESTIM_REPORT_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用第二次资产评估报告资产编号的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECOND_ESTIM_REPORT_ACC_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第二次资产评估报告账面价值-原值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第二次资产评估报告账面价值-原值",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECOND_ESTIM_REPORT_ACC_NETVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第二次资产评估报告账面价值-净值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第二次资产评估报告账面价值-净值",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECOND_ESTIM_REPORT_EVAL_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第二次资产评估报告评估价值-原值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第二次资产评估报告评估价值-原值",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECOND_ESTIM_REPORT_EVAL_NETVAL",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用第二次资产评估报告评估价值-净值的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段 202604数据类型新变更",
+          "example": "示例第二次资产评估报告评估价值-净值",
+          "status": "既有字段"
+        },
+        {
+          "code": "FUNC_SCOPE_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用功能范围编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "FUNC_SCOPE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用功能范围名称的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例功能范围名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_DELETE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用删除状态的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "USED_STATE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用使用状态编码的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例使用状态编码",
+          "status": "既有字段"
+        },
+        {
+          "code": "MARK_STATUS",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用业务状态的业务含义 用于本实体申报或原流程；原说明 固定\\无形资产卡片字段",
+          "example": "示例业务状态",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_AS_CAT_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用监审资产大类代码的业务含义 用于本实体申报或原流程；原说明 映射监审资产项目字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_AS_CAT_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用监审资产大类名称的业务含义 用于本实体申报或原流程；原说明 映射监审资产项目字段",
+          "example": "示例监审资产大类名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENTAL_UNIT_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用租入单位名称的业务含义 用于本实体申报或原流程；原说明 使用权资产字段及租出资产手工填报数据",
+          "example": "示例租入单位名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "LESSOR_UNIT_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用租出单位名称的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "示例租出单位名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_INTER_LEASE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用监审内/外部租赁的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "LESSOR_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用租出方类型的业务含义 用于本实体申报或原流程；原说明 使用权资产字段 / 若租出单位的单位性质为“总部及相关单位”，“监审主体”，此处填内部租赁，否则填外部租赁",
+          "example": "示例租出方类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENT_START_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用租赁开始日的业务含义 用于本实体申报或原流程；原说明 使用权资产字段及租出资产手工填报数据",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENT_END_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用租赁结束日的业务含义 用于本实体申报或原流程；原说明 使用权资产字段及租出资产手工填报数据",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENT_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用租赁编号的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "CONTRACT_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用合同编号的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "CON_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用合同名称的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "示例合同名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "CON_STATUS",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用合同状态的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "示例合同状态",
+          "status": "既有字段"
+        },
+        {
+          "code": "NOT_CFMFIN_FEE_OPENBAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用未确认融资费用初始的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "CUM_PROVI_FINAN_EXP",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用累计计提财务费用的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "NOT_CFMFIN_FEE_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用未确认融资费用期末余额的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENT_LIAB_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用期末剩余租赁负债的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENT_PAYABLE_OPENBAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用应付租赁付款额初始的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "CUM_RENT_PAYABLE",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用累计付款额的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENT_PAYABLE_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用应付租赁付款额期末的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ONE_MATUR_LEASE_PAY_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用一年内到期租赁负债的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ONE_MATUR_ACC_INTEREST",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用一年内应计利息的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ONE_OVER_LEASE_PAY_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用一年以上租赁负债的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "ONE_OVER_ACC_INTEREST",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用一年以上应计利息的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "LEA_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用租赁类型的业务含义 用于本实体申报或原流程；原说明 使用权资产字段 / 当【监审内/外部租赁】=外部租赁，此项必填，枚举项：融资租赁、经营租赁",
+          "example": "示例租赁类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "RELA_ASSET_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用使用权资产关联的固定资产编号的业务含义 用于本实体申报或原流程；原说明 使用权资产字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_AUDIT",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用是否纳入本次成本监审的成品油管输固定/无形资产申报的业务含义 用于本实体申报或原流程；原说明 手工填写字段 租出资产",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_INTER_RENT",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用是否对内出租的业务含义 用于本实体申报或原流程；原说明 手工填写字段 租出资产",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "OCC_RATIO",
+          "type": "NUMERIC(19,4)",
+          "required": "按原约束",
+          "purpose": "沿用出租比例的业务含义 用于本实体申报或原流程；原说明 手工填写字段 租出资产",
+          "example": "0.2500",
+          "status": "既有字段"
+        },
+        {
+          "code": "DEP_TO_COST",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用折旧计入金额的业务含义 用于本实体申报或原流程；原说明 手工填写字段 租出资产",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "RENT_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用租赁收入金额的业务含义 用于本实体申报或原流程；原说明 手工填写字段 租出资产",
+          "example": "120000.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "业务凭证编号 组合键须含实际业务范围 不作全局记录键；原说明 手工填写字段 租出资产",
+          "example": "2025-12-记-001",
+          "status": "既有字段"
+        },
+        {
+          "code": "REMARK",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用说明的业务含义 用于本实体申报或原流程；原说明 手工填写字段",
+          "example": "示例业务说明",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_INTERPROVINCIAL",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用资产类型的业务含义 用于本实体申报或原流程；原说明 手工填写字段 / 枚举值：省内管道或城市管线管道",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_PURPOSE",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用资产用途的业务含义 用于本实体申报或原流程；原说明 手工填写字段",
+          "example": "示例资产用途",
+          "status": "既有字段"
+        },
+        {
+          "code": "IDLE_REASON",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用闲置原因的业务含义 用于本实体申报或原流程；原说明 手工填写字段",
+          "example": "示例闲置原因",
+          "status": "既有字段"
+        },
+        {
+          "code": "IDLE_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用开始闲置时间的业务含义 用于本实体申报或原流程；原说明 手工填写字段",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "REALIGN_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用改线变动日期的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_REALIGN_INCOME",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用是否属于改线收益的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "BEFORE_930_TRANS_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用930前划转金额的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "PC_RECV_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用国家管网期间收款金额的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "TOTAL_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用合计金额的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "VOUCH_RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用对应凭证责任中心编码的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "VOUCH_RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用对应凭证责任中心名称的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "示例对应凭证责任中心名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "FISC_MONTH",
+          "type": "NUMERIC(10)",
+          "required": "按原约束",
+          "purpose": "业务会计月份或期间 不与报送期间混用；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "12",
+          "status": "既有字段"
+        },
+        {
+          "code": "ENTRY_SUMY",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用摘要的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "示例摘要",
+          "status": "既有字段"
+        },
+        {
+          "code": "SUB_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用科目编号的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SUB_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用科目名称的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "示例科目名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "REALIGN_COMP_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用改线补偿方式的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "示例改线补偿方式",
+          "status": "既有字段"
+        },
+        {
+          "code": "CAR_OVER_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用结转损益金额的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "OVER_DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用结转损益凭证编号（会计期间-凭证编号）的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "NEW_REALIGN_PRJ_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用新建改线项目编号（最末一级）的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "NEW_REALIGN_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用新建改线项目名称的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "示例新建改线项目名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACC_TEA_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用截止监审最后一年底改线项目累计转资资金的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "REALIGN_ENTRY_MODE",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用改线资产入账模式的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "示例改线资产入账模式",
+          "status": "既有字段"
+        },
+        {
+          "code": "REALIGN_VAL_CHG",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用改线资产价值变动金额的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "REALIGN_DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用改线资产转资凭证编号 （会计期间-凭证编号）的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "VALUE_CHANGE_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用价值变动日期的业务含义 用于本实体申报或原流程；原说明 手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "新链路必填",
+          "purpose": "定位资料实例 从其解析任务数据版本及编报单位",
+          "example": "5001",
+          "status": "新增字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "同资料内实体块隔离 不用SPEC_TYPE代替",
+          "example": "RENTAL",
+          "status": "新增字段"
+        },
+        {
+          "code": "RECORD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "实例块内稳定申报记录身份 跨复制保持逻辑身份",
+          "example": "RENT_001",
+          "status": "新增字段"
+        },
+        {
+          "code": "PERIOD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "报送期间 独立于原会计年度月份",
+          "example": "YEAR:2025",
+          "status": "新增字段"
+        },
+        {
+          "code": "ROW_REV",
+          "type": "NUMERIC(10)",
+          "required": "新链路必填",
+          "purpose": "行修订用于并发定位 默认1",
+          "example": "1",
+          "status": "新增字段"
+        },
+        {
+          "code": "VALUE_STATE_JSON",
+          "type": "JSON",
+          "required": "新链路必填",
+          "purpose": "字段初始化 清空及允许的人工覆盖元数据 不代替物理业务列",
+          "example": "{\"f_rent_amount\":{\"state\":\"VALUE\"}}",
+          "status": "新增字段"
+        },
+        {
+          "code": "LINEAGE_JSON",
+          "type": "JSON",
+          "required": "新链路必填",
+          "purpose": "直接来源 最近执行及复制关系",
+          "example": "{\"origin\":\"COPY\",\"fromRelId\":\"4991\"}",
+          "status": "新增字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_AUDIT_SPEC_CERTS",
+      "name": "特殊凭证明细账记录表",
+      "purpose": "保留特殊凭证物理业务列 不用凭证号作为跨资料全局记录键",
+      "kind": "现有扩展",
+      "pk": "AUDIT_SPEC_CERTS_GID",
+      "fields": [
+        {
+          "code": "AUDIT_SPEC_CERTS_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "沿用特殊凭证明细记录表主键的业务含义 用于本实体申报或原流程；原说明 非空 主健",
+          "example": "9001",
+          "status": "既有字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有任务身份 与资料目录及实例任务必须一致",
+          "example": "1001",
+          "status": "既有字段"
+        },
+        {
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "按原约束",
+          "purpose": "现有监审数据版本 与关联资料实例版本必须一致",
+          "example": "2001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SPEC_TYPE",
+          "type": "NUMERIC(4)",
+          "required": "按原约束",
+          "purpose": "沿用特殊业务类别 用于业务筛选 不能替代实例及块隔离；原说明 特殊凭证类型枚举（对应成本调查表的明细账申报表做编码）",
+          "example": "沿用登记业务类别码",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "实体业务所属单位内部ID 与实例编报单位分别维护；原说明 明细账字段",
+          "example": "ORG_A",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_CODE",
+          "type": "VARCHAR(60)",
+          "required": "按原约束",
+          "purpose": "业务所属单位代码 不是资料实例编报身份；原说明 明细账字段",
+          "example": "A001",
+          "status": "既有字段"
+        },
+        {
+          "code": "COMP_NAME",
+          "type": "VARCHAR(150)",
+          "required": "按原约束",
+          "purpose": "沿用单位名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "A分公司",
+          "status": "既有字段"
+        },
+        {
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "required": "按原约束",
+          "purpose": "业务会计年度 不自动替代报送期间PERIOD_KEY；原说明 明细账字段",
+          "example": "2025",
+          "status": "既有字段"
+        },
+        {
+          "code": "FISC_MONTH",
+          "type": "NUMERIC(10)",
+          "required": "按原约束",
+          "purpose": "业务会计月份或期间 不与报送期间混用；原说明 明细账字段",
+          "example": "12",
+          "status": "既有字段"
+        },
+        {
+          "code": "DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "业务凭证编号 组合键须含实际业务范围 不作全局记录键；原说明 明细账字段",
+          "example": "2025-12-记-001",
+          "status": "既有字段"
+        },
+        {
+          "code": "CERT_DATE",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "沿用凭证日期的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "LOAN_SIGN",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "沿用借贷方向的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例借贷方向",
+          "status": "既有字段"
+        },
+        {
+          "code": "ENTRY_SUMY",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用摘要的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例摘要",
+          "status": "既有字段"
+        },
+        {
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用责任中心编码的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用责任中心名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例责任中心名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "SUB_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用科目编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SUB_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用科目名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例科目名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "LEDGER_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用台账类别的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例台账类别",
+          "status": "既有字段"
+        },
+        {
+          "code": "LEDGER_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用台账类别名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例台账类别名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "LEDGER_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用台账编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "LEDGER_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用台帐名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例台帐名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "CON_COMP_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用往来单位编码的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "CON_COMP_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用往来单位名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例往来单位名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACCOUNTS_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用核算类别的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例核算类别",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACCOUNTS_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用核算类别名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例核算类别名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACCOUNTS_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用核算编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ACCOUNTS_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用核算名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例核算名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "PRODUCT_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用产品编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "PRODUCT_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用产品名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例产品名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "DPT_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用部门编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "DPT_NM",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用部门名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例部门名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "COST_CENTER_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用成本中心编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "COST_CEN_NAM",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用成本中心名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例成本中心名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "CASH_FLOW_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用现金流量编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "CASH_FLOW",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用现金流量名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例现金流量名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "ORI_DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用原始编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_IMPAIR_PROV_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用资产减值准备编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "ASSET_IMPAIR_PROV",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用资产减值准备的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例资产减值准备",
+          "status": "既有字段"
+        },
+        {
+          "code": "CHANGE_REASON_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用增减变动原因编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "CHANGE_REASON",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用增减变动原因的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例增减变动原因",
+          "status": "既有字段"
+        },
+        {
+          "code": "OE_CHANGE_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用所有者权益变动编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "OE_CHANGE",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用所有者权益变动的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例所有者权益变动",
+          "status": "既有字段"
+        },
+        {
+          "code": "STAFF_FORM_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用用工类型编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "STAFF_FORM",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用用工类型的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例用工类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "TAX_SOURCE_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用税源属地编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "TAX_SOURCE",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用税源属地的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例税源属地",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECUR_CHAR_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用安全生产费用编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "SECUR_CHAR",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用安全生产费用的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例安全生产费用",
+          "status": "既有字段"
+        },
+        {
+          "code": "VA_TAX_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用增值税税率编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "VA_TAX_RATE",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用增值税税率的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例增值税税率",
+          "status": "既有字段"
+        },
+        {
+          "code": "CONTRACT_NO",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用合同名称编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "CON_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用合同名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例合同名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "OTH_OPE_PRJ",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用其他业务项目编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "OTH_OPE_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用其他业务项目的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例其他业务项目",
+          "status": "既有字段"
+        },
+        {
+          "code": "FUND_FLOW_CODE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用资金流向编号的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "BIZ_001",
+          "status": "既有字段"
+        },
+        {
+          "code": "FUND_FLOW_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用资金流向的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例资金流向",
+          "status": "既有字段"
+        },
+        {
+          "code": "BI_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用业务类型的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例业务类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "BI_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用业务类型名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例业务类型名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "INFRA_PRJ",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用基建项目的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例基建项目",
+          "status": "既有字段"
+        },
+        {
+          "code": "INFRA_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用基建项目名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例基建项目名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "RES_PRJ",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用科研项目的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例科研项目",
+          "status": "既有字段"
+        },
+        {
+          "code": "RES_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用科研项目名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例科研项目名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "RES_INSTITUTE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用科研机构的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例科研机构",
+          "status": "既有字段"
+        },
+        {
+          "code": "RES_INSTITUTE_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用科研机构名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例科研机构名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "DEBIT_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用借方金额的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "C_AMT_INCURR",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用贷方金额的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "DEBIT_QUANTITY",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用借方数量的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "CREDIT_QUANTITY",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用贷方数量的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "PREPARED_BY",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用制单的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例制单",
+          "status": "既有字段"
+        },
+        {
+          "code": "REVIEWER",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用复核的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例复核",
+          "status": "既有字段"
+        },
+        {
+          "code": "BOOK_KEEPER",
+          "type": "VARCHAR(500)",
+          "required": "按原约束",
+          "purpose": "沿用记账的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例记账",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_PRJ_ID",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审项目编码的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例成本监审项目编码",
+          "status": "既有字段"
+        },
+        {
+          "code": "AUDIT_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用成本监审项目名称的业务含义 用于本实体申报或原流程；原说明 明细账字段",
+          "example": "示例成本监审项目名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "RELA_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用关联交易类型的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "示例关联交易类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "RELATIONSHIP",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用与本企业关系的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "示例与本企业关系",
+          "status": "既有字段"
+        },
+        {
+          "code": "OPPOS_UNIT",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用企业名称的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "示例企业名称",
+          "status": "既有字段"
+        },
+        {
+          "code": "IS_AUDIT",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用业务是否监审范围内的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "0或1 按原枚举",
+          "status": "既有字段"
+        },
+        {
+          "code": "FUNDS_TYPE",
+          "type": "VARCHAR(200)",
+          "required": "按原约束",
+          "purpose": "沿用不应剔除资金类型的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "示例不应剔除资金类型",
+          "status": "既有字段"
+        },
+        {
+          "code": "CONTENT",
+          "type": "VARCHAR(2000)",
+          "required": "按原约束",
+          "purpose": "沿用补助内容的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "示例补助内容",
+          "status": "既有字段"
+        },
+        {
+          "code": "AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用补助金额的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "REASON",
+          "type": "VARCHAR(4000)",
+          "required": "按原约束",
+          "purpose": "沿用理由的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "示例理由",
+          "status": "既有字段"
+        },
+        {
+          "code": "REMARK",
+          "type": "VARCHAR(4000)",
+          "required": "按原约束",
+          "purpose": "沿用备注的业务含义 用于本实体申报或原流程；原说明 特殊凭证 手工填写字段",
+          "example": "示例业务说明",
+          "status": "既有字段"
+        },
+        {
+          "code": "SHARE_RATIO",
+          "type": "NUMERIC(19,4)",
+          "required": "按原约束",
+          "purpose": "沿用分摊比例的业务含义 用于本实体申报或原流程；原说明 202604新增",
+          "example": "0.1000",
+          "status": "既有字段"
+        },
+        {
+          "code": "SHARE_DEBIT_AMT",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用分摊借方金额的业务含义 用于本实体申报或原流程；原说明 202604新增",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "SHARE_C_AMT_INCURR",
+          "type": "NUMERIC(19,2)",
+          "required": "按原约束",
+          "purpose": "沿用分摊贷方金额的业务含义 用于本实体申报或原流程；原说明 202604新增",
+          "example": "1200.00",
+          "status": "既有字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原记录创建账号 与审批实际办理账号职责不同",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原记录创建时间 复制生成新物理记录时记录新创建事实",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "按原约束",
+          "purpose": "原最后修改账号 逐次修改仍记CHANGE_LOG",
+          "example": "user01",
+          "status": "既有字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "按原约束",
+          "purpose": "原最后修改时间 不代替DATA_REV和ROW_REV并发协议",
+          "example": "2025-12-31T00:00:00Z",
+          "status": "既有字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "新链路必填",
+          "purpose": "定位资料实例 从其解析任务数据版本及编报单位",
+          "example": "5001",
+          "status": "新增字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "同资料内实体块隔离 不用SPEC_TYPE代替",
+          "example": "RENTAL",
+          "status": "新增字段"
+        },
+        {
+          "code": "RECORD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "实例块内稳定申报记录身份 跨复制保持逻辑身份",
+          "example": "RENT_001",
+          "status": "新增字段"
+        },
+        {
+          "code": "PERIOD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "新链路必填",
+          "purpose": "报送期间 独立于原会计年度月份",
+          "example": "YEAR:2025",
+          "status": "新增字段"
+        },
+        {
+          "code": "ROW_REV",
+          "type": "NUMERIC(10)",
+          "required": "新链路必填",
+          "purpose": "行修订用于并发定位 默认1",
+          "example": "1",
+          "status": "新增字段"
+        },
+        {
+          "code": "VALUE_STATE_JSON",
+          "type": "JSON",
+          "required": "新链路必填",
+          "purpose": "字段初始化 清空及允许的人工覆盖元数据 不代替物理业务列",
+          "example": "{\"f_rent_amount\":{\"state\":\"VALUE\"}}",
+          "status": "新增字段"
+        },
+        {
+          "code": "LINEAGE_JSON",
+          "type": "JSON",
+          "required": "新链路必填",
+          "purpose": "直接来源 最近执行及复制关系",
+          "example": "{\"origin\":\"COPY\",\"fromRelId\":\"4991\"}",
+          "status": "新增字段"
+        }
+      ],
+      "unique": [],
+      "indexes": [],
+      "refs": []
+    }
+  ],
+  "new": [
+    {
+      "code": "OOS_PC_RPT_TEMPLATE",
+      "name": "报表模板主档",
+      "purpose": "维护通用及任务专用模板身份 最新发布版本只是指针 不自动修改任务绑定",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "TMPL_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "模板主键 稳定跨发布版本",
+          "example": "4001",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_CODE",
+          "type": "VARCHAR(128)",
+          "required": "是",
+          "purpose": "模板业务编码 在同适用域内唯一",
+          "example": "REPORT_BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "资料模板名称 用于选择与历史查询",
+          "example": "基本情况表",
+          "status": "新表字段"
+        },
+        {
+          "code": "SCOPE_TYPE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "COMMON通用 TASK任务专用",
+          "example": "COMMON",
+          "status": "新表字段"
+        },
+        {
+          "code": "OWNER_TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "条件",
+          "purpose": "TASK专用时指向所属任务 COMMON为空",
+          "example": "1001",
+          "status": "新表字段"
+        },
+        {
+          "code": "LATEST_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "最近已发布完整版本 不能指向草稿",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "COPIED_FROM_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "复制模板的实际定义来源 不表示业务数据复制",
+          "example": "4090",
+          "status": "新表字段"
+        },
+        {
+          "code": "TEMPLATE_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "模板主档乐观修订 发布并发控制 默认1",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "TMPL_GID",
+      "unique": [
+        "COMMON域TMPL_CODE唯一",
+        "TASK域OWNER_TASK_GID加TMPL_CODE唯一"
+      ],
+      "indexes": [],
+      "refs": [
+        "OWNER_TASK_GID -> OOS_PC_AUDIT_TASKS.TASK_GID",
+        "LATEST_VERSION_GID -> OOS_PC_RPT_TMPL_VERSION.TMPL_VERSION_GID",
+        "COPIED_FROM_VERSION_GID -> OOS_PC_RPT_TMPL_VERSION.TMPL_VERSION_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_TMPL_VERSION",
+      "name": "模板完整版本",
+      "purpose": "保存一次发布的整张资料定义 发布后不可变 所有块同版",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "定义版本主键",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "所属模板主档",
+          "example": "4001",
+          "status": "新表字段"
+        },
+        {
+          "code": "VERSION_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "模板内版本序号 草稿也分配内部序号",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "VERSION_STATE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "DRAFT或PUBLISHED 发布后只读",
+          "example": "PUBLISHED",
+          "status": "新表字段"
+        },
+        {
+          "code": "DRAFT_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "草稿编辑修订 发布时比对",
+          "example": "3",
+          "status": "新表字段"
+        },
+        {
+          "code": "DEFINITION_HASH",
+          "type": "VARCHAR(64)",
+          "required": "条件",
+          "purpose": "发布时完整规范定义SHA256 包括子定义及资源引用",
+          "example": "64位SHA256",
+          "status": "新表字段"
+        },
+        {
+          "code": "MANIFEST_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "schemaVersion 年度 来源字典实体快照及完整块清单",
+          "example": "{\"schemaVersion\":2,\"years\":[2023,2024,2025]}",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAYOUT_RESOURCE_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "原Excel版式资源 主体二进制由资源服务保存",
+          "example": "8001",
+          "status": "新表字段"
+        },
+        {
+          "code": "PUBLISHED_AT",
+          "type": "TIMESTAMPTZ",
+          "required": "条件",
+          "purpose": "发布成功时间 草稿为空",
+          "example": "2026-11-15T03:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "PUBLISHED_BY",
+          "type": "VARCHAR(50)",
+          "required": "条件",
+          "purpose": "实际发布人账号",
+          "example": "designer01",
+          "status": "新表字段"
+        },
+        {
+          "code": "PUBLISH_REQUEST_ID",
+          "type": "VARCHAR(64)",
+          "required": "条件",
+          "purpose": "成功发布请求的模板内幂等ID 通用模板不依赖任务",
+          "example": "req-publish-001",
+          "status": "新表字段"
+        },
+        {
+          "code": "PUBLISH_REQUEST_HASH",
+          "type": "VARCHAR(64)",
+          "required": "条件",
+          "purpose": "成功发布请求内容HASH 同ID变参拒绝",
+          "example": "64位SHA256",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "TMPL_VERSION_GID",
+      "unique": [
+        "TMPL_GID,VERSION_NO",
+        "TMPL_GID,PUBLISH_REQUEST_ID 已发布且请求ID非空时"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_GID -> OOS_PC_RPT_TEMPLATE.TMPL_GID",
+        "LAYOUT_RESOURCE_GID -> OOS_PC_RPT_RESOURCE.RESOURCE_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_TMPL_BLOCK",
+      "name": "模板数据块定义",
+      "purpose": "定义整版内各块类型 能力 查询 显示和汇总配置 不承载业务值",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "TMPL_BLOCK_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "块版本定义主键",
+          "example": "4201",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "完整模板版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "跨版稳定块身份 不是页签序号",
+          "example": "BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "页面块名称",
+          "example": "基本情况",
+          "status": "新表字段"
+        },
+        {
+          "code": "TABLE_TYPE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "DIMENSION DETAIL QUERY",
+          "example": "DIMENSION",
+          "status": "新表字段"
+        },
+        {
+          "code": "STORAGE_MODE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "JSON ENTITY READ_ONLY 与类型组合校验",
+          "example": "JSON",
+          "status": "新表字段"
+        },
+        {
+          "code": "BUSINESS_TYPE",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "业务类别 如特殊资产 会计主体 通用明细",
+          "example": "GENERAL_DIMENSION",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESOURCE_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "ENTITY或QUERY的登记资源及契约版本",
+          "example": "8011",
+          "status": "新表字段"
+        },
+        {
+          "code": "SORT_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "页签显示顺序 不作为身份",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "能力 报表信息 固定匹配字段 查询 默认及适用性",
+          "example": "{\"allowAdd\":false,\"matchFieldRefs\":[\"f_item_code\"]}",
+          "status": "新表字段"
+        },
+        {
+          "code": "AGG_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "显式开关及参与字段 禁用表不可开启",
+          "example": "{\"enabled\":true,\"fieldRefs\":[\"f_amount\"]}",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAYOUT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "区域坐标 动态扩行及多块顺延映射",
+          "example": "{\"sheet\":\"表1-1\",\"startRow\":6}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "TMPL_BLOCK_GID",
+      "unique": [
+        "TMPL_VERSION_GID,BLOCK_KEY"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_VERSION_GID -> OOS_PC_RPT_TMPL_VERSION.TMPL_VERSION_GID",
+        "RESOURCE_GID -> OOS_PC_RPT_RESOURCE.RESOURCE_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_TASK_BINDING",
+      "name": "任务资料模板绑定",
+      "purpose": "整任务所有单位和监审数据版本共用一个权威绑定 防止混版",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "BINDING_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "任务资料绑定主键",
+          "example": "5101",
+          "status": "新表字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "所属监审任务 与资料所属任务一致",
+          "example": "1001",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "现有资料目录主键",
+          "example": "3001",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "统一采用的完整发布版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BINDING_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "采用及策略修改修订 默认1",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "BINDING_STATE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "READY PREPARING 迁移时禁止业务写入",
+          "example": "READY",
+          "status": "新表字段"
+        },
+        {
+          "code": "REQUIRE_VALIDATION",
+          "type": "NUMERIC(2)",
+          "required": "是",
+          "purpose": "提报是否要求当前修订校验通过 默认0",
+          "example": "0",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_POLICY_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "管理复核或法人审核实际PASS准入及制度版本",
+          "example": "{\"version\":1,\"passActions\":[\"MGMT_REVIEW_PASS\",\"LEGAL_AUDIT_PASS\"]}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "BINDING_GID",
+      "unique": [
+        "TASK_GID,SOURCE_INDEX_GID"
+      ],
+      "indexes": [],
+      "refs": [
+        "TASK_GID -> OOS_PC_AUDIT_TASKS.TASK_GID",
+        "SOURCE_INDEX_GID -> OOS_PC_SOURCE_INDEX.SOURCE_INDEX_GID",
+        "TMPL_VERSION_GID -> OOS_PC_RPT_TMPL_VERSION.TMPL_VERSION_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_MATERIAL_SCOPE",
+      "name": "资料编报单位范围",
+      "purpose": "区分任务单位范围与每份资料适用单位 防止所有单位自动填所有资料",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "MATERIAL_SCOPE_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "编报关系主键",
+          "example": "5201",
+          "status": "新表字段"
+        },
+        {
+          "code": "BINDING_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "任务资料绑定",
+          "example": "5101",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_COMP_ID",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "资料编报单位 必须在任务有效范围",
+          "example": "ORG_HQ",
+          "status": "新表字段"
+        },
+        {
+          "code": "IS_ACTIVE",
+          "type": "NUMERIC(2)",
+          "required": "是",
+          "purpose": "当前是否需要该单位编报 默认1",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "IS_REQUIRED",
+          "type": "NUMERIC(2)",
+          "required": "是",
+          "purpose": "该单位该资料是否必报 适用制度另配",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "SCOPE_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "编报范围修订 预检和办理共同校验",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "MATERIAL_SCOPE_GID",
+      "unique": [
+        "BINDING_GID,SOURCE_COMP_ID"
+      ],
+      "indexes": [],
+      "refs": [
+        "BINDING_GID -> OOS_PC_RPT_TASK_BINDING.BINDING_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_VERSION_EXT",
+      "name": "监审数据版本扩展",
+      "purpose": "复用原数据版本主键 承接冻结 复制准备状态及真实复制来源",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "与现有版本一对一 主键兼外键",
+          "example": "2002",
+          "status": "新表字段"
+        },
+        {
+          "code": "IS_FROZEN",
+          "type": "NUMERIC(2)",
+          "required": "是",
+          "purpose": "整数据版本冻结 默认0 不等于资料冻结",
+          "example": "0",
+          "status": "新表字段"
+        },
+        {
+          "code": "COPY_STATE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "PREPARING READY FAILED",
+          "example": "READY",
+          "status": "新表字段"
+        },
+        {
+          "code": "COPIED_FROM_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "实际数据复制源 父版本未证实等价前不混用",
+          "example": "2001",
+          "status": "新表字段"
+        },
+        {
+          "code": "VERSION_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "冻结或复制控制修订",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "COPY_EXEC_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "复制执行记录 追踪暂存及结果",
+          "example": "6101",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "DATA_VERSION_GID",
+      "unique": [],
+      "indexes": [],
+      "refs": [
+        "DATA_VERSION_GID -> OOS_PC_AUDIT_DATA_VERSION.DATA_VERSION_GID",
+        "COPIED_FROM_VERSION_GID -> OOS_PC_AUDIT_DATA_VERSION.DATA_VERSION_GID",
+        "COPY_EXEC_GID -> OOS_PC_RPT_EXECUTION.EXEC_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_DIM_FIELD",
+      "name": "公共维度字段定义",
+      "purpose": "随模板版本冻结字段属性 不属于单位或监审数据版本",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "DIM_FIELD_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "本版字段定义主键",
+          "example": "4301",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "所属完整定义版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "所属数据块",
+          "example": "BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "系统维护稳定字段身份 改码不变",
+          "example": "f_amount",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_CODE",
+          "type": "VARCHAR(128)",
+          "required": "是",
+          "purpose": "当前版业务字段码或JSON键",
+          "example": "AMOUNT",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "显示名称及叶表头",
+          "example": "金额",
+          "status": "新表字段"
+        },
+        {
+          "code": "DATA_TYPE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "预置业务类型 NUMBER映射精确DECIMAL语义",
+          "example": "DECIMAL",
+          "status": "新表字段"
+        },
+        {
+          "code": "SORT_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "字段顺序 版式映射不能以其代替身份",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "类型限制 默认 控制 表头 显示及字典引用",
+          "example": "{\"scale\":6,\"display\":{\"format\":\"PERCENT\",\"scale\":2}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_ROLE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "维度列角色 ITEM_CODE ITEM_ATTR VALUE 项目码角色不可删除",
+          "example": "VALUE",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "DIM_FIELD_GID",
+      "unique": [
+        "TMPL_VERSION_GID,BLOCK_KEY,FIELD_KEY",
+        "TMPL_VERSION_GID,BLOCK_KEY,FIELD_CODE"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_VERSION_GID,BLOCK_KEY -> OOS_PC_RPT_TMPL_BLOCK.(TMPL_VERSION_GID,BLOCK_KEY)"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_DTL_FIELD",
+      "name": "公共明细字段定义",
+      "purpose": "随模板版本冻结字段属性 不属于单位或监审数据版本",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "DTL_FIELD_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "本版字段定义主键",
+          "example": "4301",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "所属完整定义版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "所属数据块",
+          "example": "BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "系统维护稳定字段身份 改码不变",
+          "example": "f_amount",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_CODE",
+          "type": "VARCHAR(128)",
+          "required": "是",
+          "purpose": "当前版业务字段码或JSON键",
+          "example": "AMOUNT",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "显示名称及叶表头",
+          "example": "金额",
+          "status": "新表字段"
+        },
+        {
+          "code": "DATA_TYPE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "预置业务类型 NUMBER映射精确DECIMAL语义",
+          "example": "DECIMAL",
+          "status": "新表字段"
+        },
+        {
+          "code": "SORT_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "字段顺序 版式映射不能以其代替身份",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "类型限制 默认 控制 表头 显示及字典引用",
+          "example": "{\"scale\":6,\"display\":{\"format\":\"PERCENT\",\"scale\":2}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "DTL_FIELD_GID",
+      "unique": [
+        "TMPL_VERSION_GID,BLOCK_KEY,FIELD_KEY",
+        "TMPL_VERSION_GID,BLOCK_KEY,FIELD_CODE"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_VERSION_GID,BLOCK_KEY -> OOS_PC_RPT_TMPL_BLOCK.(TMPL_VERSION_GID,BLOCK_KEY)"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_BOUND_FIELD",
+      "name": "实体及查询字段快照",
+      "purpose": "保存ENTITY物理映射或QUERY返回列快照 不与公共明细JSON业务字段混存",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "BOUND_FIELD_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "绑定字段定义主键",
+          "example": "4351",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "模板版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "实体或查询块",
+          "example": "RENTAL",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "系统稳定字段身份",
+          "example": "f_rent_amount",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_CODE",
+          "type": "VARCHAR(128)",
+          "required": "是",
+          "purpose": "当前显示业务码 ENTITY编码来自目录",
+          "example": "RENT_AMT",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "字段显示名称",
+          "example": "租赁收入金额",
+          "status": "新表字段"
+        },
+        {
+          "code": "DATA_TYPE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "目录业务类型 不可突破物理类型",
+          "example": "DECIMAL",
+          "status": "新表字段"
+        },
+        {
+          "code": "STORAGE_PATH",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "登记实体物理列或查询返回字段",
+          "example": "RENT_AMT",
+          "status": "新表字段"
+        },
+        {
+          "code": "SORT_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "字段显示顺序",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "PHYSICAL_SCHEMA_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "目录版本 类型 长度 总位数 小数位及物理必填快照",
+          "example": "{\"catalogVersion\":\"1\",\"dbType\":\"NUMERIC(19,2)\",\"dbRequired\":false}",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "版本化显示 查询 导出 默认和编辑属性",
+          "example": "{\"visible\":true,\"export\":true,\"readonly\":false}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "BOUND_FIELD_GID",
+      "unique": [
+        "TMPL_VERSION_GID,BLOCK_KEY,FIELD_KEY",
+        "TMPL_VERSION_GID,BLOCK_KEY,FIELD_CODE"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_VERSION_GID,BLOCK_KEY -> OOS_PC_RPT_TMPL_BLOCK.(TMPL_VERSION_GID,BLOCK_KEY)"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_DIM_ITEM",
+      "name": "公共维度固定项目定义",
+      "purpose": "保存平面固定项目及特殊格覆盖 不建立父子树和行用途",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "DIM_ITEM_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "本版项目定义主键",
+          "example": "4401",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "模板版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "维度块",
+          "example": "BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "ITEM_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "系统稳定项目身份 改码不变",
+          "example": "i_asset",
+          "status": "新表字段"
+        },
+        {
+          "code": "ITEM_CODE",
+          "type": "VARCHAR(128)",
+          "required": "是",
+          "purpose": "本版项目业务码 唯一权威值",
+          "example": "BI_008",
+          "status": "新表字段"
+        },
+        {
+          "code": "SORT_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "平面显示顺序",
+          "example": "8",
+          "status": "新表字段"
+        },
+        {
+          "code": "ITEM_ATTR_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "动态固定属性 按固定属性FIELD_KEY存值 不重复项目码",
+          "example": "{\"f_item_name\":\"资产\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CELL_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "按FIELD_KEY保存特殊格属性差异 不存业务值",
+          "example": "{\"f_ratio\":{\"display\":{\"format\":\"PERCENT\",\"scale\":2}}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "DIM_ITEM_GID",
+      "unique": [
+        "TMPL_VERSION_GID,BLOCK_KEY,ITEM_KEY",
+        "TMPL_VERSION_GID,BLOCK_KEY,ITEM_CODE"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_VERSION_GID,BLOCK_KEY -> OOS_PC_RPT_TMPL_BLOCK.(TMPL_VERSION_GID,BLOCK_KEY)"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_DIM_DATA",
+      "name": "公共维度业务行",
+      "purpose": "按固定项目 期间和其他维度保存一行业务属性 多个值字段同包JSON",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "DIM_DATA_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "物理行主键 复制及归集生成新值",
+          "example": "6001",
+          "status": "新表字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "权威资料实例 解析任务版本编报单位",
+          "example": "5001",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "所属维度块",
+          "example": "BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "RECORD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "实例块内稳定记录身份",
+          "example": "ASSET_2025",
+          "status": "新表字段"
+        },
+        {
+          "code": "ITEM_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "稳定固定项目 无项目模板使用受控技术键",
+          "example": "i_asset",
+          "status": "新表字段"
+        },
+        {
+          "code": "PERIOD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "实际业务报送范围 固定年度表可用TASK_PERIOD",
+          "example": "TASK_PERIOD",
+          "status": "新表字段"
+        },
+        {
+          "code": "DIM_KEY",
+          "type": "VARCHAR(128)",
+          "required": "是",
+          "purpose": "其他维度规范键 无其他维度为NONE 超长用哈希并复核原文",
+          "example": "NONE",
+          "status": "新表字段"
+        },
+        {
+          "code": "DIMENSION_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "其他维度原值 DIM_KEY生成及碰撞复核依据",
+          "example": "{}",
+          "status": "新表字段"
+        },
+        {
+          "code": "DATA_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "以当前版FIELD_CODE为键的业务值 不装上下文和模板固定属性",
+          "example": "{\"AMOUNT\":\"1000.00\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "ROW_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "行修订 默认1 实际改值才递增",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "VALUE_STATE_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "按稳定字段身份记初始化 清空及人工覆盖元数据",
+          "example": "{\"f_amount\":{\"state\":\"CLEARED\",\"manualOverride\":false}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "LINEAGE_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "生成方式 直接来源 执行及复制关系 不装全部历史",
+          "example": "{\"origin\":\"FETCH\",\"execGid\":\"6101\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "DIM_DATA_GID",
+      "unique": [
+        "REL_UNIT_GID,BLOCK_KEY,ITEM_KEY,PERIOD_KEY,DIM_KEY",
+        "REL_UNIT_GID,BLOCK_KEY,RECORD_KEY"
+      ],
+      "indexes": [
+        "REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY"
+      ],
+      "refs": [
+        "REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_DTL_DATA",
+      "name": "公共明细业务行",
+      "purpose": "保存模板可配置业务字段 每条明细独立稳定身份 可按能力增删",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "DTL_DATA_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "物理明细行主键",
+          "example": "7001",
+          "status": "新表字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "资料实例",
+          "example": "5001",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "公共明细块",
+          "example": "GAS",
+          "status": "新表字段"
+        },
+        {
+          "code": "RECORD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "块内稳定记录身份 不以资产号或行号替代",
+          "example": "GAS_001",
+          "status": "新表字段"
+        },
+        {
+          "code": "PERIOD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "报送期间 与业务凭证月份分别维护",
+          "example": "YEAR:2025",
+          "status": "新表字段"
+        },
+        {
+          "code": "SORT_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "明细显示顺序",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "DATA_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "业务字段包 十进制为规范数字文本",
+          "example": "{\"USAGE\":\"2.5\",\"UNIT_PRICE\":\"1.2\",\"AMOUNT\":\"30000.00\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "ROW_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "行修订 默认1 实际改值才递增",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "VALUE_STATE_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "按稳定字段身份记初始化 清空及人工覆盖元数据",
+          "example": "{\"f_amount\":{\"state\":\"CLEARED\",\"manualOverride\":false}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "LINEAGE_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "生成方式 直接来源 执行及复制关系 不装全部历史",
+          "example": "{\"origin\":\"FETCH\",\"execGid\":\"6101\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "DTL_DATA_GID",
+      "unique": [
+        "REL_UNIT_GID,BLOCK_KEY,RECORD_KEY"
+      ],
+      "indexes": [
+        "REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY"
+      ],
+      "refs": [
+        "REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_RESOURCE",
+      "name": "开发登记资源目录",
+      "purpose": "统一引用接口 实体 字典和版式的明确契约版本 若现有目录完备则复用",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "RESOURCE_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "资源版本主键",
+          "example": "8011",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESOURCE_CODE",
+          "type": "VARCHAR(128)",
+          "required": "是",
+          "purpose": "开发登记资源编码 不允许模板任填URL",
+          "example": "COST_DATA_API",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESOURCE_VERSION",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "明确契约版本 不覆盖历史版本",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESOURCE_KIND",
+          "type": "VARCHAR(24)",
+          "required": "是",
+          "purpose": "INTERNAL_API PLATFORM ENTITY DICTIONARY LAYOUT",
+          "example": "PLATFORM",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESOURCE_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "业务可选资源名称",
+          "example": "成本数据接口",
+          "status": "新表字段"
+        },
+        {
+          "code": "IMPLEMENTATION_REF",
+          "type": "VARCHAR(500)",
+          "required": "是",
+          "purpose": "受控适配器编码或对象存储引用 不含密钥",
+          "example": "adapter:cost-data-v1",
+          "status": "新表字段"
+        },
+        {
+          "code": "CONTRACT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "参数 返回字段 分页 完整性 物理模式或字典选项",
+          "example": "{\"params\":[\"TASK_GID\",\"YEAR\"],\"paging\":\"cursor\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CONTENT_HASH",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "契约或文件SHA256 校验历史定义一致",
+          "example": "64位SHA256",
+          "status": "新表字段"
+        },
+        {
+          "code": "IS_ENABLED",
+          "type": "NUMERIC(2)",
+          "required": "是",
+          "purpose": "是否允许新配置引用 停用不改历史快照",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "RESOURCE_GID",
+      "unique": [
+        "RESOURCE_KIND,RESOURCE_CODE,RESOURCE_VERSION"
+      ],
+      "indexes": [],
+      "refs": []
+    },
+    {
+      "code": "OOS_PC_RPT_RULE",
+      "name": "计算与校验规则",
+      "purpose": "随定义发布保存受限表达式和来源筛选 校验不修改业务值",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "RULE_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "本版规则主键",
+          "example": "8101",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "所属完整模板版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "目标块",
+          "example": "BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "RULE_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "跨版稳定规则身份",
+          "example": "r_ratio",
+          "status": "新表字段"
+        },
+        {
+          "code": "RULE_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "业务解释名称",
+          "example": "资产负债率",
+          "status": "新表字段"
+        },
+        {
+          "code": "RULE_PURPOSE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "CALCULATE或VALIDATE",
+          "example": "CALCULATE",
+          "status": "新表字段"
+        },
+        {
+          "code": "TARGET_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "稳定字段 项目或当前行目标 可定位校验问题",
+          "example": "{\"fieldRef\":\"f_ratio\",\"itemRef\":\"i_ratio\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXPRESSION_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "受限AST及变量运算 禁止SQL脚本",
+          "example": "{\"op\":\"DIV\",\"args\":[\"debt\",\"asset\"]}",
+          "status": "新表字段"
+        },
+        {
+          "code": "INPUTS_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "来源变量 项目集合 AND条件及SINGLE或SUM",
+          "example": "[{\"name\":\"asset\",\"itemRefs\":[\"i_asset\"],\"aggregate\":\"SINGLE\"}]",
+          "status": "新表字段"
+        },
+        {
+          "code": "RULE_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "空值策略 单位换算 结果精度 覆盖及适用条件",
+          "example": "{\"ratioMissing\":\"EMPTY\",\"zeroDenominator\":\"EMPTY\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "AGGREGATION_MODE",
+          "type": "VARCHAR(24)",
+          "required": "否",
+          "purpose": "SOURCE_SUM或RECALCULATE 参与汇总的公式必须明确",
+          "example": "RECALCULATE",
+          "status": "新表字段"
+        },
+        {
+          "code": "SORT_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "展示顺序 实际执行按依赖拓扑",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "RULE_GID",
+      "unique": [
+        "TMPL_VERSION_GID,BLOCK_KEY,RULE_KEY"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_VERSION_GID,BLOCK_KEY -> OOS_PC_RPT_TMPL_BLOCK.(TMPL_VERSION_GID,BLOCK_KEY)"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_FETCH_PLAN",
+      "name": "接口取数方案",
+      "purpose": "一个方案一个登记接口 块可多方案 映射不在块配置另存权威副本",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "FETCH_PLAN_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "本版取数方案主键",
+          "example": "8201",
+          "status": "新表字段"
+        },
+        {
+          "code": "TMPL_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "模板版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "目标可写块",
+          "example": "GAS",
+          "status": "新表字段"
+        },
+        {
+          "code": "PLAN_KEY",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "跨版稳定方案身份",
+          "example": "p_gas",
+          "status": "新表字段"
+        },
+        {
+          "code": "PLAN_NAME",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "方案显示名称",
+          "example": "天然气明细取数",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESOURCE_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "唯一接口契约资源版本",
+          "example": "8011",
+          "status": "新表字段"
+        },
+        {
+          "code": "WRITE_STRATEGY",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "FIELD_UPDATE CLEAR_FIELDS_WRITE CLEAR_DATA_WRITE SYNC_KEYS",
+          "example": "SYNC_KEYS",
+          "status": "新表字段"
+        },
+        {
+          "code": "EMPTY_POLICY",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "KEEP ERROR CLEAR_SCOPE",
+          "example": "KEEP",
+          "status": "新表字段"
+        },
+        {
+          "code": "PARAMS_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "来源上下文或常量的参数映射 不覆盖可信身份",
+          "example": "[{\"name\":\"YEAR\",\"from\":\"CONSTANT\",\"value\":2025}]",
+          "status": "新表字段"
+        },
+        {
+          "code": "MATCH_FIELDS_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "有序单键或组合业务键映射 不等于物理主键",
+          "example": "[{\"source\":\"assetCode\",\"target\":\"f_asset_code\"}]",
+          "status": "新表字段"
+        },
+        {
+          "code": "MAPPINGS_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "结果字段到稳定目标及显式单位换算",
+          "example": "[{\"source\":\"amount\",\"targetFieldRef\":\"f_amount\"}]",
+          "status": "新表字段"
+        },
+        {
+          "code": "SCOPE_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "可信实例块期间的可选生成子范围 只可缩小",
+          "example": "{\"generatedFieldRef\":\"f_category\",\"value\":\"GAS\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "PLAN_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "分页大小 完整性契约及预检设置",
+          "example": "{\"pageSize\":200}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "FETCH_PLAN_GID",
+      "unique": [
+        "TMPL_VERSION_GID,BLOCK_KEY,PLAN_KEY"
+      ],
+      "indexes": [],
+      "refs": [
+        "TMPL_VERSION_GID,BLOCK_KEY -> OOS_PC_RPT_TMPL_BLOCK.(TMPL_VERSION_GID,BLOCK_KEY)",
+        "RESOURCE_GID -> OOS_PC_RPT_RESOURCE.RESOURCE_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_APPROVAL_ROUND",
+      "name": "资料统一审批轮次",
+      "purpose": "同资料所有受审块共享轮次与节点 不把摘要当审批事实",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "ROUND_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "轮次主键",
+          "example": "5401",
+          "status": "新表字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "整张资料实例",
+          "example": "5001",
+          "status": "新表字段"
+        },
+        {
+          "code": "ROUND_NO",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "实例内轮次序号",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "REPORT_BASIS",
+          "type": "VARCHAR(16)",
+          "required": "否",
+          "purpose": "首次提报后固定MANAGEMENT或LEGAL",
+          "example": "MANAGEMENT",
+          "status": "新表字段"
+        },
+        {
+          "code": "PROCESS_NODE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "当前统一节点 如MGMT_FILL LEGAL_AUDIT",
+          "example": "LEGAL_FILL",
+          "status": "新表字段"
+        },
+        {
+          "code": "ROUND_STATE",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "OPEN CLOSED INVALIDATED",
+          "example": "OPEN",
+          "status": "新表字段"
+        },
+        {
+          "code": "ROUND_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "节点及并发办理修订",
+          "example": "4",
+          "status": "新表字段"
+        },
+        {
+          "code": "SNAPSHOT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "本轮最近提报受审范围及模板绑定整表块修订 完整性 声明",
+          "example": "{\"dataRev\":7,\"bindingRev\":1,\"blocks\":{\"BASIC\":3,\"GAS\":2,\"RENTAL\":2}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CLOSED_AT",
+          "type": "TIMESTAMPTZ",
+          "required": "否",
+          "purpose": "本轮关闭或失效时间 退回旧轮次INVALIDATED并新建无PASS轮次",
+          "example": "2026-11-16T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "ROUND_GID",
+      "unique": [
+        "REL_UNIT_GID,ROUND_NO",
+        "REL_UNIT_GID在ROUND_STATE为OPEN时唯一"
+      ],
+      "indexes": [
+        "REL_UNIT_GID,ROUND_STATE"
+      ],
+      "refs": [
+        "REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_APPROVAL_ACTION",
+      "name": "审批动作事实",
+      "purpose": "逐次追加 保存真实PASS及受审快照 资格由事实和当前修订派生",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "ACTION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "动作主键 资格可引用此ID",
+          "example": "5501",
+          "status": "新表字段"
+        },
+        {
+          "code": "ROUND_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "所属统一轮次",
+          "example": "5401",
+          "status": "新表字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "资料实例 冗余便于查询且须与轮次一致",
+          "example": "5001",
+          "status": "新表字段"
+        },
+        {
+          "code": "REQUEST_ID",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "幂等办理请求ID",
+          "example": "req-review-001",
+          "status": "新表字段"
+        },
+        {
+          "code": "REQUEST_HASH",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "幂等请求正文HASH 防止同ID换参数",
+          "example": "64位SHA256",
+          "status": "新表字段"
+        },
+        {
+          "code": "ACTION_TYPE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "SUBMIT MGMT_AUDIT_PASS MGMT_REVIEW_PASS LEGAL_AUDIT_PASS RETURN等",
+          "example": "MGMT_REVIEW_PASS",
+          "status": "新表字段"
+        },
+        {
+          "code": "FROM_NODE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "实际办理前节点",
+          "example": "MGMT_REVIEW",
+          "status": "新表字段"
+        },
+        {
+          "code": "TO_NODE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "实际办理后节点",
+          "example": "LEGAL_FILL",
+          "status": "新表字段"
+        },
+        {
+          "code": "ACTOR",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "实际办理账号 不使用可能溢出的NUMERIC旧摘要字段",
+          "example": "reviewer01",
+          "status": "新表字段"
+        },
+        {
+          "code": "ACTED_AT",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "动作服务端时间",
+          "example": "2026-11-15T05:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "REASON",
+          "type": "VARCHAR(2000)",
+          "required": "否",
+          "purpose": "退回或特殊操作原因",
+          "example": "请补充租赁说明",
+          "status": "新表字段"
+        },
+        {
+          "code": "REVIEWED_SNAPSHOT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "该动作不可变受审快照 含整表及全部块修订与声明",
+          "example": "{\"templateVersion\":\"4101\",\"bindingRev\":1,\"dataRev\":7,\"blocks\":{\"BASIC\":3,\"GAS\":2,\"RENTAL\":2}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "POLICY_SNAPSHOT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "采用的岗位及准入制度版本 历史解释依据",
+          "example": "{\"sourcePolicyVersion\":1}",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "ACTION_GID",
+      "unique": [
+        "REL_UNIT_GID,REQUEST_ID"
+      ],
+      "indexes": [
+        "ROUND_GID,ACTED_AT"
+      ],
+      "refs": [
+        "ROUND_GID -> OOS_PC_RPT_APPROVAL_ROUND.ROUND_GID",
+        "REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_EXECUTION",
+      "name": "统一执行记录",
+      "purpose": "跟踪取数 计算 汇总 导入 导出 复制及迁移 执行成功不等于审批通过",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "EXEC_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "执行主键",
+          "example": "6101",
+          "status": "新表字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "可信所属任务",
+          "example": "1001",
+          "status": "新表字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "单实例执行时必填 版本复制及任务迁移可为空",
+          "example": "5001",
+          "status": "新表字段"
+        },
+        {
+          "code": "MIGRATION_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "采用迁移时关联任务级作业",
+          "example": "9101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "否",
+          "purpose": "单块执行必填 整表导出可为空",
+          "example": "GAS",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXEC_KIND",
+          "type": "VARCHAR(24)",
+          "required": "是",
+          "purpose": "FETCH CALCULATE AGGREGATE VALIDATE IMPORT EXPORT COPY MIGRATE SAVE FREEZE",
+          "example": "FETCH",
+          "status": "新表字段"
+        },
+        {
+          "code": "REQUEST_ID",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "任务内幂等请求ID",
+          "example": "req-fetch-001",
+          "status": "新表字段"
+        },
+        {
+          "code": "REQUEST_HASH",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "请求规范HASH 防止幂等ID复用变参",
+          "example": "64位SHA256",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXEC_STATE",
+          "type": "VARCHAR(24)",
+          "required": "是",
+          "purpose": "PREPARING PREVIEWED COMMITTED FAILED CANCELLED",
+          "example": "PREVIEWED",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXPECTED_CONTEXT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "目标及来源修订 节点 冻结 绑定 范围及操作者 预检重验依据",
+          "example": "{\"dataRev\":7,\"bindingRev\":1,\"period\":\"YEAR:2025\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "RUN_CONFIG_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "本次方案规则接口及来源资格策略不可变快照",
+          "example": "{\"planKey\":\"p_gas\",\"writeStrategy\":\"SYNC_KEYS\",\"emptyPolicy\":\"KEEP\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "STAGE_HASH",
+          "type": "VARCHAR(64)",
+          "required": "否",
+          "purpose": "全部暂存规范内容HASH 防止预检后改内容",
+          "example": "64位SHA256",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXPIRES_AT",
+          "type": "TIMESTAMPTZ",
+          "required": "否",
+          "purpose": "预检有效期 具体时长为运行参数",
+          "example": "2026-11-15T05:15:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESULT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "增改清删数量 完整性或校验结果 不存十万行业务值",
+          "example": "{\"inserted\":1,\"updated\":1,\"deleted\":1,\"complete\":true}",
+          "status": "新表字段"
+        },
+        {
+          "code": "ERROR_JSON",
+          "type": "JSON",
+          "required": "否",
+          "purpose": "错误码及定位 失败不代表已改业务数据",
+          "example": "{\"code\":\"SOURCE_INCOMPLETE\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "EXEC_GID",
+      "unique": [
+        "TASK_GID,REQUEST_ID"
+      ],
+      "indexes": [
+        "REL_UNIT_GID,CRE_TIME",
+        "EXEC_STATE,EXPIRES_AT"
+      ],
+      "refs": [
+        "TASK_GID -> OOS_PC_AUDIT_TASKS.TASK_GID",
+        "REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID",
+        "MIGRATION_GID -> OOS_PC_RPT_MIGRATION.MIGRATION_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_EXEC_SOURCE",
+      "name": "执行来源及完整性",
+      "purpose": "记录应纳入及实际来源快照 缺失也入库 不能只统计成功来源",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "EXEC_SOURCE_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "来源凭据行主键",
+          "example": "6201",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXEC_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "目标执行记录",
+          "example": "6101",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_KEY",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "本执行来源唯一身份 实例块或接口批次",
+          "example": "REL:5002:BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "来源为报表实例时填写",
+          "example": "5002",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "否",
+          "purpose": "实际读取的来源块",
+          "example": "BASIC",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_STATE",
+          "type": "VARCHAR(24)",
+          "required": "是",
+          "purpose": "INCLUDED MISSING NO_BUSINESS FAILED",
+          "example": "INCLUDED",
+          "status": "新表字段"
+        },
+        {
+          "code": "SOURCE_SNAPSHOT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "来源轮次PASS动作 模板绑定整表块修订 或接口批次分页HASH",
+          "example": "{\"actionGid\":\"5501\",\"dataRev\":7,\"blocks\":{\"BASIC\":3,\"GAS\":2,\"RENTAL\":2}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "MISSING_REASON",
+          "type": "VARCHAR(2000)",
+          "required": "否",
+          "purpose": "缺失单位或不合格原因",
+          "example": "管理复核尚未通过",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "EXEC_SOURCE_GID",
+      "unique": [
+        "EXEC_GID,SOURCE_KEY"
+      ],
+      "indexes": [
+        "SOURCE_REL_UNIT_GID,SOURCE_BLOCK_KEY"
+      ],
+      "refs": [
+        "EXEC_GID -> OOS_PC_RPT_EXECUTION.EXEC_GID",
+        "SOURCE_REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_EXEC_STAGE",
+      "name": "执行暂存行",
+      "purpose": "完整取回及校验后保存源行和变更行 提交前不可作为正式业务值读取",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "STAGE_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "暂存主键",
+          "example": "6301",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXEC_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "所属执行",
+          "example": "6101",
+          "status": "新表字段"
+        },
+        {
+          "code": "SEQ_NO",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "执行内稳定顺序 分页完整性及HASH排序",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "STAGE_KIND",
+          "type": "VARCHAR(16)",
+          "required": "是",
+          "purpose": "SOURCE或DELTA 区分来源和拟写变更",
+          "example": "DELTA",
+          "status": "新表字段"
+        },
+        {
+          "code": "TARGET_REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "目标实例 迁移复制可覆盖多个目标",
+          "example": "5001",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "否",
+          "purpose": "目标块",
+          "example": "GAS",
+          "status": "新表字段"
+        },
+        {
+          "code": "RECORD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "否",
+          "purpose": "拟操作记录身份",
+          "example": "GAS_001",
+          "status": "新表字段"
+        },
+        {
+          "code": "OPERATION",
+          "type": "VARCHAR(24)",
+          "required": "否",
+          "purpose": "INSERT UPDATE CLEAR_FIELDS DELETE 或元数据更新",
+          "example": "UPDATE",
+          "status": "新表字段"
+        },
+        {
+          "code": "PAYLOAD_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "类型化源行或变更值 前修订 业务键及错误定位",
+          "example": "{\"expectedRowRev\":1,\"values\":{\"AMOUNT\":\"12.50\"}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "PAYLOAD_HASH",
+          "type": "VARCHAR(64)",
+          "required": "是",
+          "purpose": "本行内容HASH 汇入全执行HASH",
+          "example": "64位SHA256",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "STAGE_GID",
+      "unique": [
+        "EXEC_GID,SEQ_NO"
+      ],
+      "indexes": [
+        "EXEC_GID,STAGE_KIND"
+      ],
+      "refs": [
+        "EXEC_GID -> OOS_PC_RPT_EXECUTION.EXEC_GID",
+        "TARGET_REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_CHANGE_LOG",
+      "name": "业务及配置变更审计",
+      "purpose": "保留人工修改 删除 清空 覆盖及配置变更前后值 日志与业务同事务",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "CHANGE_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "变更事件主键",
+          "example": "6401",
+          "status": "新表字段"
+        },
+        {
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "业务变更必填 通用模板变更可为空",
+          "example": "1001",
+          "status": "新表字段"
+        },
+        {
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "资料实例业务变更必填",
+          "example": "5001",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXEC_GID",
+          "type": "NUMERIC(19)",
+          "required": "否",
+          "purpose": "批量或运行变更的执行记录",
+          "example": "6101",
+          "status": "新表字段"
+        },
+        {
+          "code": "OBJECT_TYPE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "DIM_DATA DTL_DATA ENTITY TEMPLATE BINDING DECLARATION FREEZE等",
+          "example": "DTL_DATA",
+          "status": "新表字段"
+        },
+        {
+          "code": "OBJECT_KEY",
+          "type": "VARCHAR(200)",
+          "required": "是",
+          "purpose": "目标主键或稳定复合定位",
+          "example": "5001:GAS:GAS_001",
+          "status": "新表字段"
+        },
+        {
+          "code": "BLOCK_KEY",
+          "type": "VARCHAR(64)",
+          "required": "否",
+          "purpose": "所属块",
+          "example": "GAS",
+          "status": "新表字段"
+        },
+        {
+          "code": "FIELD_KEY",
+          "type": "VARCHAR(64)",
+          "required": "否",
+          "purpose": "单字段变更时填写 行级或配置可为空",
+          "example": "f_amount",
+          "status": "新表字段"
+        },
+        {
+          "code": "CHANGE_TYPE",
+          "type": "VARCHAR(32)",
+          "required": "是",
+          "purpose": "INSERT UPDATE DELETE CLEAR MANUAL_OVERRIDE MIGRATE等",
+          "example": "CLEAR",
+          "status": "新表字段"
+        },
+        {
+          "code": "BEFORE_JSON",
+          "type": "JSON",
+          "required": "否",
+          "purpose": "变更前类型化业务值 删除需保存被删记录解释",
+          "example": "{\"AMOUNT\":\"20.00\",\"REMARK\":\"备注\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "AFTER_JSON",
+          "type": "JSON",
+          "required": "否",
+          "purpose": "变更后类型化业务值 删除为空",
+          "example": "{\"AMOUNT\":null,\"REMARK\":\"备注\"}",
+          "status": "新表字段"
+        },
+        {
+          "code": "ACTOR",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "实际操作账号",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "ACTED_AT",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "操作服务端时间",
+          "example": "2026-11-15T05:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "REASON",
+          "type": "VARCHAR(2000)",
+          "required": "否",
+          "purpose": "覆盖或受控操作依据",
+          "example": "按接口结果清空旧金额",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "CHANGE_GID",
+      "unique": [],
+      "indexes": [
+        "REL_UNIT_GID,ACTED_AT",
+        "EXEC_GID"
+      ],
+      "refs": [
+        "TASK_GID -> OOS_PC_AUDIT_TASKS.TASK_GID",
+        "REL_UNIT_GID -> OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID",
+        "EXEC_GID -> OOS_PC_RPT_EXECUTION.EXEC_GID"
+      ]
+    },
+    {
+      "code": "OOS_PC_RPT_MIGRATION",
+      "name": "任务资料采用迁移作业",
+      "purpose": "记录全任务该资料的采用准备与原子切换 用于恢复和审计",
+      "kind": "新增建议表",
+      "fields": [
+        {
+          "code": "MIGRATION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "迁移作业主键",
+          "example": "9101",
+          "status": "新表字段"
+        },
+        {
+          "code": "BINDING_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "唯一任务资料绑定",
+          "example": "5101",
+          "status": "新表字段"
+        },
+        {
+          "code": "FROM_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "切换前模板版本",
+          "example": "4101",
+          "status": "新表字段"
+        },
+        {
+          "code": "TO_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "required": "是",
+          "purpose": "本次拟采用模板最新发布版本",
+          "example": "4102",
+          "status": "新表字段"
+        },
+        {
+          "code": "EXPECTED_BINDING_REV",
+          "type": "NUMERIC(10)",
+          "required": "是",
+          "purpose": "切换前绑定修订",
+          "example": "1",
+          "status": "新表字段"
+        },
+        {
+          "code": "JOB_STATE",
+          "type": "VARCHAR(24)",
+          "required": "是",
+          "purpose": "PREPARING PREVIEWED COMMITTED FAILED CANCELLED",
+          "example": "PREPARING",
+          "status": "新表字段"
+        },
+        {
+          "code": "SCOPE_SNAPSHOT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "全部数据版本单位实例及修订 任务协调锁防新增遗漏",
+          "example": "{\"instances\":[{\"relId\":\"5001\",\"dataRev\":7}]}",
+          "status": "新表字段"
+        },
+        {
+          "code": "DECISIONS_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "按稳定身份保留 改码 新增 删除 清空和显式语义映射",
+          "example": "{\"renameFields\":{\"f_amount\":{\"from\":\"AMOUNT\",\"to\":\"COST_AMOUNT\"}}}",
+          "status": "新表字段"
+        },
+        {
+          "code": "RESULT_JSON",
+          "type": "JSON",
+          "required": "是",
+          "purpose": "准备及迁移计数 冻结影响 重审状态或失败原因",
+          "example": "{\"preparedInstances\":6,\"committedInstances\":0}",
+          "status": "新表字段"
+        },
+        {
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "记录创建时间 由服务端生成",
+          "example": "2026-11-15T02:00:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "创建人账号 不混用现有NUMERIC办理人字段",
+          "example": "user01",
+          "status": "新表字段"
+        },
+        {
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "required": "是",
+          "purpose": "最近修改时间 用于运维排查 不代替业务修订",
+          "example": "2026-11-15T02:05:00Z",
+          "status": "新表字段"
+        },
+        {
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "required": "是",
+          "purpose": "最近修改账号 与逐次操作日志配合",
+          "example": "user02",
+          "status": "新表字段"
+        }
+      ],
+      "pk": "MIGRATION_GID",
+      "unique": [],
+      "indexes": [
+        "BINDING_GID,JOB_STATE"
+      ],
+      "refs": [
+        "BINDING_GID -> OOS_PC_RPT_TASK_BINDING.BINDING_GID",
+        "FROM_VERSION_GID -> OOS_PC_RPT_TMPL_VERSION.TMPL_VERSION_GID",
+        "TO_VERSION_GID -> OOS_PC_RPT_TMPL_VERSION.TMPL_VERSION_GID"
+      ]
+    }
+  ]
+}

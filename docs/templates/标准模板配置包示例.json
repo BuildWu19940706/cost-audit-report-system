@@ -1,0 +1,373 @@
+{
+  "schemaFormat": "PIPELINE_TMPL_BUNDLE_V1",
+  "schemaVersion": "1.0",
+  "exportedAt": "2026-12-07T20:55:00Z",
+  "exportedBy": "system",
+  "templateCount": 2,
+  "templates": [
+    {
+      "tmplCode": "SAMPLE_COST_MULTI_01",
+      "tmplName": "标准模板配置示范表（多块维度+明细）",
+      "scopeType": "COMMON",
+      "manifest": {
+        "tmplCode": "SAMPLE_COST_MULTI_01",
+        "tmplName": "标准模板配置示范表（多块维度+明细）",
+        "reportTitle": "标准模板配置示范表（多块维度+明细）",
+        "unitInfo": "单位：万元",
+        "instructions": "此文件为标准模板配置导入契约样例，可直接通过模板中心导入草稿并核验发布"
+      },
+      "blocks": [
+        {
+          "blockKey": "BLK_SUMMARY",
+          "blockName": "成本汇总维度块",
+          "tableType": "DIMENSION",
+          "storageMode": "DIM_JSON",
+          "businessType": "DIMENSION",
+          "resourceCode": null,
+          "matchFields": ["itemCode"],
+          "unitAggregation": {
+            "enabled": true,
+            "forbidden": false,
+            "fields": ["val2024", "val2025"]
+          },
+          "reportInfo": {
+            "title": "自定义成本汇总示范表",
+            "unitInfo": "单位：万元",
+            "instructions": "请按年度填写，两年合计与小计一致性自动校验",
+            "presetTable": false
+          },
+          "fields": [
+            {
+              "fieldKey": "FK_ITEM_CODE",
+              "fieldCode": "itemCode",
+              "fieldName": "项目编码",
+              "dataType": "TEXT",
+              "role": "ITEM_CODE",
+              "visible": true,
+              "editable": false,
+              "exportable": true
+            },
+            {
+              "fieldKey": "FK_ITEM_NAME",
+              "fieldCode": "itemName",
+              "fieldName": "项目名称",
+              "dataType": "TEXT",
+              "role": "ITEM_NAME",
+              "visible": true,
+              "editable": false,
+              "exportable": true
+            },
+            {
+              "fieldKey": "FK_VAL_2024",
+              "fieldCode": "val2024",
+              "fieldName": "2024年",
+              "dataType": "NUMBER",
+              "headerPath": "管输成本/年度金额",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true,
+              "displayFormat": "THOUSANDS",
+              "displayScale": 2,
+              "saveScale": 6
+            },
+            {
+              "fieldKey": "FK_VAL_2025",
+              "fieldCode": "val2025",
+              "fieldName": "2025年",
+              "dataType": "NUMBER",
+              "headerPath": "管输成本/年度金额",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true,
+              "displayFormat": "THOUSANDS",
+              "displayScale": 2,
+              "saveScale": 6
+            },
+            {
+              "fieldKey": "FK_TOTAL",
+              "fieldCode": "totalAmt",
+              "fieldName": "两年合计",
+              "dataType": "NUMBER",
+              "visible": true,
+              "editable": false,
+              "required": false,
+              "exportable": true,
+              "displayFormat": "THOUSANDS",
+              "displayScale": 2,
+              "saveScale": 6
+            },
+            {
+              "fieldKey": "FK_REMARK",
+              "fieldCode": "remark",
+              "fieldName": "备注",
+              "dataType": "TEXT",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true
+            }
+          ],
+          "items": [
+            {
+              "itemKey": "IK_SECTION_1",
+              "itemCode": "00",
+              "itemName": "一、直接运行费用（节标题只读示例）",
+              "attrs": { "itemName": "一、直接运行费用（节标题只读示例）" },
+              "cellConfig": {
+                "FK_VAL_2024": { "kind": "FIXED_TEXT", "dataType": "TEXT", "readonly": true, "defaultValue": "" },
+                "FK_VAL_2025": { "kind": "FIXED_TEXT", "dataType": "TEXT", "readonly": true, "defaultValue": "" },
+                "FK_TOTAL": { "kind": "FIXED_TEXT", "dataType": "TEXT", "readonly": true, "defaultValue": "" }
+              }
+            },
+            {
+              "itemKey": "IK_01",
+              "itemCode": "01",
+              "itemName": "1、材料费",
+              "attrs": { "itemName": "1、材料费" },
+              "cellConfig": {}
+            },
+            {
+              "itemKey": "IK_02",
+              "itemCode": "02",
+              "itemName": "2、修理费",
+              "attrs": { "itemName": "2、修理费" },
+              "cellConfig": {}
+            },
+            {
+              "itemKey": "IK_SUM",
+              "itemCode": "99",
+              "itemName": "费用小计",
+              "attrs": { "itemName": "费用小计" },
+              "cellConfig": {}
+            }
+          ],
+          "rules": [
+            {
+              "ruleKey": "RK_ROW_TOTAL",
+              "ruleName": "两年合计自动计算",
+              "rulePurpose": "CALC",
+              "target": { "itemKey": "*", "fieldKey": "FK_TOTAL", "fieldCode": "totalAmt" },
+              "expression": {
+                "type": "EXPR_TEXT",
+                "text": "v24 + v25",
+                "sources": [
+                  { "alias": "v24", "sourceKind": "CURRENT_RECORD", "fieldKey": "FK_VAL_2024", "fieldCode": "val2024", "aggMode": "SUM", "itemKeys": [], "fieldFilters": [] },
+                  { "alias": "v25", "sourceKind": "CURRENT_RECORD", "fieldKey": "FK_VAL_2025", "fieldCode": "val2025", "aggMode": "SUM", "itemKeys": [], "fieldFilters": [] }
+                ]
+              },
+              "sourceFilters": [],
+              "aggPhase": "RECALCULATE",
+              "config": { "scale": 2 }
+            },
+            {
+              "ruleKey": "RK_SUM_CHECK_2025",
+              "ruleName": "2025年小计一致性校验",
+              "rulePurpose": "VALIDATE",
+              "target": { "itemKey": "IK_SUM", "fieldKey": "FK_VAL_2025", "fieldCode": "val2025" },
+              "expression": {
+                "type": "EXPR_TEXT",
+                "text": "p1 + p2",
+                "sources": [
+                  { "alias": "p1", "sourceKind": "RECORD_SET", "fieldKey": "FK_VAL_2025", "fieldCode": "val2025", "aggMode": "SUM", "itemKeys": ["IK_01"], "fieldFilters": [] },
+                  { "alias": "p2", "sourceKind": "RECORD_SET", "fieldKey": "FK_VAL_2025", "fieldCode": "val2025", "aggMode": "SUM", "itemKeys": ["IK_02"], "fieldFilters": [] }
+                ]
+              },
+              "sourceFilters": [],
+              "aggPhase": "RECALCULATE",
+              "config": { "severity": "BLOCKING", "tolerance": "0.01", "message": "费用小计须等于材料费与修理费之和" }
+            }
+          ],
+          "fetchPlans": []
+        },
+        {
+          "blockKey": "BLK_DETAIL",
+          "blockName": "受托运维明细块",
+          "tableType": "DETAIL",
+          "storageMode": "DTL_JSON",
+          "businessType": "DETAIL_JSON",
+          "resourceCode": null,
+          "matchFields": [],
+          "unitAggregation": {
+            "enabled": false,
+            "forbidden": false,
+            "fields": []
+          },
+          "reportInfo": {
+            "title": "受托运维明细表",
+            "unitInfo": "单位：万元",
+            "instructions": "可手工录入或通过中台取数接口同步",
+            "presetTable": false
+          },
+          "fields": [
+            {
+              "fieldKey": "FK_CONTRACT_NO",
+              "fieldCode": "contractNo",
+              "fieldName": "合同编号",
+              "dataType": "TEXT",
+              "visible": true,
+              "editable": true,
+              "required": true,
+              "exportable": true
+            },
+            {
+              "fieldKey": "FK_SERVICE_TYPE",
+              "fieldCode": "serviceType",
+              "fieldName": "运维服务类型",
+              "dataType": "ENUM",
+              "enumCode": "DICT_SERVICE_TYPE",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true
+            },
+            {
+              "fieldKey": "FK_REVENUE_AMT",
+              "fieldCode": "revenueAmt",
+              "fieldName": "收入金额",
+              "dataType": "NUMBER",
+              "visible": true,
+              "editable": true,
+              "required": true,
+              "exportable": true,
+              "displayFormat": "THOUSANDS",
+              "displayScale": 2,
+              "saveScale": 6
+            },
+            {
+              "fieldKey": "FK_DTL_REMARK",
+              "fieldCode": "remark",
+              "fieldName": "备注",
+              "dataType": "TEXT",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true
+            }
+          ],
+          "items": [],
+          "rules": [],
+          "fetchPlans": [
+            {
+              "planKey": "FP_TRUST_REV",
+              "planName": "受托运维收入中台取数",
+              "resourceCode": "IF_MID_TRUST_REVENUE",
+              "writeStrategy": "SYNC_KEYS",
+              "emptyPolicy": "KEEP",
+              "periodMode": "ROW_PERIOD",
+              "keyFields": ["contractNo"],
+              "mappings": [
+                { "sourceField": "contractNo", "targetField": "contractNo" },
+                { "sourceField": "serviceType", "targetField": "serviceType" },
+                { "sourceField": "revenueAmt", "targetField": "revenueAmt" },
+                { "sourceField": "remark", "targetField": "remark" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tmplCode": "SAMPLE_ENTITY_ASSET_01",
+      "tmplName": "标准模板配置示范表（特殊资产物理实体）",
+      "scopeType": "COMMON",
+      "manifest": {
+        "tmplCode": "SAMPLE_ENTITY_ASSET_01",
+        "tmplName": "标准模板配置示范表（特殊资产物理实体）",
+        "reportTitle": "特殊资产卡片申报示范表",
+        "unitInfo": "单位：元",
+        "instructions": "绑定 ENTITY_SPEC_ASSET 物理实体，字段 storagePath 与物理表列严格一致"
+      },
+      "blocks": [
+        {
+          "blockKey": "BLK_ASSET",
+          "blockName": "特殊资产卡片明细",
+          "tableType": "DETAIL",
+          "storageMode": "ENTITY",
+          "businessType": "SPECIAL_ASSET",
+          "resourceCode": "ENTITY_SPEC_ASSET",
+          "matchFields": [],
+          "unitAggregation": {
+            "enabled": false,
+            "forbidden": false,
+            "fields": []
+          },
+          "reportInfo": {
+            "title": "特殊资产卡片明细",
+            "unitInfo": "单位：元",
+            "instructions": "用于示范实体明细表标准配置",
+            "presetTable": false
+          },
+          "fields": [
+            {
+              "fieldKey": "FK_ASSET_CODE",
+              "fieldCode": "ASSET_CODE",
+              "fieldName": "资产编码",
+              "dataType": "TEXT",
+              "storagePath": "ASSET_CODE",
+              "visible": true,
+              "editable": true,
+              "required": true,
+              "exportable": true
+            },
+            {
+              "fieldKey": "FK_ASSET_NAME",
+              "fieldCode": "ASSET_NAME",
+              "fieldName": "资产名称",
+              "dataType": "TEXT",
+              "storagePath": "ASSET_NAME",
+              "visible": true,
+              "editable": true,
+              "required": true,
+              "exportable": true
+            },
+            {
+              "fieldKey": "FK_ASSET_TYPE",
+              "fieldCode": "ASSET_TYPE",
+              "fieldName": "资产类型",
+              "dataType": "ENUM",
+              "enumCode": "DICT_ASSET_TYPE",
+              "storagePath": "ASSET_TYPE",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true
+            },
+            {
+              "fieldKey": "FK_ORI_VAL",
+              "fieldCode": "ACC_ASSE_ORI_VAL",
+              "fieldName": "资产原值",
+              "dataType": "NUMBER",
+              "storagePath": "ACC_ASSE_ORI_VAL",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true,
+              "displayFormat": "THOUSANDS",
+              "displayScale": 2,
+              "saveScale": 2
+            },
+            {
+              "fieldKey": "FK_NET_VAL",
+              "fieldCode": "ACC_NET_VAL",
+              "fieldName": "资产净值",
+              "dataType": "NUMBER",
+              "storagePath": "ACC_NET_VAL",
+              "visible": true,
+              "editable": true,
+              "required": false,
+              "exportable": true,
+              "displayFormat": "THOUSANDS",
+              "displayScale": 2,
+              "saveScale": 2
+            }
+          ],
+          "items": [],
+          "rules": [],
+          "fetchPlans": []
+        }
+      ]
+    }
+  ]
+}

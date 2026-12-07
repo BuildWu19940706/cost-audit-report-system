@@ -1,0 +1,21 @@
+{
+  "source": "/Users/wulin/Documents/ChatGPT/管网审核流程/fmp-elm-pipeline-price-parent/管网SQL备份/管网建表SQL脚本合并0204.sql",
+  "sha256": "b26f6a723ec4c2f90304b59dcdda560a8ec93a05abf5a9a4d0dc3e7a6a861311",
+  "entities": [
+    {
+      "id": "OOS_PC_ACCOUNT_ENTITY_REL",
+      "business": 24,
+      "system": 10
+    },
+    {
+      "id": "OOS_PC_SPEC_ASSET_CARD",
+      "business": 131,
+      "system": 10
+    },
+    {
+      "id": "OOS_PC_AUDIT_SPEC_CERTS",
+      "business": 76,
+      "system": 10
+    }
+  ]
+}

@@ -1,0 +1,5304 @@
+{
+  "context": {
+    "task": "QA_ONLY",
+    "version": "D1",
+    "org": "DEMO",
+    "templateVersion": "COST_0e182f78_S18_T1",
+    "reportId": "COST_0e182f78_S18_MAIN"
+  },
+  "sheetName": "表4-2各业务收入成本情况表",
+  "title": "各业务收入成本情况表",
+  "unitInfo": "单位：元",
+  "instructions": "注：                                                                                                  \n1.本表填报口径包含直接费用、共用费用，为全口径成本费用。",
+  "columns": [
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:A",
+      "code": "COL_A",
+      "name": "年份",
+      "sourceColumn": "A",
+      "type": "TEXT"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:B",
+      "code": "COL_B",
+      "name": "2023年",
+      "sourceColumn": "B",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:C",
+      "code": "COL_C",
+      "name": "2024年",
+      "sourceColumn": "C",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:D",
+      "code": "COL_D",
+      "name": "2025年",
+      "sourceColumn": "D",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:E",
+      "code": "COL_E",
+      "name": "2023年",
+      "sourceColumn": "E",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:F",
+      "code": "COL_F",
+      "name": "2024年",
+      "sourceColumn": "F",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:G",
+      "code": "COL_G",
+      "name": "2025年",
+      "sourceColumn": "G",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:H",
+      "code": "COL_H",
+      "name": "2023年",
+      "sourceColumn": "H",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:I",
+      "code": "COL_I",
+      "name": "2024年",
+      "sourceColumn": "I",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:J",
+      "code": "COL_J",
+      "name": "2025年",
+      "sourceColumn": "J",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:K",
+      "code": "COL_K",
+      "name": "2023年",
+      "sourceColumn": "K",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:L",
+      "code": "COL_L",
+      "name": "2024年",
+      "sourceColumn": "L",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:M",
+      "code": "COL_M",
+      "name": "2025年",
+      "sourceColumn": "M",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:N",
+      "code": "COL_N",
+      "name": "2023年",
+      "sourceColumn": "N",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:O",
+      "code": "COL_O",
+      "name": "2024年",
+      "sourceColumn": "O",
+      "type": "NUMBER"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:FIELD:P",
+      "code": "COL_P",
+      "name": "2025年",
+      "sourceColumn": "P",
+      "type": "NUMBER"
+    }
+  ],
+  "headerRows": [
+    [
+      {
+        "caption": "项目",
+        "startIndex": 0,
+        "colSpan": 1
+      },
+      {
+        "caption": "利润表金额合计",
+        "startIndex": 1,
+        "colSpan": 3
+      },
+      {
+        "caption": "天然气管输",
+        "startIndex": 4,
+        "colSpan": 3
+      },
+      {
+        "caption": "成品油管输",
+        "startIndex": 7,
+        "colSpan": 3
+      },
+      {
+        "caption": "原油管输",
+        "startIndex": 10,
+        "colSpan": 3
+      },
+      {
+        "caption": "其他业务",
+        "startIndex": 13,
+        "colSpan": 3
+      }
+    ],
+    [
+      "年份",
+      "2023年",
+      "2024年",
+      "2025年",
+      "2023年",
+      "2024年",
+      "2025年",
+      "2023年",
+      "2024年",
+      "2025年",
+      "2023年",
+      "2024年",
+      "2025年",
+      "2023年",
+      "2024年",
+      "2025年"
+    ]
+  ],
+  "dataRows": [
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:7",
+      "sourceRow": 7,
+      "values": [
+        "管网作业成本",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:7"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:8",
+      "sourceRow": 8,
+      "values": [
+        "管理费用",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:8"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:9",
+      "sourceRow": 9,
+      "values": [
+        "销售费用",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:9"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:10",
+      "sourceRow": 10,
+      "values": [
+        "费用化研发支出",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:10"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:11",
+      "sourceRow": 11,
+      "values": [
+        "税金及附加",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:11"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:12",
+      "sourceRow": 12,
+      "values": [
+        "营业收入",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:12"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:13",
+      "sourceRow": 13,
+      "values": [
+        "营业成本",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:13"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:14",
+      "sourceRow": 14,
+      "values": [
+        "营业利润",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:14"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:15",
+      "sourceRow": 15,
+      "values": [
+        "净利润",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "NUMBER",
+            "scale": 2
+          },
+          "kind": "INPUT"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:15"
+    },
+    {
+      "key": "COST_0e182f78_S18_MAIN:ITEM:16",
+      "sourceRow": 16,
+      "values": [
+        "毛利率",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "writable": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "types": [
+        "TEXT",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER",
+        "NUMBER"
+      ],
+      "formats": [
+        null,
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%",
+        "0.000000%"
+      ],
+      "policies": [
+        {
+          "code": "COL_A",
+          "name": "年份",
+          "originalName": "项目 / 年份",
+          "type": "TEXT",
+          "precision": 2,
+          "required": false,
+          "visible": true,
+          "readonly": true,
+          "formula": false,
+          "sourceColumn": "A",
+          "headerPath": [
+            "项目"
+          ],
+          "leafTitle": "年份",
+          "exported": true,
+          "fixedItem": true,
+          "itemRole": "NAME",
+          "itemIdentity": false,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:A",
+          "originCode": "COL_A",
+          "requirementsVersion": 2,
+          "kind": "FIXED_TEXT"
+        },
+        {
+          "code": "COL_B",
+          "name": "2023年",
+          "originalName": "利润表金额合计 / 2023年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "B",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:B",
+          "originCode": "COL_B",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_C",
+          "name": "2024年",
+          "originalName": "利润表金额合计 / 2024年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "C",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:C",
+          "originCode": "COL_C",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_D",
+          "name": "2025年",
+          "originalName": "利润表金额合计 / 2025年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "D",
+          "headerPath": [
+            "利润表金额合计"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:D",
+          "originCode": "COL_D",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_E",
+          "name": "2023年",
+          "originalName": "天然气管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "E",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:E",
+          "originCode": "COL_E",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_F",
+          "name": "2024年",
+          "originalName": "天然气管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "F",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:F",
+          "originCode": "COL_F",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_G",
+          "name": "2025年",
+          "originalName": "天然气管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "G",
+          "headerPath": [
+            "天然气管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:G",
+          "originCode": "COL_G",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_H",
+          "name": "2023年",
+          "originalName": "成品油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "H",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:H",
+          "originCode": "COL_H",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_I",
+          "name": "2024年",
+          "originalName": "成品油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "I",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:I",
+          "originCode": "COL_I",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_J",
+          "name": "2025年",
+          "originalName": "成品油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "J",
+          "headerPath": [
+            "成品油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:J",
+          "originCode": "COL_J",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_K",
+          "name": "2023年",
+          "originalName": "原油管输 / 2023年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "K",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:K",
+          "originCode": "COL_K",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_L",
+          "name": "2024年",
+          "originalName": "原油管输 / 2024年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "L",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:L",
+          "originCode": "COL_L",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_M",
+          "name": "2025年",
+          "originalName": "原油管输 / 2025年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "M",
+          "headerPath": [
+            "原油管输"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:M",
+          "originCode": "COL_M",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_N",
+          "name": "2023年",
+          "originalName": "其他业务 / 2023年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "N",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2023年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:N",
+          "originCode": "COL_N",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_O",
+          "name": "2024年",
+          "originalName": "其他业务 / 2024年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "O",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2024年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:O",
+          "originCode": "COL_O",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        },
+        {
+          "code": "COL_P",
+          "name": "2025年",
+          "originalName": "其他业务 / 2025年",
+          "type": "NUMBER",
+          "precision": 6,
+          "required": false,
+          "visible": true,
+          "readonly": false,
+          "formula": false,
+          "sourceColumn": "P",
+          "headerPath": [
+            "其他业务"
+          ],
+          "leafTitle": "2025年",
+          "exported": true,
+          "queryable": false,
+          "queryMode": "EXACT",
+          "fieldKey": "COST_0e182f78_S18_MAIN:FIELD:P",
+          "originCode": "COL_P",
+          "requirementsVersion": 2,
+          "display": {
+            "format": "PERCENT",
+            "scale": 6
+          },
+          "kind": "INPUT",
+          "unit": "%"
+        }
+      ],
+      "itemId": "COST_0e182f78_S18_MAIN:ITEM:16"
+    }
+  ],
+  "merges": [],
+  "layout": {
+    "headerStart": 5,
+    "headerEnd": 6,
+    "dataStart": 7,
+    "dataEnd": 16,
+    "lastRow": 17
+  }
+}

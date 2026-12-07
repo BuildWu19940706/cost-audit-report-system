@@ -1,0 +1,4996 @@
+{
+  "source": "/Users/wulin/Documents/管网表结构.md",
+  "sha256": "3febf2ac5fa7343573e359016eb779374da28a6fdf680e795a23291a93eb3448",
+  "normalized_shifted_rows": 27,
+  "tables": {
+    "OOS_PC_AUDIT_TASKS": {
+      "name": "监审任务",
+      "fields": [
+        {
+          "name": "监审任务设置表的主键",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "成本监审业务参数表主键",
+          "code": "SYS_PARAM_GID",
+          "type": "NUMERIC(19)",
+          "notes": "电价成本分析业务参数表主键，保存监审任务对应测算模型主键信息编号"
+        },
+        {
+          "name": "任务标题",
+          "code": "TASK_TITLE",
+          "type": "VARCHAR(1000)",
+          "notes": ""
+        },
+        {
+          "name": "是否启用",
+          "code": "IS_ENABLED",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "停止日期",
+          "code": "STOP_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "是否引用",
+          "code": "IS_REFERENCE",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "是否默认",
+          "code": "IS_DEFAULT",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "开始年份",
+          "code": "START_YEAR",
+          "type": "NUMERIC(4)",
+          "notes": ""
+        },
+        {
+          "name": "结束年份",
+          "code": "END_YEAR",
+          "type": "NUMERIC(4)",
+          "notes": ""
+        },
+        {
+          "name": "是否删除",
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "版本号",
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "归档状态",
+          "code": "ARCHIVAL_STATUS",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0未归档，代码值1已归档"
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_TASK_SCOPE": {
+      "name": "监审任务范围",
+      "fields": [
+        {
+          "name": "监审任务单位范围设置表的主键",
+          "code": "TASK_SCOPE_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否发布",
+          "code": "IS_PUBLISH",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "上报单位代码",
+          "code": "SOURCE_COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "停止日期",
+          "code": "STOP_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "是否删除",
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "版本号",
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "是否锁定",
+          "code": "IS_LOCKED",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_DATA_VERSION": {
+      "name": "监审数据版本表",
+      "fields": [
+        {
+          "name": "监审数据版本表主键",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "模型主键",
+          "code": "MODEL_DATA_GID",
+          "type": "VARCHAR(36)",
+          "notes": ""
+        },
+        {
+          "name": "父级监审数据版本表主键",
+          "code": "P_DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否默认",
+          "code": "IS_DEFAULT",
+          "type": "NUMERIC(2)",
+          "notes": "记录优化经营项目数据版本表是否默认版本数据，包含：0否 ，1是"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "详细说明",
+          "code": "DETAIL_DESC",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "测算版本",
+          "code": "CAL_VERSION",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "测算版本名称",
+          "code": "SETTLE_VERSION_NAME",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "监审版本类型",
+          "code": "AUDIT_VERSION_TYPE",
+          "type": "NUMERIC(2)",
+          "notes": "记录电价成本分析监审版本类型，代码值0监审版本，代码值1核价版本"
+        },
+        {
+          "name": "网省编码",
+          "code": "COMPANY_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "映射状态",
+          "code": "MAP_STATE",
+          "type": "NUMERIC(2)",
+          "notes": "记录优化经营项目核价数据版本对应目标测算系统的模型映射状态，代码值0取消，代码值1启用"
+        },
+        {
+          "name": "策略类型",
+          "code": "STRATEGY_TYPE",
+          "type": "NUMERIC(2)",
+          "notes": "用于优化经营项目核价版本数据查看权限的共享策略类型，代码值0管理范围，代码值1组织"
+        },
+        {
+          "name": "批次号",
+          "code": "BATCH_NO",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_SYS_PARAM": {
+      "name": "成本监审业务参数表",
+      "fields": [
+        {
+          "name": "成本监审业务参数表主键",
+          "code": "SYS_PARAM_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "父级成本监审业务参数表主键",
+          "code": "P_SYS_PARAM_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "设置参数的值",
+          "code": "PARAM_VALUE",
+          "type": "VARCHAR(4000)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "参数名称",
+          "code": "PAR_NAME",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "排序",
+          "code": "TSORT",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "参数代码",
+          "code": "PAR_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "建议参数描述",
+          "code": "PARAM_DESC",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_COST_ORG": {
+      "name": "成本监审组织表",
+      "fields": [
+        {
+          "name": "成本监审组织主键",
+          "code": "COST_ORG_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健，新生成，不能使用基础组织的GID"
+        },
+        {
+          "name": "成本监审组织内部编码",
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出"
+        },
+        {
+          "name": "单位代码信息",
+          "code": "COMP_CODE",
+          "type": "VARCHAR(60)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出 ORG_OBJ_CODE ?"
+        },
+        {
+          "name": "组织名称",
+          "code": "COMP_NAME",
+          "type": "VARCHAR(150)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出"
+        },
+        {
+          "name": "组织简称",
+          "code": "SCOMP_NAME",
+          "type": "VARCHAR(150)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出"
+        },
+        {
+          "name": "数据中心编码",
+          "code": "DECODE",
+          "type": "VARCHAR(8)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出"
+        },
+        {
+          "name": "父级组织COMPID",
+          "code": "PCOMPID",
+          "type": "VARCHAR(50)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出"
+        },
+        {
+          "name": "停用标识",
+          "code": "IS_STOPED",
+          "type": "NUMERIC(2)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出 停用状态：0-启用，1-停用"
+        },
+        {
+          "name": "有效开始时间",
+          "code": "STIME",
+          "type": "TIMESTAMPTZ",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出"
+        },
+        {
+          "name": "有效截止时间",
+          "code": "ETIME",
+          "type": "TIMESTAMPTZ",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）引出"
+        },
+        {
+          "name": "按年份存放数据VPD技术字段",
+          "code": "VPD_YEAR",
+          "type": "NUMERIC(10)",
+          "notes": "每年组织数据情况不一样，要按年设置法人组织树"
+        },
+        {
+          "name": "组织树",
+          "code": "COMP_TREE",
+          "type": "VARCHAR(500)",
+          "notes": "根据数据调整"
+        },
+        {
+          "name": "是否叶子节点",
+          "code": "IS_LEAF",
+          "type": "NUMERIC(2)",
+          "notes": "根据数据调整"
+        },
+        {
+          "name": "是否责任中心",
+          "code": "IS_RESP_CENTER",
+          "type": "NUMERIC(2)",
+          "notes": "从基础组织（FIN_PDC_GLOBAL_ORG）的ORG_LOGO引出（组织标志，1是单位，2是部门（对应管网的责任中心））"
+        },
+        {
+          "name": "责任中心类型",
+          "code": "RESP_CENTER_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "管网新增属性，责任中心类型，枚举值：本部、分公司"
+        },
+        {
+          "name": "公共类型",
+          "code": "PUBLIC_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "管网新增属性，大小公共类型，枚举值：公司公共、分公司公共"
+        },
+        {
+          "name": "成品油单位分类",
+          "code": "REFINED_OIL_COMP_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "管网新增属性，监审单位分类，枚举值：总部及相关单位、监审主体、监审主体子公司、集团其他分、子公司"
+        },
+        {
+          "name": "天然气单位分类",
+          "code": "NG_COMP_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "管网新增属性，监审单位分类，枚举值：总部及相关单位、监审主体、监审主体子公司、集团其他分、子公司"
+        },
+        {
+          "name": "原油单位分类",
+          "code": "CRUDE_OIL_COMP_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "管网新增属性，监审单位分类，枚举值：总部及相关单位、监审主体、监审主体子公司、集团其他分、子公司"
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_COST_ITEM": {
+      "name": "监审成本项目",
+      "fields": [
+        {
+          "name": "监审成本项目设置表主键",
+          "code": "COST_ITEM_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否删除",
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "版本号",
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "成本监审项目编码",
+          "code": "AUDIT_PRJ_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "成本监审项目名称",
+          "code": "AUDIT_PRJ_NAME",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "父级监审成本项目设置表主键",
+          "code": "P_COST_ITEM_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否末级",
+          "code": "IS_LEAF",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_COST_ITEM_MAPPING": {
+      "name": "监审成本项目映射",
+      "fields": [
+        {
+          "name": "监审成本项目映射设置表主键",
+          "code": "COST_MAP_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审成本项目设置表主键",
+          "code": "COST_ITEM_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "会计年度",
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "notes": ""
+        },
+        {
+          "name": "会计科目编码",
+          "code": "SUB_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "会计科目名称",
+          "code": "SUB_NAME",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "费用明细编码",
+          "code": "EXP_DET_COD",
+          "type": "VARCHAR(100)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_ASSET_ITEM": {
+      "name": "监审资产项目设置表",
+      "fields": [
+        {
+          "name": "监审资产项目设置表主键",
+          "code": "ASSET_ITEM_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否停用",
+          "code": "IS_STOPED",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "版本号",
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "业务类型",
+          "code": "BI_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "申请新加枚举（业务类型） 八大类：成品油管输、天然气管输、原油管输、储气业务、LNG业务、储油业务、水管输、其他业务、公共"
+        },
+        {
+          "name": "资产类型",
+          "code": "ASSET_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "枚举类型ID:20003380   00000001 固定资产 00000002 无形资产 00000004 使用权资产"
+        },
+        {
+          "name": "监审资产大类代码",
+          "code": "AUDIT_AS_CAT_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "监审资产大类名称",
+          "code": "AUDIT_AS_CAT_NAME",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "企业中值",
+          "code": "ENT_MED",
+          "type": "NUMERIC(12,2)",
+          "notes": ""
+        },
+        {
+          "name": "监审最高使用年限",
+          "code": "AUDIT_MAX_YEAR",
+          "type": "NUMERIC(12,2)",
+          "notes": ""
+        },
+        {
+          "name": "监审最低使用年限",
+          "code": "AUDIT_MIN_YEAR",
+          "type": "NUMERIC(12,2)",
+          "notes": ""
+        },
+        {
+          "name": "监审年限中值",
+          "code": "AUDIT_MID_YEAR",
+          "type": "NUMERIC(12,2)",
+          "notes": ""
+        },
+        {
+          "name": "父级监审资产项目设置表主键",
+          "code": "P_ASSET_ITEM_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否末级",
+          "code": "IS_LEAF",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_ASSET_ITEM_MAPPING": {
+      "name": "监审资产项目映射",
+      "fields": [
+        {
+          "name": "监审资产项目映射设置表主键",
+          "code": "ASSET_MAP_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审资产项目设置表主键",
+          "code": "ASSET_ITEM_GID",
+          "type": "VARCHAR(36)",
+          "notes": ""
+        },
+        {
+          "name": "资产分类编码",
+          "code": "ASS_CAT_CODE",
+          "type": "VARCHAR(36)",
+          "notes": ""
+        },
+        {
+          "name": "资产分类名称",
+          "code": "ASS_CAT_NAME",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_BRN_BITYPE_MAPPING": {
+      "name": "分线与业务类型映射表",
+      "fields": [
+        {
+          "name": "分线与业务类型映射表主键",
+          "code": "BRN_MAP_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否停用",
+          "code": "IS_STOPED",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "版本号",
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "分线编码",
+          "code": "BRANCH_LINE_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "分线名称",
+          "code": "BRANCH_LINE_NAME",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "业务类型",
+          "code": "BI_TYPE",
+          "type": "VARCHAR(8)",
+          "notes": "申请新加枚举（业务类型） 八大类：成品油管输、天然气管输、原油管输、储气业务、LNG业务、储油业务、水管输、其他业务、公共"
+        },
+        {
+          "name": "是否跨省",
+          "code": "IS_INTERPROVINCIAL",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "省内管道所属省份",
+          "code": "PROVINCE",
+          "type": "VARCHAR(1000)",
+          "notes": ""
+        },
+        {
+          "name": "所属价区",
+          "code": "PRICE_AREA",
+          "type": "VARCHAR(8)",
+          "notes": "申请新加枚举(所属价区)：中东部、西北、东北、西南"
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_SOURCE_INDEX": {
+      "name": "监审成本调查表目录设置表",
+      "fields": [
+        {
+          "name": "监审成本调查表目录设置表主键",
+          "code": "SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "父级监审成本调查表目录表主键",
+          "code": "P_SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "成本监审业务参数表主键",
+          "code": "SYS_PARAM_GID",
+          "type": "NUMERIC(19)",
+          "notes": "对应CONFIG_GID"
+        },
+        {
+          "name": "是否末级",
+          "code": "IS_LEAF",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "成本监审调查表编码",
+          "code": "COST_MONITOR_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "项目名称",
+          "code": "PRJ_NAME",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "标签名称",
+          "code": "LABEL_NAME",
+          "type": "VARCHAR(255)",
+          "notes": ""
+        },
+        {
+          "name": "是否必要",
+          "code": "IS_REQUIRE",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "文件类型",
+          "code": "FILE_TYPE",
+          "type": "VARCHAR(20)",
+          "notes": ""
+        },
+        {
+          "name": "是否分年度完成",
+          "code": "IS_COM_ANN",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "是否可编辑",
+          "code": "IS_EDIT",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "结构化数据标识",
+          "code": "STRUCT_FLAG",
+          "type": "NUMERIC(2)",
+          "notes": "结构化数据标识，代码值0非结构化，代码值1结构化"
+        },
+        {
+          "name": "上报口径",
+          "code": "REPORT_CAL",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "是否参与汇总",
+          "code": "IS_NOT_CLCT",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "是否本地数据",
+          "code": "LOCAL_DATA",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "报送截止日期",
+          "code": "CLOSE_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "数据内容JSON",
+          "code": "DATA_JSON",
+          "type": "TEXT",
+          "notes": ""
+        },
+        {
+          "name": "短备注",
+          "code": "TINY_REMARK",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_MODEL_CONFIG": {
+      "name": "监审成本调查表页签设置表",
+      "fields": [
+        {
+          "name": "监审成本调查表页签设置表主键",
+          "code": "CONFIG_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "监审成本调查表目录设置表主键",
+          "code": "SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "多页签序号",
+          "code": "SHEET_INDEX",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "页名称",
+          "code": "SHEET_TITLE",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "列名称数据",
+          "code": "COL_NAME_JSON",
+          "type": "VARCHAR(2000)",
+          "notes": ""
+        },
+        {
+          "name": "列模型数据",
+          "code": "COL_MODEL_JSON",
+          "type": "VARCHAR(8000)",
+          "notes": ""
+        },
+        {
+          "name": "查询条件JSON",
+          "code": "QRY_CONDI_JSON",
+          "type": "VARCHAR(8000)",
+          "notes": ""
+        },
+        {
+          "name": "选项数据",
+          "code": "OPTION_JSON",
+          "type": "VARCHAR(1000)",
+          "notes": ""
+        },
+        {
+          "name": "计量单位描述",
+          "code": "MEASURE_UNIT_DESC",
+          "type": "VARCHAR(255)",
+          "notes": ""
+        },
+        {
+          "name": "资源类型",
+          "code": "RESOURCE_TYPE",
+          "type": "NUMERIC(2)",
+          "notes": "资源类型，代码值1云服务，代码值2公共模型，代码值3自定义模型"
+        },
+        {
+          "name": "查询条件接口地址",
+          "code": "CONDITION_URL",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "查询接口地址",
+          "code": "SEARCH_URL",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "汇总查询接口地址",
+          "code": "SUM_URL",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "保存接口地址",
+          "code": "SAVE_URL",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_MODEL_DETAIL_DATA": {
+      "name": "监审成本调查表上报数据记录表",
+      "fields": [
+        {
+          "name": "监审成本调查表上报数据记录主键",
+          "code": "DETAIL_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "监审成本调查表行格式设置表主键",
+          "code": "ROW_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审成本调查表列格式设置表主键",
+          "code": "COLUMN_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审成本调查表页签设置表主键",
+          "code": "CONFIG_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "字段值信息",
+          "code": "FIELD_VALUE",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "是否删除",
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "notes": "是否删除，代码值0否，代码值1是"
+        },
+        {
+          "name": "监审数据版本",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_SOURCE_IND_REL_UNIT": {
+      "name": "监审成本调查表上报状态记录表",
+      "fields": [
+        {
+          "name": "监审成本调查表上报状态记录主键",
+          "code": "REL_UNIT_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审成本调查表目录设置表主键",
+          "code": "SOURCE_INDEX_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "上报单位",
+          "code": "SOURCE_COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "上报状态",
+          "code": "REPORT_STATUS",
+          "type": "NUMERIC(2)",
+          "notes": "上报状态代码值0未上报，代码值1已上报"
+        },
+        {
+          "name": "上报时间",
+          "code": "REPO_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "处理人",
+          "code": "DEAL_USER",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "上传次数",
+          "code": "UPLOAD_NUM",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "回退原因",
+          "code": "RETURN_REASON",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "审核时间",
+          "code": "AUDIT_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "审核状态信息",
+          "code": "AUDIT_STATUS",
+          "type": "NUMERIC(2)",
+          "notes": "审核状态，代码值0未审核，代码值1已审核"
+        },
+        {
+          "name": "审核人",
+          "code": "APPRROVE_USER",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_MODEL_COL_CONFIG": {
+      "name": "监审成本调查表列格式设置表",
+      "fields": [
+        {
+          "name": "监审成本调查表列格式设置表主键",
+          "code": "COLUMN_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "监审成本调查表页签设置表主键",
+          "code": "CONFIG_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "默认值",
+          "code": "DEFAULT_VALUE",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "字段代码",
+          "code": "FIELD_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "数据列名",
+          "code": "FIELD_NAME",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "是否非空",
+          "code": "IS_NULL",
+          "type": "NUMERIC(2)",
+          "notes": "是否允许为空，代码值0否，代码值1是"
+        },
+        {
+          "name": "排序",
+          "code": "TSORT",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "是否删除",
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "notes": "是否删除，代码值0否，代码值1是"
+        },
+        {
+          "name": "版本编号",
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "值数据类型",
+          "code": "VALUE_DATA_TYPE",
+          "type": "NUMERIC(10)",
+          "notes": "值数据类型，数据保存类型，代码值1文本代码值2数值代码值3日期"
+        }
+      ]
+    },
+    "OOS_PC_MODEL_ROW_DATA": {
+      "name": "监审成本调查表行格式设置表",
+      "fields": [
+        {
+          "name": "监审成本调查表上报行数据主键",
+          "code": "ROW_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "监审成本调查表页签设置表主键",
+          "code": "CONFIG_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "排序",
+          "code": "TSORT",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "是否删除",
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "notes": "是否删除，代码值0否，代码值1是"
+        },
+        {
+          "name": "监审数据版本",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_ACCOUNT_ENTITY_REL": {
+      "name": "监审会计主体相关性设置表",
+      "fields": [
+        {
+          "name": "记录唯一编码",
+          "code": "ACC_ENT_REL_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "是否主营业务",
+          "code": "IS_MAIN_BIZ_POWER",
+          "type": "NUMERIC(2)",
+          "notes": "对应 是否以成品油管输（天然气、原油）为主营业务"
+        },
+        {
+          "name": "账套曾用名",
+          "code": "ACCT_BOOK_USED_NAME",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "成本相关性",
+          "code": "COST_RELA",
+          "type": "NUMERIC(2)",
+          "notes": "先留着，管网目前不用"
+        },
+        {
+          "name": "是否资产核减",
+          "code": "IS_ASSET_VE_RED",
+          "type": "NUMERIC(2)",
+          "notes": "先留着，管网目前不用"
+        },
+        {
+          "name": "是否成本核减",
+          "code": "IS_COST_VE_RED",
+          "type": "NUMERIC(2)",
+          "notes": "先留着，管网目前不用"
+        },
+        {
+          "name": "网省代码",
+          "code": "CO_CODE",
+          "type": "VARCHAR(50)",
+          "notes": "先留着，管网目前不用"
+        },
+        {
+          "name": "账簿编号",
+          "code": "ACC_BOOK_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "账簿名称",
+          "code": "ACC_BOOK_NAME",
+          "type": "VARCHAR(200)",
+          "notes": "会计主体名称"
+        },
+        {
+          "name": "账套名称",
+          "code": "ACC_BOO_NAME",
+          "type": "VARCHAR(200)",
+          "notes": "会计账套名称"
+        },
+        {
+          "name": "启用时间",
+          "code": "ACTI_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "停用时间",
+          "code": "STOP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "所属上级集团账户",
+          "code": "PAR_GROU_ACC",
+          "type": "VARCHAR(200)",
+          "notes": "上级公司"
+        },
+        {
+          "name": "会计主体经营范围",
+          "code": "ACCT_ENTITY_BIZ_SCOPE",
+          "type": "VARCHAR(2000)",
+          "notes": ""
+        },
+        {
+          "name": "备注1",
+          "code": "REMARK_ONE",
+          "type": "VARCHAR(4000)",
+          "notes": ""
+        },
+        {
+          "name": "备注2",
+          "code": "REMARK_TWO",
+          "type": "VARCHAR(4000)",
+          "notes": ""
+        },
+        {
+          "name": "备注",
+          "code": "REMARK",
+          "type": "VARCHAR(4000)",
+          "notes": ""
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_ID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审数据版本",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "资产相关性",
+          "code": "ASSET_RELA",
+          "type": "NUMERIC(2)",
+          "notes": "先留着，管网目前不用"
+        },
+        {
+          "name": "会计年度",
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "notes": ""
+        },
+        {
+          "name": "当前明细层级",
+          "code": "CURR_DETAIL_LEVEL",
+          "type": "VARCHAR(20)",
+          "notes": ""
+        },
+        {
+          "name": "社会信用代码",
+          "code": "USCI",
+          "type": "VARCHAR(100)",
+          "notes": ""
+        },
+        {
+          "name": "会计主体性质",
+          "code": "ACCT_ENTITY_NATURE",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "是否基本单位",
+          "code": "IS_BASE_UNIT",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "责任中心编号",
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "notes": "新"
+        },
+        {
+          "name": "上级公司持股比例",
+          "code": "SHLD_RATIO",
+          "type": "NUMERIC(10,4)",
+          "notes": "新"
+        },
+        {
+          "name": "工作内容",
+          "code": "WORK_CONTENT",
+          "type": "VARCHAR(4000)",
+          "notes": "新"
+        },
+        {
+          "name": "持有和运营的原油、成品油、天然气管道和储气库、LNG接收站名称",
+          "code": "STATION_NM",
+          "type": "VARCHAR(200)",
+          "notes": "新"
+        },
+        {
+          "name": "创建单位ID",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人ID",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人ID",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": "0"
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_RULE_CATEGORY": {
+      "name": "规则类别表",
+      "fields": [
+        {
+          "name": "规则类别表主键",
+          "code": "CATEGORY_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "规则分类名称",
+          "code": "RULE_SCHEME_TYPE_NAME",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "规则分类类型",
+          "code": "CATALOG_TYPE",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "是否启用",
+          "code": "IS_ENABLED",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "是否隐藏",
+          "code": "IS_HIDDEN",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_RULE_CONFIG": {
+      "name": "稽核规则配置表",
+      "fields": [
+        {
+          "name": "记录电价成本分析稽核规则配置表模型主键",
+          "code": "AUDIT_RULE_CONFIG_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "规则类别主键",
+          "code": "RULE_CATEGORY_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "规则大类主键",
+          "code": "RULE_GROUP_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "规则小类主键",
+          "code": "RULE_SUBGROUP_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "数据对象类型",
+          "code": "DATA_OBJ_TYPE",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "方案描述",
+          "code": "SCHEME_DESC",
+          "type": "VARCHAR(500)",
+          "notes": ""
+        },
+        {
+          "name": "非结构附件资源主键",
+          "code": "REF_GID",
+          "type": "VARCHAR(36)",
+          "notes": ""
+        },
+        {
+          "name": "提示信息",
+          "code": "TIP_MSG",
+          "type": "VARCHAR(1000)",
+          "notes": ""
+        },
+        {
+          "name": "公式类型",
+          "code": "FETCH_FORMULA_TYPE",
+          "type": "VARCHAR(20)",
+          "notes": ""
+        },
+        {
+          "name": "稽核级别",
+          "code": "AUDIT_LEVEL",
+          "type": "VARCHAR(10)",
+          "notes": ""
+        },
+        {
+          "name": "执行顺序",
+          "code": "EXEC_ORDER",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "排序",
+          "code": "TSORT",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "是否启用",
+          "code": "IS_ENABLED",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "是否删除",
+          "code": "IS_DELETE",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "重置时间",
+          "code": "RESET_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后操作人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后操作时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_RULE_EXEC_RECORD": {
+      "name": "稽核规则执行记录表",
+      "fields": [
+        {
+          "name": "规则执行记录表主键",
+          "code": "RULE_EXEC_RECORD_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "稽核规则配置主键",
+          "code": "AUDIT_RULE_CONFIG_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "规则执行状态",
+          "code": "RULE_EXEC_STATUS",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "执行开始时间",
+          "code": "EXEC_S_TTIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "执行结束时间",
+          "code": "EXEC_ED_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "输入参数",
+          "code": "INPUT_PARAMS",
+          "type": "VARCHAR(2000)",
+          "notes": ""
+        },
+        {
+          "name": "返回结果",
+          "code": "RETURN_RESULT",
+          "type": "VARCHAR(4000)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_RESULT": {
+      "name": "稽核结果表",
+      "fields": [
+        {
+          "name": "稽核结果主键",
+          "code": "AUDIT_RESULT_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "规则执行记录主键",
+          "code": "RULE_EXEC_RECORD_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "稽核规则配置主键",
+          "code": "AUDIT_RULE_CONFIG_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "会计年份",
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "notes": ""
+        },
+        {
+          "name": "业务单位编码",
+          "code": "BIZ_COMP_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "目标单位编码",
+          "code": "TARGET_COMP_CODE",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "稽核对象",
+          "code": "AUDIT_OBJ_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "是否通过",
+          "code": "IS_PASS",
+          "type": "NUMERIC(2)",
+          "notes": ""
+        },
+        {
+          "name": "稽核结果值",
+          "code": "AUDIT_RESU_LTVAL",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "监审数据数据版本主键",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_SPEC_ASSET_CARD": {
+      "name": "特殊资产卡片明细记录表",
+      "fields": [
+        {
+          "name": "特殊资产卡片明细记录表主键",
+          "code": "SPEC_ASSET_CARD_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审数据数据版本主键",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "特殊资产类型",
+          "code": "SPEC_TYPE",
+          "type": "NUMERIC(4)",
+          "notes": "对应 特殊资产类型枚举(对应成本调查表的资产申报表)"
+        },
+        {
+          "name": "系统内部单位ID",
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "所属单位编码",
+          "code": "COMP_CODE",
+          "type": "VARCHAR(60)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "所属单位名称",
+          "code": "COMP_NAME",
+          "type": "VARCHAR(150)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计年度",
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产类型",
+          "code": "ASSET_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段 / 00000001 固定资产 00000002 无形资产 00000004 使用权资产"
+        },
+        {
+          "name": "资产编号",
+          "code": "ASSET_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产分类编码",
+          "code": "ASS_CAT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产目录名称",
+          "code": "ASS_CAT",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产名称",
+          "code": "ASSET_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "计量单位名称",
+          "code": "MEASUR_UNIT",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "责任中心编码",
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "责任中心名称",
+          "code": "RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本中心编码",
+          "code": "COST_CENTER_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本中心名称",
+          "code": "COST_CEN_NAM",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "规格型号",
+          "code": "SPE_AND_MOD",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "车牌号",
+          "code": "NUM_PLATE",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "制造厂商",
+          "code": "HERST",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "条码",
+          "code": "BAR_CODE",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "投产日期",
+          "code": "COM_USE_DAT",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "增加日期",
+          "code": "ASS_ADD_DAT",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "报废基准日",
+          "code": "DISCARD_BASE_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "原资产编号",
+          "code": "ORIG_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "存放安装地点编码",
+          "code": "ASSE_LOCA_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "存放安装地点名称",
+          "code": "ASSE_LOCA",
+          "type": "VARCHAR(4000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "监审类别编码",
+          "code": "AUDIT_TYPE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段 / 业务系统字段"
+        },
+        {
+          "name": "监审类别名称",
+          "code": "AUDIT_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 / 业务系统字段"
+        },
+        {
+          "name": "减值原因编码",
+          "code": "IMPAIR_RESON_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "减值原因名称",
+          "code": "IMPAIR_RESON",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线编码",
+          "code": "BRANCH_LINE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线名称",
+          "code": "BRANCH_LINE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "价区编码",
+          "code": "PRICE_AREA_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "价区名称",
+          "code": "PRICE_AREA_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线类型",
+          "code": "BRANCH_LINE_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线类型名称",
+          "code": "BRANCH_LINE_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资金渠道编码",
+          "code": "FUND_CHANNEL_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资金渠道",
+          "code": "FUND_CHANNEL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "增加原因",
+          "code": "CREASE_RESON",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产状态编码",
+          "code": "ASSET_STA_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产状态名称",
+          "code": "ASSET_STA",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "折旧方法",
+          "code": "DEPR_METHOD",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "已用月份",
+          "code": "USED_MONTHS",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则尚可使用月数",
+          "code": "ACC_EXPE_USE_MONTHS",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则原值",
+          "code": "ACC_ASSE_ORI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则净值",
+          "code": "ACC_NET_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则累计折旧",
+          "code": "ACC_DEP",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "减值准备",
+          "code": "ACC_IMPAIR_PROV",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则折旧年限",
+          "code": "ACC_DEP_PERIOD",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则残值率",
+          "code": "ACC_RESI_RATE",
+          "type": "NUMERIC(19,4)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则残值",
+          "code": "ACC_RESI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则年累折旧",
+          "code": "ACC_ACC_DEP_YEAR",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则提满折旧日期",
+          "code": "ACC_DEP_COMP_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则原值",
+          "code": "AUDIT_ASSE_ORI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则净值",
+          "code": "AUDIT_NET_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则累计折旧",
+          "code": "AUDIT_ACC_DEP",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则折旧年限",
+          "code": "AUDIT_DEP_PERIOD",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则残值率",
+          "code": "AUDIT_RESI_RATE",
+          "type": "NUMERIC(19,4)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则残值",
+          "code": "AUDIT_RESI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则年累折旧",
+          "code": "AUDIT_ACC_DEP_YEAR",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则提满折旧日期",
+          "code": "AUDIT_DEP_COMP_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告资产编号",
+          "code": "FIRST_ESTIM_REPORT_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告账面价值-原值",
+          "code": "FIRST_ESTIM_REPORT_ACC_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "第一次资产评估报告号",
+          "code": "FIRST_ESTIM_REPORT_NO",
+          "type": "VARCHAR(1000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告账面价值-净值",
+          "code": "FIRST_ESTIM_REPORT_ACC_NETVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "第一次资产评估报告评估价值-原值",
+          "code": "FIRST_ESTIM_REPORT_EVAL_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "第一次资产评估报告评估价值-净值",
+          "code": "FIRST_ESTIM_REPORT_EVAL_NETVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "第二次资产评估报告号",
+          "code": "SECOND_ESTIM_REPORT_NO",
+          "type": "VARCHAR(1000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告资产编号",
+          "code": "SECOND_ESTIM_REPORT_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告账面价值-原值",
+          "code": "SECOND_ESTIM_REPORT_ACC_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "第二次资产评估报告账面价值-净值",
+          "code": "SECOND_ESTIM_REPORT_ACC_NETVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "第二次资产评估报告评估价值-原值",
+          "code": "SECOND_ESTIM_REPORT_EVAL_ORIVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "第二次资产评估报告评估价值-净值",
+          "code": "SECOND_ESTIM_REPORT_EVAL_NETVAL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 202604数据类型新变更"
+        },
+        {
+          "name": "功能范围编码",
+          "code": "FUNC_SCOPE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "功能范围名称",
+          "code": "FUNC_SCOPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "删除状态",
+          "code": "IS_DELETE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "使用状态编码",
+          "code": "USED_STATE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "业务状态",
+          "code": "MARK_STATUS",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "监审资产大类代码",
+          "code": "AUDIT_AS_CAT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "映射监审资产项目字段"
+        },
+        {
+          "name": "监审资产大类名称",
+          "code": "AUDIT_AS_CAT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "映射监审资产项目字段"
+        },
+        {
+          "name": "租入单位名称",
+          "code": "RENTAL_UNIT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "使用权资产字段及租出资产手工填报数据"
+        },
+        {
+          "name": "租出单位名称",
+          "code": "LESSOR_UNIT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "监审内/外部租赁",
+          "code": "IS_INTER_LEASE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "租出方类型",
+          "code": "LESSOR_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段 / 若租出单位的单位性质为“总部及相关单位”，“监审主体”，此处填内部租赁，否则填外部租赁"
+        },
+        {
+          "name": "租赁开始日",
+          "code": "RENT_START_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "使用权资产字段及租出资产手工填报数据"
+        },
+        {
+          "name": "租赁结束日",
+          "code": "RENT_END_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "使用权资产字段及租出资产手工填报数据"
+        },
+        {
+          "name": "租赁编号",
+          "code": "RENT_NO",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "合同编号",
+          "code": "CONTRACT_NO",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "合同名称",
+          "code": "CON_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "合同状态",
+          "code": "CON_STATUS",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "未确认融资费用初始",
+          "code": "NOT_CFMFIN_FEE_OPENBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "累计计提财务费用",
+          "code": "CUM_PROVI_FINAN_EXP",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "未确认融资费用期末余额",
+          "code": "NOT_CFMFIN_FEE_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "期末剩余租赁负债",
+          "code": "RENT_LIAB_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "应付租赁付款额初始",
+          "code": "RENT_PAYABLE_OPENBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "累计付款额",
+          "code": "CUM_RENT_PAYABLE",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "应付租赁付款额期末",
+          "code": "RENT_PAYABLE_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年内到期租赁负债",
+          "code": "ONE_MATUR_LEASE_PAY_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年内应计利息",
+          "code": "ONE_MATUR_ACC_INTEREST",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年以上租赁负债",
+          "code": "ONE_OVER_LEASE_PAY_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年以上应计利息",
+          "code": "ONE_OVER_ACC_INTEREST",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "租赁类型",
+          "code": "LEA_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段 / 当【监审内/外部租赁】=外部租赁，此项必填，枚举项：融资租赁、经营租赁"
+        },
+        {
+          "name": "使用权资产关联的固定资产编号",
+          "code": "RELA_ASSET_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "是否纳入本次成本监审的成品油管输固定/无形资产申报",
+          "code": "IS_AUDIT",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 租出资产"
+        },
+        {
+          "name": "是否对内出租",
+          "code": "IS_INTER_RENT",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 租出资产"
+        },
+        {
+          "name": "出租比例",
+          "code": "OCC_RATIO",
+          "type": "NUMERIC(19,4)",
+          "notes": "手工填写字段 租出资产"
+        },
+        {
+          "name": "折旧计入金额",
+          "code": "DEP_TO_COST",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 租出资产"
+        },
+        {
+          "name": "租赁收入金额",
+          "code": "RENT_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 租出资产"
+        },
+        {
+          "name": "对应凭证编号",
+          "code": "DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "notes": "手工填写字段 租出资产"
+        },
+        {
+          "name": "说明",
+          "code": "REMARK",
+          "type": "VARCHAR(2000)",
+          "notes": "手工填写字段"
+        },
+        {
+          "name": "资产类型",
+          "code": "IS_INTERPROVINCIAL",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 / 枚举值：省内管道或城市管线管道"
+        },
+        {
+          "name": "资产用途",
+          "code": "ASSET_PURPOSE",
+          "type": "VARCHAR(2000)",
+          "notes": "手工填写字段"
+        },
+        {
+          "name": "闲置原因",
+          "code": "IDLE_REASON",
+          "type": "VARCHAR(2000)",
+          "notes": "手工填写字段"
+        },
+        {
+          "name": "开始闲置时间",
+          "code": "IDLE_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "手工填写字段"
+        },
+        {
+          "name": "改线变动日期",
+          "code": "REALIGN_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "是否属于改线收益",
+          "code": "IS_REALIGN_INCOME",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "930前划转金额",
+          "code": "BEFORE_930_TRANS_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "国家管网期间收款金额",
+          "code": "PC_RECV_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "合计金额",
+          "code": "TOTAL_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "对应凭证责任中心编码",
+          "code": "VOUCH_RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "对应凭证责任中心名称",
+          "code": "VOUCH_RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "会计期间",
+          "code": "FISC_MONTH",
+          "type": "NUMERIC(10)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "摘要",
+          "code": "ENTRY_SUMY",
+          "type": "VARCHAR(2000)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "科目编号",
+          "code": "SUB_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "科目名称",
+          "code": "SUB_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "改线补偿方式",
+          "code": "REALIGN_COMP_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "结转损益金额",
+          "code": "CAR_OVER_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "结转损益凭证编号（会计期间-凭证编号）",
+          "code": "OVER_DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "新建改线项目编号（最末一级）",
+          "code": "NEW_REALIGN_PRJ_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "新建改线项目名称",
+          "code": "NEW_REALIGN_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "截止监审最后一年底改线项目累计转资资金",
+          "code": "ACC_TEA_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "改线资产入账模式",
+          "code": "REALIGN_ENTRY_MODE",
+          "type": "VARCHAR(500)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "改线资产价值变动金额",
+          "code": "REALIGN_VAL_CHG",
+          "type": "NUMERIC(19,2)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "改线资产转资凭证编号 （会计期间-凭证编号）",
+          "code": "REALIGN_DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "价值变动日期",
+          "code": "VALUE_CHANGE_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "手工填写字段 表3-10-B政府和社会无偿投入或移交形成资产申报"
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_SPEC_CERTS": {
+      "name": "特殊凭证明细账记录表",
+      "fields": [
+        {
+          "name": "特殊凭证明细记录表主键",
+          "code": "AUDIT_SPEC_CERTS_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审数据数据版本主键",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "特殊凭证类型",
+          "code": "SPEC_TYPE",
+          "type": "NUMERIC(4)",
+          "notes": "特殊凭证类型枚举（对应成本调查表的明细账申报表做编码）"
+        },
+        {
+          "name": "系统内部单位ID",
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "单位编号",
+          "code": "COMP_CODE",
+          "type": "VARCHAR(60)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "单位名称",
+          "code": "COMP_NAME",
+          "type": "VARCHAR(150)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "会计年度",
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "会计期间",
+          "code": "FISC_MONTH",
+          "type": "NUMERIC(10)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "凭证编号",
+          "code": "DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "凭证日期",
+          "code": "CERT_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "借贷方向",
+          "code": "LOAN_SIGN",
+          "type": "VARCHAR(50)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "摘要",
+          "code": "ENTRY_SUMY",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "责任中心编码",
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "责任中心名称",
+          "code": "RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科目编号",
+          "code": "SUB_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科目名称",
+          "code": "SUB_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台账类别",
+          "code": "LEDGER_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台账类别名称",
+          "code": "LEDGER_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台账编号",
+          "code": "LEDGER_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台帐名称",
+          "code": "LEDGER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "往来单位编码",
+          "code": "CON_COMP_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "往来单位名称",
+          "code": "CON_COMP_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算类别",
+          "code": "ACCOUNTS_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算类别名称",
+          "code": "ACCOUNTS_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算编号",
+          "code": "ACCOUNTS_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算名称",
+          "code": "ACCOUNTS_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "产品编号",
+          "code": "PRODUCT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "产品名称",
+          "code": "PRODUCT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "部门编号",
+          "code": "DPT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "部门名称",
+          "code": "DPT_NM",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本中心编号",
+          "code": "COST_CENTER_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本中心名称",
+          "code": "COST_CEN_NAM",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "现金流量编号",
+          "code": "CASH_FLOW_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "现金流量名称",
+          "code": "CASH_FLOW",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "原始编号",
+          "code": "ORI_DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资产减值准备编号",
+          "code": "ASSET_IMPAIR_PROV_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资产减值准备",
+          "code": "ASSET_IMPAIR_PROV",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增减变动原因编号",
+          "code": "CHANGE_REASON_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增减变动原因",
+          "code": "CHANGE_REASON",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "所有者权益变动编号",
+          "code": "OE_CHANGE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "所有者权益变动",
+          "code": "OE_CHANGE",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "用工类型编号",
+          "code": "STAFF_FORM_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "用工类型",
+          "code": "STAFF_FORM",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "税源属地编号",
+          "code": "TAX_SOURCE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "税源属地",
+          "code": "TAX_SOURCE",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "安全生产费用编号",
+          "code": "SECUR_CHAR_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "安全生产费用",
+          "code": "SECUR_CHAR",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增值税税率编号",
+          "code": "VA_TAX_NO",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增值税税率",
+          "code": "VA_TAX_RATE",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "合同名称编号",
+          "code": "CONTRACT_NO",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "合同名称",
+          "code": "CON_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "其他业务项目编号",
+          "code": "OTH_OPE_PRJ",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "其他业务项目",
+          "code": "OTH_OPE_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资金流向编号",
+          "code": "FUND_FLOW_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资金流向",
+          "code": "FUND_FLOW_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "业务类型",
+          "code": "BI_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "业务类型名称",
+          "code": "BI_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "基建项目",
+          "code": "INFRA_PRJ",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "基建项目名称",
+          "code": "INFRA_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研项目",
+          "code": "RES_PRJ",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研项目名称",
+          "code": "RES_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研机构",
+          "code": "RES_INSTITUTE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研机构名称",
+          "code": "RES_INSTITUTE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "借方金额",
+          "code": "DEBIT_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "贷方金额",
+          "code": "C_AMT_INCURR",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "借方数量",
+          "code": "DEBIT_QUANTITY",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "贷方数量",
+          "code": "CREDIT_QUANTITY",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "制单",
+          "code": "PREPARED_BY",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "复核",
+          "code": "REVIEWER",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "记账",
+          "code": "BOOK_KEEPER",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本监审项目编码",
+          "code": "AUDIT_PRJ_ID",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本监审项目名称",
+          "code": "AUDIT_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "关联交易类型",
+          "code": "RELA_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "与本企业关系",
+          "code": "RELATIONSHIP",
+          "type": "VARCHAR(2000)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "企业名称",
+          "code": "OPPOS_UNIT",
+          "type": "VARCHAR(200)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "业务是否监审范围内",
+          "code": "IS_AUDIT",
+          "type": "VARCHAR(2000)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "不应剔除资金类型",
+          "code": "FUNDS_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "补助内容",
+          "code": "CONTENT",
+          "type": "VARCHAR(2000)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "补助金额",
+          "code": "AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "理由",
+          "code": "REASON",
+          "type": "VARCHAR(4000)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "备注",
+          "code": "REMARK",
+          "type": "VARCHAR(4000)",
+          "notes": "特殊凭证 手工填写字段"
+        },
+        {
+          "name": "分摊比例",
+          "code": "SHARE_RATIO",
+          "type": "NUMERIC(19,4)",
+          "notes": "202604新增"
+        },
+        {
+          "name": "分摊借方金额",
+          "code": "SHARE_DEBIT_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "202604新增"
+        },
+        {
+          "name": "分摊贷方金额",
+          "code": "SHARE_C_AMT_INCURR",
+          "type": "NUMERIC(19,2)",
+          "notes": "202604新增"
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_ASSET_CARD": {
+      "name": "资产卡片明细表",
+      "fields": [
+        {
+          "name": "资产卡片明细记录表主键",
+          "code": "ASSET_CARD_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审数据数据版本主键",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "系统内部单位ID",
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "所属单位编码",
+          "code": "COMP_CODE",
+          "type": "VARCHAR(60)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "所属单位名称",
+          "code": "COMP_NAME",
+          "type": "VARCHAR(150)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计年度",
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产类型",
+          "code": "ASSET_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段 / 00000001 固定资产 00000002 无形资产 00000004 使用权资产"
+        },
+        {
+          "name": "资产编号",
+          "code": "ASSET_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产分类编码",
+          "code": "ASS_CAT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产目录名称",
+          "code": "ASS_CAT",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产名称",
+          "code": "ASSET_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "计量单位名称",
+          "code": "MEASUR_UNIT",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "责任中心编码",
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "责任中心名称",
+          "code": "RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本中心编码",
+          "code": "COST_CENTER_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本中心名称",
+          "code": "COST_CEN_NAM",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "规格型号",
+          "code": "SPE_AND_MOD",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "车牌号",
+          "code": "NUM_PLATE",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "制造厂商",
+          "code": "HERST",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "条码",
+          "code": "BAR_CODE",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "投产日期",
+          "code": "COM_USE_DAT",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "增加日期",
+          "code": "ASS_ADD_DAT",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "报废基准日",
+          "code": "DISCARD_BASE_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "原资产编号",
+          "code": "ORIG_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "存放安装地点编码",
+          "code": "ASSE_LOCA_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "存放安装地点名称",
+          "code": "ASSE_LOCA",
+          "type": "VARCHAR(4000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "监审类别编码",
+          "code": "AUDIT_TYPE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段 / 业务系统字段"
+        },
+        {
+          "name": "监审类别名称",
+          "code": "AUDIT_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段 / 业务系统字段"
+        },
+        {
+          "name": "减值原因编码",
+          "code": "IMPAIR_RESON_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "减值原因名称",
+          "code": "IMPAIR_RESON",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线编码",
+          "code": "BRANCH_LINE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线名称",
+          "code": "BRANCH_LINE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "价区编码",
+          "code": "PRICE_AREA_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "价区名称",
+          "code": "PRICE_AREA_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线类型",
+          "code": "BRANCH_LINE_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "分线类型名称",
+          "code": "BRANCH_LINE_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资金渠道编码",
+          "code": "FUND_CHANNEL_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资金渠道",
+          "code": "FUND_CHANNEL",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "增加原因",
+          "code": "CREASE_RESON",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产状态编码",
+          "code": "ASSET_STA_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "资产状态名称",
+          "code": "ASSET_STA",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "折旧方法",
+          "code": "DEPR_METHOD",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "已用月份",
+          "code": "USED_MONTHS",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则尚可使用月数",
+          "code": "ACC_EXPE_USE_MONTHS",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则原值",
+          "code": "ACC_ASSE_ORI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则净值",
+          "code": "ACC_NET_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则累计折旧",
+          "code": "ACC_DEP",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "减值准备",
+          "code": "ACC_IMPAIR_PROV",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则折旧年限",
+          "code": "ACC_DEP_PERIOD",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则残值率",
+          "code": "ACC_RESI_RATE",
+          "type": "NUMERIC(19,4)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则残值",
+          "code": "ACC_RESI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则年累折旧",
+          "code": "ACC_ACC_DEP_YEAR",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "会计准则提满折旧日期",
+          "code": "ACC_DEP_COMP_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则原值",
+          "code": "AUDIT_ASSE_ORI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则净值",
+          "code": "AUDIT_NET_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则累计折旧",
+          "code": "AUDIT_ACC_DEP",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则折旧年限",
+          "code": "AUDIT_DEP_PERIOD",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则残值率",
+          "code": "AUDIT_RESI_RATE",
+          "type": "NUMERIC(19,4)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则残值",
+          "code": "AUDIT_RESI_VAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则年累折旧",
+          "code": "AUDIT_ACC_DEP_YEAR",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "成本监审准则提满折旧日期",
+          "code": "AUDIT_DEP_COMP_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告资产编号",
+          "code": "FIRST_ESTIM_REPORT_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告账面价值-原值",
+          "code": "FIRST_ESTIM_REPORT_ACC_ORIVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告号",
+          "code": "FIRST_ESTIM_REPORT_NO",
+          "type": "VARCHAR(1000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告账面价值-净值",
+          "code": "FIRST_ESTIM_REPORT_ACC_NETVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告评估价值-原值",
+          "code": "FIRST_ESTIM_REPORT_EVAL_ORIVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第一次资产评估报告评估价值-净值",
+          "code": "FIRST_ESTIM_REPORT_EVAL_NETVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告号",
+          "code": "SECOND_ESTIM_REPORT_NO",
+          "type": "VARCHAR(1000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告资产编号",
+          "code": "SECOND_ESTIM_REPORT_ASSE_CO",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告账面价值-原值",
+          "code": "SECOND_ESTIM_REPORT_ACC_ORIVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告账面价值-净值",
+          "code": "SECOND_ESTIM_REPORT_ACC_NETVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告评估价值-原值",
+          "code": "SECOND_ESTIM_REPORT_EVAL_ORIVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "第二次资产评估报告评估价值-净值",
+          "code": "SECOND_ESTIM_REPORT_EVAL_NETVAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "功能范围编码",
+          "code": "FUNC_SCOPE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "功能范围名称",
+          "code": "FUNC_SCOPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "删除状态",
+          "code": "IS_DELETE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "使用状态编码",
+          "code": "USED_STATE",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "业务状态",
+          "code": "MARK_STATUS",
+          "type": "VARCHAR(200)",
+          "notes": "固定\\无形资产卡片字段"
+        },
+        {
+          "name": "监审资产大类代码",
+          "code": "AUDIT_AS_CAT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "映射监审资产项目字段"
+        },
+        {
+          "name": "监审资产大类名称",
+          "code": "AUDIT_AS_CAT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "映射监审资产项目字段"
+        },
+        {
+          "name": "租入单位名称",
+          "code": "RENTAL_UNIT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "使用权资产字段及租出资产手工填报数据"
+        },
+        {
+          "name": "租出单位名称",
+          "code": "LESSOR_UNIT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "监审内/外部租赁",
+          "code": "IS_INTER_LEASE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段 / 若租出单位的单位性质为“总部及相关单位”，“监审主体”，此处填内部租赁，否则填外部租赁"
+        },
+        {
+          "name": "租出方类型",
+          "code": "LESSOR_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "租赁开始日",
+          "code": "RENT_START_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "使用权资产字段及租出资产手工填报数据"
+        },
+        {
+          "name": "租赁结束日",
+          "code": "RENT_END_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "使用权资产字段及租出资产手工填报数据"
+        },
+        {
+          "name": "租赁编号",
+          "code": "RENT_NO",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "合同编号",
+          "code": "CONTRACT_NO",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "合同名称",
+          "code": "CON_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "合同状态",
+          "code": "CON_STATUS",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "未确认融资费用初始",
+          "code": "NOT_CFMFIN_FEE_OPENBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "累计计提财务费用",
+          "code": "CUM_PROVI_FINAN_EXP",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "未确认融资费用期末余额",
+          "code": "NOT_CFMFIN_FEE_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "期末剩余租赁负债",
+          "code": "RENT_LIAB_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "应付租赁付款额初始",
+          "code": "RENT_PAYABLE_OPENBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "累计付款额",
+          "code": "CUM_RENT_PAYABLE",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "应付租赁付款额期末",
+          "code": "RENT_PAYABLE_ENDBAL",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年内到期租赁负债",
+          "code": "ONE_MATUR_LEASE_PAY_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年内应计利息",
+          "code": "ONE_MATUR_ACC_INTEREST",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年以上租赁负债",
+          "code": "ONE_OVER_LEASE_PAY_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "一年以上应计利息",
+          "code": "ONE_OVER_ACC_INTEREST",
+          "type": "NUMERIC(19,2)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "租赁类型",
+          "code": "LEA_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段 / 当【监审内/外部租赁】=外部租赁，此项必填，枚举项：融资租赁、经营租赁"
+        },
+        {
+          "name": "使用权资产关联的固定资产编号",
+          "code": "RELA_ASSET_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "使用权资产字段"
+        },
+        {
+          "name": "下账业务类型",
+          "code": "assets_delete_type",
+          "type": "VARCHAR(100)",
+          "notes": "手工录入字段"
+        },
+        {
+          "name": "原值期末是否在账",
+          "code": "is_on_account",
+          "type": "NUMERIC(2)",
+          "notes": "手工录入字段"
+        },
+        {
+          "name": "报废减少下账时间",
+          "code": "assets_delete_time",
+          "type": "TIMESTAMPTZ",
+          "notes": "手工录入字段"
+        },
+        {
+          "name": "划出资产接收单位",
+          "code": "recv_comp_name",
+          "type": "VARCHAR(2000)",
+          "notes": "手工录入字段"
+        },
+        {
+          "name": "划出资产接收单位是否在监审范围内",
+          "code": "is_audit_recv_comp",
+          "type": "NUMERIC(2)",
+          "notes": "手工录入字段"
+        },
+        {
+          "name": "下账资产特殊情况说明",
+          "code": "assets_delete_remark",
+          "type": "VARCHAR(4000)",
+          "notes": "手工录入字段"
+        },
+        {
+          "name": "过帐日期",
+          "code": "turn_date",
+          "type": "TIMESTAMPTZ",
+          "notes": "手工录入字段"
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_CON_COMP_MAPPING": {
+      "name": "往来单位与法人单位映射表",
+      "fields": [
+        {
+          "name": "往来单位与法人单位映射表主键",
+          "code": "CON_COMP_MAP_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "是否停用",
+          "code": "IS_STOPED",
+          "type": "NUMERIC(2)",
+          "notes": "代码值0否，代码值1是"
+        },
+        {
+          "name": "版本号",
+          "code": "VERSION_ID",
+          "type": "NUMERIC(10)",
+          "notes": ""
+        },
+        {
+          "name": "往来单位编号",
+          "code": "CON_COMP_CODE",
+          "type": "VARCHAR(200)",
+          "notes": ""
+        },
+        {
+          "name": "往来单位名称",
+          "code": "CON_COMP_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": ""
+        },
+        {
+          "name": "系统内部单位ID",
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "非监审子公司的上级母公司(监审主体）",
+          "code": "NON_AUDIT_SUP_COMPID",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_AUDIT_ADJ_CERTS": {
+      "name": "调整凭证明细账记录表",
+      "fields": [
+        {
+          "name": "调整凭证明细记录表主键",
+          "code": "AUDIT_ADJ_CERTS_GID",
+          "type": "NUMERIC(19)",
+          "notes": "非空 主健"
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "监审数据数据版本主键",
+          "code": "DATA_VERSION_GID",
+          "type": "NUMERIC(19)",
+          "notes": ""
+        },
+        {
+          "name": "系统内部单位ID",
+          "code": "COMPID",
+          "type": "VARCHAR(50)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "单位编号",
+          "code": "COMP_CODE",
+          "type": "VARCHAR(60)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "单位名称",
+          "code": "COMP_NAME",
+          "type": "VARCHAR(150)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "会计年度",
+          "code": "FISC_YEA",
+          "type": "NUMERIC(4)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "会计期间",
+          "code": "FISC_MONTH",
+          "type": "NUMERIC(10)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "凭证编号",
+          "code": "DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "凭证日期",
+          "code": "CERT_DATE",
+          "type": "TIMESTAMPTZ",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "借贷方向",
+          "code": "LOAN_SIGN",
+          "type": "VARCHAR(50)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "摘要",
+          "code": "ENTRY_SUMY",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "责任中心编码",
+          "code": "RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "责任中心名称",
+          "code": "RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科目编号",
+          "code": "SUB_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科目名称",
+          "code": "SUB_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台账类别",
+          "code": "LEDGER_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台账类别名称",
+          "code": "LEDGER_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台账编号",
+          "code": "LEDGER_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "台帐名称",
+          "code": "LEDGER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "往来单位编码",
+          "code": "CON_COMP_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "往来单位名称",
+          "code": "CON_COMP_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算类别",
+          "code": "ACCOUNTS_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算类别名称",
+          "code": "ACCOUNTS_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算编号",
+          "code": "ACCOUNTS_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "核算名称",
+          "code": "ACCOUNTS_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "产品编号",
+          "code": "PRODUCT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "产品名称",
+          "code": "PRODUCT_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "部门编号",
+          "code": "DPT_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "部门名称",
+          "code": "DPT_NM",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本中心编号",
+          "code": "COST_CENTER_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本中心名称",
+          "code": "COST_CEN_NAM",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "现金流量编号",
+          "code": "CASH_FLOW_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "现金流量名称",
+          "code": "CASH_FLOW",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "原始编号",
+          "code": "ORI_DOCUMENT_NO",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资产减值准备编号",
+          "code": "ASSET_IMPAIR_PROV_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资产减值准备",
+          "code": "ASSET_IMPAIR_PROV",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增减变动原因编号",
+          "code": "CHANGE_REASON_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增减变动原因",
+          "code": "CHANGE_REASON",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "所有者权益变动编号",
+          "code": "OE_CHANGE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "所有者权益变动",
+          "code": "OE_CHANGE",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "用工类型编号",
+          "code": "STAFF_FORM_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "用工类型",
+          "code": "STAFF_FORM",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "税源属地编号",
+          "code": "TAX_SOURCE_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "税源属地",
+          "code": "TAX_SOURCE",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "安全生产费用编号",
+          "code": "SECUR_CHAR_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "安全生产费用",
+          "code": "SECUR_CHAR",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增值税税率编号",
+          "code": "VA_TAX_NO",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "增值税税率",
+          "code": "VA_TAX_RATE",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "合同名称编号",
+          "code": "CONTRACT_NO",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "合同名称",
+          "code": "CON_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "其他业务项目编号",
+          "code": "OTH_OPE_PRJ",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "其他业务项目",
+          "code": "OTH_OPE_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资金流向编号",
+          "code": "FUND_FLOW_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "资金流向",
+          "code": "FUND_FLOW_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "业务类型",
+          "code": "BI_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "业务类型名称",
+          "code": "BI_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "基建项目",
+          "code": "INFRA_PRJ",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "基建项目名称",
+          "code": "INFRA_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研项目",
+          "code": "RES_PRJ",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研项目名称",
+          "code": "RES_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研机构",
+          "code": "RES_INSTITUTE",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "科研机构名称",
+          "code": "RES_INSTITUTE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "借方金额",
+          "code": "DEBIT_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "贷方金额",
+          "code": "C_AMT_INCURR",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "借方数量",
+          "code": "DEBIT_QUANTITY",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "贷方数量",
+          "code": "CREDIT_QUANTITY",
+          "type": "NUMERIC(19,2)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "制单",
+          "code": "PREPARED_BY",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "复核",
+          "code": "REVIEWER",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "记账",
+          "code": "BOOK_KEEPER",
+          "type": "VARCHAR(500)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本监审项目编码",
+          "code": "AUDIT_PRJ_ID",
+          "type": "VARCHAR(200)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "成本监审项目名称",
+          "code": "AUDIT_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "明细账字段"
+        },
+        {
+          "name": "调整类型",
+          "code": "ADJUST_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "8类下拉选择 包括 001业务类型调整、002会计科目调整、003责任中心调整、004成本中心调整、005金额调整-监审期间跨期成本费用取值费用调整、006金额调整-应结未结的非经常性预提或暂估费用调整、007金额调整-其他、099其他调整"
+        },
+        {
+          "name": "调整后责任中心编码",
+          "code": "ADJ_RESP_CENTER_NO",
+          "type": "VARCHAR(200)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后责任中心名称",
+          "code": "ADJ_RESP_CENTER_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后成本中心编码",
+          "code": "ADJ_COST_CENTER_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后成本中心名称",
+          "code": "ADJ_COST_CEN_NAM",
+          "type": "VARCHAR(2000)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后科目编码",
+          "code": "ADJ_SUB_CODE",
+          "type": "VARCHAR(200)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后科目名称",
+          "code": "ADJ_SUB_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后项目编码",
+          "code": "ADJ_AUDIT_PRJ_ID",
+          "type": "VARCHAR(200)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后项目名称",
+          "code": "ADJ_AUDIT_PRJ_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后业务类型编码",
+          "code": "ADJ_BI_TYPE",
+          "type": "VARCHAR(200)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后业务类型名称",
+          "code": "ADJ_BI_TYPE_NAME",
+          "type": "VARCHAR(2000)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整后金额",
+          "code": "ADJ_AMT",
+          "type": "NUMERIC(19,2)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "调整原因及说明",
+          "code": "REMARK",
+          "type": "VARCHAR(4000)",
+          "notes": "调整后字段 手工填写字段"
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    },
+    "OOS_PC_BI_TYPE_COST_BALANCE": {
+      "name": "分线成本余额表",
+      "fields": [
+        {
+          "name": "分线成本余额表主键",
+          "code": "BITP_COST_BALANCE_GID",
+          "type": "int8",
+          "notes": ""
+        },
+        {
+          "name": "任务编号",
+          "code": "TASK_GID",
+          "type": "int8",
+          "notes": ""
+        },
+        {
+          "name": "数据版本id",
+          "code": "DATA_VERSION_GID",
+          "type": "int8",
+          "notes": ""
+        },
+        {
+          "name": "年份",
+          "code": "FISC_YEA",
+          "type": "int8",
+          "notes": ""
+        },
+        {
+          "name": "责任中心编码id",
+          "code": "RESP_CENTER_NO",
+          "type": "varchar(60)",
+          "notes": ""
+        },
+        {
+          "name": "责任中心编码",
+          "code": "RESP_CENTER_COMP_CODE",
+          "type": "varchar(60)",
+          "notes": ""
+        },
+        {
+          "name": "责任中心名称",
+          "code": "RESP_CENTER_NAME",
+          "type": "varchar(150)",
+          "notes": ""
+        },
+        {
+          "name": "是否明细",
+          "code": "IS_DETAIL",
+          "type": "varchar(8)",
+          "notes": ""
+        },
+        {
+          "name": "业务类型",
+          "code": "BI_TYPE",
+          "type": "varchar(20)",
+          "notes": ""
+        },
+        {
+          "name": "业务类型名称",
+          "code": "BI_TYPE_NAME",
+          "type": "varchar(150)",
+          "notes": ""
+        },
+        {
+          "name": "借方金额",
+          "code": "DEBIT_AMOUNT",
+          "type": "numeric(19,4)",
+          "notes": ""
+        },
+        {
+          "name": "贷方金额",
+          "code": "CREDIT_AMOUNT",
+          "type": "numeric(19,4)",
+          "notes": ""
+        },
+        {
+          "name": "当前余额",
+          "code": "CURR_BALANCE_AMOUNT",
+          "type": "numeric(19,4)",
+          "notes": ""
+        },
+        {
+          "name": "上年结转",
+          "code": "OPENNING_BALANCE_AMOUNT",
+          "type": "numeric(19,4)",
+          "notes": ""
+        },
+        {
+          "name": "科目编码",
+          "code": "SUBJECT_CODE",
+          "type": "varchar(60)",
+          "notes": ""
+        },
+        {
+          "name": "科目名称",
+          "code": "SUBJECT_NAME",
+          "type": "varchar(200)",
+          "notes": ""
+        },
+        {
+          "name": "方向1",
+          "code": "DIRECTION1",
+          "type": "varchar(60)",
+          "notes": ""
+        },
+        {
+          "name": "方向2",
+          "code": "DIRECTION2",
+          "type": "varchar(60)",
+          "notes": ""
+        },
+        {
+          "name": "创建单位代码",
+          "code": "COMP_ID",
+          "type": "varchar(60)",
+          "notes": ""
+        },
+        {
+          "name": "创建人",
+          "code": "FOUNDER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "创建时间",
+          "code": "CRE_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        },
+        {
+          "name": "最后修改人",
+          "code": "LS_MODIFIER",
+          "type": "VARCHAR(50)",
+          "notes": ""
+        },
+        {
+          "name": "最后修改时间",
+          "code": "LAST_UP_TIME",
+          "type": "TIMESTAMPTZ",
+          "notes": ""
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "context": {
+    "task": "QA_ONLY",
+    "version": "D1",
+    "org": "DEMO",
+    "templateVersion": "QA_V2",
+    "reportId": "QA_DETAIL"
+  },
+  "sheetName": "查询原值与格式验收",
+  "title": "查询原值与格式验收",
+  "unitInfo": "",
+  "instructions": "",
+  "columns": [
+    {
+      "key": "F_TYPE",
+      "code": "TYPE",
+      "name": "资产类型",
+      "type": "ENUM"
+    },
+    {
+      "key": "F_RATE",
+      "code": "RATE",
+      "name": "比率",
+      "type": "NUMBER"
+    },
+    {
+      "key": "F_AMOUNT",
+      "code": "AMOUNT",
+      "name": "金额",
+      "type": "NUMBER"
+    },
+    {
+      "key": "F_FLAG",
+      "code": "FLAG",
+      "name": "是否",
+      "type": "BOOLEAN"
+    },
+    {
+      "key": "F_NOTE",
+      "code": "NOTE",
+      "name": "备注",
+      "type": "TEXT"
+    }
+  ],
+  "headerRows": [
+    [
+      "资产类型",
+      "比率",
+      "金额",
+      "是否",
+      "备注"
+    ]
+  ],
+  "dataRows": [
+    {
+      "key": "REC_A",
+      "values": [
+        "FIXED_ASSET",
+        "0.125",
+        0,
+        false,
+        "本单位自填备注"
+      ],
+      "writable": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "types": [
+        "ENUM",
+        "NUMBER",
+        "NUMBER",
+        "BOOLEAN",
+        "TEXT"
+      ],
+      "formats": [
+        null,
+        "0.00%",
+        "#,##0.00",
+        null,
+        null
+      ],
+      "policies": [
+        {
+          "code": "TYPE",
+          "fieldKey": "F_TYPE",
+          "name": "资产类型",
+          "type": "ENUM",
+          "enumCode": "ASSET_TYPE",
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "RATE",
+          "fieldKey": "F_RATE",
+          "name": "比率",
+          "type": "NUMBER",
+          "precision": 6,
+          "display": {
+            "format": "PERCENT",
+            "scale": 2
+          },
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "AMOUNT",
+          "fieldKey": "F_AMOUNT",
+          "name": "金额",
+          "type": "NUMBER",
+          "precision": 4,
+          "display": {
+            "format": "THOUSANDS",
+            "scale": 2
+          },
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "FLAG",
+          "fieldKey": "F_FLAG",
+          "name": "是否",
+          "type": "BOOLEAN",
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "NOTE",
+          "fieldKey": "F_NOTE",
+          "name": "备注",
+          "type": "TEXT",
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        }
+      ]
+    },
+    {
+      "key": "REC_B",
+      "values": [
+        "RIGHT_OF_USE_ASSET",
+        0,
+        "9007199254740993.1234",
+        true,
+        ""
+      ],
+      "writable": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "types": [
+        "ENUM",
+        "NUMBER",
+        "NUMBER",
+        "BOOLEAN",
+        "TEXT"
+      ],
+      "formats": [
+        null,
+        "0.00%",
+        "#,##0.00",
+        null,
+        null
+      ],
+      "policies": [
+        {
+          "code": "TYPE",
+          "fieldKey": "F_TYPE",
+          "name": "资产类型",
+          "type": "ENUM",
+          "enumCode": "ASSET_TYPE",
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "RATE",
+          "fieldKey": "F_RATE",
+          "name": "比率",
+          "type": "NUMBER",
+          "precision": 6,
+          "display": {
+            "format": "PERCENT",
+            "scale": 2
+          },
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "AMOUNT",
+          "fieldKey": "F_AMOUNT",
+          "name": "金额",
+          "type": "NUMBER",
+          "precision": 4,
+          "display": {
+            "format": "THOUSANDS",
+            "scale": 2
+          },
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "FLAG",
+          "fieldKey": "F_FLAG",
+          "name": "是否",
+          "type": "BOOLEAN",
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        },
+        {
+          "code": "NOTE",
+          "fieldKey": "F_NOTE",
+          "name": "备注",
+          "type": "TEXT",
+          "visible": true,
+          "exported": true,
+          "kind": "INPUT",
+          "requirementsVersion": 2
+        }
+      ]
+    }
+  ],
+  "merges": [],
+  "layout": {
+    "headerStart": 5,
+    "headerEnd": 5,
+    "dataStart": 6,
+    "dataEnd": 7,
+    "lastRow": 8
+  }
+}

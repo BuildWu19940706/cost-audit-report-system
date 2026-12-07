@@ -1,0 +1,816 @@
+package com.pipeline.report.module.task;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.common.*;
+import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.template.TemplateService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+public class TaskBindingService {
+
+    private final JdbcTemplate jdbcTemplate;
+    private final SnowflakeIdGenerator idGenerator;
+    private final MenuAuthAdapter authAdapter;
+    private final TemplateService templateService;
+    private final AuditLogService auditLogService;
+
+    /**
+     * 确保默认监审任务(1001)下自动登记一条内置的「受托运维收入查询」资料（表号 Q-01），开箱即可穿透体验。
+     */
+    @SuppressWarnings("unchecked")
+    public void ensureDefaultQueryMaterial(Long taskGid) {
+        if (taskGid == null || taskGid != 1001L) return;
+        try {
+            Integer exists = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_SOURCE_INDEX WHERE TASK_GID = ? AND COST_MONITOR_ID = 'Q-01'",
+                    Integer.class, taskGid);
+            if (exists != null && exists > 0) return;
+
+            Integer taskExists = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_AUDIT_TASKS WHERE TASK_GID = ? AND IS_DELETE = 0",
+                    Integer.class, taskGid);
+            if (taskExists == null || taskExists == 0) return;
+
+            Long queryVerGid = templateService.ensureDefaultQueryTemplate();
+            if (queryVerGid == null) return;
+
+            long sourceIndexGid = idGenerator.nextId();
+            long bindingGid = idGenerator.nextId();
+            Timestamp now = Timestamp.from(Instant.now());
+            String user = "system";
+
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_SOURCE_INDEX (SOURCE_INDEX_GID, TASK_GID, COST_MONITOR_ID, PRJ_NAME, LABEL_NAME, " +
+                    "IS_NOT_CLCT, COMP_ID, CRE_TIME, FOUNDER, LS_MODIFIER, LAST_UP_TIME) " +
+                    "VALUES (?, ?, 'Q-01', '受托运维收入查询', '201 查询报表', 0, 'ORG_HQ', ?, ?, ?, ?)",
+                    sourceIndexGid, taskGid, now, user, user, now
+            );
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_TASK_BINDING (BINDING_GID, TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, " +
+                    "BINDING_REV, BINDING_STATE, REQUIRE_VALIDATION, SOURCE_POLICY_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, 1, 'READY', 0, '{}', ?, ?, ?, ?)",
+                    bindingGid, taskGid, sourceIndexGid, queryVerGid, now, user, now, user
+            );
+            List<String> compIds = jdbcTemplate.queryForList(
+                    "SELECT SOURCE_COMP_ID FROM OOS_PC_AUDIT_TASK_SCOPE WHERE TASK_GID = ? AND IS_DELETE = 0",
+                    String.class, taskGid);
+            updateMaterialScopesInternal(taskGid, bindingGid, sourceIndexGid, queryVerGid, 1, compIds, user, now);
+        } catch (Exception ignored) {
+            // 并发初始化忽略
+        }
+    }
+
+    public List<Map<String, Object>> listTaskBindings(Long taskGid) {
+        ensureDefaultQueryMaterial(taskGid);
+        List<Map<String, Object>> bindings = jdbcTemplate.query(
+                "SELECT idx.SOURCE_INDEX_GID, idx.COST_MONITOR_ID, idx.PRJ_NAME, idx.LABEL_NAME, idx.CLOSE_DATE, idx.IS_NOT_CLCT, " +
+                "b.BINDING_GID, b.TMPL_VERSION_GID, b.BINDING_REV, b.BINDING_STATE, b.REQUIRE_VALIDATION, b.SOURCE_POLICY_JSON, " +
+                "v.TMPL_GID, v.VERSION_NO, t.TMPL_CODE, t.TMPL_NAME, t.LATEST_VERSION_GID, " +
+                "(SELECT lv.VERSION_NO FROM OOS_PC_RPT_TMPL_VERSION lv WHERE lv.TMPL_VERSION_GID = t.LATEST_VERSION_GID) AS LATEST_VER_NO " +
+                "FROM OOS_PC_SOURCE_INDEX idx " +
+                "LEFT JOIN OOS_PC_RPT_TASK_BINDING b ON idx.TASK_GID = b.TASK_GID AND idx.SOURCE_INDEX_GID = b.SOURCE_INDEX_GID " +
+                "LEFT JOIN OOS_PC_RPT_TMPL_VERSION v ON b.TMPL_VERSION_GID = v.TMPL_VERSION_GID " +
+                "LEFT JOIN OOS_PC_RPT_TEMPLATE t ON v.TMPL_GID = t.TMPL_GID " +
+                "WHERE idx.TASK_GID = ? ORDER BY idx.SOURCE_INDEX_GID",
+                (rs, i) -> {
+                    Long bindingGid = rs.getObject("BINDING_GID") != null ? rs.getLong("BINDING_GID") : null;
+                    Long curVerGid = rs.getObject("TMPL_VERSION_GID") != null ? rs.getLong("TMPL_VERSION_GID") : null;
+                    Long latestVerGid = rs.getObject("LATEST_VERSION_GID") != null ? rs.getLong("LATEST_VERSION_GID") : null;
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("sourceIndexGid", rs.getLong("SOURCE_INDEX_GID"));
+                    m.put("costMonitorId", rs.getString("COST_MONITOR_ID"));
+                    m.put("materialName", rs.getString("PRJ_NAME"));
+                    m.put("labelName", rs.getString("LABEL_NAME"));
+                    m.put("bindingGid", bindingGid);
+                    m.put("tmplGid", rs.getObject("TMPL_GID") != null ? rs.getLong("TMPL_GID") : null);
+                    m.put("tmplCode", rs.getString("TMPL_CODE"));
+                    m.put("tmplName", rs.getString("TMPL_NAME"));
+                    m.put("tmplVersionGid", curVerGid);
+                    m.put("versionNo", rs.getObject("VERSION_NO") != null ? rs.getInt("VERSION_NO") : null);
+                    m.put("latestVersionGid", latestVerGid);
+                    m.put("latestVersionNo", rs.getObject("LATEST_VER_NO") != null ? rs.getInt("LATEST_VER_NO") : null);
+                    m.put("hasNewerVersion", curVerGid != null && latestVerGid != null && !curVerGid.equals(latestVerGid));
+                    m.put("bindingRev", rs.getObject("BINDING_REV") != null ? rs.getInt("BINDING_REV") : null);
+                    m.put("bindingState", rs.getString("BINDING_STATE"));
+                    m.put("requireValidation", rs.getInt("REQUIRE_VALIDATION") == 1);
+                    m.put("sourcePolicy", JsonUtils.parseMap(rs.getString("SOURCE_POLICY_JSON")));
+                    return m;
+                },
+                taskGid
+        );
+        Map<Long, List<String>> names = new HashMap<>();
+        Set<Long> fillVersions = new HashSet<>();
+        BatchQuery.forEach(jdbcTemplate, """
+                SELECT TMPL_VERSION_GID, BLOCK_NAME, TABLE_TYPE FROM OOS_PC_RPT_TMPL_BLOCK
+                WHERE TMPL_VERSION_GID IN (:ids) ORDER BY TMPL_VERSION_GID, SORT_NO
+                """, bindings.stream().map(m -> m.get("tmplVersionGid")).toList(), Map.of(), rs -> {
+            long version = rs.getLong("TMPL_VERSION_GID");
+            names.computeIfAbsent(version, k -> new ArrayList<>()).add(rs.getString("BLOCK_NAME"));
+            if (!"QUERY".equals(rs.getString("TABLE_TYPE"))) fillVersions.add(version);
+        });
+        Map<Long, List<String>> scopes = new HashMap<>();
+        BatchQuery.forEach(jdbcTemplate, """
+                SELECT BINDING_GID, SOURCE_COMP_ID FROM OOS_PC_RPT_MATERIAL_SCOPE
+                WHERE BINDING_GID IN (:ids) AND IS_ACTIVE = 1 ORDER BY BINDING_GID, SOURCE_COMP_ID
+                """, bindings.stream().map(m -> m.get("bindingGid")).toList(), Map.of(),
+                rs -> scopes.computeIfAbsent(rs.getLong("BINDING_GID"), k -> new ArrayList<>()).add(rs.getString("SOURCE_COMP_ID")));
+        for (Map<String, Object> binding : bindings) {
+            Long version = (Long) binding.get("tmplVersionGid");
+            List<String> blockNames = names.getOrDefault(version, List.of());
+            boolean queryOnly = !blockNames.isEmpty() && !fillVersions.contains(version);
+            binding.put("queryOnly", queryOnly);
+            binding.put("requireValidation", !queryOnly && Boolean.TRUE.equals(binding.get("requireValidation")));
+            binding.put("scopeCompIds", scopes.getOrDefault(binding.get("bindingGid"), List.of()));
+            binding.put("blockNames", blockNames);
+            binding.put("blockCount", blockNames.size());
+        }
+        return bindings;
+    }
+
+    /**
+     * 新增报送资料目录项并绑定已发布模板（S-01，支持普通填报模板及只读查询表模板）。
+     */
+    @Transactional
+    public Map<String, Object> registerNewMaterial(Long taskGid, String costMonitorId, String materialName,
+                                                   String labelName, Long tmplVersionGid,
+                                                   List<String> scopeCompIds, Boolean requireValidation) {
+        authAdapter.requireMenu("TASK_SETTING");
+        if (costMonitorId == null || costMonitorId.isBlank() || materialName == null || materialName.isBlank()) {
+            throw new BizException("VALIDATION_ERROR", "资料编码与资料名称不能为空");
+        }
+        verifyNoMixedQueryBlocks(tmplVersionGid);
+        boolean queryOnly = templateService.isQueryOnlyVersion(tmplVersionGid);
+        long sourceIndexGid = idGenerator.nextId();
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+        String defaultLabel = queryOnly ? "201 查询报表" : "101 调查表";
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_SOURCE_INDEX (SOURCE_INDEX_GID, TASK_GID, COST_MONITOR_ID, PRJ_NAME, LABEL_NAME, " +
+                "IS_NOT_CLCT, COMP_ID, CRE_TIME, FOUNDER, LS_MODIFIER, LAST_UP_TIME) " +
+                "VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)",
+                sourceIndexGid, taskGid, costMonitorId.trim(), materialName.trim(),
+                (labelName != null && !labelName.isBlank()) ? labelName.trim() : defaultLabel,
+                UserContext.require().getCompId(), now, user, user, now
+        );
+        Map<String, Object> bindRes = createInitialBinding(taskGid, sourceIndexGid, tmplVersionGid, scopeCompIds, !queryOnly && Boolean.TRUE.equals(requireValidation));
+        Map<String, Object> res = new LinkedHashMap<>(bindRes);
+        res.put("sourceIndexGid", sourceIndexGid);
+        res.put("costMonitorId", costMonitorId.trim());
+        res.put("materialName", materialName.trim());
+        res.put("queryOnly", queryOnly);
+        return res;
+    }
+
+    /**
+     * 报送设置首次绑定模板并设置编报单位（S02～S04 / Q14 首次绑定同样强制选目标模板最新已发布版本）。
+     */
+    @Transactional
+    public Map<String, Object> createInitialBinding(Long taskGid, Long sourceIndexGid, Long tmplVersionGid,
+                                                    List<String> scopeCompIds, Boolean requireValidation) {
+        authAdapter.requireMenu("TASK_SETTING");
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+
+        verifyLatestPublishedVersionForTask(taskGid, tmplVersionGid);
+        verifyNoMixedQueryBlocks(tmplVersionGid);
+        boolean queryOnly = templateService.isQueryOnlyVersion(tmplVersionGid);
+
+        Integer existing = jdbcTemplate.queryForObject(
+                "SELECT COUNT(1) FROM OOS_PC_RPT_TASK_BINDING WHERE TASK_GID = ? AND SOURCE_INDEX_GID = ?",
+                Integer.class, taskGid, sourceIndexGid);
+        if (existing != null && existing > 0) {
+            throw new BizException("DUPLICATE_KEY", "该资料已绑定模板，如需切换版本请使用换版预检与确认流程");
+        }
+
+        long bindingGid = idGenerator.nextId();
+        int reqVal = (!queryOnly && Boolean.TRUE.equals(requireValidation)) ? 1 : 0;
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_TASK_BINDING (BINDING_GID, TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, " +
+                "BINDING_REV, BINDING_STATE, REQUIRE_VALIDATION, SOURCE_POLICY_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                "VALUES (?, ?, ?, ?, 1, 'READY', ?, '{}', ?, ?, ?, ?)",
+                bindingGid, taskGid, sourceIndexGid, tmplVersionGid,
+                reqVal, now, user, now, user
+        );
+
+        List<String> compIds = (scopeCompIds != null && !scopeCompIds.isEmpty())
+                ? scopeCompIds
+                : jdbcTemplate.queryForList(
+                        "SELECT SOURCE_COMP_ID FROM OOS_PC_AUDIT_TASK_SCOPE WHERE TASK_GID = ? AND IS_DELETE = 0",
+                        String.class, taskGid);
+
+        updateMaterialScopesInternal(taskGid, bindingGid, sourceIndexGid, tmplVersionGid, 1, compIds, user, now);
+
+        auditLogService.record(taskGid, null, null, "TASK_BINDING", String.valueOf(bindingGid), null, null,
+                null, Map.of("sourceIndexGid", sourceIndexGid, "tmplVersionGid", tmplVersionGid, "scopeCompIds", compIds, "queryOnly", queryOnly),
+                queryOnly ? "报送设置首次绑定查询表模板并初始化查询实例" : "报送设置首次绑定模板并初始化实例");
+        return Map.of("bindingGid", bindingGid, "tmplVersionGid", tmplVersionGid, "bindingRev", 1, "scopeCompIds", compIds, "queryOnly", queryOnly);
+    }
+
+    @Transactional
+    public Map<String, Object> updateBindingConfig(Long bindingGid, List<String> scopeCompIds, Boolean requireValidation) {
+        authAdapter.requireMenu("TASK_SETTING");
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+
+        Map<String, Object> b = jdbcTemplate.queryForMap(
+                "SELECT TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, BINDING_REV FROM OOS_PC_RPT_TASK_BINDING WHERE BINDING_GID = ?",
+                bindingGid);
+        Long taskGid = ((Number) b.get("TASK_GID")).longValue();
+        Long sourceIndexGid = ((Number) b.get("SOURCE_INDEX_GID")).longValue();
+        Long tmplVersionGid = ((Number) b.get("TMPL_VERSION_GID")).longValue();
+        int bindingRev = ((Number) b.get("BINDING_REV")).intValue();
+        boolean queryOnly = templateService.isQueryOnlyVersion(tmplVersionGid);
+
+        if (requireValidation != null && !queryOnly) {
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_RPT_TASK_BINDING SET REQUIRE_VALIDATION = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
+                    requireValidation ? 1 : 0, now, user, bindingGid
+            );
+        }
+        if (scopeCompIds != null) {
+            updateMaterialScopesInternal(taskGid, bindingGid, sourceIndexGid, tmplVersionGid, bindingRev, scopeCompIds, user, now);
+        }
+        return Map.of("bindingGid", bindingGid, "updated", true, "queryOnly", queryOnly);
+    }
+
+    /**
+     * 同绑定版本内纯展示调整（如页签顺序）沿用原审批，不递增受审 DATA_REV（AT67）。
+     */
+    @Transactional
+    public Map<String, Object> updateDisplayOrder(Long bindingGid, List<String> blockOrder) {
+        authAdapter.requireMenu("TASK_SETTING");
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+
+        Map<String, Object> b = jdbcTemplate.queryForMap(
+                "SELECT TASK_GID, SOURCE_POLICY_JSON FROM OOS_PC_RPT_TASK_BINDING WHERE BINDING_GID = ?", bindingGid);
+        Map<String, Object> policy = JsonUtils.parseMap(b.get("SOURCE_POLICY_JSON"));
+        List<String> oldOrder = (List<String>) policy.get("displayBlockOrder");
+        policy.put("displayBlockOrder", blockOrder);
+
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_TASK_BINDING SET SOURCE_POLICY_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
+                JsonUtils.toJson(policy), now, user, bindingGid
+        );
+        auditLogService.record(((Number) b.get("TASK_GID")).longValue(), null, null, "DISPLAY_ORDER",
+                String.valueOf(bindingGid), null, null, Map.of("order", oldOrder == null ? List.of() : oldOrder),
+                Map.of("order", blockOrder), "纯展示页签排序调整（沿用原审批）");
+        return Map.of("bindingGid", bindingGid, "displayBlockOrder", blockOrder, "approvalPreserved", true);
+    }
+
+    /**
+     * 换版影响预检（S05～S07 / AT17 / AT61 / 用户确认：遇冻结数据版本或单表默认阻断换版）。
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> previewRebind(Long bindingGid, Long targetVersionGid) {
+        authAdapter.requireMenu("TASK_SETTING");
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+
+        Map<String, Object> binding = jdbcTemplate.queryForMap(
+                "SELECT BINDING_GID, TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, BINDING_REV, BINDING_STATE " +
+                "FROM OOS_PC_RPT_TASK_BINDING WHERE BINDING_GID = ?", bindingGid);
+        Long taskGid = ((Number) binding.get("TASK_GID")).longValue();
+        Long sourceIndexGid = ((Number) binding.get("SOURCE_INDEX_GID")).longValue();
+        Long fromVersionGid = ((Number) binding.get("TMPL_VERSION_GID")).longValue();
+        int bindingRev = ((Number) binding.get("BINDING_REV")).intValue();
+
+        verifyLatestPublishedVersionForTask(taskGid, targetVersionGid);
+        verifyNoMixedQueryBlocks(targetVersionGid);
+        if (fromVersionGid.equals(targetVersionGid)) {
+            throw new BizException("VALIDATION_ERROR", "目标版本与当前绑定版本一致，无需换版");
+        }
+        boolean fromQueryOnly = templateService.isQueryOnlyVersion(fromVersionGid);
+        boolean toQueryOnly = templateService.isQueryOnlyVersion(targetVersionGid);
+        if (fromQueryOnly != toQueryOnly) {
+            throw new BizException("VALIDATION_ERROR", "查询类资料与填报类资料严格隔离，禁止跨类换版");
+        }
+
+        // 比较新旧版本结构差异（基于稳定 BLOCK_KEY / FIELD_KEY / ITEM_KEY）
+        Map<String, Object> fromDef = templateService.getVersionDetail(fromVersionGid);
+        Map<String, Object> toDef = templateService.getVersionDetail(targetVersionGid);
+        Map<String, Object> diff = computeSchemaDiff(fromDef, toDef);
+
+        // 枚举该任务该资料下所有数据版本 × 所有单位实例，检查冻结状态（查询类资料无填报数据与审批，跳过冻结阻断）
+        List<Map<String, Object>> instances = jdbcTemplate.queryForList(
+                "SELECT u.REL_UNIT_GID, u.DATA_VERSION_GID, u.SOURCE_COMP_ID, u.DATA_REV, u.IS_FROZEN AS INST_FROZEN, " +
+                "COALESCE(u.FREEZE_OVERRIDE, 0) AS FREEZE_OVERRIDE, COALESCE(ve.IS_FROZEN, 0) AS VER_FROZEN, " +
+                "dv.SETTLE_VERSION_NAME, r.PROCESS_NODE " +
+                "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
+                "LEFT JOIN OOS_PC_RPT_VERSION_EXT ve ON u.DATA_VERSION_GID = ve.DATA_VERSION_GID " +
+                "LEFT JOIN OOS_PC_AUDIT_DATA_VERSION dv ON u.DATA_VERSION_GID = dv.DATA_VERSION_GID " +
+                "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
+                "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ? AND u.DATA_VERSION_GID IS NOT NULL",
+                taskGid, sourceIndexGid);
+
+        List<Map<String, Object>> frozenBlockers = new ArrayList<>();
+        Set<Long> affectedVersions = new LinkedHashSet<>();
+        Set<String> affectedVersionNames = new LinkedHashSet<>();
+        Set<String> affectedComps = new LinkedHashSet<>();
+        int approvalResetCount = 0;
+
+        for (Map<String, Object> inst : instances) {
+            affectedVersions.add(((Number) inst.get("DATA_VERSION_GID")).longValue());
+            affectedVersionNames.add(String.valueOf(inst.getOrDefault("SETTLE_VERSION_NAME", inst.get("DATA_VERSION_GID"))));
+            affectedComps.add(String.valueOf(inst.get("SOURCE_COMP_ID")));
+            if (!fromQueryOnly) {
+                String node = String.valueOf(inst.getOrDefault("PROCESS_NODE", "DRAFT"));
+                if (!"DRAFT".equals(node)) {
+                    approvalResetCount++;
+                }
+                boolean instFrozen = ((Number) inst.get("INST_FROZEN")).intValue() == 1;
+                boolean verFrozen = ((Number) inst.get("VER_FROZEN")).intValue() == 1;
+                boolean override = ((Number) inst.get("FREEZE_OVERRIDE")).intValue() == 1;
+                if (instFrozen || (verFrozen && !override)) {
+                    frozenBlockers.add(Map.of(
+                            "relUnitGid", inst.get("REL_UNIT_GID"),
+                            "dataVersionGid", inst.get("DATA_VERSION_GID"),
+                            "versionName", inst.getOrDefault("SETTLE_VERSION_NAME", ""),
+                            "sourceCompId", inst.get("SOURCE_COMP_ID"),
+                            "reason", instFrozen ? "单表已冻结" : "所属监审数据版本已整体冻结（未单独重开）"
+                    ));
+                }
+            }
+        }
+        List<String> scopeOrgNames = affectedComps.isEmpty() ? List.of() : jdbcTemplate.queryForList(
+                "SELECT COMP_NAME FROM SYS_MOCK_ORG WHERE COMP_ID IN (" +
+                String.join(",", Collections.nCopies(affectedComps.size(), "?")) + ") ORDER BY SORT_NO",
+                String.class, affectedComps.toArray());
+        List<String> applicableOrgNames = jdbcTemplate.queryForList(
+                "SELECT o.COMP_NAME FROM OOS_PC_RPT_MATERIAL_SCOPE s JOIN SYS_MOCK_ORG o ON s.SOURCE_COMP_ID = o.COMP_ID " +
+                "WHERE s.BINDING_GID = ? AND s.IS_ACTIVE = 1 ORDER BY o.SORT_NO",
+                String.class, bindingGid);
+
+        long migrationGid = idGenerator.nextId();
+        boolean canAdopt = frozenBlockers.isEmpty();
+
+        Map<String, Object> scopeSnapshot = new LinkedHashMap<>();
+        scopeSnapshot.put("fromVersionNo", fromDef.get("versionNo"));
+        scopeSnapshot.put("toVersionNo", toDef.get("versionNo"));
+        scopeSnapshot.put("affectedVersionCount", affectedVersions.size());
+        scopeSnapshot.put("affectedCompCount", affectedComps.size());
+        scopeSnapshot.put("affectedInstanceCount", instances.size());
+        scopeSnapshot.put("approvalResetCount", approvalResetCount);
+        scopeSnapshot.put("frozenBlockers", frozenBlockers);
+        scopeSnapshot.put("instances", instances.stream().map(i -> Map.of(
+                "relUnitGid", i.get("REL_UNIT_GID"),
+                "dataRev", i.get("DATA_REV")
+        )).toList());
+
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_MIGRATION (MIGRATION_GID, BINDING_GID, FROM_VERSION_GID, TO_VERSION_GID, " +
+                "EXPECTED_BINDING_REV, JOB_STATE, SCOPE_SNAPSHOT_JSON, DECISIONS_JSON, RESULT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?)",
+                migrationGid, bindingGid, fromVersionGid, targetVersionGid, bindingRev,
+                canAdopt ? "PREVIEWED" : "BLOCKED_FROZEN",
+                JsonUtils.toJson(scopeSnapshot), JsonUtils.toJson(diff), now, user, now, user
+        );
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("migrationGid", migrationGid);
+        result.put("bindingGid", bindingGid);
+        result.put("expectedBindingRev", bindingRev);
+        result.put("fromVersionGid", fromVersionGid);
+        result.put("fromVersionNo", fromDef.get("versionNo"));
+        result.put("toVersionGid", targetVersionGid);
+        result.put("toVersionNo", toDef.get("versionNo"));
+        result.put("canAdopt", canAdopt);
+        result.put("frozenBlockers", frozenBlockers);
+        result.put("affectedVersionCount", affectedVersions.size());
+        result.put("affectedVersionNames", new ArrayList<>(affectedVersionNames));
+        result.put("affectedCompCount", affectedComps.size());
+        result.put("scopeOrgNames", scopeOrgNames);
+        result.put("applicableOrgNames", applicableOrgNames);
+        result.put("affectedInstanceCount", instances.size());
+        result.put("approvalResetCount", approvalResetCount);
+        result.put("queryOnly", fromQueryOnly);
+        result.put("diff", diff);
+        result.put("riskSummary", !canAdopt
+                ? String.format("检测到 %d 份实例处于冻结状态（含整版本冻结），已阻断换版。请先解冻或单独重开目标报表后再执行换版。", frozenBlockers.size())
+                : (fromQueryOnly
+                ? String.format("确认换版将把只读查询模板由 V%s 切换为 V%s，涉及 %d 个数据版本、%d 家单位、共 %d 份查询资料；查询表不保存填报业务数据，不触发数据迁移与审批重置。",
+                fromDef.get("versionNo"), toDef.get("versionNo"), affectedVersions.size(), affectedComps.size(), instances.size())
+                : String.format("确认换版将把 V%s 切换为 V%s，涉及 %d 个数据版本、%d 家单位、共 %d 份实例；删除字段值将移除并留审计，类型变化字段值将清空，所有受影响资料的审批状态将重置为草稿需重新提报审核。",
+                fromDef.get("versionNo"), toDef.get("versionNo"), affectedVersions.size(), affectedComps.size(), instances.size())));
+        return result;
+    }
+
+    /**
+     * 确认执行统一换版迁移（AT17 / AT61）。
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> adoptMigration(Long bindingGid, Long migrationGid, String requestId) {
+        authAdapter.requireMenu("TASK_SETTING");
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+
+        Map<String, Object> mig = jdbcTemplate.queryForMap(
+                "SELECT * FROM OOS_PC_RPT_MIGRATION WHERE MIGRATION_GID = ? AND BINDING_GID = ?",
+                migrationGid, bindingGid);
+        if ("COMMITTED".equals(mig.get("JOB_STATE"))) {
+            return Map.of("migrationGid", migrationGid, "status", "COMMITTED", "idempotent", true);
+        }
+        if ("BLOCKED_FROZEN".equals(mig.get("JOB_STATE"))) {
+            throw new BizException("FROZEN", "该换版预检存在已冻结数据版本或单表，已被阻断；请先解冻或单表重开后重新预检");
+        }
+
+        Map<String, Object> binding = jdbcTemplate.queryForMap(
+                "SELECT TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, BINDING_REV, BINDING_STATE " +
+                "FROM OOS_PC_RPT_TASK_BINDING WHERE BINDING_GID = ? FOR UPDATE", bindingGid);
+        Long taskGid = ((Number) binding.get("TASK_GID")).longValue();
+        // 获取任务级排他行锁，与 copyDataVersion 真正实现跨事务互斥，杜绝并发混版
+        jdbcTemplate.queryForList("SELECT TASK_GID FROM OOS_PC_AUDIT_TASKS WHERE TASK_GID = ? FOR UPDATE", taskGid);
+
+        Long sourceIndexGid = ((Number) binding.get("SOURCE_INDEX_GID")).longValue();
+        int curBindingRev = ((Number) binding.get("BINDING_REV")).intValue();
+        int expBindingRev = ((Number) mig.get("EXPECTED_BINDING_REV")).intValue();
+        if (curBindingRev != expBindingRev) {
+            throw new BizException("BINDING_CHANGED", "绑定修订已变化，请重新预检", null, true);
+        }
+
+        Long fromVersionGid = ((Number) mig.get("FROM_VERSION_GID")).longValue();
+        Long toVersionGid = ((Number) mig.get("TO_VERSION_GID")).longValue();
+        // 二次核对目标仍是最新已发布版（S05）且不跨类换版
+        verifyLatestPublishedVersionForTask(taskGid, toVersionGid);
+        verifyNoMixedQueryBlocks(toVersionGid);
+        boolean queryOnly = templateService.isQueryOnlyVersion(toVersionGid);
+        if (templateService.isQueryOnlyVersion(fromVersionGid) != queryOnly) {
+            throw new BizException("VALIDATION_ERROR", "查询类资料与填报类资料严格隔离，禁止跨类换版");
+        }
+
+        // 锁定绑定状态为 PREPARING（带 CAS 校验）
+        int prepUpdated = jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_TASK_BINDING SET BINDING_STATE = 'PREPARING', LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                "WHERE BINDING_GID = ? AND BINDING_REV = ?",
+                now, user, bindingGid, curBindingRev);
+        if (prepUpdated == 0) {
+            throw new BizException("BINDING_CHANGED", "绑定修订已并发变更，请重新预检", null, true);
+        }
+
+        Map<String, Object> diff = JsonUtils.parseMap(mig.get("DECISIONS_JSON"));
+        Map<String, Map<String, Object>> blockDecisions = (Map<String, Map<String, Object>>) diff.getOrDefault("blocks", Map.of());
+
+        // 先对受影响实例主表行加排他锁（避免外连接 FOR UPDATE 在 openGauss/PostgreSQL 报错）
+        jdbcTemplate.queryForList(
+                "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE TASK_GID = ? AND SOURCE_INDEX_GID = ? AND DATA_VERSION_GID IS NOT NULL FOR UPDATE",
+                Long.class, taskGid, sourceIndexGid);
+
+        List<Map<String, Object>> instances = jdbcTemplate.queryForList(
+                "SELECT u.REL_UNIT_GID, u.DATA_REV, u.CURRENT_ROUND_GID, u.IS_FROZEN AS INST_FROZEN, " +
+                "COALESCE(u.FREEZE_OVERRIDE, 0) AS FREEZE_OVERRIDE, COALESCE(ve.IS_FROZEN, 0) AS VER_FROZEN " +
+                "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
+                "LEFT JOIN OOS_PC_RPT_VERSION_EXT ve ON u.DATA_VERSION_GID = ve.DATA_VERSION_GID " +
+                "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ? AND u.DATA_VERSION_GID IS NOT NULL",
+                taskGid, sourceIndexGid);
+
+        int migratedCount = 0;
+        int newBindingRev = curBindingRev + 1;
+        Map<String, Object> toDef = templateService.getVersionDetail(toVersionGid);
+        List<Map<String, Object>> toBlocks = (List<Map<String, Object>>) toDef.get("blocks");
+
+        for (Map<String, Object> inst : instances) {
+            long relUnitGid = ((Number) inst.get("REL_UNIT_GID")).longValue();
+            Map<String, Object> newBlockState = initBlockStateMap(toBlocks);
+            if (queryOnly) {
+                // 查询类资料不保存业务数据且不参与审批，仅切换模板绑定版本
+                jdbcTemplate.update(
+                        "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET TMPL_VERSION_GID = ?, BINDING_REV = ?, BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                        "WHERE REL_UNIT_GID = ?",
+                        toVersionGid, newBindingRev, JsonUtils.toJson(newBlockState), now, user, relUnitGid
+                );
+                migratedCount++;
+                continue;
+            }
+
+            boolean instFrozen = ((Number) inst.get("INST_FROZEN")).intValue() == 1;
+            boolean verFrozen = ((Number) inst.get("VER_FROZEN")).intValue() == 1;
+            boolean override = ((Number) inst.get("FREEZE_OVERRIDE")).intValue() == 1;
+            if (instFrozen || (verFrozen && !override)) {
+                throw new BizException("FROZEN", "执行换版前二次复核发现实例 " + inst.get("REL_UNIT_GID") + " 已冻结，事务已回滚");
+            }
+
+            // 迁移每个块的数据（按稳定 fieldKey 映射新 fieldCode，删除字段移除并审计，类型变更清空）
+            for (Map<String, Object> tb : toBlocks) {
+                String bk = String.valueOf(tb.get("blockKey"));
+                String tableType = String.valueOf(tb.get("tableType"));
+                String storageMode = String.valueOf(tb.get("storageMode"));
+                Map<String, Object> bDiff = blockDecisions.get(bk);
+                if (bDiff == null) continue;
+
+                Map<String, String> renameCodeMap = (Map<String, String>) bDiff.getOrDefault("renamedCodeMap", Map.of());
+                List<String> removedCodes = (List<String>) bDiff.getOrDefault("removedCodes", List.of());
+                List<String> clearedTypeCodes = (List<String>) bDiff.getOrDefault("typeChangedCodes", List.of());
+
+                if ("DIMENSION".equals(tableType)) {
+                    migrateJsonTable("OOS_PC_RPT_DIM_DATA", "DIM_DATA_GID", relUnitGid, bk, renameCodeMap, removedCodes, clearedTypeCodes, taskGid, user, now);
+                } else if ("DTL_JSON".equals(storageMode)) {
+                    migrateJsonTable("OOS_PC_RPT_DTL_DATA", "DTL_DATA_GID", relUnitGid, bk, renameCodeMap, removedCodes, clearedTypeCodes, taskGid, user, now);
+                }
+            }
+
+            // 关闭旧审批轮次为 INVALIDATED 并新建 DRAFT 轮次（AT61：审批重置为草稿）
+            Object oldRoundObj = inst.get("CURRENT_ROUND_GID");
+            if (oldRoundObj != null) {
+                jdbcTemplate.update(
+                        "UPDATE OOS_PC_RPT_APPROVAL_ROUND SET ROUND_STATE = 'INVALIDATED', CLOSED_AT = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                        "WHERE ROUND_GID = ?",
+                        now, now, user, ((Number) oldRoundObj).longValue()
+                );
+            }
+            Integer maxRoundNo = jdbcTemplate.queryForObject(
+                    "SELECT COALESCE(MAX(ROUND_NO), 0) FROM OOS_PC_RPT_APPROVAL_ROUND WHERE REL_UNIT_GID = ?",
+                    Integer.class, relUnitGid);
+            long newRoundGid = idGenerator.nextId();
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_APPROVAL_ROUND (ROUND_GID, REL_UNIT_GID, ROUND_NO, REPORT_BASIS, PROCESS_NODE, " +
+                    "ROUND_STATE, ROUND_REV, SNAPSHOT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, NULL, 'DRAFT', 'OPEN', 1, '{}', ?, ?, ?, ?)",
+                    newRoundGid, relUnitGid, (maxRoundNo == null ? 0 : maxRoundNo) + 1, now, user, now, user
+            );
+
+            // 更新实例模板绑定与块元数据
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET TMPL_VERSION_GID = ?, BINDING_REV = ?, DATA_REV = DATA_REV + 1, " +
+                    "CURRENT_ROUND_GID = ?, REPORT_STATUS = 0, AUDIT_STATUS = 0, BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                    "WHERE REL_UNIT_GID = ?",
+                    toVersionGid, newBindingRev, newRoundGid, JsonUtils.toJson(newBlockState), now, user, relUnitGid
+            );
+            migratedCount++;
+        }
+
+        // 统一切换任务资料绑定
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_TASK_BINDING SET TMPL_VERSION_GID = ?, BINDING_REV = ?, BINDING_STATE = 'READY', " +
+                "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
+                toVersionGid, newBindingRev, now, user, bindingGid);
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_MIGRATION SET JOB_STATE = 'COMMITTED', LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE MIGRATION_GID = ?",
+                now, user, migrationGid);
+
+        auditLogService.record(taskGid, null, null, "TEMPLATE_MIGRATION", String.valueOf(migrationGid),
+                null, null, Map.of("fromVersionGid", mig.get("FROM_VERSION_GID")),
+                Map.of("toVersionGid", toVersionGid, "migratedInstances", migratedCount, "queryOnly", queryOnly),
+                queryOnly ? "查询类资料轻量换版（无数据迁移与审批重置）" : "执行统一换版迁移并重置审批为草稿");
+
+        return Map.of(
+                "migrationGid", migrationGid,
+                "bindingGid", bindingGid,
+                "tmplVersionGid", toVersionGid,
+                "bindingRev", newBindingRev,
+                "migratedInstances", migratedCount,
+                "queryOnly", queryOnly,
+                "status", "COMMITTED"
+        );
+    }
+
+    private void migrateJsonTable(String table, String pkCol, long relUnitGid, String bk,
+                                  Map<String, String> renameCodeMap, List<String> removedCodes, List<String> clearedTypeCodes,
+                                  long taskGid, String user, Timestamp now) {
+        if (renameCodeMap.isEmpty() && removedCodes.isEmpty() && clearedTypeCodes.isEmpty()) return;
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT " + pkCol + " AS PK_ID, RECORD_KEY, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON FROM " + table +
+                " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?",
+                relUnitGid, bk);
+        Set<String> removedSet = new HashSet<>(removedCodes);
+        Set<String> clearedSet = new HashSet<>(clearedTypeCodes);
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> oldData = JsonUtils.parseMap(r.get("DATA_JSON"));
+            Map<String, Object> oldStates = JsonUtils.parseMap(r.get("VALUE_STATE_JSON"));
+            Map<String, Object> oldLineage = JsonUtils.parseMap(r.get("LINEAGE_JSON"));
+
+            Map<String, Object> newData = remapFieldKeyedMap(oldData, renameCodeMap, removedSet, clearedSet, true);
+            Map<String, Object> newStates = remapFieldKeyedMap(oldStates, renameCodeMap, removedSet, clearedSet, false);
+            Map<String, Object> newLineage = remapFieldKeyedMap(oldLineage, renameCodeMap, removedSet, clearedSet, false);
+
+            if (!JsonUtils.toJson(oldData).equals(JsonUtils.toJson(newData))
+                    || !JsonUtils.toJson(oldStates).equals(JsonUtils.toJson(newStates))
+                    || !JsonUtils.toJson(oldLineage).equals(JsonUtils.toJson(newLineage))) {
+                jdbcTemplate.update(
+                        "UPDATE " + table + " SET DATA_JSON = ?, VALUE_STATE_JSON = ?, LINEAGE_JSON = ?, ROW_REV = ROW_REV + 1, " +
+                        "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE " + pkCol + " = ?",
+                        JsonUtils.toJson(newData), JsonUtils.toJson(newStates), JsonUtils.toJson(newLineage),
+                        now, user, ((Number) r.get("PK_ID")).longValue());
+                auditLogService.record(taskGid, relUnitGid, null, "MIGRATE_ROW", String.valueOf(r.get("RECORD_KEY")),
+                        bk, null, oldData, newData, "模板换版兼容迁移（含状态与溯源同步）");
+            }
+        }
+    }
+
+    private Map<String, Object> remapFieldKeyedMap(Map<String, Object> source, Map<String, String> renameCodeMap,
+                                                   Set<String> removedSet, Set<String> clearedSet, boolean nullOutCleared) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : source.entrySet()) {
+            String key = e.getKey();
+            if (removedSet.contains(key)) continue;
+            String targetKey = renameCodeMap.getOrDefault(key, key);
+            if (clearedSet.contains(key) || clearedSet.contains(targetKey)) {
+                if (nullOutCleared) result.put(targetKey, null);
+                continue;
+            }
+            result.put(targetKey, e.getValue());
+        }
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> computeSchemaDiff(Map<String, Object> fromDef, Map<String, Object> toDef) {
+        Map<String, Map<String, Object>> fromBlocks = new LinkedHashMap<>();
+        for (Map<String, Object> b : (List<Map<String, Object>>) fromDef.get("blocks")) {
+            fromBlocks.put(String.valueOf(b.get("blockKey")), b);
+        }
+        Map<String, Object> blockDiffs = new LinkedHashMap<>();
+        List<String> summaryNotes = new ArrayList<>();
+
+        for (Map<String, Object> tb : (List<Map<String, Object>>) toDef.get("blocks")) {
+            String bk = String.valueOf(tb.get("blockKey"));
+            Map<String, Object> fb = fromBlocks.get(bk);
+            if (fb == null) {
+                summaryNotes.add("新增数据块: " + tb.get("blockName"));
+                continue;
+            }
+            Map<String, Map<String, Object>> oldFieldsByKey = new LinkedHashMap<>();
+            for (Map<String, Object> f : (List<Map<String, Object>>) fb.get("fields")) {
+                oldFieldsByKey.put(String.valueOf(f.get("fieldKey")), f);
+            }
+            Map<String, Map<String, Object>> newFieldsByKey = new LinkedHashMap<>();
+            for (Map<String, Object> f : (List<Map<String, Object>>) tb.get("fields")) {
+                newFieldsByKey.put(String.valueOf(f.get("fieldKey")), f);
+            }
+
+            Map<String, String> renamedCodeMap = new LinkedHashMap<>();
+            List<String> removedCodes = new ArrayList<>();
+            List<String> typeChangedCodes = new ArrayList<>();
+            List<String> addedCodes = new ArrayList<>();
+
+            for (Map.Entry<String, Map<String, Object>> e : oldFieldsByKey.entrySet()) {
+                String fk = e.getKey();
+                Map<String, Object> of = e.getValue();
+                Map<String, Object> nf = newFieldsByKey.get(fk);
+                String oldCode = String.valueOf(of.get("fieldCode"));
+                if (nf == null) {
+                    removedCodes.add(oldCode);
+                    summaryNotes.add("[" + bk + "] 删除字段 " + of.get("fieldName") + "(" + oldCode + ")：原值将移除并留审计");
+                } else {
+                    String newCode = String.valueOf(nf.get("fieldCode"));
+                    if (!oldCode.equals(newCode)) {
+                        renamedCodeMap.put(oldCode, newCode);
+                        summaryNotes.add("[" + bk + "] 字段改码 " + oldCode + " -> " + newCode + "：按稳定身份保留原值");
+                    }
+                    if (!String.valueOf(of.get("dataType")).equals(String.valueOf(nf.get("dataType")))) {
+                        typeChangedCodes.add(newCode);
+                        summaryNotes.add("[" + bk + "] 字段类型变更 " + nf.get("fieldName") + "(" + of.get("dataType") + "->" + nf.get("dataType") + ")：原值将清空待补");
+                    }
+                }
+            }
+            for (Map.Entry<String, Map<String, Object>> e : newFieldsByKey.entrySet()) {
+                if (!oldFieldsByKey.containsKey(e.getKey())) {
+                    String newCode = String.valueOf(e.getValue().get("fieldCode"));
+                    addedCodes.add(newCode);
+                    summaryNotes.add("[" + bk + "] 新增字段 " + e.getValue().get("fieldName") + "(" + newCode + ")：按默认值初始化");
+                }
+            }
+            blockDiffs.put(bk, Map.of(
+                    "renamedCodeMap", renamedCodeMap,
+                    "removedCodes", removedCodes,
+                    "typeChangedCodes", typeChangedCodes,
+                    "addedCodes", addedCodes
+            ));
+        }
+        return Map.of("blocks", blockDiffs, "notes", summaryNotes);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void updateMaterialScopesInternal(Long taskGid, Long bindingGid, Long sourceIndexGid, Long tmplVersionGid,
+                                              int bindingRev, List<String> compIds, String user, Timestamp now) {
+        jdbcTemplate.update("UPDATE OOS_PC_RPT_MATERIAL_SCOPE SET IS_ACTIVE = 0, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
+                now, user, bindingGid);
+        Map<String, Object> tmplDef = templateService.getVersionDetail(tmplVersionGid);
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
+        List<Long> dataVersionGids = jdbcTemplate.queryForList(
+                "SELECT DATA_VERSION_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE TASK_GID = ?", Long.class, taskGid);
+
+        for (String compId : new LinkedHashSet<>(compIds)) {
+            Integer inTask = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_AUDIT_TASK_SCOPE WHERE TASK_GID = ? AND SOURCE_COMP_ID = ? AND IS_DELETE = 0",
+                    Integer.class, taskGid, compId);
+            if (inTask == null || inTask == 0) {
+                throw new BizException("VALIDATION_ERROR", "编报单位不在本任务范围内: " + compId);
+            }
+            Integer existsScope = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_RPT_MATERIAL_SCOPE WHERE BINDING_GID = ? AND SOURCE_COMP_ID = ?",
+                    Integer.class, bindingGid, compId);
+            if (existsScope != null && existsScope > 0) {
+                jdbcTemplate.update(
+                        "UPDATE OOS_PC_RPT_MATERIAL_SCOPE SET IS_ACTIVE = 1, SCOPE_REV = SCOPE_REV + 1, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                        "WHERE BINDING_GID = ? AND SOURCE_COMP_ID = ?",
+                        now, user, bindingGid, compId);
+            } else {
+                jdbcTemplate.update(
+                        "INSERT INTO OOS_PC_RPT_MATERIAL_SCOPE (MATERIAL_SCOPE_GID, BINDING_GID, SOURCE_COMP_ID, IS_ACTIVE, IS_REQUIRED, " +
+                        "SCOPE_REV, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, 1, 1, 1, ?, ?, ?, ?)",
+                        idGenerator.nextId(), bindingGid, compId, now, user, now, user);
+            }
+
+            // 为每个数据版本自动初始化缺失的资料实例与首审批轮次
+            for (Long dvGid : dataVersionGids) {
+                ensureInstanceExists(taskGid, dvGid, sourceIndexGid, compId, tmplVersionGid, bindingRev, blocks, user, now);
+            }
+        }
+    }
+
+    public Long ensureInstanceExists(Long taskGid, Long dataVersionGid, Long sourceIndexGid, String sourceCompId,
+                                     Long tmplVersionGid, int bindingRev, List<Map<String, Object>> blocks,
+                                     String user, Timestamp now) {
+        List<Long> existed = jdbcTemplate.queryForList(
+                "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT " +
+                "WHERE TASK_GID = ? AND DATA_VERSION_GID = ? AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
+                Long.class, taskGid, dataVersionGid, sourceIndexGid, sourceCompId);
+        if (!existed.isEmpty()) {
+            return existed.get(0);
+        }
+        long relUnitGid = idGenerator.nextId();
+        long roundGid = idGenerator.nextId();
+        Map<String, Object> blockState = initBlockStateMap(blocks);
+
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_SOURCE_IND_REL_UNIT (REL_UNIT_GID, TASK_GID, SOURCE_INDEX_GID, SOURCE_COMP_ID, " +
+                "REPORT_STATUS, UPLOAD_NUM, COMP_ID, CRE_TIME, FOUNDER, LS_MODIFIER, LAST_UP_TIME, AUDIT_STATUS, " +
+                "DATA_VERSION_GID, TMPL_VERSION_GID, BINDING_REV, DATA_REV, CURRENT_ROUND_GID, IS_FROZEN, FREEZE_OVERRIDE, " +
+                "BUSINESS_STATE, BLOCK_STATE_JSON) " +
+                "VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, NULL, 0, 0, 'HAS_DATA', ?)",
+                relUnitGid, taskGid, sourceIndexGid, sourceCompId, user, now, user, user, now,
+                dataVersionGid, tmplVersionGid, bindingRev, JsonUtils.toJson(blockState)
+        );
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_APPROVAL_ROUND (ROUND_GID, REL_UNIT_GID, ROUND_NO, REPORT_BASIS, PROCESS_NODE, " +
+                "ROUND_STATE, ROUND_REV, SNAPSHOT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                "VALUES (?, ?, 1, NULL, 'DRAFT', 'OPEN', 1, '{}', ?, ?, ?, ?)",
+                roundGid, relUnitGid, now, user, now, user
+        );
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET CURRENT_ROUND_GID = ? WHERE REL_UNIT_GID = ?",
+                roundGid, relUnitGid
+        );
+        return relUnitGid;
+    }
+
+    private Map<String, Object> initBlockStateMap(List<Map<String, Object>> blocks) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        if (blocks != null) {
+            for (Map<String, Object> b : blocks) {
+                Map<String, Object> st = new LinkedHashMap<>();
+                st.put("dataRev", 1);
+                st.put("fillStatus", "NOT_STARTED");
+                st.put("completeness", "COMPLETE");
+                st.put("validationStatus", "UNKNOWN");
+                st.put("dependencyStale", false);
+                map.put(String.valueOf(b.get("blockKey")), st);
+            }
+        }
+        return map;
+    }
+
+    private void verifyNoMixedQueryBlocks(Long tmplVersionGid) {
+        List<String> types = jdbcTemplate.queryForList(
+                "SELECT TABLE_TYPE FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ?",
+                String.class, tmplVersionGid);
+        boolean hasQuery = types.stream().anyMatch("QUERY"::equals);
+        boolean hasNonQuery = types.stream().anyMatch(t -> !"QUERY".equals(t));
+        if (hasQuery && hasNonQuery) {
+            throw new BizException("VALIDATION_ERROR", "查询表数据块不能与填报数据块混装在同一模板中");
+        }
+    }
+
+    private void verifyLatestPublishedVersionForTask(Long taskGid, Long tmplVersionGid) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT v.VERSION_STATE, t.SCOPE_TYPE, t.OWNER_TASK_GID, t.LATEST_VERSION_GID " +
+                "FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t ON v.TMPL_GID = t.TMPL_GID " +
+                "WHERE v.TMPL_VERSION_GID = ?", tmplVersionGid);
+        if (rows.isEmpty()) {
+            throw new BizException("NOT_FOUND", "目标模板版本不存在: " + tmplVersionGid);
+        }
+        Map<String, Object> r = rows.get(0);
+        if (!"PUBLISHED".equals(r.get("VERSION_STATE"))) {
+            throw new BizException("VALIDATION_ERROR", "只能绑定已发布的模板版本，草稿不能被任务采用");
+        }
+        if ("TASK".equals(r.get("SCOPE_TYPE")) && !taskGid.equals(((Number) r.get("OWNER_TASK_GID")).longValue())) {
+            throw new BizException("FORBIDDEN", "该任务专用模板归属其他任务，当前任务不可采用");
+        }
+        Object latest = r.get("LATEST_VERSION_GID");
+        if (latest == null || !tmplVersionGid.equals(((Number) latest).longValue())) {
+            throw new BizException("BINDING_CHANGED", "只能选择目标模板的最新已发布版本，请刷新后重新选择");
+        }
+    }
+}

@@ -1,0 +1,22 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: pipeline-report-system
+  profiles:
+    default: local
+  jackson:
+    date-format: yyyy-MM-dd'T'HH:mm:ssXXX
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+report:
+  async-threshold-rows: 5000
+  t1-template-path: ../docs/requirements/03_模板与样例/成本调查表_T1模板配置_20261115.json
+  original-excel-path: ../docs/requirements/03_模板与样例/xxx公司天然气管道运输定价成本监审调查表.xlsx

@@ -1,0 +1,105 @@
+package com.pipeline.report.adapter;
+
+import com.pipeline.report.common.BizException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import java.util.*;
+
+@Component
+@RequiredArgsConstructor
+public class MockOrgAdapter implements OrgAdapter {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    @Override
+    public List<OrgNode> listAllActiveOrgs() {
+        return jdbcTemplate.query(
+                "SELECT COMP_ID, COMP_CODE, COMP_NAME, PARENT_COMP_ID, ORG_LEVEL, ORG_PATH, FINANCE_ORG_CODE " +
+                "FROM SYS_MOCK_ORG WHERE IS_ENABLED = 1 ORDER BY SORT_NO, COMP_ID",
+                (rs, rowNum) -> OrgNode.builder()
+                        .compId(rs.getString("COMP_ID"))
+                        .compCode(rs.getString("COMP_CODE"))
+                        .compName(rs.getString("COMP_NAME"))
+                        .parentCompId(rs.getString("PARENT_COMP_ID"))
+                        .orgLevel(rs.getInt("ORG_LEVEL"))
+                        .orgPath(rs.getString("ORG_PATH"))
+                        .financeOrgCode(rs.getString("FINANCE_ORG_CODE"))
+                        .build()
+        );
+    }
+
+    @Override
+    public OrgNode getOrg(String compId) {
+        List<OrgNode> list = jdbcTemplate.query(
+                "SELECT COMP_ID, COMP_CODE, COMP_NAME, PARENT_COMP_ID, ORG_LEVEL, ORG_PATH, FINANCE_ORG_CODE " +
+                "FROM SYS_MOCK_ORG WHERE COMP_ID = ? AND IS_ENABLED = 1",
+                (rs, rowNum) -> OrgNode.builder()
+                        .compId(rs.getString("COMP_ID"))
+                        .compCode(rs.getString("COMP_CODE"))
+                        .compName(rs.getString("COMP_NAME"))
+                        .parentCompId(rs.getString("PARENT_COMP_ID"))
+                        .orgLevel(rs.getInt("ORG_LEVEL"))
+                        .orgPath(rs.getString("ORG_PATH"))
+                        .financeOrgCode(rs.getString("FINANCE_ORG_CODE"))
+                        .build(),
+                compId
+        );
+        if (list.isEmpty()) {
+            throw new BizException("NOT_FOUND", "组织单位不存在或已停用: " + compId);
+        }
+        return list.get(0);
+    }
+
+    @Override
+    public List<OrgNode> listSelfAndDescendants(String compId) {
+        OrgNode self = getOrg(compId);
+        String prefix = self.getOrgPath() + "/";
+        return listAllActiveOrgs().stream()
+                .filter(o -> o.getCompId().equals(compId) || o.getOrgPath().startsWith(prefix))
+                .toList();
+    }
+
+    @Override
+    public boolean isSelfOrDescendant(String operatorCompId, String targetCompId) {
+        if (operatorCompId == null || targetCompId == null) return false;
+        if (operatorCompId.equals(targetCompId)) return true;
+        OrgNode op = getOrg(operatorCompId);
+        OrgNode target = getOrg(targetCompId);
+        return target.getOrgPath().startsWith(op.getOrgPath() + "/");
+    }
+
+    @Override
+    public List<OrgNode> listDirectChildren(String parentCompId) {
+        return listAllActiveOrgs().stream()
+                .filter(o -> parentCompId.equals(o.getParentCompId()))
+                .toList();
+    }
+
+    @Override
+    public List<String> detectAncestorDescendantConflicts(List<String> compIds) {
+        if (compIds == null || compIds.size() < 2) return List.of();
+        Map<String, OrgNode> active = new HashMap<>();
+        for (OrgNode org : listAllActiveOrgs()) active.put(org.getCompId(), org);
+        List<OrgNode> nodes = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(compIds)) {
+            OrgNode org = active.get(id);
+            if (org == null) throw new BizException("NOT_FOUND", "组织单位不存在或已停用: " + id);
+            nodes.add(org);
+        }
+        List<String> conflicts = new ArrayList<>();
+        for (int i = 0; i < nodes.size(); i++) {
+            for (int j = i + 1; j < nodes.size(); j++) {
+                OrgNode a = nodes.get(i);
+                OrgNode b = nodes.get(j);
+                if (b.getOrgPath().startsWith(a.getOrgPath() + "/")) {
+                    conflicts.add(a.getCompName() + "(" + a.getCompId() + ") 与其下级 " + b.getCompName() + "(" + b.getCompId() + ") 不能同次混选");
+                } else if (a.getOrgPath().startsWith(b.getOrgPath() + "/")) {
+                    conflicts.add(b.getCompName() + "(" + b.getCompId() + ") 与其下级 " + a.getCompName() + "(" + a.getCompId() + ") 不能同次混选");
+                }
+            }
+        }
+        return conflicts;
+    }
+}

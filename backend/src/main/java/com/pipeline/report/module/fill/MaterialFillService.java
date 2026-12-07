@@ -1,0 +1,1466 @@
+package com.pipeline.report.module.fill;
+
+import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.adapter.OrgAdapter;
+import com.pipeline.report.common.*;
+import com.pipeline.report.module.approval.ApprovalService;
+import com.pipeline.report.module.approval.ApprovalService.QualificationContext;
+import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.task.TaskBindingService;
+import com.pipeline.report.module.template.TemplateService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+public class MaterialFillService {
+
+    private final JdbcTemplate jdbcTemplate;
+    private final SnowflakeIdGenerator idGenerator;
+    private final WriteGuardService writeGuard;
+    private final TemplateService templateService;
+    private final ApprovalService approvalService;
+    private final OrgAdapter orgAdapter;
+    private final MenuAuthAdapter authAdapter;
+    private final AuditLogService auditLogService;
+    private final TaskBindingService taskBindingService;
+
+    /**
+     * 数据编制列表（F01 / Q14：支持选择本单位及下级单位，多单位筛选时返回 multiCompReadOnly=true）。
+     */
+    public Map<String, Object> listMaterials(Long taskGid, Long dataVersionGid, List<String> compIds) {
+        return listMaterials(taskGid, dataVersionGid, compIds, false);
+    }
+
+    public Map<String, Object> listMaterials(Long taskGid, Long dataVersionGid, List<String> compIds, boolean excludeQuery) {
+        taskBindingService.ensureDefaultQueryMaterial(taskGid);
+        CurrentUser user = UserContext.require();
+        List<OrgAdapter.OrgNode> manageable = orgAdapter.listSelfAndDescendants(user.getCompId());
+        Set<String> allowedIds = new LinkedHashSet<>();
+        Map<String, String> compNameMap = new HashMap<>();
+        for (OrgAdapter.OrgNode n : manageable) {
+            allowedIds.add(n.getCompId());
+            compNameMap.put(n.getCompId(), n.getCompName());
+        }
+
+        List<String> targetComps;
+        if (compIds == null || compIds.isEmpty()) {
+            targetComps = List.of(user.getCompId());
+        } else {
+            targetComps = new ArrayList<>();
+            for (String c : compIds) {
+                if (!allowedIds.contains(c)) {
+                    throw new BizException("FORBIDDEN", "无权查看非管辖单位数据: " + c);
+                }
+                targetComps.add(c);
+            }
+        }
+        boolean multiCompReadOnly = targetComps.size() > 1;
+
+        String inPlaceholders = String.join(",", Collections.nCopies(targetComps.size(), "?"));
+        List<Object> args = new ArrayList<>();
+        args.add(taskGid);
+        args.add(dataVersionGid);
+        args.addAll(targetComps);
+
+        record MaterialRow(Map<String, Object> item, QualificationContext context) {}
+        List<MaterialRow> materials = jdbcTemplate.query(
+                "SELECT u.REL_UNIT_GID, u.TASK_GID, u.DATA_VERSION_GID, u.SOURCE_INDEX_GID, u.SOURCE_COMP_ID, " +
+                "u.TMPL_VERSION_GID, u.BINDING_REV, u.DATA_REV, u.UPLOAD_NUM, u.REPO_TIME, u.AUDIT_TIME, u.RETURN_REASON, " +
+                "u.IS_FROZEN AS INST_FROZEN, COALESCE(u.FREEZE_OVERRIDE, 0) AS FREEZE_OVERRIDE, " +
+                "COALESCE(u.BUSINESS_STATE, 'HAS_DATA') AS BUSINESS_STATE, u.BLOCK_STATE_JSON, " +
+                "idx.COST_MONITOR_ID, idx.PRJ_NAME, idx.LABEL_NAME, idx.CLOSE_DATE, " +
+                "u.CURRENT_ROUND_GID, r.PROCESS_NODE, r.REPORT_BASIS, r.ROUND_NO, r.ROUND_STATE, " +
+                "COALESCE(ve.IS_FROZEN, 0) AS VER_FROZEN, " +
+                "v.VERSION_NO, t.TMPL_NAME " +
+                "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
+                "JOIN OOS_PC_SOURCE_INDEX idx ON u.SOURCE_INDEX_GID = idx.SOURCE_INDEX_GID " +
+                "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
+                "LEFT JOIN OOS_PC_RPT_VERSION_EXT ve ON u.DATA_VERSION_GID = ve.DATA_VERSION_GID " +
+                "LEFT JOIN OOS_PC_RPT_TMPL_VERSION v ON u.TMPL_VERSION_GID = v.TMPL_VERSION_GID " +
+                "LEFT JOIN OOS_PC_RPT_TEMPLATE t ON v.TMPL_GID = t.TMPL_GID " +
+                "WHERE u.TASK_GID = ? AND u.DATA_VERSION_GID = ? AND u.SOURCE_COMP_ID IN (" + inPlaceholders + ") " +
+                "ORDER BY u.SOURCE_COMP_ID, idx.SOURCE_INDEX_GID",
+                (rs, i) -> {
+                    QualificationContext ctx = QualificationContext.read(rs);
+                    boolean override = rs.getInt("FREEZE_OVERRIDE") == 1;
+                    boolean frozen = rs.getInt("INST_FROZEN") == 1 || (rs.getInt("VER_FROZEN") == 1 && !override);
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("relUnitGid", ctx.relUnitGid());
+                    m.put("taskGid", rs.getLong("TASK_GID"));
+                    m.put("dataVersionGid", rs.getLong("DATA_VERSION_GID"));
+                    m.put("sourceIndexGid", rs.getLong("SOURCE_INDEX_GID"));
+                    m.put("costMonitorId", rs.getString("COST_MONITOR_ID"));
+                    m.put("materialName", rs.getString("PRJ_NAME"));
+                    m.put("labelName", rs.getString("LABEL_NAME"));
+                    m.put("sourceCompId", rs.getString("SOURCE_COMP_ID"));
+                    m.put("sourceCompName", compNameMap.getOrDefault(rs.getString("SOURCE_COMP_ID"), rs.getString("SOURCE_COMP_ID")));
+                    m.put("tmplVersionGid", ctx.tmplVersionGid());
+                    m.put("tmplName", rs.getString("TMPL_NAME"));
+                    m.put("versionNo", rs.getInt("VERSION_NO"));
+                    m.put("dataRev", ctx.dataRev());
+                    m.put("bindingRev", ctx.bindingRev());
+                    m.put("processNode", rs.getString("PROCESS_NODE"));
+                    m.put("reportBasis", rs.getString("REPORT_BASIS"));
+                    m.put("roundNo", rs.getInt("ROUND_NO"));
+                    m.put("businessState", ctx.businessState());
+                    m.put("uploadNum", rs.getInt("UPLOAD_NUM"));
+                    m.put("repoTime", rs.getTimestamp("REPO_TIME") != null ? rs.getTimestamp("REPO_TIME").toInstant() : null);
+                    m.put("returnReason", rs.getString("RETURN_REASON"));
+                    m.put("effectiveFrozen", frozen);
+                    m.put("freezeOverride", override);
+                    m.put("delegatedFill", !user.getCompId().equals(rs.getString("SOURCE_COMP_ID")));
+                    return new MaterialRow(m, ctx);
+                }, args.toArray());
+
+        Map<Long, MaterialBlocks> byVersion = loadMaterialBlocks(
+                materials.stream().map(m -> m.context().tmplVersionGid()).toList());
+        Map<Long, ApprovalService.QualificationResult> qualifications = approvalService.evaluateQualifications(
+                materials.stream().map(MaterialRow::context)
+                        .filter(ctx -> !byVersion.getOrDefault(ctx.tmplVersionGid(), MaterialBlocks.EMPTY).queryOnly())
+                        .toList());
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (MaterialRow material : materials) {
+            QualificationContext ctx = material.context();
+            MaterialBlocks blocks = byVersion.getOrDefault(ctx.tmplVersionGid(), MaterialBlocks.EMPTY);
+            boolean queryOnly = blocks.queryOnly();
+            if (queryOnly && excludeQuery) continue;
+            Map<String, Object> m = material.item();
+            if (m.get("labelName") == null || m.get("labelName").toString().isBlank()) {
+                m.put("labelName", queryOnly ? "201 查询报表" : "101 调查表");
+            }
+            m.put("queryOnly", queryOnly);
+            m.put("blockCount", blocks.blocks().size());
+            m.put("blocks", blocks.blocks());
+            m.put("hasFetchPlan", blocks.hasFetchPlan());
+            if (queryOnly) {
+                m.put("processNode", "QUERY_ONLY");
+                m.put("reportBasis", null);
+                m.put("roundNo", 0);
+                m.put("uploadNum", 0);
+                m.put("repoTime", null);
+                m.put("returnReason", null);
+                m.put("effectiveFrozen", false);
+                m.put("freezeOverride", false);
+            }
+            ApprovalService.QualificationResult qual = qualifications.get(ctx.relUnitGid());
+            m.put("qualified", !queryOnly && qual.isQualified());
+            m.put("qualificationReason", queryOnly ? "只读查询" : qual.getReason());
+            m.put("dependencyStale", !queryOnly && hasDependencyStale(ctx.blockState()));
+            m.put("incomplete", !queryOnly && hasIncompleteBlock(ctx.blockState()));
+            rows.add(m);
+        }
+
+        return Map.of(
+                "multiCompReadOnly", multiCompReadOnly,
+                "selectedCompIds", targetComps,
+                "items", rows
+        );
+    }
+
+    private record MaterialBlocks(List<Map<String, Object>> blocks, boolean queryOnly, boolean hasFetchPlan) {
+        private static final MaterialBlocks EMPTY = new MaterialBlocks(List.of(), false, false);
+    }
+
+    private Map<Long, MaterialBlocks> loadMaterialBlocks(Collection<Long> versionIds) {
+        record BlockId(long version, String key) {}
+        Map<BlockId, List<Map<String, Object>>> plans = new HashMap<>();
+        BatchQuery.forEach(jdbcTemplate, """
+                SELECT TMPL_VERSION_GID, BLOCK_KEY, PLAN_KEY, PLAN_NAME FROM OOS_PC_RPT_FETCH_PLAN
+                WHERE TMPL_VERSION_GID IN (:ids) ORDER BY FETCH_PLAN_GID
+                """, versionIds, Map.of(), rs -> {
+            BlockId id = new BlockId(rs.getLong("TMPL_VERSION_GID"), rs.getString("BLOCK_KEY"));
+            plans.computeIfAbsent(id, k -> new ArrayList<>())
+                    .add(Map.of("planKey", rs.getString("PLAN_KEY"), "planName", rs.getString("PLAN_NAME")));
+        });
+        Map<Long, List<Map<String, Object>>> byVersion = new HashMap<>();
+        BatchQuery.forEach(jdbcTemplate, """
+                SELECT TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, TABLE_TYPE FROM OOS_PC_RPT_TMPL_BLOCK
+                WHERE TMPL_VERSION_GID IN (:ids) ORDER BY TMPL_VERSION_GID, SORT_NO
+                """, versionIds, Map.of(), rs -> {
+            long version = rs.getLong("TMPL_VERSION_GID");
+            String key = rs.getString("BLOCK_KEY");
+            Map<String, Object> block = new LinkedHashMap<>();
+            block.put("blockKey", key);
+            block.put("blockName", rs.getString("BLOCK_NAME"));
+            block.put("tableType", rs.getString("TABLE_TYPE"));
+            block.put("fetchPlans", plans.getOrDefault(new BlockId(version, key), List.of()));
+            byVersion.computeIfAbsent(version, k -> new ArrayList<>()).add(block);
+        });
+        Map<Long, MaterialBlocks> result = new HashMap<>();
+        byVersion.forEach((version, blocks) -> result.put(version, new MaterialBlocks(blocks,
+                blocks.stream().allMatch(b -> "QUERY".equals(b.get("tableType"))),
+                blocks.stream().anyMatch(b -> !((List<?>) b.get("fetchPlans")).isEmpty()))));
+        return result;
+    }
+
+    /**
+     * 进入资料填报页（F02～F05 / AT67：按绑定级展示排序返回页签）。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getMaterialDetail(Long relUnitGid, String blockKey, String periodKey, int page, int pageSize) {
+        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        List<Map<String, Object>> blocks = new ArrayList<>((List<Map<String, Object>>) tmplDef.get("blocks"));
+
+        // AT67：应用绑定级纯展示页签排序
+        if (ctx.getBindingGid() != null) {
+            String policyJson = jdbcTemplate.queryForObject(
+                    "SELECT SOURCE_POLICY_JSON FROM OOS_PC_RPT_TASK_BINDING WHERE BINDING_GID = ?",
+                    String.class, ctx.getBindingGid());
+            Map<String, Object> policy = JsonUtils.parseMap(policyJson);
+            if (policy.get("displayBlockOrder") instanceof List<?> orderList && !orderList.isEmpty()) {
+                Map<String, Integer> orderIdx = new HashMap<>();
+                for (int i = 0; i < orderList.size(); i++) {
+                    orderIdx.put(String.valueOf(orderList.get(i)), i);
+                }
+                blocks.sort(Comparator.comparingInt(b -> orderIdx.getOrDefault(String.valueOf(b.get("blockKey")), 999)));
+                tmplDef.put("blocks", blocks);
+            }
+        }
+
+        String activeBlockKey = (blockKey != null && !blockKey.isBlank())
+                ? blockKey : (blocks.isEmpty() ? null : String.valueOf(blocks.get(0).get("blockKey")));
+        Map<String, Object> activeBlock = blocks.stream()
+                .filter(b -> Objects.equals(b.get("blockKey"), activeBlockKey))
+                .findFirst().orElse(blocks.isEmpty() ? null : blocks.get(0));
+
+        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
+        boolean queryOnly = ctx.isQueryOnly();
+        Map<String, Object> blockRows = (!queryOnly && activeBlock != null)
+                ? loadBlockRows(relUnitGid, activeBlock, effPeriod, page, pageSize)
+                : Map.of("rows", List.of(), "total", 0);
+
+        ApprovalService.QualificationResult qual = queryOnly
+                ? ApprovalService.QualificationResult.builder().qualified(false).reason("只读查询").build()
+                : approvalService.evaluateQualification(relUnitGid);
+        String materialName = jdbcTemplate.queryForObject(
+                "SELECT PRJ_NAME FROM OOS_PC_SOURCE_INDEX WHERE SOURCE_INDEX_GID = ?",
+                String.class, ctx.getSourceIndexGid());
+        OrgAdapter.OrgNode org = orgAdapter.getOrg(ctx.getSourceCompId());
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("relUnitGid", ctx.getRelUnitGid());
+        res.put("taskGid", ctx.getTaskGid());
+        res.put("dataVersionGid", ctx.getDataVersionGid());
+        res.put("sourceIndexGid", ctx.getSourceIndexGid());
+        res.put("materialName", materialName);
+        res.put("sourceCompId", ctx.getSourceCompId());
+        res.put("sourceCompName", org.getCompName());
+        res.put("tmplVersionGid", ctx.getTmplVersionGid());
+        res.put("queryOnly", queryOnly);
+        res.put("bindingGid", ctx.getBindingGid());
+        res.put("bindingRev", ctx.getBindingRev());
+        res.put("dataRev", ctx.getDataRev());
+        res.put("processNode", queryOnly ? "QUERY_ONLY" : ctx.getProcessNode());
+        res.put("reportBasis", queryOnly ? null : ctx.getReportBasis());
+        res.put("roundRev", ctx.getRoundRev());
+        res.put("effectiveFrozen", !queryOnly && ctx.isEffectiveFrozen());
+        res.put("versionFrozen", ctx.isVersionFrozen());
+        res.put("instanceFrozen", !queryOnly && ctx.isInstanceFrozen());
+        res.put("freezeOverride", !queryOnly && ctx.isFreezeOverride());
+        res.put("requireValidation", !queryOnly && ctx.isRequireValidation());
+        res.put("businessState", ctx.getBusinessState());
+        res.put("qualified", qual.isQualified());
+        res.put("qualificationReason", qual.getReason());
+        res.put("writable", !queryOnly && !ctx.isEffectiveFrozen() && WriteGuardService.WRITABLE_NODES.contains(ctx.getProcessNode()));
+        res.put("blockStates", ctx.getBlockState());
+        res.put("template", tmplDef);
+        res.put("activeBlockKey", activeBlockKey);
+        res.put("periodKey", effPeriod);
+        res.put("data", blockRows);
+
+        // 页签行数统计（F-07，查询类由实时查询接口返回条数）
+        res.put("blockRowCounts", queryOnly ? Map.of() : countBlockRows(relUnitGid, blocks, effPeriod));
+
+        // 可管辖单位同资料实例列表（支持填报页单位单选切换 / 多选查看）
+        CurrentUser curUser = UserContext.require();
+        List<OrgAdapter.OrgNode> manageable = orgAdapter.listSelfAndDescendants(curUser.getCompId());
+        Map<String, String> nameMap = new LinkedHashMap<>();
+        for (OrgAdapter.OrgNode o : manageable) nameMap.put(o.getCompId(), o.getCompName());
+        List<Map<String, Object>> siblings = jdbcTemplate.query(
+                "SELECT u.REL_UNIT_GID, u.SOURCE_COMP_ID, r.PROCESS_NODE " +
+                "FROM OOS_PC_SOURCE_IND_REL_UNIT u LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
+                "WHERE u.TASK_GID = ? AND u.DATA_VERSION_GID = ? AND u.SOURCE_INDEX_GID = ? ORDER BY u.SOURCE_COMP_ID",
+                (rs, i) -> {
+                    String cid = rs.getString("SOURCE_COMP_ID");
+                    if (!nameMap.containsKey(cid)) return null;
+                    Map<String, Object> sm = new LinkedHashMap<>();
+                    sm.put("relUnitGid", rs.getLong("REL_UNIT_GID"));
+                    sm.put("compId", cid);
+                    sm.put("compName", nameMap.get(cid));
+                    sm.put("processNode", rs.getString("PROCESS_NODE"));
+                    sm.put("delegatedFill", !curUser.getCompId().equals(cid));
+                    return sm;
+                }, ctx.getTaskGid(), ctx.getDataVersionGid(), ctx.getSourceIndexGid()
+        ).stream().filter(Objects::nonNull).toList();
+        res.put("siblingInstances", siblings);
+
+        // 最近取数时间（F-07）与复制汇总复核状态（F-09），查询类无需展示
+        if (!queryOnly) {
+            List<Timestamp> fetchTimes = jdbcTemplate.queryForList(
+                    "SELECT LAST_UP_TIME FROM OOS_PC_RPT_EXECUTION WHERE REL_UNIT_GID = ? AND EXEC_KIND = 'FETCH' AND EXEC_STATE = 'COMMITTED' ORDER BY LAST_UP_TIME DESC LIMIT 1",
+                    Timestamp.class, relUnitGid);
+            res.put("lastFetchTime", fetchTimes.isEmpty() ? null : fetchTimes.get(0).toInstant());
+
+            List<Map<String, Object>> copyMeta = jdbcTemplate.queryForList(
+                    "SELECT u.COPIED_FROM_REL_UNIT_GID, pv.SETTLE_VERSION_NAME " +
+                    "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
+                    "LEFT JOIN OOS_PC_SOURCE_IND_REL_UNIT pu ON u.COPIED_FROM_REL_UNIT_GID = pu.REL_UNIT_GID " +
+                    "LEFT JOIN OOS_PC_AUDIT_DATA_VERSION pv ON pu.DATA_VERSION_GID = pv.DATA_VERSION_GID " +
+                    "WHERE u.REL_UNIT_GID = ?", relUnitGid);
+            if (!copyMeta.isEmpty() && copyMeta.get(0).get("COPIED_FROM_REL_UNIT_GID") != null) {
+                res.put("copiedFromRelUnitGid", copyMeta.get(0).get("COPIED_FROM_REL_UNIT_GID"));
+                res.put("copiedFromVersionName", copyMeta.get(0).get("SETTLE_VERSION_NAME"));
+                res.put("copiedAggregationReviewed", Boolean.TRUE.equals(ctx.getBlockState().get("_copiedAggregationReviewed")));
+            }
+        }
+        return res;
+    }
+
+    /**
+     * 填报页内多单位只读查看数据（当模板配置允许填报页单位多选时调用）。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getMultiOrgBlockData(Long relUnitGid, String blockKey, String periodKey, List<String> compIds) {
+        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
+        Map<String, Object> block = blocks.stream()
+                .filter(b -> blockKey.equals(b.get("blockKey")))
+                .findFirst().orElseThrow(() -> new BizException("NOT_FOUND", "数据块不存在: " + blockKey));
+
+        CurrentUser curUser = UserContext.require();
+        Map<String, String> allowedNames = new LinkedHashMap<>();
+        for (OrgAdapter.OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
+            allowedNames.put(o.getCompId(), o.getCompName());
+        }
+        List<String> targetComps = (compIds == null || compIds.isEmpty()) ? List.of(ctx.getSourceCompId()) : compIds;
+        for (String c : targetComps) {
+            if (!allowedNames.containsKey(c)) {
+                throw new BizException("FORBIDDEN", "无权查看非管辖单位数据: " + c);
+            }
+        }
+        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
+        List<Map<String, Object>> mergedRows = new ArrayList<>();
+        for (String cid : targetComps) {
+            List<Long> rels = jdbcTemplate.queryForList(
+                    "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE TASK_GID = ? AND DATA_VERSION_GID = ? AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
+                    Long.class, ctx.getTaskGid(), ctx.getDataVersionGid(), ctx.getSourceIndexGid(), cid);
+            if (rels.isEmpty()) continue;
+            Map<String, Object> loaded = loadBlockRows(rels.get(0), block, effPeriod, 1, 5000);
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) loaded.getOrDefault("rows", List.of());
+            for (Map<String, Object> r : rows) {
+                Map<String, Object> copy = new LinkedHashMap<>(r);
+                copy.put("sourceCompId", cid);
+                copy.put("sourceCompName", allowedNames.get(cid));
+                copy.put("relUnitGid", rels.get(0));
+                mergedRows.add(copy);
+            }
+        }
+        return Map.of(
+                "multiOrgReadOnly", targetComps.size() > 1,
+                "selectedCompIds", targetComps,
+                "total", mergedRows.size(),
+                "rows", mergedRows
+        );
+    }
+
+    /**
+     * 一次返回整张资料全部数据块及业务数据（供审核中心弹窗直审 A-01 与调查表组合预览 F-02 使用）。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getAllBlocksPreview(Long relUnitGid, String periodKey) {
+        Map<String, Object> detail = getMaterialDetail(relUnitGid, null, periodKey, 1, 200);
+        Map<String, Object> tmplDef = (Map<String, Object>) detail.get("template");
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
+        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
+        Map<String, Object> blockDataMap = new LinkedHashMap<>();
+        for (Map<String, Object> b : blocks) {
+            String bk = String.valueOf(b.get("blockKey"));
+            blockDataMap.put(bk, loadBlockRows(relUnitGid, b, effPeriod, 1, 500));
+        }
+        detail.put("allBlocksData", blockDataMap);
+        return detail;
+    }
+
+    /**
+     * 复核并沿用复制版本的当前汇总值与人工调整（F-09）。
+     */
+    @Transactional
+    public Map<String, Object> reviewCopiedAggregation(Long relUnitGid) {
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null);
+        Map<String, Object> bState = new LinkedHashMap<>(ctx.getBlockState());
+        bState.put("_copiedAggregationReviewed", true);
+        bState.put("_copiedAggregationReviewedAt", Instant.now().toString());
+        bState.put("_copiedAggregationReviewedBy", UserContext.require().getUsername());
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                JsonUtils.toJson(bState), Timestamp.from(Instant.now()), UserContext.require().getUsername(), relUnitGid);
+        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "COPIED_AGG_REVIEW", String.valueOf(relUnitGid),
+                null, null, null, Map.of("reviewed", true), "复核并沿用复制版本当前汇总值及人工调整");
+        return Map.of("relUnitGid", relUnitGid, "copiedAggregationReviewed", true);
+    }
+
+    /**
+     * 分块保存业务数据（F03～F06 / F09 / AT09 / AT22 / AT37 / AT64 / AT67）。
+     * 规范值实际变化才递增 DATA_REV；任一受审块实际改数使整表原资格失效并通知上级待更新。
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> saveBlockData(Long relUnitGid, String blockKey, Map<String, Object> req) {
+        Integer expectedDataRev = req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
+        Integer expectedBindingRev = req.get("expectedBindingRev") != null ? Integer.parseInt(req.get("expectedBindingRev").toString()) : null;
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, expectedBindingRev);
+
+        Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
+        Map<String, Object> block = blocks.stream()
+                .filter(b -> blockKey.equals(b.get("blockKey")))
+                .findFirst()
+                .orElseThrow(() -> new BizException("CONTEXT_MISMATCH", "数据块不存在于当前采用模板中: " + blockKey));
+
+        String tableType = String.valueOf(block.get("tableType"));
+        String storageMode = String.valueOf(block.get("storageMode"));
+        if ("QUERY".equals(tableType)) {
+            throw new BizException("FORBIDDEN", "查询块为只读视图，禁止写入");
+        }
+
+        String periodKey = req.get("periodKey") != null && !req.get("periodKey").toString().isBlank()
+                ? req.get("periodKey").toString() : "TASK_PERIOD";
+        List<Map<String, Object>> fields = (List<Map<String, Object>>) block.get("fields");
+        Map<String, Map<String, Object>> fieldByCode = new LinkedHashMap<>();
+        for (Map<String, Object> f : fields) {
+            fieldByCode.put(String.valueOf(f.get("fieldCode")), f);
+        }
+
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+        boolean anyChanged = false;
+        int upsertedCount = 0;
+        int deletedCount = 0;
+
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) req.getOrDefault("rows", List.of());
+        List<String> deleteRecordKeys = (List<String>) req.getOrDefault("deleteRecordKeys", List.of());
+
+        // 字段类型与物理长度/精度校验（AT37）
+        Map<String, Map<String, Object>> itemsByKey = itemsByKey(block);
+        List<ValidationIssue> constraintIssues = validateRowConstraints(block, fieldByCode, itemsByKey, rows);
+        if (!constraintIssues.isEmpty()) {
+            throw new BizException("TYPE_CONSTRAINT", "存在超出字段类型或物理约束的值，保存已取消：" + constraintIssues.get(0).getMessage(), constraintIssues);
+        }
+
+        // 收集本块 CALC 公式目标格集合（itemKey:fieldCode 或 *:fieldCode），用于服务端防护人工绕过公式覆盖权限
+        Set<String> formulaTargets = collectCalcTargets(block, fieldByCode);
+
+        if ("DIMENSION".equals(tableType)) {
+            for (Map<String, Object> r : rows) {
+                String itemKey = String.valueOf(r.get("itemKey"));
+                if (!itemsByKey.isEmpty() && !itemsByKey.containsKey(itemKey)) {
+                    // 表4-3 / 表4-16 等预置表或维度表：普通填报不能新增模板外项目（F03 / Q19）
+                    throw new BizException("CAPACITY_EXCEEDED", "项目 [" + itemKey + "] 不在当前模板预置项目中，如容量不足请联系管理员发布新版扩容");
+                }
+                String dimKey = r.get("dimKey") != null ? r.get("dimKey").toString() : "DEFAULT";
+                Map<String, Object> itemDef = itemsByKey.get(itemKey);
+                Map<String, Object> incomingValues = normalizeRowValues(fieldByCode, itemDef, (Map<String, Object>) r.getOrDefault("values", Map.of()));
+                Map<String, Object> incomingStates = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
+
+                // 检查公式人工覆盖权限
+                if (incomingStates.values().stream().anyMatch("MANUAL_OVERRIDE"::equals)) {
+                    authAdapter.requireMenu("OVERRIDE_FORMULA");
+                }
+
+                List<Map<String, Object>> existed = jdbcTemplate.queryForList(
+                        "SELECT DIM_DATA_GID, RECORD_KEY, DATA_JSON, VALUE_STATE_JSON, ROW_REV FROM OOS_PC_RPT_DIM_DATA " +
+                        "WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND ITEM_KEY = ? AND PERIOD_KEY = ? AND DIM_KEY = ?",
+                        relUnitGid, blockKey, itemKey, periodKey, dimKey);
+                Map<String, Object> oldDataForGuard = existed.isEmpty() ? Map.of() : JsonUtils.parseMap(existed.get(0).get("DATA_JSON"));
+                Map<String, Object> oldStatesForGuard = existed.isEmpty() ? Map.of() : JsonUtils.parseMap(existed.get(0).get("VALUE_STATE_JSON"));
+                enforceCellWriteProtection(fieldByCode, itemDef, itemKey, oldDataForGuard, oldStatesForGuard, incomingValues, incomingStates, formulaTargets);
+
+                if (existed.isEmpty()) {
+                    String recKey = "DIM_" + itemKey + "_" + periodKey + "_" + dimKey;
+                    jdbcTemplate.update(
+                            "INSERT INTO OOS_PC_RPT_DIM_DATA (DIM_DATA_GID, REL_UNIT_GID, BLOCK_KEY, RECORD_KEY, ITEM_KEY, PERIOD_KEY, " +
+                            "DIM_KEY, DIMENSION_JSON, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, '{}', 1, ?, ?, ?, ?)",
+                            idGenerator.nextId(), relUnitGid, blockKey, recKey, itemKey, periodKey, dimKey,
+                            JsonUtils.toJson(incomingValues), JsonUtils.toJson(incomingStates), now, user, now, user);
+                    anyChanged = true;
+                    upsertedCount++;
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, incomingValues, "维度填报新增");
+                } else {
+                    Map<String, Object> ex = existed.get(0);
+                    Map<String, Object> oldData = JsonUtils.parseMap(ex.get("DATA_JSON"));
+                    Map<String, Object> oldStates = JsonUtils.parseMap(ex.get("VALUE_STATE_JSON"));
+                    Map<String, Object> mergedData = new LinkedHashMap<>(oldData);
+                    mergedData.putAll(incomingValues);
+                    Map<String, Object> mergedStates = new LinkedHashMap<>(oldStates);
+                    for (Map.Entry<String, Object> e : incomingValues.entrySet()) {
+                        if (e.getValue() == null) {
+                            mergedStates.put(e.getKey(), "CLEARED");
+                        } else if (incomingStates.containsKey(e.getKey())) {
+                            mergedStates.put(e.getKey(), incomingStates.get(e.getKey()));
+                        } else if (!Objects.equals(oldData.get(e.getKey()), e.getValue())) {
+                            mergedStates.put(e.getKey(), "MANUAL");
+                        }
+                    }
+                    if (!JsonUtils.toJson(oldData).equals(JsonUtils.toJson(mergedData))
+                            || !JsonUtils.toJson(oldStates).equals(JsonUtils.toJson(mergedStates))) {
+                        Object expRowRevObj = r.get("expectedRowRev");
+                        int updated;
+                        if (expRowRevObj != null) {
+                            int expRowRev = Integer.parseInt(expRowRevObj.toString());
+                            updated = jdbcTemplate.update(
+                                    "UPDATE OOS_PC_RPT_DIM_DATA SET DATA_JSON = ?, VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, " +
+                                    "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DIM_DATA_GID = ? AND ROW_REV = ?",
+                                    JsonUtils.toJson(mergedData), JsonUtils.toJson(mergedStates), now, user,
+                                    ((Number) ex.get("DIM_DATA_GID")).longValue(), expRowRev);
+                        } else {
+                            updated = jdbcTemplate.update(
+                                    "UPDATE OOS_PC_RPT_DIM_DATA SET DATA_JSON = ?, VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, " +
+                                    "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DIM_DATA_GID = ?",
+                                    JsonUtils.toJson(mergedData), JsonUtils.toJson(mergedStates), now, user,
+                                    ((Number) ex.get("DIM_DATA_GID")).longValue());
+                        }
+                        if (updated == 0) {
+                            throw new BizException("REV_CONFLICT", "行 [" + itemKey + "] 已被其他用户并发修改，请刷新后重试", null, true);
+                        }
+                        anyChanged = true;
+                        upsertedCount++;
+                        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE",
+                                String.valueOf(ex.get("RECORD_KEY")), blockKey, null, oldData, mergedData, "维度填报修改");
+                    }
+                }
+            }
+        } else if ("DTL_JSON".equals(storageMode)) {
+            for (String delKey : deleteRecordKeys) {
+                int del = jdbcTemplate.update(
+                        "DELETE FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ?",
+                        relUnitGid, blockKey, delKey);
+                if (del > 0) {
+                    anyChanged = true;
+                    deletedCount += del;
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_DELETE", delKey, blockKey, null, null, null, "删除明细行");
+                }
+            }
+            Integer maxSort = jdbcTemplate.queryForObject(
+                    "SELECT COALESCE(MAX(SORT_NO), 0) FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
+                    Integer.class, relUnitGid, blockKey, periodKey);
+            int sortIdx = (maxSort != null ? maxSort : 0) + 1;
+            List<String> recordKeys = rows.stream().map(r -> {
+                Object key = r.get("recordKey");
+                return key != null && !key.toString().isBlank() ? key.toString() : "REC_" + UUID.randomUUID().toString().substring(0, 12);
+            }).toList();
+            record DetailRow(long id, String dataJson) {}
+            Map<String, DetailRow> existing = new HashMap<>();
+            BatchQuery.forEach(jdbcTemplate, """
+                    SELECT RECORD_KEY, DTL_DATA_GID, DATA_JSON FROM OOS_PC_RPT_DTL_DATA
+                    WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND RECORD_KEY IN (:ids)
+                    """, recordKeys, Map.of("rel", relUnitGid, "block", blockKey),
+                    rs -> existing.put(rs.getString("RECORD_KEY"), new DetailRow(rs.getLong("DTL_DATA_GID"), rs.getString("DATA_JSON"))));
+            List<Object[]> inserts = new ArrayList<>();
+            Set<String> pendingKeys = new HashSet<>();
+            for (int index = 0; index < rows.size(); index++) {
+                Map<String, Object> r = rows.get(index);
+                String recKey = recordKeys.get(index);
+                Map<String, Object> incomingValues = normalizeRowValues(fieldByCode, null, (Map<String, Object>) r.getOrDefault("values", Map.of()));
+                DetailRow row = existing.get(recKey);
+                if (row == null) {
+                    long id = idGenerator.nextId();
+                    String dataJson = JsonUtils.toJson(incomingValues);
+                    inserts.add(new Object[]{id, relUnitGid, blockKey, recKey, periodKey, sortIdx++,
+                            dataJson, now, user, now, user});
+                    existing.put(recKey, new DetailRow(id, dataJson));
+                    pendingKeys.add(recKey);
+                    if (inserts.size() >= 500) {
+                        insertDetailRows(inserts);
+                        pendingKeys.clear();
+                    }
+                    anyChanged = true;
+                    upsertedCount++;
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, null, incomingValues, "明细填报新增");
+                } else {
+                    Map<String, Object> oldData = JsonUtils.parseMap(row.dataJson());
+                    Map<String, Object> merged = new LinkedHashMap<>(oldData);
+                    merged.putAll(incomingValues);
+                    if (!JsonUtils.toJson(oldData).equals(JsonUtils.toJson(merged))) {
+                        // 同一请求重复编辑刚新增的行时，先落库以保留逐行乐观锁和审计顺序。
+                        if (pendingKeys.contains(recKey)) {
+                            insertDetailRows(inserts);
+                            pendingKeys.clear();
+                        }
+                        Object expRowRevObj = r.get("expectedRowRev");
+                        int updated;
+                        if (expRowRevObj != null) {
+                            int expRowRev = Integer.parseInt(expRowRevObj.toString());
+                            updated = jdbcTemplate.update(
+                                    "UPDATE OOS_PC_RPT_DTL_DATA SET DATA_JSON = ?, ROW_REV = ROW_REV + 1, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                                    "WHERE DTL_DATA_GID = ? AND ROW_REV = ?",
+                                    JsonUtils.toJson(merged), now, user, row.id(), expRowRev);
+                        } else {
+                            updated = jdbcTemplate.update(
+                                    "UPDATE OOS_PC_RPT_DTL_DATA SET DATA_JSON = ?, ROW_REV = ROW_REV + 1, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                                    "WHERE DTL_DATA_GID = ?",
+                                    JsonUtils.toJson(merged), now, user, row.id());
+                        }
+                        if (updated == 0) {
+                            throw new BizException("REV_CONFLICT", "明细行 [" + recKey + "] 已被其他用户并发修改，请刷新后重试", null, true);
+                        }
+                        existing.put(recKey, new DetailRow(row.id(), JsonUtils.toJson(merged)));
+                        anyChanged = true;
+                        upsertedCount++;
+                        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, oldData, merged, "明细填报修改");
+                    }
+                }
+            }
+            insertDetailRows(inserts);
+        } else if ("ENTITY".equals(storageMode)) {
+            int[] entityCounts = saveEntityRows(ctx, block, fields, periodKey, rows, deleteRecordKeys, user, now);
+            upsertedCount += entityCounts[0];
+            deletedCount += entityCounts[1];
+            anyChanged = (upsertedCount > 0 || deletedCount > 0);
+        }
+
+        int newDataRev = ctx.getDataRev();
+        if (anyChanged) {
+            newDataRev = bumpInstanceRevisionAndNotifyParents(ctx, blockKey, user, now);
+        }
+        return Map.of(
+                "relUnitGid", relUnitGid,
+                "blockKey", blockKey,
+                "changed", anyChanged,
+                "upsertedCount", upsertedCount,
+                "deletedCount", deletedCount,
+                "dataRev", newDataRev
+        );
+    }
+
+    private void insertDetailRows(List<Object[]> inserts) {
+        if (inserts.isEmpty()) return;
+        jdbcTemplate.batchUpdate("""
+                INSERT INTO OOS_PC_RPT_DTL_DATA (DTL_DATA_GID, REL_UNIT_GID, BLOCK_KEY, RECORD_KEY, PERIOD_KEY, SORT_NO,
+                    DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER)
+                VALUES (?, ?, ?, ?, ?, ?, ?, '{}', '{}', 1, ?, ?, ?, ?)
+                """, inserts);
+        inserts.clear();
+    }
+
+    /**
+     * 显式声明或取消“无相关业务”（AT65 确认口径：提报必须有数据或显式声明无相关业务）。
+     */
+    @Transactional
+    public Map<String, Object> setBusinessState(Long relUnitGid, String businessState, Integer expectedDataRev) {
+        if (!Set.of("HAS_DATA", "NO_BUSINESS").contains(businessState)) {
+            throw new BizException("VALIDATION_ERROR", "非法的业务声明状态: " + businessState);
+        }
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, null);
+        if ("NO_BUSINESS".equals(businessState) && hasAnyBusinessData(relUnitGid)) {
+            throw new BizException("VALIDATION_ERROR", "当前资料已填报业务数据，不能掩盖已有数据声明无相关业务；请先清空数据或直接提报");
+        }
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+        int newRev = ctx.getDataRev() + 1;
+        int updated = jdbcTemplate.update(
+                "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BUSINESS_STATE = ?, DATA_REV = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                "WHERE REL_UNIT_GID = ? AND DATA_REV = ?",
+                businessState, newRev, now, user, relUnitGid, ctx.getDataRev());
+        if (updated == 0) {
+            throw new BizException("REV_CONFLICT", "数据已被其他用户并发更新，请刷新重试", null, true);
+        }
+        markDependentParentsStale(relUnitGid, user, now);
+        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "BUSINESS_STATE", String.valueOf(relUnitGid),
+                null, null, Map.of("businessState", ctx.getBusinessState()), Map.of("businessState", businessState), "变更无业务声明");
+        return Map.of("relUnitGid", relUnitGid, "businessState", businessState, "dataRev", newRev);
+    }
+
+    /**
+     * 单表冻结与单表解冻（A12 模式 A：纯物理锁，绝不自动作废已办结轮次或改变审批节点与取数资格）。
+     */
+    @Transactional
+    public Map<String, Object> setSingleFreeze(Long relUnitGid, boolean freeze) {
+        authAdapter.requireMenu(freeze ? "VERSION_MANAGE" : "REOPEN_FROZEN");
+        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        if (ctx.isQueryOnly()) {
+            throw new BizException("FORBIDDEN", "查询类资料仅支持只读查询与导出，不支持冻结或解冻操作");
+        }
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+
+        if (freeze) {
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET IS_FROZEN = 1, FREEZE_OVERRIDE = 0, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                    now, user, relUnitGid);
+            auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "SINGLE_FREEZE", String.valueOf(relUnitGid),
+                    null, null, Map.of("frozen", ctx.isEffectiveFrozen()), Map.of("frozen", true), "单表冻结");
+            return Map.of("relUnitGid", relUnitGid, "effectiveFrozen", true, "freezeOverride", false, "processNode", ctx.getProcessNode());
+        } else {
+            // 纯单表解冻：仅解除物理冻结锁，保留原审批节点与取数资格（已办结表仍保持 COMPLETED 只读）
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET IS_FROZEN = 0, FREEZE_OVERRIDE = 1, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                    now, user, relUnitGid);
+            auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "SINGLE_UNFREEZE", String.valueOf(relUnitGid),
+                    null, null, Map.of("frozen", ctx.isEffectiveFrozen(), "processNode", ctx.getProcessNode()),
+                    Map.of("frozen", false, "freezeOverride", true, "processNode", ctx.getProcessNode()),
+                    "单表解冻（纯物理锁解除，不改变审批节点与取数资格）");
+            return Map.of("relUnitGid", relUnitGid, "effectiveFrozen", false, "freezeOverride", true, "processNode", ctx.getProcessNode());
+        }
+    }
+
+    /**
+     * 已办结单表重开（A12 模式 A：高权限独立动作，必填原因，立即作废原办结轮次与取数资格并退回初始填报 DRAFT）。
+     */
+    @Transactional
+    public Map<String, Object> reopenCompleted(Long relUnitGid, String reason) {
+        authAdapter.requireMenu("REOPEN_FROZEN");
+        if (reason == null || reason.isBlank()) {
+            throw new BizException("VALIDATION_ERROR", "已办结单表重开必须填写重开原因");
+        }
+        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        if (ctx.isQueryOnly()) {
+            throw new BizException("FORBIDDEN", "查询类资料不参与审批流转，不支持已办结重开");
+        }
+        if (!"COMPLETED".equals(ctx.getProcessNode())) {
+            throw new BizException("VALIDATION_ERROR", "仅已办结（COMPLETED）的报表支持“已办结重开”；当前节点为 [" + ctx.getProcessNode() + "]，若被冻结请使用“单表解冻”");
+        }
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+
+        // 1. 原子 CAS 关闭旧办结轮次为 INVALIDATED，并写入 REOPEN_RESET 审批动作保证历史链完整
+        int roundUpdated = jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_APPROVAL_ROUND SET ROUND_STATE = 'INVALIDATED', CLOSED_AT = ?, ROUND_REV = ROUND_REV + 1, " +
+                "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE ROUND_GID = ? AND ROUND_REV = ? AND PROCESS_NODE = 'COMPLETED'",
+                now, now, user, ctx.getCurrentRoundGid(), ctx.getRoundRev());
+        if (roundUpdated == 0) {
+            throw new BizException("REV_CONFLICT", "审批轮次已被并发变更，请刷新后重试", null, true);
+        }
+
+        Map<String, Object> snap = Map.of(
+                "tmplVersionGid", ctx.getTmplVersionGid(),
+                "bindingRev", ctx.getBindingRev(),
+                "dataRev", ctx.getDataRev(),
+                "businessState", ctx.getBusinessState()
+        );
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_APPROVAL_ACTION (ACTION_GID, ROUND_GID, REL_UNIT_GID, REQUEST_ID, REQUEST_HASH, " +
+                "ACTION_TYPE, FROM_NODE, TO_NODE, ACTOR, ACTED_AT, REASON, REVIEWED_SNAPSHOT_JSON, POLICY_SNAPSHOT_JSON) " +
+                "VALUES (?, ?, ?, ?, ?, 'REOPEN_RESET', 'COMPLETED', 'DRAFT', ?, ?, ?, ?, '{}')",
+                idGenerator.nextId(), ctx.getCurrentRoundGid(), relUnitGid, "REOPEN-" + UUID.randomUUID(),
+                JsonUtils.sha256(snap), user, now, reason.trim(), JsonUtils.toJson(snap));
+
+        // 2. 新建下一序号 DRAFT 轮次
+        Integer maxNo = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(ROUND_NO), 0) FROM OOS_PC_RPT_APPROVAL_ROUND WHERE REL_UNIT_GID = ?",
+                Integer.class, relUnitGid);
+        long newRoundGid = idGenerator.nextId();
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_APPROVAL_ROUND (ROUND_GID, REL_UNIT_GID, ROUND_NO, REPORT_BASIS, PROCESS_NODE, " +
+                "ROUND_STATE, ROUND_REV, SNAPSHOT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                "VALUES (?, ?, ?, NULL, 'DRAFT', 'OPEN', 1, '{}', ?, ?, ?, ?)",
+                newRoundGid, relUnitGid, (maxNo == null ? 0 : maxNo) + 1, now, user, now, user);
+
+        // 3. 若整版本已冻结则自动附带单表豁免（FREEZE_OVERRIDE=1）以便能继续修改并重提
+        int freezeOverride = ctx.isVersionFrozen() ? 1 : 0;
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET IS_FROZEN = 0, FREEZE_OVERRIDE = ?, CURRENT_ROUND_GID = ?, " +
+                "REPORT_STATUS = 0, AUDIT_STATUS = 0, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                freezeOverride, newRoundGid, now, user, relUnitGid);
+
+        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "COMPLETED_REOPEN", String.valueOf(relUnitGid),
+                null, null,
+                Map.of("oldNode", "COMPLETED", "oldRoundGid", ctx.getCurrentRoundGid()),
+                Map.of("newNode", "DRAFT", "newRoundGid", newRoundGid, "freezeOverride", freezeOverride == 1, "reason", reason.trim()),
+                "已办结单表重开并退回初始填报：" + reason.trim());
+
+        return Map.of(
+                "relUnitGid", relUnitGid,
+                "effectiveFrozen", false,
+                "freezeOverride", freezeOverride == 1,
+                "processNode", "DRAFT",
+                "newRoundGid", newRoundGid,
+                "reason", reason.trim()
+        );
+    }
+
+    public boolean hasAnyBusinessData(Long relUnitGid) {
+        Integer c1 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
+        if (c1 != null && c1 > 0) {
+            List<String> jsons = jdbcTemplate.queryForList("SELECT DATA_JSON FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ?", String.class, relUnitGid);
+            for (String j : jsons) {
+                Map<String, Object> m = JsonUtils.parseMap(j);
+                for (Object v : m.values()) {
+                    if (v != null && !v.toString().isBlank()) return true;
+                }
+            }
+        }
+        Integer c2 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
+        if (c2 != null && c2 > 0) return true;
+        Integer c3 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_ACCOUNT_ENTITY_REL WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
+        if (c3 != null && c3 > 0) return true;
+        Integer c4 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
+        if (c4 != null && c4 > 0) return true;
+        Integer c5 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_AUDIT_SPEC_CERTS WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
+        return c5 != null && c5 > 0;
+    }
+
+    @SuppressWarnings("unchecked")
+    public int bumpInstanceRevisionAndNotifyParents(WriteGuardService.InstanceContext ctx, String blockKey, String user, Timestamp now) {
+        Map<String, Object> bStates = new LinkedHashMap<>(ctx.getBlockState());
+        Map<String, Object> bs = bStates.get(blockKey) instanceof Map<?, ?> m
+                ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
+        int bRev = bs.get("dataRev") != null ? Integer.parseInt(bs.get("dataRev").toString()) + 1 : 2;
+        bs.put("dataRev", bRev);
+        bs.put("fillStatus", "IN_PROGRESS");
+        bs.put("validationStatus", "UNKNOWN");
+        bStates.put(blockKey, bs);
+
+        int newDataRev = ctx.getDataRev() + 1;
+        int updated = jdbcTemplate.update(
+                "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET DATA_REV = ?, BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                "WHERE REL_UNIT_GID = ? AND DATA_REV = ?",
+                newDataRev, JsonUtils.toJson(bStates), now, user, ctx.getRelUnitGid(), ctx.getDataRev()
+        );
+        if (updated == 0) {
+            throw new BizException("REV_CONFLICT", "数据已被其他用户并发更新，请刷新后重试", null, true);
+        }
+        // AT64：下级改数后，标记曾经汇总引用本实例的上级实例为“待更新”，保留上级原值与已有资格
+        markDependentParentsStale(ctx.getRelUnitGid(), user, now);
+        return newDataRev;
+    }
+
+    @SuppressWarnings("unchecked")
+    public void markDependentParentsStale(Long sourceRelUnitGid, String user, Timestamp now) {
+        List<Map<String, Object>> parentExecs = jdbcTemplate.queryForList(
+                "SELECT DISTINCT e.REL_UNIT_GID, e.BLOCK_KEY FROM OOS_PC_RPT_EXEC_SOURCE es " +
+                "JOIN OOS_PC_RPT_EXECUTION e ON es.EXEC_GID = e.EXEC_GID " +
+                "WHERE es.SOURCE_REL_UNIT_GID = ? AND e.EXEC_STATE = 'COMMITTED' AND e.REL_UNIT_GID IS NOT NULL",
+                sourceRelUnitGid);
+        for (Map<String, Object> pe : parentExecs) {
+            long parentRelId = ((Number) pe.get("REL_UNIT_GID")).longValue();
+            String bk = pe.get("BLOCK_KEY") != null ? pe.get("BLOCK_KEY").toString() : null;
+            List<String> bsList = jdbcTemplate.queryForList(
+                    "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?",
+                    String.class, parentRelId);
+            if (bsList.isEmpty()) continue;
+            Map<String, Object> bStates = JsonUtils.parseMap(bsList.get(0));
+            if (bk != null && bStates.get(bk) instanceof Map<?, ?> m) {
+                Map<String, Object> sub = new LinkedHashMap<>((Map<String, Object>) m);
+                sub.put("dependencyStale", true);
+                bStates.put(bk, sub);
+            } else {
+                for (Map.Entry<String, Object> entry : bStates.entrySet()) {
+                    if (entry.getValue() instanceof Map<?, ?> m) {
+                        Map<String, Object> sub = new LinkedHashMap<>((Map<String, Object>) m);
+                        sub.put("dependencyStale", true);
+                        bStates.put(entry.getKey(), sub);
+                    }
+                }
+            }
+            // 注意：不递增上级 DATA_REV，从而严格落实 AT64（保留上级原汇总值、人工调整及已有审批资格）
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                    JsonUtils.toJson(bStates), now, user, parentRelId);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> loadBlockRows(Long relUnitGid, Map<String, Object> block, String periodKey, int page, int pageSize) {
+        String bk = String.valueOf(block.get("blockKey"));
+        String tableType = String.valueOf(block.get("tableType"));
+        String storageMode = String.valueOf(block.get("storageMode"));
+        int offset = Math.max(0, (Math.max(1, page) - 1) * Math.max(1, pageSize));
+
+        if ("DIMENSION".equals(tableType)) {
+            List<Map<String, Object>> items = (List<Map<String, Object>>) block.getOrDefault("items", List.of());
+            List<Map<String, Object>> savedRows = jdbcTemplate.queryForList(
+                    "SELECT ITEM_KEY, RECORD_KEY, DIM_KEY, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV " +
+                    "FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
+                    relUnitGid, bk, periodKey);
+            Map<String, Map<String, Object>> byItem = new HashMap<>();
+            for (Map<String, Object> sr : savedRows) {
+                byItem.put(String.valueOf(sr.get("ITEM_KEY")), sr);
+            }
+            List<Map<String, Object>> fields = (List<Map<String, Object>>) block.getOrDefault("fields", List.of());
+            Map<String, String> fieldCodeByKey = new HashMap<>();
+            for (Map<String, Object> f : fields) {
+                if (f.get("fieldKey") != null && f.get("fieldCode") != null) {
+                    fieldCodeByKey.put(String.valueOf(f.get("fieldKey")), String.valueOf(f.get("fieldCode")));
+                }
+            }
+            List<Map<String, Object>> merged = new ArrayList<>();
+            for (Map<String, Object> it : items) {
+                String ik = String.valueOf(it.get("itemKey"));
+                Map<String, Object> sr = byItem.get(ik);
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("itemKey", ik);
+                row.put("itemCode", it.get("itemCode"));
+                row.put("itemName", it.get("itemName"));
+                row.put("cellConfig", it.get("cellConfig"));
+                row.put("recordKey", sr != null ? sr.get("RECORD_KEY") : ("DIM_" + ik + "_" + periodKey + "_DEFAULT"));
+                row.put("rowRev", sr != null ? sr.get("ROW_REV") : 0);
+                Map<String, Object> values = sr != null ? new LinkedHashMap<>(JsonUtils.parseMap(sr.get("DATA_JSON"))) : new LinkedHashMap<>();
+                // 若未填值且单元格配置存在非空默认值（如表 4-16 105 行预置文字），回填默认展示值
+                if (it.get("cellConfig") instanceof Map<?, ?> ccMap) {
+                    for (Map.Entry<?, ?> entry : ccMap.entrySet()) {
+                        if (entry.getValue() instanceof Map<?, ?> cfg && cfg.get("defaultValue") != null
+                                && !cfg.get("defaultValue").toString().isBlank()) {
+                            String rawKey = String.valueOf(entry.getKey());
+                            String fc = fieldCodeByKey.getOrDefault(rawKey, rawKey);
+                            if (!values.containsKey(fc) || values.get(fc) == null) {
+                                values.put(fc, cfg.get("defaultValue"));
+                            }
+                        }
+                    }
+                }
+                row.put("values", values);
+                row.put("valueStates", sr != null ? JsonUtils.parseMap(sr.get("VALUE_STATE_JSON")) : new LinkedHashMap<>());
+                row.put("lineage", sr != null ? JsonUtils.parseMap(sr.get("LINEAGE_JSON")) : new LinkedHashMap<>());
+                merged.add(row);
+            }
+            return Map.of("rows", merged, "total", merged.size(), "pageNum", 1, "page", 1, "pageSize", merged.size());
+        } else if ("DTL_JSON".equals(storageMode)) {
+            Integer total = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
+                    Integer.class, relUnitGid, bk, periodKey);
+            List<Map<String, Object>> rows = jdbcTemplate.query(
+                    "SELECT RECORD_KEY, PERIOD_KEY, SORT_NO, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV " +
+                    "FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? " +
+                    "ORDER BY SORT_NO, DTL_DATA_GID LIMIT ? OFFSET ?",
+                    (rs, i) -> {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("recordKey", rs.getString("RECORD_KEY"));
+                        m.put("periodKey", rs.getString("PERIOD_KEY"));
+                        m.put("sortNo", rs.getInt("SORT_NO"));
+                        m.put("rowRev", rs.getInt("ROW_REV"));
+                        m.put("values", JsonUtils.parseMap(rs.getString("DATA_JSON")));
+                        m.put("valueStates", JsonUtils.parseMap(rs.getString("VALUE_STATE_JSON")));
+                        m.put("lineage", JsonUtils.parseMap(rs.getString("LINEAGE_JSON")));
+                        return m;
+                    },
+                    relUnitGid, bk, periodKey, pageSize, offset);
+            return Map.of("rows", rows, "total", total == null ? 0 : total, "pageNum", page, "page", page, "pageSize", pageSize);
+        } else if ("ENTITY".equals(storageMode)) {
+            return loadEntityRows(relUnitGid, block, periodKey, page, pageSize);
+        }
+        return Map.of("rows", List.of(), "total", 0, "pageNum", page, "page", page, "pageSize", pageSize);
+    }
+
+    private Map<String, Integer> countBlockRows(Long relUnitGid, List<Map<String, Object>> blocks, String periodKey) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, List<String>> keysByTable = new HashMap<>();
+        for (Map<String, Object> block : blocks) {
+            String key = String.valueOf(block.get("blockKey"));
+            // 维度页签展示全部模板项目，包括尚未填报的行。
+            if ("DIMENSION".equals(block.get("tableType"))) {
+                counts.put(key, ((List<?>) block.getOrDefault("items", List.of())).size());
+                continue;
+            }
+            counts.put(key, 0);
+            String table = switch (String.valueOf(block.get("storageMode"))) {
+                case "DTL_JSON" -> "OOS_PC_RPT_DTL_DATA";
+                case "ENTITY" -> resolveEntityTable(block);
+                default -> null;
+            };
+            if (table != null) keysByTable.computeIfAbsent(table, k -> new ArrayList<>()).add(key);
+        }
+        keysByTable.forEach((table, keys) -> BatchQuery.forEach(jdbcTemplate,
+                "SELECT BLOCK_KEY, COUNT(1) AS ROW_COUNT FROM " + table +
+                " WHERE REL_UNIT_GID = :rel AND PERIOD_KEY = :period AND BLOCK_KEY IN (:ids) GROUP BY BLOCK_KEY",
+                keys, Map.of("rel", relUnitGid, "period", periodKey),
+                rs -> counts.put(rs.getString("BLOCK_KEY"), rs.getInt("ROW_COUNT"))));
+        return counts;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> loadEntityRows(Long relUnitGid, Map<String, Object> block, String periodKey, int page, int pageSize) {
+        String bk = String.valueOf(block.get("blockKey"));
+        String table = resolveEntityTable(block);
+        int offset = Math.max(0, (Math.max(1, page) - 1) * Math.max(1, pageSize));
+        Integer total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(1) FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
+                Integer.class, relUnitGid, bk, periodKey);
+        List<Map<String, Object>> raw = jdbcTemplate.queryForList(
+                "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? ORDER BY CRE_TIME ASC, RECORD_KEY ASC LIMIT ? OFFSET ?",
+                relUnitGid, bk, periodKey, pageSize, offset);
+        List<Map<String, Object>> fields = (List<Map<String, Object>>) block.get("fields");
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> r : raw) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            for (Map<String, Object> f : fields) {
+                String code = String.valueOf(f.get("fieldCode"));
+                String col = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
+                if (r.containsKey(col)) {
+                    values.put(code, r.get(col));
+                }
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("recordKey", r.get("RECORD_KEY"));
+            m.put("periodKey", r.get("PERIOD_KEY"));
+            m.put("rowRev", r.get("ROW_REV"));
+            m.put("values", values);
+            m.put("valueStates", JsonUtils.parseMap(r.get("VALUE_STATE_JSON")));
+            m.put("lineage", JsonUtils.parseMap(r.get("LINEAGE_JSON")));
+            rows.add(m);
+        }
+        return Map.of("rows", rows, "total", total == null ? 0 : total, "pageNum", page, "page", page, "pageSize", pageSize);
+    }
+
+    @SuppressWarnings("unchecked")
+    private int[] saveEntityRows(WriteGuardService.InstanceContext ctx, Map<String, Object> block, List<Map<String, Object>> fields,
+                                 String periodKey, List<Map<String, Object>> rows, List<String> deleteRecordKeys,
+                                 String user, Timestamp now) {
+        String bk = String.valueOf(block.get("blockKey"));
+        String table = resolveEntityTable(block);
+        String pkCol = resolveEntityPk(table);
+        int upserted = 0;
+        int deleted = 0;
+
+        for (String delKey : deleteRecordKeys) {
+            int del = jdbcTemplate.update(
+                    "DELETE FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ?",
+                    ctx.getRelUnitGid(), bk, delKey);
+            if (del > 0) {
+                deleted += del;
+                auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_DELETE", delKey, bk, null,
+                        Map.of("table", table, "recordKey", delKey), null, "删除实体明细行");
+            }
+        }
+
+        // 获取实体表实际物理列集合（必须使用 ResultSetExtractor，否则 WHERE 1=0 返回 0 行时 RowCallbackHandler 不会执行）
+        Set<String> physicalCols = jdbcTemplate.query("SELECT * FROM " + table + " WHERE 1=0", rs -> {
+            Set<String> cols = new HashSet<>();
+            int cc = rs.getMetaData().getColumnCount();
+            for (int i = 1; i <= cc; i++) {
+                cols.add(rs.getMetaData().getColumnName(i).toUpperCase());
+            }
+            return cols;
+        });
+        if (physicalCols == null) {
+            physicalCols = Set.of();
+        }
+        Set<String> sysCols = Set.of("REL_UNIT_GID", "TASK_GID", "TASK_ID", "DATA_VERSION_GID", "RECORD_KEY", "BLOCK_KEY", "PERIOD_KEY",
+                "ROW_REV", "VALUE_STATE_JSON", "LINEAGE_JSON", "CRE_TIME", "FOUNDER", "LAST_UP_TIME", "LS_MODIFIER", pkCol);
+
+        for (Map<String, Object> r : rows) {
+            String recKey = r.get("recordKey") != null && !r.get("recordKey").toString().isBlank()
+                    ? r.get("recordKey").toString() : ("ENT_" + UUID.randomUUID().toString().substring(0, 12));
+            Map<String, Object> values = (Map<String, Object>) r.getOrDefault("values", Map.of());
+
+            Map<String, Object> colVals = new LinkedHashMap<>();
+            for (Map<String, Object> f : fields) {
+                String code = String.valueOf(f.get("fieldCode"));
+                if (!values.containsKey(code)) continue;
+                String phys = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
+                if (sysCols.contains(phys)) continue;
+                if (!physicalCols.contains(phys)) {
+                    throw new BizException("SCHEMA_MISMATCH",
+                            "实体表 [" + table + "] 不存在物理列 [" + phys + "]（字段 " + code + "），已阻止静默丢数，请核对实体目录映射");
+                }
+                colVals.put(phys, convertEntityColumnValue(f, values.get(code)));
+            }
+
+            List<Map<String, Object>> existed = jdbcTemplate.queryForList(
+                    "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ?",
+                    ctx.getRelUnitGid(), bk, recKey);
+            if (existed.isEmpty()) {
+                Map<String, Object> ins = new LinkedHashMap<>();
+                ins.put(pkCol, idGenerator.nextId());
+                if (physicalCols.contains("TASK_GID")) ins.put("TASK_GID", ctx.getTaskGid());
+                if (physicalCols.contains("TASK_ID")) ins.put("TASK_ID", ctx.getTaskGid());
+                if (physicalCols.contains("DATA_VERSION_GID")) ins.put("DATA_VERSION_GID", ctx.getDataVersionGid());
+                ins.put("REL_UNIT_GID", ctx.getRelUnitGid());
+                ins.put("BLOCK_KEY", bk);
+                ins.put("RECORD_KEY", recKey);
+                ins.put("PERIOD_KEY", periodKey);
+                ins.put("ROW_REV", 1);
+                ins.put("VALUE_STATE_JSON", "{}");
+                ins.put("LINEAGE_JSON", "{}");
+                if (physicalCols.contains("CRE_TIME")) ins.put("CRE_TIME", now);
+                if (physicalCols.contains("FOUNDER")) ins.put("FOUNDER", user);
+                if (physicalCols.contains("LAST_UP_TIME")) ins.put("LAST_UP_TIME", now);
+                if (physicalCols.contains("LS_MODIFIER")) ins.put("LS_MODIFIER", user);
+                ins.putAll(colVals);
+
+                List<String> cols = new ArrayList<>(ins.keySet());
+                String colSql = String.join(", ", cols);
+                String phSql = String.join(", ", Collections.nCopies(cols.size(), "?"));
+                jdbcTemplate.update("INSERT INTO " + table + " (" + colSql + ") VALUES (" + phSql + ")",
+                        cols.stream().map(ins::get).toArray());
+                upserted++;
+                auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
+                        null, colVals, "实体明细新增");
+            } else if (!colVals.isEmpty()) {
+                Map<String, Object> curRow = existed.get(0);
+                Map<String, Object> oldSubset = new LinkedHashMap<>();
+                boolean rowDiff = false;
+                for (Map.Entry<String, Object> e : colVals.entrySet()) {
+                    Object ov = curRow.get(e.getKey());
+                    oldSubset.put(e.getKey(), ov);
+                    if (!entityValuesEqual(ov, e.getValue())) {
+                        rowDiff = true;
+                    }
+                }
+                if (!rowDiff) continue;
+
+                List<String> sets = new ArrayList<>();
+                List<Object> params = new ArrayList<>();
+                for (Map.Entry<String, Object> e : colVals.entrySet()) {
+                    sets.add(e.getKey() + " = ?");
+                    params.add(e.getValue());
+                }
+                sets.add("ROW_REV = ROW_REV + 1");
+                if (physicalCols.contains("LAST_UP_TIME")) {
+                    sets.add("LAST_UP_TIME = ?");
+                    params.add(now);
+                }
+                if (physicalCols.contains("LS_MODIFIER")) {
+                    sets.add("LS_MODIFIER = ?");
+                    params.add(user);
+                }
+                params.add(((Number) curRow.get(pkCol)).longValue());
+                String whereClause = " WHERE " + pkCol + " = ?";
+                if (r.get("expectedRowRev") != null) {
+                    whereClause += " AND ROW_REV = ?";
+                    params.add(Integer.parseInt(r.get("expectedRowRev").toString()));
+                }
+                int updated = jdbcTemplate.update("UPDATE " + table + " SET " + String.join(", ", sets) + whereClause, params.toArray());
+                if (updated == 0) {
+                    throw new BizException("REV_CONFLICT", "实体明细行 [" + recKey + "] 已被其他用户并发修改，请刷新后重试", null, true);
+                }
+                upserted++;
+                auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
+                        oldSubset, colVals, "实体明细修改");
+            }
+        }
+        return new int[]{upserted, deleted};
+    }
+
+    private boolean entityValuesEqual(Object a, Object b) {
+        if (a == null && b == null) return true;
+        if (a == null || b == null) return false;
+        if (a instanceof Number && b instanceof Number) {
+            java.math.BigDecimal da = DecimalUtils.parse(a);
+            java.math.BigDecimal db = DecimalUtils.parse(b);
+            return da != null && db != null && da.compareTo(db) == 0;
+        }
+        return String.valueOf(a).equals(String.valueOf(b));
+    }
+
+    private static final Set<String> ALLOWED_ENTITY_TABLES = Set.of(
+            "OOS_PC_ACCOUNT_ENTITY_REL",
+            "OOS_PC_SPEC_ASSET_CARD",
+            "OOS_PC_AUDIT_SPEC_CERTS"
+    );
+
+    public String resolveEntityTable(Map<String, Object> block) {
+        Object resGidObj = block.get("resourceGid");
+        if (resGidObj != null && !resGidObj.toString().isBlank()) {
+            long gid = Long.parseLong(resGidObj.toString());
+            List<String> refs = jdbcTemplate.queryForList(
+                    "SELECT IMPLEMENTATION_REF FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ? AND RESOURCE_KIND = 'ENTITY_CATALOG'",
+                    String.class, gid);
+            if (!refs.isEmpty() && refs.get(0) != null) {
+                String ref = refs.get(0).trim().toUpperCase();
+                if (ALLOWED_ENTITY_TABLES.contains(ref)) {
+                    return ref;
+                }
+            }
+            if (gid == 8001L) return "OOS_PC_ACCOUNT_ENTITY_REL";
+            if (gid == 8002L) return "OOS_PC_SPEC_ASSET_CARD";
+            if (gid == 8003L) return "OOS_PC_AUDIT_SPEC_CERTS";
+        }
+        String bt = String.valueOf(block.getOrDefault("businessType", ""));
+        if ("ACCOUNT_ENTITY".equalsIgnoreCase(bt)) return "OOS_PC_ACCOUNT_ENTITY_REL";
+        if ("SPECIAL_ASSET".equalsIgnoreCase(bt)) return "OOS_PC_SPEC_ASSET_CARD";
+        if ("SPECIAL_VOUCHER".equalsIgnoreCase(bt)) return "OOS_PC_AUDIT_SPEC_CERTS";
+        throw new BizException("CONTEXT_MISMATCH", "无法识别实体数据块对应的物理表，请检查 resourceGid/businessType 配置: " + bt);
+    }
+
+    public String resolveEntityPk(String table) {
+        return switch (table) {
+            case "OOS_PC_ACCOUNT_ENTITY_REL" -> "ACC_ENT_REL_GID";
+            case "OOS_PC_SPEC_ASSET_CARD" -> "SPEC_ASSET_CARD_GID";
+            case "OOS_PC_AUDIT_SPEC_CERTS" -> "AUDIT_SPEC_CERTS_GID";
+            default -> throw new BizException("CONTEXT_MISMATCH", "未知实体表: " + table);
+        };
+    }
+
+    private Object convertEntityColumnValue(Map<String, Object> field, Object raw) {
+        if (raw == null || raw.toString().isBlank()) return null;
+        String type = String.valueOf(field.getOrDefault("dataType", "TEXT"));
+        if ("NUMBER".equals(type)) return DecimalUtils.parse(raw);
+        if ("BOOLEAN".equals(type)) return Boolean.parseBoolean(raw.toString()) ? 1 : 0;
+        return raw.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Map<String, Object>> itemsByKey(Map<String, Object> block) {
+        Map<String, Map<String, Object>> indexed = new HashMap<>();
+        for (Map<String, Object> item : (List<Map<String, Object>>) block.getOrDefault("items", List.of())) {
+            indexed.put(String.valueOf(item.get("itemKey")), item);
+        }
+        return indexed;
+    }
+
+    /** A dimension item can explicitly store text (e.g. a place name) in a numeric column. */
+    public static Map<String, Object> cellConfigOf(Map<String, Object> field, Map<String, Object> item) {
+        if (item != null && item.get("cellConfig") instanceof Map<?, ?> config) {
+            Object cell = config.get(field.get("fieldKey"));
+            if (cell == null) cell = config.get(field.get("fieldCode"));
+            if (cell instanceof Map<?, ?> cfg) {
+                Map<String, Object> res = new LinkedHashMap<>();
+                cfg.forEach((k, v) -> res.put(String.valueOf(k), v));
+                return res;
+            }
+        }
+        return Map.of();
+    }
+
+    public static String cellDataType(Map<String, Object> field, Map<String, Object> item) {
+        Map<String, Object> cfg = cellConfigOf(field, item);
+        if (cfg.get("dataType") != null && !cfg.get("dataType").toString().isBlank()) {
+            return cfg.get("dataType").toString();
+        }
+        return String.valueOf(field.getOrDefault("dataType", "TEXT"));
+    }
+
+    private Map<String, Object> normalizeRowValues(Map<String, Map<String, Object>> fieldByCode,
+                                                   Map<String, Object> item, Map<String, Object> raw) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : raw.entrySet()) {
+            Map<String, Object> f = fieldByCode.get(e.getKey());
+            if (f == null) continue;
+            Object v = e.getValue();
+            if (v == null || (v instanceof String s && s.isBlank())) {
+                out.put(e.getKey(), null);
+                continue;
+            }
+            String dt = cellDataType(f, item);
+            if ("NUMBER".equals(dt)) {
+                out.put(e.getKey(), DecimalUtils.toCanonicalString(DecimalUtils.parse(v)));
+            } else if ("BOOLEAN".equals(dt)) {
+                out.put(e.getKey(), Boolean.parseBoolean(v.toString()));
+            } else {
+                out.put(e.getKey(), v.toString());
+            }
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ValidationIssue> validateRowConstraints(Map<String, Object> block,
+                                                         Map<String, Map<String, Object>> fieldByCode,
+                                                         Map<String, Map<String, Object>> itemsByKey,
+                                                         List<Map<String, Object>> rows) {
+        List<ValidationIssue> issues = new ArrayList<>();
+        String bk = String.valueOf(block.get("blockKey"));
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> item = itemsByKey.get(r.get("itemKey"));
+            String recId = r.get("itemKey") != null ? r.get("itemKey").toString() : String.valueOf(r.getOrDefault("recordKey", ""));
+            Map<String, Object> vals = (Map<String, Object>) r.getOrDefault("values", Map.of());
+            for (Map.Entry<String, Object> e : vals.entrySet()) {
+                Map<String, Object> f = fieldByCode.get(e.getKey());
+                if (f == null || e.getValue() == null || e.getValue().toString().isBlank()) continue;
+                String dt = cellDataType(f, item);
+                if ("NUMBER".equals(dt)) {
+                    try {
+                        BigDecimal bd = DecimalUtils.parse(e.getValue());
+                        Integer prec = f.get("precision") != null ? Integer.valueOf(f.get("precision").toString()) : null;
+                        Integer scale = f.get("scale") != null ? Integer.valueOf(f.get("scale").toString())
+                                : (f.get("saveScale") != null ? Integer.valueOf(f.get("saveScale").toString()) : null);
+                        if (DecimalUtils.exceedsConstraint(bd, prec, scale)) {
+                            issues.add(ValidationIssue.builder().severity("BLOCKING").code("TYPE_CONSTRAINT")
+                                    .blockKey(bk).recordKey(recId).fieldKey(String.valueOf(f.get("fieldKey")))
+                                    .message("字段 [" + f.get("fieldName") + "] 数值超出位数或保存精度限制: " + e.getValue()).build());
+                        }
+                    } catch (Exception ex) {
+                        issues.add(ValidationIssue.builder().severity("BLOCKING").code("TYPE_CONSTRAINT")
+                                .blockKey(bk).recordKey(recId).fieldKey(String.valueOf(f.get("fieldKey")))
+                                .message("字段 [" + f.get("fieldName") + "] 必须为合法数字: " + e.getValue() + " (" + ex.getClass().getSimpleName() + ":" + ex.getMessage() + ")").build());
+                    }
+                } else if ("TEXT".equals(dt) && f.get("maxLength") != null) {
+                    int maxLen = Integer.parseInt(f.get("maxLength").toString());
+                    if (e.getValue().toString().length() > maxLen) {
+                        issues.add(ValidationIssue.builder().severity("BLOCKING").code("TYPE_CONSTRAINT")
+                                .blockKey(bk).recordKey(recId).fieldKey(String.valueOf(f.get("fieldKey")))
+                                .message("字段 [" + f.get("fieldName") + "] 长度超出上限 " + maxLen).build());
+                    }
+                } else if ("DATE".equals(dt)) {
+                    String s = e.getValue().toString().trim();
+                    if (!isValidDateText(s)) {
+                        issues.add(ValidationIssue.builder().severity("BLOCKING").code("TYPE_CONSTRAINT")
+                                .blockKey(bk).recordKey(recId).fieldKey(String.valueOf(f.get("fieldKey")))
+                                .message("字段 [" + f.get("fieldName") + "] 日期格式不合法（支持 yyyy-MM-dd / yyyy-MM / yyyy）: " + s).build());
+                    }
+                } else if ("ENUM".equals(dt)) {
+                    String enumCode = cellEnumCode(f, item);
+                    if (!enumCode.isBlank()) {
+                        Set<String> allowed = loadAllowedEnumValues(enumCode);
+                        String s = e.getValue().toString().trim();
+                        if (!allowed.isEmpty() && !allowed.contains(s)) {
+                            issues.add(ValidationIssue.builder().severity("BLOCKING").code("TYPE_CONSTRAINT")
+                                    .blockKey(bk).recordKey(recId).fieldKey(String.valueOf(f.get("fieldKey")))
+                                    .message("字段 [" + f.get("fieldName") + "] 值 [" + s + "] 不在枚举字典 [" + enumCode + "] 允许范围内").build());
+                        }
+                    }
+                }
+            }
+        }
+        return issues;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<String> collectCalcTargets(Map<String, Object> block, Map<String, Map<String, Object>> fieldByCode) {
+        Set<String> targets = new HashSet<>();
+        Map<String, String> codeByKey = new HashMap<>();
+        for (Map<String, Object> f : fieldByCode.values()) {
+            codeByKey.put(String.valueOf(f.get("fieldKey")), String.valueOf(f.get("fieldCode")));
+        }
+        if (block.get("rules") instanceof List<?> rules) {
+            for (Object ro : rules) {
+                if (!(ro instanceof Map<?, ?> rm)) continue;
+                if (!"CALC".equals(rm.get("rulePurpose"))) continue;
+                if (rm.get("target") instanceof Map<?, ?> tm) {
+                    String fk = tm.get("fieldKey") != null ? tm.get("fieldKey").toString() : "";
+                    String fc = tm.get("fieldCode") != null ? tm.get("fieldCode").toString() : codeByKey.getOrDefault(fk, "");
+                    String ik = tm.get("itemKey") != null && !tm.get("itemKey").toString().isBlank() ? tm.get("itemKey").toString() : "*";
+                    if (!fc.isBlank()) {
+                        targets.add(ik + ":" + fc);
+                    }
+                }
+            }
+        }
+        return targets;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void enforceCellWriteProtection(Map<String, Map<String, Object>> fieldByCode,
+                                            Map<String, Object> itemDef, String itemKey,
+                                            Map<String, Object> oldData, Map<String, Object> oldStates,
+                                            Map<String, Object> incomingValues, Map<String, Object> incomingStates,
+                                            Set<String> formulaTargets) {
+        Map<String, Object> cellConfigs = (itemDef != null && itemDef.get("cellConfig") instanceof Map<?, ?> cc)
+                ? (Map<String, Object>) cc : Map.of();
+        for (Map.Entry<String, Object> entry : incomingValues.entrySet()) {
+            String fc = entry.getKey();
+            Object newVal = entry.getValue();
+            Object oldVal = oldData.get(fc);
+            if (Objects.equals(oldVal, newVal)) continue;
+            // 系统级写入（公式计算/接口取数/跨单位汇总）放行
+            String inState = incomingStates.get(fc) != null ? incomingStates.get(fc).toString() : "";
+            if (Set.of("CALCULATED", "CALC", "FETCHED", "AGGREGATED").contains(inState)) continue;
+
+            Map<String, Object> f = fieldByCode.get(fc);
+            if (f == null) continue;
+            String fk = String.valueOf(f.get("fieldKey"));
+            Map<String, Object> ov = cellConfigs.get(fk) instanceof Map<?, ?> om ? (Map<String, Object>) om : Map.of();
+            String ovKind = ov.get("kind") != null ? ov.get("kind").toString() : "";
+            boolean isFormulaTarget = formulaTargets.contains("*:" + fc) || formulaTargets.contains(itemKey + ":" + fc)
+                    || "CALCULATED".equals(oldStates.get(fc)) || "CALC".equals(oldStates.get(fc)) || "RESULT".equals(ovKind);
+            boolean allowOverride = Boolean.TRUE.equals(ov.get("allowManualOverride")) || Boolean.TRUE.equals(f.get("formulaOverridable"));
+
+            if (isFormulaTarget) {
+                if ("MANUAL_OVERRIDE".equals(inState) || allowOverride) {
+                    authAdapter.requireMenu("OVERRIDE_FORMULA");
+                    incomingStates.put(fc, "MANUAL_OVERRIDE");
+                    continue;
+                }
+                throw new BizException("FORBIDDEN", "字段 [" + f.get("fieldName") + "] 为公式计算单元格，无人工覆盖权限禁止直接篡改");
+            }
+
+            boolean cellReadonly = Boolean.TRUE.equals(ov.get("readonly")) || "FIXED_TEXT".equals(ovKind)
+                    || (ov.isEmpty() && (Boolean.TRUE.equals(f.get("readonly")) || Boolean.FALSE.equals(f.get("editable"))));
+            if (cellReadonly && !Set.of("ITEM_CODE", "ITEM_NAME").contains(f.get("role"))) {
+                // 允许原样回传固定文本的预设默认值（如 Excel 回导带回 "—" 或空值）
+                Object defVal = ov.get("defaultValue") != null ? ov.get("defaultValue") : f.get("defaultValue");
+                if (newVal == null || (defVal != null && Objects.equals(String.valueOf(newVal), String.valueOf(defVal)))) {
+                    continue;
+                }
+                throw new BizException("READONLY_CELL", "单元格 [" + f.get("fieldName") + "] 为只读或固定文本，禁止修改");
+            }
+        }
+    }
+
+    private boolean isValidDateText(String s) {
+        if (s.matches("^\\d{4}$")) return true;
+        if (s.matches("^\\d{4}[-/]\\d{2}$")) {
+            int m = Integer.parseInt(s.substring(5, 7));
+            return m >= 1 && m <= 12;
+        }
+        if (s.matches("^\\d{4}[-/]\\d{2}[-/]\\d{2}$")) {
+            try {
+                java.time.LocalDate.parse(s.replace('/', '-'));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String cellEnumCode(Map<String, Object> f, Map<String, Object> item) {
+        if (item != null && item.get("cellConfig") instanceof Map<?, ?> cc) {
+            Object ovObj = cc.get(String.valueOf(f.get("fieldKey")));
+            if (ovObj instanceof Map<?, ?> ov && ov.get("enumCode") != null && !ov.get("enumCode").toString().isBlank()) {
+                return ov.get("enumCode").toString().trim();
+            }
+        }
+        if (f.get("enumCode") != null && !f.get("enumCode").toString().isBlank()) return f.get("enumCode").toString().trim();
+        if (f.get("dictCode") != null && !f.get("dictCode").toString().isBlank()) return f.get("dictCode").toString().trim();
+        return "";
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<String> loadAllowedEnumValues(String enumCode) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT RESOURCE_CODE, CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_KIND = 'ENUM_DICT' AND IS_ENABLED = 1");
+        Set<String> allowed = new HashSet<>();
+        for (Map<String, Object> r : rows) {
+            String code = String.valueOf(r.get("RESOURCE_CODE"));
+            Map<String, Object> contract = JsonUtils.parseMap(r.get("CONTRACT_JSON"));
+            boolean matched = code.equals(enumCode);
+            if (!matched && contract.get("aliases") instanceof List<?> aliases) {
+                matched = aliases.stream().anyMatch(a -> enumCode.equals(String.valueOf(a)));
+            }
+            if (matched && contract.get("items") instanceof List<?> items) {
+                for (Object io : items) {
+                    if (io instanceof Map<?, ?> im) {
+                        if (im.get("key") != null) allowed.add(im.get("key").toString());
+                        if (im.get("value") != null) allowed.add(im.get("value").toString());
+                        if (im.get("label") != null) allowed.add(im.get("label").toString());
+                    }
+                }
+                break;
+            }
+        }
+        return allowed;
+    }
+
+    @SuppressWarnings("unchecked")
+    private boolean hasDependencyStale(Map<String, Object> bState) {
+        for (Object v : bState.values()) {
+            if (v instanceof Map<?, ?> m && Boolean.TRUE.equals(((Map<String, Object>) m).get("dependencyStale"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private boolean hasIncompleteBlock(Map<String, Object> bState) {
+        for (Object v : bState.values()) {
+            if (v instanceof Map<?, ?> m && "INCOMPLETE".equals(((Map<String, Object>) m).get("completeness"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

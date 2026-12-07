@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:report_system}?currentSchema=public&stringtype=unspecified
+    username: ${DB_USER:report_user}
+    password: ${DB_PASSWORD:Report@2026GaussDB}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: false
+
+report:
+  db-dialect: gaussdb
+  t1-template-path: ${REPORT_T1_TEMPLATE_PATH:../docs/requirements/03_模板与样例/成本调查表_T1模板配置_20261115.json}
