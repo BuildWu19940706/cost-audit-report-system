@@ -1,0 +1,480 @@
+package com.pipeline.report;
+
+import com.pipeline.report.adapter.ExternalFetchAdapter;
+import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.common.BizException;
+import com.pipeline.report.common.UserContext;
+import com.pipeline.report.module.fetch.FetchExecutionService;
+import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.task.TaskBindingService;
+import com.pipeline.report.module.template.TemplateService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+import java.util.function.BiFunction;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:seam_fetch;MODE=PostgreSQL;DATABASE_TO_UPPER=TRUE;DB_CLOSE_DELAY=-1")
+@ActiveProfiles("local")
+@Import(FetchExecutionSeamTest.FakeFetchConfig.class)
+@Transactional
+class FetchExecutionSeamTest {
+
+    @TestConfiguration
+    static class FakeFetchConfig {
+        @Bean
+        @Primary
+        FakeExternalFetchAdapter fakeExternalFetchAdapter() {
+            return new FakeExternalFetchAdapter();
+        }
+    }
+
+    static class FakeExternalFetchAdapter implements ExternalFetchAdapter {
+        private BiFunction<String, Integer, FetchPageResponse> handler = (code, pageNo) ->
+                FetchPageResponse.builder()
+                        .success(true)
+                        .sourceBatch("FAKE-EMPTY")
+                        .pageNo(pageNo)
+                        .totalPages(1)
+                        .totalCount(0)
+                        .hasMore(false)
+                        .expectedFields(List.of())
+                        .rows(List.of())
+                        .build();
+
+        void respondWith(BiFunction<String, Integer, FetchPageResponse> handler) {
+            this.handler = handler;
+        }
+
+        void respondSinglePage(List<String> expectedFields, List<Map<String, Object>> rows) {
+            respondWith((code, pageNo) -> FetchPageResponse.builder()
+                    .success(true)
+                    .sourceBatch("FAKE-BATCH-1")
+                    .pageNo(pageNo)
+                    .totalPages(1)
+                    .totalCount(rows.size())
+                    .hasMore(false)
+                    .expectedFields(expectedFields)
+                    .rows(rows)
+                    .build());
+        }
+
+        @Override
+        public FetchPageResponse fetchPage(String resourceCode, Map<String, Object> params, int pageNo, int pageSize) {
+            return handler.apply(resourceCode, pageNo);
+        }
+    }
+
+    @Autowired private MenuAuthAdapter users;
+    @Autowired private TemplateService templates;
+    @Autowired private TaskBindingService bindings;
+    @Autowired private MaterialFillService fill;
+    @Autowired private FetchExecutionService fetch;
+    @Autowired private FakeExternalFetchAdapter fakeFetchAdapter;
+
+    @BeforeEach
+    void loginAdmin() {
+        UserContext.set(users.loadUserByUsername("admin"));
+    }
+
+    @AfterEach
+    void clearUser() {
+        UserContext.clear();
+    }
+
+    // 覆盖规则：AT50 / DQ01
+    @Test
+    @SuppressWarnings("unchecked")
+    void clearFieldsWriteUpdatesMatchedClearsUnmatchedMappedFieldsKeepsRemarkAndInsertsNewKeys() {
+        long relUnitGid = createDetailMaterial("FETCH_AT50", "CLEAR_FIELDS_WRITE", "KEEP", List.of("contractNo"));
+
+        // 预置旧记录 A、B，均含未映射的手工备注列
+        fill.saveBlockData(relUnitGid, "BLK_DTL", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(
+                        Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100", "remark", "A手工备注")),
+                        Map.of("values", Map.of("contractNo", "B", "revenueAmt", "200", "remark", "B手工备注"))
+                )
+        ));
+
+        // 外部接口返回 A（新金额 150）与新主键 C（金额 300），不返回 B
+        fakeFetchAdapter.respondSinglePage(
+                List.of("contractNo", "revenueAmt"),
+                List.of(
+                        Map.of("contractNo", "A", "revenueAmt", "150"),
+                        Map.of("contractNo", "C", "revenueAmt", "300")
+                )
+        );
+
+        Map<String, Object> preview = fetch.previewFetch(relUnitGid, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        assertEquals(1, ((Number) preview.get("updateCount")).intValue());
+        assertEquals(1, ((Number) preview.get("clearFieldCount")).intValue());
+        assertEquals(1, ((Number) preview.get("insertCount")).intValue());
+        assertEquals(0, ((Number) preview.get("deleteCount")).intValue());
+
+        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "AT50-COMMIT");
+
+        Map<String, Map<String, Object>> byContract = loadDetailValuesByKey(relUnitGid, "TASK_PERIOD", "contractNo");
+        assertEquals(Set.of("A", "B", "C"), byContract.keySet());
+        // A：映射字段更新，未映射手工备注保留
+        assertEquals("150", byContract.get("A").get("revenueAmt"));
+        assertEquals("A手工备注", byContract.get("A").get("remark"));
+        // B：记录、主键、未映射备注均保留，映射结果字段 revenueAmt 清空
+        assertEquals("B", byContract.get("B").get("contractNo"));
+        assertNull(byContract.get("B").get("revenueAmt"));
+        assertEquals("B手工备注", byContract.get("B").get("remark"));
+        // C：明细表新增记录
+        assertEquals("300", byContract.get("C").get("revenueAmt"));
+    }
+
+    // 覆盖规则：AT53 / AT57 / DQ02
+    @Test
+    void emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods() {
+        long keepRel = createDetailMaterial("FETCH_EMPTY_KEEP", "SYNC_KEYS", "KEEP", List.of("contractNo"), "ROW_PERIOD");
+        long errRel = createDetailMaterial("FETCH_EMPTY_ERR", "SYNC_KEYS", "ERROR", List.of("contractNo"), "ROW_PERIOD");
+        long clearRel = createDetailMaterial("FETCH_EMPTY_CLR", "SYNC_KEYS", "CLEAR_SCOPE", List.of("contractNo"), "ROW_PERIOD");
+
+        for (long rel : List.of(keepRel, errRel, clearRel)) {
+            fill.saveBlockData(rel, "BLK_DTL", Map.of(
+                    "periodKey", "YEAR:2025",
+                    "rows", List.of(Map.of("values", Map.of("contractNo", "C-2025", "revenueAmt", "500")))
+            ));
+            fill.saveBlockData(rel, "BLK_DTL", Map.of(
+                    "periodKey", "YEAR:2024",
+                    "rows", List.of(Map.of("values", Map.of("contractNo", "C-2024", "revenueAmt", "400")))
+            ));
+        }
+
+        // 外部接口返回成功零条结果
+        fakeFetchAdapter.respondSinglePage(List.of("contractNo", "revenueAmt"), List.of());
+
+        // 1. ERROR 策略：中止并抛 EMPTY_RESULT，2025 与 2024 原数据均完整保留
+        BizException errEx = assertThrows(BizException.class,
+                () -> fetch.previewFetch(errRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of()));
+        assertEquals("EMPTY_RESULT", errEx.getCode());
+        assertEquals(Set.of("C-2025"), loadDetailValuesByKey(errRel, "YEAR:2025", "contractNo").keySet());
+        assertEquals(Set.of("C-2024"), loadDetailValuesByKey(errRel, "YEAR:2024", "contractNo").keySet());
+
+        // 2. KEEP 策略：允许提交但不删除任何记录
+        Map<String, Object> keepPreview = fetch.previewFetch(keepRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of());
+        assertEquals(0, ((Number) keepPreview.get("deleteCount")).intValue());
+        fetch.commitFetch(((Number) keepPreview.get("execGid")).longValue(), "AT53-KEEP");
+        assertEquals(Set.of("C-2025"), loadDetailValuesByKey(keepRel, "YEAR:2025", "contractNo").keySet());
+        assertEquals(Set.of("C-2024"), loadDetailValuesByKey(keepRel, "YEAR:2024", "contractNo").keySet());
+
+        // 3. CLEAR_SCOPE 策略：仅清空目标期间 YEAR:2025，其他期间 YEAR:2024 必须完整保留（AT57/DQ02）
+        Map<String, Object> clearPreview = fetch.previewFetch(clearRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of());
+        assertEquals(1, ((Number) clearPreview.get("deleteCount")).intValue());
+        fetch.commitFetch(((Number) clearPreview.get("execGid")).longValue(), "AT53-CLEAR");
+        assertTrue(loadDetailValuesByKey(clearRel, "YEAR:2025", "contractNo").isEmpty());
+        assertEquals("400", loadDetailValuesByKey(clearRel, "YEAR:2024", "contractNo").get("C-2024").get("revenueAmt"));
+    }
+
+    // 覆盖规则：AT54 / AT59 / DQ04
+    @Test
+    void fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse() {
+        long rel = createDetailMaterialWithFlag("FETCH_AT54_59", "FIELD_UPDATE", "CLEAR_SCOPE", List.of("contractNo"));
+
+        fill.saveBlockData(rel, "BLK_DTL", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(
+                        Map.of("values", Map.of("contractNo", "K1", "revenueAmt", "100", "activeFlag", true, "remark", "旧说明1")),
+                        Map.of("values", Map.of("contractNo", "K2", "revenueAmt", "200", "activeFlag", true, "remark", "旧说明2"))
+                )
+        ));
+
+        // 1. AT54-A：接口明确失败（即使空集策略为 CLEAR_SCOPE，绝不可误当空集清空原数据）
+        fakeFetchAdapter.respondWith((code, pageNo) -> ExternalFetchAdapter.FetchPageResponse.builder()
+                .success(false).errorMessage("中台超时").pageNo(pageNo).rows(List.of()).build());
+        BizException failEx = assertThrows(BizException.class,
+                () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()));
+        assertEquals("FETCH_FAILED", failEx.getCode());
+        assertEquals(Set.of("K1", "K2"), loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo").keySet());
+
+        // 2. AT54-B：缺少应有契约字段
+        fakeFetchAdapter.respondSinglePage(
+                List.of("contractNo", "revenueAmt", "activeFlag", "remark"),
+                List.of(Map.of("contractNo", "K1", "revenueAmt", "88"))
+        );
+        BizException missingEx = assertThrows(BizException.class,
+                () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()));
+        assertEquals("MISSING_FIELD", missingEx.getCode());
+
+        // 3. AT54-C：分页不全（声明 totalPages=2 且 totalCount=2，但第 1 页仅返回 1 条即提前 hasMore=false）
+        fakeFetchAdapter.respondWith((code, pageNo) -> ExternalFetchAdapter.FetchPageResponse.builder()
+                .success(true)
+                .sourceBatch("INCOMPLETE-BATCH")
+                .pageNo(pageNo)
+                .totalPages(2)
+                .totalCount(2)
+                .hasMore(false)
+                .expectedFields(List.of("contractNo", "revenueAmt", "activeFlag", "remark"))
+                .rows(List.of(Map.of("contractNo", "K1", "revenueAmt", "88", "activeFlag", true, "remark", "部分页")))
+                .build());
+        BizException incompleteEx = assertThrows(BizException.class,
+                () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()));
+        assertEquals("FETCH_INCOMPLETE", incompleteEx.getCode());
+        assertEquals("100", loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo").get("K1").get("revenueAmt"));
+
+        // 4. AT59 / DQ04：null 与空白清空目标旧值；0 与 false（否）保留为有效值
+        Map<String, Object> k1Row = new LinkedHashMap<>();
+        k1Row.put("contractNo", "K1");
+        k1Row.put("revenueAmt", null);
+        k1Row.put("activeFlag", false);
+        k1Row.put("remark", "   ");
+
+        Map<String, Object> k2Row = new LinkedHashMap<>();
+        k2Row.put("contractNo", "K2");
+        k2Row.put("revenueAmt", 0);
+        k2Row.put("activeFlag", false);
+        k2Row.put("remark", "有效说明");
+
+        fakeFetchAdapter.respondSinglePage(
+                List.of("contractNo", "revenueAmt", "activeFlag", "remark"),
+                List.of(k1Row, k2Row)
+        );
+        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "AT59-COMMIT");
+
+        Map<String, Map<String, Object>> after = loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo");
+        assertNull(after.get("K1").get("revenueAmt"));
+        assertEquals(false, after.get("K1").get("activeFlag"));
+        assertNull(after.get("K1").get("remark"));
+        assertEquals("0", after.get("K2").get("revenueAmt"));
+        assertEquals(false, after.get("K2").get("activeFlag"));
+        assertEquals("有效说明", after.get("K2").get("remark"));
+    }
+
+    // 覆盖规则：AT58 / AT11
+    @Test
+    @SuppressWarnings("unchecked")
+    void compositeBusinessKeySyncsIndependentlyAndCommitRejectsConcurrentModification() {
+        long rel = createCompositeKeyMaterial("FETCH_AT58_11");
+
+        // 预置两条相同 contractNo 但不同 costCenter 的记录
+        fill.saveBlockData(rel, "BLK_DTL", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(
+                        Map.of("values", Map.of("contractNo", "HT-01", "costCenter", "CC-A", "revenueAmt", "100")),
+                        Map.of("values", Map.of("contractNo", "HT-01", "costCenter", "CC-B", "revenueAmt", "200"))
+                )
+        ));
+
+        // 1. AT58：复合主键 [contractNo, costCenter] 同步 —— 更新 (HT-01, CC-A)，删除 (HT-01, CC-B)，新增 (HT-01, CC-C)
+        fakeFetchAdapter.respondSinglePage(
+                List.of("contractNo", "costCenter", "revenueAmt"),
+                List.of(
+                        Map.of("contractNo", "HT-01", "costCenter", "CC-A", "revenueAmt", "180"),
+                        Map.of("contractNo", "HT-01", "costCenter", "CC-C", "revenueAmt", "350")
+                )
+        );
+        Map<String, Object> preview1 = fetch.previewFetch(rel, "BLK_DTL", "FP_COMP", "TASK_PERIOD", Map.of());
+        assertEquals(1, ((Number) preview1.get("updateCount")).intValue());
+        assertEquals(1, ((Number) preview1.get("insertCount")).intValue());
+        assertEquals(1, ((Number) preview1.get("deleteCount")).intValue());
+        fetch.commitFetch(((Number) preview1.get("execGid")).longValue(), "AT58-COMMIT");
+
+        Map<String, String> afterSync = loadCompositeAmounts(rel);
+        assertEquals(Map.of("HT-01|CC-A", "180", "HT-01|CC-C", "350"), afterSync);
+
+        // 2. AT11：再次预检后，提交前有人手工保存了新数据 -> 提交必须抛 REV_CONFLICT 且保留并发保存值
+        fakeFetchAdapter.respondSinglePage(
+                List.of("contractNo", "costCenter", "revenueAmt"),
+                List.of(Map.of("contractNo", "HT-01", "costCenter", "CC-A", "revenueAmt", "999"))
+        );
+        Map<String, Object> stalePreview = fetch.previewFetch(rel, "BLK_DTL", "FP_COMP", "TASK_PERIOD", Map.of());
+        long staleExecGid = ((Number) stalePreview.get("execGid")).longValue();
+
+        fill.saveBlockData(rel, "BLK_DTL", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("values", Map.of("contractNo", "HT-99", "costCenter", "CC-X", "revenueAmt", "777")))
+        ));
+
+        BizException conflictEx = assertThrows(BizException.class, () -> fetch.commitFetch(staleExecGid, "AT11-STALE"));
+        assertEquals("REV_CONFLICT", conflictEx.getCode());
+        Map<String, String> afterConflict = loadCompositeAmounts(rel);
+        assertEquals("180", afterConflict.get("HT-01|CC-A"));
+        assertEquals("777", afterConflict.get("HT-99|CC-X"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private long createCompositeKeyMaterial(String code) {
+        Map<String, Object> created = templates.createTemplate(Map.of(
+                "tmplCode", code,
+                "tmplName", "复合主键取数测试_" + code,
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of(
+                        "blockKey", "BLK_DTL",
+                        "blockName", "成本中心合同明细",
+                        "tableType", "DETAIL",
+                        "storageMode", "DTL_JSON"
+                ))
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) created.get("blocks");
+        Map<String, Object> block = blocks.get(0);
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_CNO", "fieldCode", "contractNo", "fieldName", "合同号", "dataType", "TEXT", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_CC", "fieldCode", "costCenter", "fieldName", "成本中心", "dataType", "TEXT", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "revenueAmt", "fieldName", "收入金额", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        block.put("fetchPlans", List.of(Map.of(
+                "planKey", "FP_COMP",
+                "planName", "复合主键同步方案",
+                "resourceGid", 8202L,
+                "writeStrategy", "SYNC_KEYS",
+                "emptyPolicy", "KEEP",
+                "periodMode", "TASK_WIDE",
+                "keyFields", List.of("contractNo", "costCenter"),
+                "mappings", List.of(
+                        Map.of("sourceField", "contractNo", "targetField", "contractNo"),
+                        Map.of("sourceField", "costCenter", "targetField", "costCenter"),
+                        Map.of("sourceField", "revenueAmt", "targetField", "revenueAmt")
+                )
+        )));
+        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindings.registerNewMaterial(1001L, code, "复合主键资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+
+        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        return ((List<Map<String, Object>>) listed.get("items")).stream()
+                .filter(item -> code.equals(item.get("costMonitorId")))
+                .map(item -> ((Number) item.get("relUnitGid")).longValue())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, String> loadCompositeAmounts(long relUnitGid) {
+        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "BLK_DTL", "TASK_PERIOD", 1, 100);
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> v = (Map<String, Object>) row.get("values");
+            out.put(v.get("contractNo") + "|" + v.get("costCenter"), String.valueOf(v.get("revenueAmt")));
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private long createDetailMaterialWithFlag(String code, String writeStrategy, String emptyPolicy, List<String> keyFields) {
+        Map<String, Object> created = templates.createTemplate(Map.of(
+                "tmplCode", code,
+                "tmplName", "取数异常与空值测试_" + code,
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of(
+                        "blockKey", "BLK_DTL",
+                        "blockName", "合同明细",
+                        "tableType", "DETAIL",
+                        "storageMode", "DTL_JSON"
+                ))
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) created.get("blocks");
+        Map<String, Object> block = blocks.get(0);
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_CNO", "fieldCode", "contractNo", "fieldName", "合同号", "dataType", "TEXT", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "revenueAmt", "fieldName", "收入金额", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_FLG", "fieldCode", "activeFlag", "fieldName", "是否有效", "dataType", "BOOLEAN", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_RMK", "fieldCode", "remark", "fieldName", "说明", "dataType", "TEXT", "visible", true, "editable", true)
+        ));
+        block.put("fetchPlans", List.of(Map.of(
+                "planKey", "FP_1",
+                "planName", "测试取数方案",
+                "resourceGid", 8202L,
+                "writeStrategy", writeStrategy,
+                "emptyPolicy", emptyPolicy,
+                "periodMode", "TASK_WIDE",
+                "keyFields", keyFields,
+                "mappings", List.of(
+                        Map.of("sourceField", "contractNo", "targetField", "contractNo"),
+                        Map.of("sourceField", "revenueAmt", "targetField", "revenueAmt"),
+                        Map.of("sourceField", "activeFlag", "targetField", "activeFlag"),
+                        Map.of("sourceField", "remark", "targetField", "remark")
+                )
+        )));
+        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindings.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+
+        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        return ((List<Map<String, Object>>) listed.get("items")).stream()
+                .filter(item -> code.equals(item.get("costMonitorId")))
+                .map(item -> ((Number) item.get("relUnitGid")).longValue())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private long createDetailMaterial(String code, String writeStrategy, String emptyPolicy, List<String> keyFields) {
+        return createDetailMaterial(code, writeStrategy, emptyPolicy, keyFields, "TASK_WIDE");
+    }
+
+    @SuppressWarnings("unchecked")
+    private long createDetailMaterial(String code, String writeStrategy, String emptyPolicy, List<String> keyFields, String periodMode) {
+        Map<String, Object> created = templates.createTemplate(Map.of(
+                "tmplCode", code,
+                "tmplName", "取数边界测试_" + code,
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of(
+                        "blockKey", "BLK_DTL",
+                        "blockName", "合同明细",
+                        "tableType", "DETAIL",
+                        "storageMode", "DTL_JSON"
+                ))
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) created.get("blocks");
+        Map<String, Object> block = blocks.get(0);
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_CNO", "fieldCode", "contractNo", "fieldName", "合同号", "dataType", "TEXT", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "revenueAmt", "fieldName", "收入金额", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_RMK", "fieldCode", "remark", "fieldName", "手工备注", "dataType", "TEXT", "visible", true, "editable", true)
+        ));
+        block.put("fetchPlans", List.of(Map.of(
+                "planKey", "FP_1",
+                "planName", "测试取数方案",
+                "resourceGid", 8202L,
+                "writeStrategy", writeStrategy,
+                "emptyPolicy", emptyPolicy,
+                "periodMode", periodMode,
+                "keyFields", keyFields,
+                "mappings", List.of(
+                        Map.of("sourceField", "contractNo", "targetField", "contractNo"),
+                        Map.of("sourceField", "revenueAmt", "targetField", "revenueAmt")
+                )
+        )));
+        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindings.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+
+        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        return ((List<Map<String, Object>>) listed.get("items")).stream()
+                .filter(item -> code.equals(item.get("costMonitorId")))
+                .map(item -> ((Number) item.get("relUnitGid")).longValue())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Map<String, Object>> loadDetailValuesByKey(long relUnitGid, String periodKey, String keyField) {
+        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "BLK_DTL", periodKey, 1, 100);
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
+        Map<String, Map<String, Object>> result = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> values = (Map<String, Object>) row.get("values");
+            result.put(String.valueOf(values.get(keyField)), values);
+        }
+        return result;
+    }
+}

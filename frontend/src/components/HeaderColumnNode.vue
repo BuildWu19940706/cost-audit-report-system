@@ -23,8 +23,8 @@
   >
     <template #header>
       <span>{{ node.field.fieldName }}</span>
-      <span v-if="node.field.required" style="color:#ef4444;margin-left:2px">*</span>
-      <span v-if="node.field.unit" style="color:#94a3b8;font-size:11px;margin-left:3px">({{ node.field.unit }})</span>
+      <span v-if="node.field.required" class="header-required" aria-hidden="true">*</span>
+      <span v-if="node.field.unit" class="header-unit">({{ node.field.unit }})</span>
     </template>
     <template #default="{ row }">
       <div
@@ -35,18 +35,22 @@
       >
         <!-- 维度表固定项目列 -->
         <template v-if="node.field.role === 'ITEM_CODE'">
-          <span class="mono-text">{{ row.itemCode }}</span>
+          <span class="mono-text cell-ellipsis" :tabindex="row.itemCode ? 0 : undefined">{{ row.itemCode }}</span>
         </template>
         <template v-else-if="node.field.role === 'ITEM_NAME'">
-          <span style="font-weight:500">{{ row.itemName }}</span>
+          <span class="item-name-text cell-ellipsis" :tabindex="row.itemName ? 0 : undefined">{{ row.itemName }}</span>
         </template>
         <template v-else-if="node.field.role === 'FIXED_ITEM' || node.field.fixedItem">
-          <span>{{ fixedAttrVal(row, node.field) }}</span>
+          <span class="cell-ellipsis" :tabindex="fixedAttrVal(row, node.field) ? 0 : undefined">{{ fixedAttrVal(row, node.field) }}</span>
         </template>
 
         <!-- 只读或非编辑状态：格式化展示 -->
         <template v-else-if="!editable || policyOf(row, node.field).readonly">
-          <span :class="{ 'num-text': policyOf(row, node.field).dataType === 'NUMBER' && policyOf(row, node.field).kind !== 'FIXED_TEXT' }">
+          <span
+            class="cell-ellipsis"
+            :class="{ 'num-text': policyOf(row, node.field).dataType === 'NUMBER' && policyOf(row, node.field).kind !== 'FIXED_TEXT' }"
+            :tabindex="displayOf(row, node.field) ? 0 : undefined"
+          >
             {{ displayOf(row, node.field) }}
           </span>
         </template>
@@ -129,7 +133,7 @@
             @update:model-value="(v: any) => onUpdate(row, node.field, v)"
           >
             <template v-if="policyOf(row, node.field).displayFormat === 'PERCENT'" #suffix>
-              <span style="font-size:11px;color:#94a3b8">小数</span>
+              <span class="percent-suffix">小数</span>
             </template>
           </el-input>
         </template>
@@ -271,10 +275,20 @@ const valueSources: Record<string, { className: string, label: string }> = {
 }
 
 function cellTitle(row: any, field: any) {
+  const parts: string[] = []
   const issue = cellIssue(row, field)
+  if (issue) parts.push(issue)
   const source = valueSources[row.valueStates?.[field.fieldCode]]
-  if (!source) return issue
-  return issue ? `${issue}\n来源：${source.label}` : `来源：${source.label}`
+  if (source) parts.push(`来源：${source.label}`)
+  const text = field.role === 'ITEM_CODE'
+    ? String(row.itemCode ?? '')
+    : field.role === 'ITEM_NAME'
+      ? String(row.itemName ?? '')
+      : (field.role === 'FIXED_ITEM' || field.fixedItem)
+        ? String(fixedAttrVal(row, field) ?? '')
+        : displayOf(row, field)
+  if (text) parts.push(text)
+  return parts.join('\n')
 }
 
 function cellClass(row: any, field: any) {
@@ -297,6 +311,20 @@ function onUpdate(row: any, field: any, val: any) {
 </script>
 
 <style scoped>
+.header-required {
+  color: var(--rpt-status-exceed-text);
+  margin-left: 2px;
+}
+.header-unit {
+  color: var(--rpt-text-muted);
+  font-size: var(--rpt-text-caption);
+  font-weight: 400;
+  margin-left: 3px;
+}
+.percent-suffix {
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-muted);
+}
 .dyn-cell {
   position: relative;
   min-height: 26px;
@@ -306,10 +334,10 @@ function onUpdate(row: any, field: any, val: any) {
   border-radius: 3px;
   padding: 1px 2px;
 }
-.state-calculated { --corner-color: #d97706; }
-.state-override { --corner-color: #9333ea; }
-.state-fetched { --corner-color: #0891b2; }
-.state-aggregated { --corner-color: #16a34a; }
+.state-calculated { --corner-color: var(--rpt-source-calculated); }
+.state-override { --corner-color: var(--rpt-source-override); }
+.state-fetched { --corner-color: var(--rpt-source-fetched); }
+.state-aggregated { --corner-color: var(--rpt-source-aggregated); }
 .dyn-cell:is(.state-calculated, .state-override, .state-fetched, .state-aggregated)::after {
   content: '';
   position: absolute;
@@ -323,11 +351,11 @@ function onUpdate(row: any, field: any, val: any) {
   animation: cell-flash .8s ease-in-out infinite alternate;
 }
 @keyframes cell-flash {
-  from { box-shadow: inset 0 0 0 2px #2563eb; }
+  from { box-shadow: inset 0 0 0 2px var(--rpt-focus-ring); }
   to { box-shadow: inset 0 0 0 3px #93c5fd; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cell-flash-highlight { animation: none; box-shadow: inset 0 0 0 2px #2563eb; }
+  .cell-flash-highlight { animation: none; box-shadow: inset 0 0 0 2px var(--rpt-focus-ring); }
 }
 .cell-display-trigger {
   width: 100%;
@@ -340,29 +368,48 @@ function onUpdate(row: any, field: any, val: any) {
   cursor: text;
 }
 .cell-display-trigger:empty {
-  background: rgba(56, 189, 248, 0.08);
+  background: var(--rpt-cell-editable-bg);
 }
 .cell-fixed {
-  color: #334155;
+  color: var(--rpt-text-body);
 }
 .cell-input {
-  background: rgba(56, 189, 248, 0.08);
+  background: var(--rpt-cell-editable-bg);
 }
 .cell-calc {
-  background: rgba(245, 158, 11, 0.08);
+  background: var(--rpt-cell-calc-bg);
 }
 .cell-error {
-  outline: 2px solid #ef4444;
-  background: #fef2f2 !important;
+  outline: 2px solid var(--rpt-cell-error-border);
+  background: var(--rpt-cell-error-bg) !important;
 }
 .mono-text {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  color: #475569;
+  font-family: var(--rpt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
 }
 .num-text {
   width: 100%;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.item-name-text {
+  font-weight: 500;
+}
+.cell-ellipsis {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cell-ellipsis:focus-visible {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  border-radius: 2px;
 }
 </style>

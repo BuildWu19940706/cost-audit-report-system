@@ -94,6 +94,8 @@ public class FetchExecutionService {
         String resourceCode = String.valueOf(plan.get("resourceCode"));
         List<Map<String, Object>> sourceRows = new ArrayList<>();
         String sourceBatch = null;
+        int declaredTotalPages = 0;
+        int declaredTotalCount = 0;
         int pageNo = 1;
         while (true) {
             ExternalFetchAdapter.FetchPageResponse resp = fetchAdapter.fetchPage(resourceCode, callParams, pageNo, 500);
@@ -101,6 +103,8 @@ public class FetchExecutionService {
                 throw new BizException("FETCH_FAILED", "取数接口执行失败，原数据已完整保留: " + resp.getErrorMessage());
             }
             sourceBatch = resp.getSourceBatch();
+            if (resp.getTotalPages() > 0) declaredTotalPages = Math.max(declaredTotalPages, resp.getTotalPages());
+            if (resp.getTotalCount() > 0) declaredTotalCount = Math.max(declaredTotalCount, resp.getTotalCount());
             List<String> expectedFields = resp.getExpectedFields() != null ? resp.getExpectedFields() : List.of();
             if (resp.getRows() != null) {
                 for (Map<String, Object> r : resp.getRows()) {
@@ -116,6 +120,12 @@ public class FetchExecutionService {
                 break;
             }
             pageNo++;
+        }
+        if ((declaredTotalPages > 0 && pageNo < declaredTotalPages)
+                || (declaredTotalCount > 0 && sourceRows.size() < declaredTotalCount)) {
+            throw new BizException("FETCH_INCOMPLETE",
+                    "取数接口分页结果不完整（已拉取 " + pageNo + "/" + declaredTotalPages + " 页，记录 "
+                            + sourceRows.size() + "/" + declaredTotalCount + " 条），原数据已完整保留");
         }
 
         // 2. 加载目标范围当前已保存记录

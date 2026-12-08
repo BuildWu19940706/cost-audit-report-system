@@ -1,0 +1,377 @@
+package com.pipeline.report;
+
+import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.common.BizException;
+import com.pipeline.report.common.UserContext;
+import com.pipeline.report.common.ValidationIssue;
+import com.pipeline.report.module.calc.CalcAndValidateService;
+import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.task.TaskBindingService;
+import com.pipeline.report.module.template.TemplateService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:seam_calc;MODE=PostgreSQL;DATABASE_TO_UPPER=TRUE;DB_CLOSE_DELAY=-1")
+@ActiveProfiles("local")
+@Transactional
+class CalcAndValidateSeamTest {
+
+    @Autowired private MenuAuthAdapter users;
+    @Autowired private TemplateService templates;
+    @Autowired private TaskBindingService bindings;
+    @Autowired private MaterialFillService fill;
+    @Autowired private CalcAndValidateService calc;
+
+    @BeforeEach
+    void loginAdmin() {
+        UserContext.set(users.loadUserByUsername("admin"));
+    }
+
+    @AfterEach
+    void clearUser() {
+        UserContext.clear();
+    }
+
+    // 覆盖规则：C11 / AT09
+    @Test
+    @SuppressWarnings("unchecked")
+    void manualOverrideSurvivesUnrelatedEditButRecalculatesWhenFormulaInputChanges() {
+        Map<String, Object> block = new LinkedHashMap<>();
+        block.put("blockKey", "BLK_MAIN");
+        block.put("blockName", "主指标块");
+        block.put("tableType", "DIMENSION");
+        block.put("storageMode", "DIM_JSON");
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_CODE", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_NAME", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_QTY", "fieldCode", "qty", "fieldName", "数量", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_PRICE", "fieldCode", "price", "fieldName", "单价", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_TOTAL", "fieldCode", "total", "fieldName", "合计", "dataType", "NUMBER", "visible", true, "editable", true, "formulaOverridable", true),
+                Map.of("fieldKey", "FK_RMK", "fieldCode", "remark", "fieldName", "备注", "dataType", "TEXT", "visible", true, "editable", true)
+        ));
+        block.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "管输服务")));
+        block.put("rules", List.of(Map.of(
+                "ruleKey", "R_TOTAL",
+                "ruleName", "合计等于数量乘单价",
+                "rulePurpose", "CALC",
+                "aggPhase", "RECALCULATE",
+                "target", Map.of("itemKey", "*", "fieldKey", "FK_TOTAL", "fieldCode", "total"),
+                "expression", Map.of(
+                        "type", "BIN_OP", "op", "*",
+                        "left", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_QTY"),
+                        "right", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_PRICE")
+                ),
+                "config", Map.of()
+        )));
+
+        long relUnitGid = createAndBind("CALC_AT09", List.of(block));
+
+        // 1. 初始填报 qty=5, price=7 -> 计算得 total=35
+        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("qty", "5", "price", "7")))
+        ));
+        calc.executeCalculate(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false);
+        assertEquals("35", loadRowValues(relUnitGid, "BLK_MAIN", "IK_1").get("total"));
+
+        // 2. 人工覆盖 total=99
+        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of(
+                        "itemKey", "IK_1",
+                        "values", Map.of("total", "99"),
+                        "valueStates", Map.of("total", "MANUAL_OVERRIDE")
+                ))
+        ));
+
+        // 3. 修改无关字段 remark 后执行常规计算 -> 必须保留人工覆盖值 99
+        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("remark", "补充说明")))
+        ));
+        calc.executeCalculate(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false);
+        assertEquals("99", loadRowValues(relUnitGid, "BLK_MAIN", "IK_1").get("total"));
+
+        // 4. 修改输入字段 qty=6 后执行常规计算 -> 人工覆盖失效，重新计算为 6 * 7 = 42
+        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("qty", "6")))
+        ));
+        calc.executeCalculate(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false);
+        assertEquals("42", loadRowValues(relUnitGid, "BLK_MAIN", "IK_1").get("total"));
+    }
+
+    // 覆盖规则：C04 / C05 / C06 / AT06 / AT07
+    @Test
+    @SuppressWarnings("unchecked")
+    void crossTemplateFilteredSumAndCrossBlockRefIsolateByUnitAndHandleNoBusinessSource() {
+        // 1. 来源明细表：保存华东与华北两家单位的合同数据
+        Map<String, Object> srcBlock = new LinkedHashMap<>();
+        srcBlock.put("blockKey", "BLK_SRC");
+        srcBlock.put("blockName", "合同收入明细");
+        srcBlock.put("tableType", "DETAIL");
+        srcBlock.put("storageMode", "DTL_JSON");
+        srcBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_CAT", "fieldCode", "category", "fieldName", "业务类别", "dataType", "TEXT", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "amount", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        Map<String, Object> srcTmpl = createTemplateAndPublish("CALC_SRC_AT06", List.of(srcBlock));
+        long srcTmplGid = ((Number) srcTmpl.get("tmplGid")).longValue();
+        long srcVerGid = ((Number) srcTmpl.get("tmplVersionGid")).longValue();
+        bindings.registerNewMaterial(1001L, "CALC_SRC_AT06", "来源合同表", "", srcVerGid, List.of("ORG_EAST", "ORG_NORTH"), false);
+        long eastSrcRel = findRelUnitGid("CALC_SRC_AT06", "ORG_EAST");
+        long northSrcRel = findRelUnitGid("CALC_SRC_AT06", "ORG_NORTH");
+
+        fill.saveBlockData(eastSrcRel, "BLK_SRC", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(
+                        Map.of("values", Map.of("category", "管输", "amount", "100")),
+                        Map.of("values", Map.of("category", "管输", "amount", "250")),
+                        Map.of("values", Map.of("category", "非管输", "amount", "999"))
+                )
+        ));
+        fill.saveBlockData(northSrcRel, "BLK_SRC", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("values", Map.of("category", "管输", "amount", "888")))
+        ));
+
+        // 2. 目标多块表：BLK_MAIN 同时引用外部表(EXTERNAL_TEMPLATE 条件过滤) 与本表另一块(OTHER_BLOCK)
+        Map<String, Object> extraBlock = new LinkedHashMap<>();
+        extraBlock.put("blockKey", "BLK_EXTRA");
+        extraBlock.put("blockName", "调整项块");
+        extraBlock.put("tableType", "DIMENSION");
+        extraBlock.put("storageMode", "DIM_JSON");
+        extraBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_EC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_EN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_ADJ", "fieldCode", "adjAmt", "fieldName", "调整额", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        extraBlock.put("items", List.of(Map.of("itemKey", "IK_ADJ", "itemCode", "A1", "itemName", "口径调整")));
+
+        Map<String, Object> mainBlock = new LinkedHashMap<>();
+        mainBlock.put("blockKey", "BLK_MAIN");
+        mainBlock.put("blockName", "汇总主块");
+        mainBlock.put("tableType", "DIMENSION");
+        mainBlock.put("storageMode", "DIM_JSON");
+        mainBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_MC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_MN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_SUM", "fieldCode", "finalAmt", "fieldName", "最终管输收入", "dataType", "NUMBER", "visible", true, "editable", false)
+        ));
+        mainBlock.put("items", List.of(Map.of("itemKey", "IK_FINAL", "itemCode", "F1", "itemName", "管输收入合计")));
+        mainBlock.put("rules", List.of(Map.of(
+                "ruleKey", "R_CROSS",
+                "ruleName", "跨表条件汇总加跨块调整",
+                "rulePurpose", "CALC",
+                "target", Map.of("itemKey", "IK_FINAL", "fieldKey", "FK_SUM", "fieldCode", "finalAmt"),
+                "expression", Map.of(
+                        "type", "EXPR_TEXT",
+                        "text", "extSum + adjVal",
+                        "sources", List.of(
+                                Map.of(
+                                        "alias", "extSum",
+                                        "sourceKind", "EXTERNAL_TEMPLATE",
+                                        "sourceTmplGid", srcTmplGid,
+                                        "sourceTmplName", "来源合同表",
+                                        "sourceBlockKey", "BLK_SRC",
+                                        "fieldKey", "FK_AMT",
+                                        "fieldCode", "amount",
+                                        "aggMode", "SUM",
+                                        "fieldFilters", List.of(Map.of("fieldCode", "category", "op", "EQ", "value", "管输"))
+                                ),
+                                Map.of(
+                                        "alias", "adjVal",
+                                        "sourceKind", "OTHER_BLOCK",
+                                        "sourceBlockKey", "BLK_EXTRA",
+                                        "fieldKey", "FK_ADJ",
+                                        "fieldCode", "adjAmt",
+                                        "aggMode", "SUM",
+                                        "itemKeys", List.of("IK_ADJ")
+                                )
+                        )
+                ),
+                "config", Map.of("nullStrategy", Map.of("emptyResult", "ZERO"))
+        )));
+
+        long eastTgtRel = createAndBind("CALC_TGT_AT06", List.of(extraBlock, mainBlock));
+        fill.saveBlockData(eastTgtRel, "BLK_EXTRA", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_ADJ", "values", Map.of("adjAmt", "50")))
+        ));
+
+        // 华东管输合同 100 + 250 = 350（不计非管输 999，不串读华北 888），加跨块调整 50 = 400
+        calc.executeCalculate(eastTgtRel, null, "TASK_PERIOD", null, false);
+        assertEquals("400", loadRowValues(eastTgtRel, "BLK_MAIN", "IK_FINAL").get("finalAmt"));
+
+        // 3. 来源表清空并声明 NO_BUSINESS 后重算：外部来源视为空集 0，仅剩跨块调整 50
+        Map<String, Object> srcDetail = fill.getMaterialDetail(eastSrcRel, "BLK_SRC", "TASK_PERIOD", 1, 50);
+        List<String> srcKeys = ((List<Map<String, Object>>) ((Map<String, Object>) srcDetail.get("data")).get("rows"))
+                .stream().map(r -> String.valueOf(r.get("recordKey"))).toList();
+        fill.saveBlockData(eastSrcRel, "BLK_SRC", Map.of("periodKey", "TASK_PERIOD", "deleteRecordKeys", srcKeys));
+        fill.setBusinessState(eastSrcRel, "NO_BUSINESS", null);
+        calc.executeCalculate(eastTgtRel, null, "TASK_PERIOD", null, false);
+        assertEquals("50", loadRowValues(eastTgtRel, "BLK_MAIN", "IK_FINAL").get("finalAmt"));
+    }
+
+    // 覆盖规则：C08
+    @Test
+    void circularDependencyAcrossBlocksAndWithinBlockIsBlocked() {
+        // 1. 块内循环依赖（a 依赖 b，b 依赖 a）在发布检查时被阻断
+        Map<String, Object> inBlockCycle = new LinkedHashMap<>();
+        inBlockCycle.put("blockKey", "BLK_CYC");
+        inBlockCycle.put("blockName", "块内循环块");
+        inBlockCycle.put("tableType", "DIMENSION");
+        inBlockCycle.put("storageMode", "DIM_JSON");
+        inBlockCycle.put("fields", List.of(
+                Map.of("fieldKey", "FK_C", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_N", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_A", "fieldCode", "a", "fieldName", "A", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_B", "fieldCode", "b", "fieldName", "B", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        inBlockCycle.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "循环项")));
+        inBlockCycle.put("rules", List.of(
+                Map.of("ruleKey", "R1", "ruleName", "A依赖B", "rulePurpose", "CALC",
+                        "target", Map.of("itemKey", "*", "fieldKey", "FK_A", "fieldCode", "a"),
+                        "expression", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_B"),
+                        "config", Map.of()),
+                Map.of("ruleKey", "R2", "ruleName", "B依赖A", "rulePurpose", "CALC",
+                        "target", Map.of("itemKey", "*", "fieldKey", "FK_B", "fieldCode", "b"),
+                        "expression", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_A"),
+                        "config", Map.of())
+        ));
+        Map<String, Object> draft1 = templates.createTemplate(Map.of(
+                "tmplCode", "CALC_IN_CYCLE", "tmplName", "块内循环测试", "scopeType", "COMMON"
+        ));
+        long ver1 = ((Number) draft1.get("tmplVersionGid")).longValue();
+        templates.saveDraft(ver1, Map.of("expectedDraftRev", draft1.get("draftRev"), "blocks", List.of(inBlockCycle)));
+        List<ValidationIssue> issues1 = templates.checkDraft(ver1);
+        assertTrue(issues1.stream().anyMatch(i -> "CYCLE_RULE".equals(i.getCode()) && "BLOCKING".equals(i.getSeverity())));
+
+        // 2. 块间循环依赖（BLK_A 引用 BLK_B，BLK_B 反向引用 BLK_A）必须被阻断（不可成功发布或执行）
+        Map<String, Object> blkA = new LinkedHashMap<>();
+        blkA.put("blockKey", "BLK_A");
+        blkA.put("blockName", "数据块A");
+        blkA.put("tableType", "DIMENSION");
+        blkA.put("storageMode", "DIM_JSON");
+        blkA.put("fields", List.of(
+                Map.of("fieldKey", "FK_AC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_AN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_AV", "fieldCode", "valA", "fieldName", "值A", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        blkA.put("items", List.of(Map.of("itemKey", "IK_A", "itemCode", "A1", "itemName", "项A")));
+        blkA.put("rules", List.of(Map.of(
+                "ruleKey", "R_AB", "ruleName", "A引用B", "rulePurpose", "CALC",
+                "target", Map.of("itemKey", "IK_A", "fieldKey", "FK_AV", "fieldCode", "valA"),
+                "expression", Map.of("type", "EXPR_TEXT", "text", "bVal + 1", "sources", List.of(
+                        Map.of("alias", "bVal", "sourceKind", "OTHER_BLOCK", "sourceBlockKey", "BLK_B", "fieldKey", "FK_BV", "fieldCode", "valB", "aggMode", "SUM")
+                )),
+                "config", Map.of()
+        )));
+
+        Map<String, Object> blkB = new LinkedHashMap<>();
+        blkB.put("blockKey", "BLK_B");
+        blkB.put("blockName", "数据块B");
+        blkB.put("tableType", "DIMENSION");
+        blkB.put("storageMode", "DIM_JSON");
+        blkB.put("fields", List.of(
+                Map.of("fieldKey", "FK_BC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_BN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_BV", "fieldCode", "valB", "fieldName", "值B", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        blkB.put("items", List.of(Map.of("itemKey", "IK_B", "itemCode", "B1", "itemName", "项B")));
+        blkB.put("rules", List.of(Map.of(
+                "ruleKey", "R_BA", "ruleName", "B引用A", "rulePurpose", "CALC",
+                "target", Map.of("itemKey", "IK_B", "fieldKey", "FK_BV", "fieldCode", "valB"),
+                "expression", Map.of("type", "EXPR_TEXT", "text", "aVal + 1", "sources", List.of(
+                        Map.of("alias", "aVal", "sourceKind", "OTHER_BLOCK", "sourceBlockKey", "BLK_A", "fieldKey", "FK_AV", "fieldCode", "valA", "aggMode", "SUM")
+                )),
+                "config", Map.of()
+        )));
+
+        Map<String, Object> draft2 = templates.createTemplate(Map.of(
+                "tmplCode", "CALC_BLK_CYCLE", "tmplName", "块间循环测试", "scopeType", "COMMON"
+        ));
+        long ver2 = ((Number) draft2.get("tmplVersionGid")).longValue();
+        Map<String, Object> saved2 = templates.saveDraft(ver2, Map.of("expectedDraftRev", draft2.get("draftRev"), "blocks", List.of(blkA, blkB)));
+        // 若发布放行则运行时计算必须抛 CIRCULAR_DEPENDENCY；若发布前即拦截则同样满足阻断语义
+        List<ValidationIssue> issues2 = templates.checkDraft(ver2);
+        if (issues2.stream().anyMatch(i -> "CYCLE_RULE".equals(i.getCode()) && "BLOCKING".equals(i.getSeverity()))) {
+            assertThrows(BizException.class, () -> templates.publishDraft(ver2, ((Number) saved2.get("draftRev")).intValue(), "PUB-BLK-CYC"));
+        } else {
+            templates.publishDraft(ver2, ((Number) saved2.get("draftRev")).intValue(), "PUB-BLK-CYC");
+            bindings.registerNewMaterial(1001L, "CALC_BLK_CYCLE", "块间循环资料", "", ver2, List.of("ORG_EAST"), false);
+            long rel = findRelUnitGid("CALC_BLK_CYCLE", "ORG_EAST");
+            BizException cycEx = assertThrows(BizException.class, () -> calc.executeCalculate(rel, null, "TASK_PERIOD", null, false));
+            assertEquals("CIRCULAR_DEPENDENCY", cycEx.getCode());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> createTemplateAndPublish(String code, List<Map<String, Object>> blocks) {
+        Map<String, Object> created = templates.createTemplate(Map.of(
+                "tmplCode", code,
+                "tmplName", "计算边界测试_" + code,
+                "scopeType", "COMMON"
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+                "expectedDraftRev", created.get("draftRev"),
+                "blocks", blocks
+        ));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        return created;
+    }
+
+    @SuppressWarnings("unchecked")
+    private long findRelUnitGid(String costMonitorId, String compId) {
+        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of(compId));
+        return ((List<Map<String, Object>>) listed.get("items")).stream()
+                .filter(item -> costMonitorId.equals(item.get("costMonitorId")))
+                .map(item -> ((Number) item.get("relUnitGid")).longValue())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private long createAndBind(String code, List<Map<String, Object>> blocks) {
+        Map<String, Object> created = templates.createTemplate(Map.of(
+                "tmplCode", code,
+                "tmplName", "计算边界测试_" + code,
+                "scopeType", "COMMON"
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+                "expectedDraftRev", created.get("draftRev"),
+                "blocks", blocks
+        ));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindings.registerNewMaterial(1001L, code, "计算资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+
+        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        return ((List<Map<String, Object>>) listed.get("items")).stream()
+                .filter(item -> code.equals(item.get("costMonitorId")))
+                .map(item -> ((Number) item.get("relUnitGid")).longValue())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> loadRowValues(long relUnitGid, String blockKey, String itemKey) {
+        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, blockKey, "TASK_PERIOD", 1, 50);
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
+        return rows.stream()
+                .filter(r -> itemKey.equals(r.get("itemKey")))
+                .map(r -> (Map<String, Object>) r.get("values"))
+                .findFirst()
+                .orElseThrow();
+    }
+}

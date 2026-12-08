@@ -2206,6 +2206,7 @@ public class TemplateService {
         } else if ("FIELD_REF".equals(type)) {
             String bk = expr.get("blockKey") != null ? expr.get("blockKey").toString() : defaultBlock;
             String ik = expr.get("itemKey") != null ? expr.get("itemKey").toString() : "*";
+            if ("CURRENT".equals(ik) || ik.isBlank()) ik = "*";
             String fk = String.valueOf(expr.get("fieldKey"));
             deps.add(bk + ":" + ik + ":" + fk);
         } else if ("BIN_OP".equals(type)) {

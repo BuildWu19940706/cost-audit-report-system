@@ -227,25 +227,25 @@ provide(reportTableKey, {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: var(--rpt-space-2);
   padding: 2px 4px;
 }
 .report-title {
-  font-size: 14px;
-  color: #0f172a;
+  font-size: var(--rpt-text-subtitle);
+  color: var(--rpt-text-primary);
 }
 .report-unit {
-  font-size: 12px;
-  color: #64748b;
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-muted);
 }
 .report-instructions {
-  margin-top: 10px;
-  padding: 8px 12px;
-  background: #f8fafc;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  font-size: 12px;
-  color: #64748b;
-  line-height: 1.6;
+  margin-top: var(--rpt-space-2);
+  padding: var(--rpt-space-2) var(--rpt-space-3);
+  background: var(--rpt-bg-subtle);
+  border-radius: var(--rpt-radius-md);
+  border: 1px solid var(--rpt-border-default);
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+  line-height: var(--rpt-leading-body);
 }
 </style>

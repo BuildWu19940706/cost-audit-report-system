@@ -11,34 +11,48 @@
     @go-back="goBack"
     @switch-unit="onWorkspaceOrgSingleChange"
   />
-  <div v-else-if="detail" :inert="workspaceBusy">
+  <div v-else-if="detail" :inert="workspaceBusy" class="workspace-page">
     <!-- 顶部上下文与核心办理工具栏 -->
-    <el-card shadow="never" style="margin-bottom:12px">
-      <div class="card-toolbar" style="margin-bottom:8px">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <el-card shadow="never" class="ws-header-card">
+      <div class="ws-context-row">
+        <div class="rpt-toolbar-group">
           <el-button size="small" @click="goBack">← 返回编制</el-button>
-          <strong style="font-size:15px">{{ detail.materialName }}</strong>
+          <span class="rpt-section-title">{{ detail.materialName }}</span>
           <el-tag size="small" type="primary" effect="plain">{{ detail.sourceCompName }}</el-tag>
-          <el-select v-if="detail.template?.blocks?.length" :model-value="activeBlockKey" size="small"
-            aria-label="切换数据块" style="width:220px" :disabled="detail.template.blocks.length === 1" @change="onSelectBlockChange">
-            <el-option v-for="b in detail.template.blocks" :key="b.blockKey" :value="b.blockKey"
-              :label="`${b.blockName} (${detail.blockRowCounts?.[b.blockKey] ?? 0} 行)`" />
+          <el-select
+            v-if="detail.template?.blocks?.length"
+            :model-value="activeBlockKey"
+            size="small"
+            aria-label="切换数据块"
+            class="ws-block-select"
+            :disabled="detail.template.blocks.length === 1"
+            @change="onSelectBlockChange"
+          >
+            <el-option
+              v-for="b in detail.template.blocks"
+              :key="b.blockKey"
+              :value="b.blockKey"
+              :label="`${b.blockName} (${detail.blockRowCounts?.[b.blockKey] ?? 0} 行)`"
+            />
           </el-select>
-          <el-tag size="small">V{{ detail.template?.versionNo }} · 修订#{{ detail.dataRev }}</el-tag>
-          <el-tag size="small" type="warning">{{ nodeLabel(detail.processNode) }}</el-tag>
-          <el-tag size="small" :type="detail.qualified ? 'success' : 'info'">
+          <span class="ws-rev-meta rpt-num-inline">V{{ detail.template?.versionNo }} · 修订#{{ detail.dataRev }}</span>
+        </div>
+
+        <div class="rpt-toolbar-group">
+          <span class="rpt-badge" :class="nodeBadgeClass(detail.processNode)">{{ nodeLabel(detail.processNode) }}</span>
+          <span class="rpt-badge" :class="detail.qualified ? 'rpt-badge--normal' : 'badge-neutral'">
             {{ detail.qualified ? '具备取数资格' : detail.qualificationReason }}
-          </el-tag>
-          <el-tag v-if="detail.effectiveFrozen" size="small" type="danger">已冻结</el-tag>
-          <el-tag v-if="detail.businessState === 'NO_BUSINESS'" size="small" type="info">已声明无相关业务</el-tag>
-          <el-tag v-if="dirty" size="small" type="warning">有未保存修改</el-tag>
-          <el-tag v-else size="small" type="success" effect="plain">已保存</el-tag>
+          </span>
+          <span v-if="detail.effectiveFrozen" class="rpt-badge rpt-badge--exceed">已冻结</span>
+          <el-tag v-if="detail.businessState === 'NO_BUSINESS'" size="small" type="info" effect="plain">已声明无相关业务</el-tag>
+          <span v-if="dirty" class="rpt-badge rpt-badge--warning">有未保存修改</span>
+          <span v-else class="rpt-badge rpt-badge--normal">已保存</span>
         </div>
       </div>
 
       <!-- 整表办理操作 -->
-      <div class="card-toolbar" style="margin-bottom:0">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div class="ws-action-row">
+        <div class="rpt-toolbar-group">
           <el-button v-if="canShowValidate" size="small" :loading="validating" @click="runValidate">整表校验</el-button>
           <el-dropdown v-if="canShowMaterialExport" trigger="click">
             <el-button size="small">整表导出 ▾</el-button>
@@ -63,18 +77,23 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
+          <el-button size="small" link type="info" @click="openHistory">审批时间线</el-button>
         </div>
 
-        <div style="display:flex;gap:6px;align-items:center">
-          <el-button v-if="canShowSubmit" size="small" type="success" @click="submitVisible = true">整表提报</el-button>
-          <el-button v-if="canShowWithdraw" size="small" type="warning" :loading="withdrawing" @click="doWithdraw">撤回整表</el-button>
-          <el-button size="small" link type="info" @click="openHistory">审批时间线</el-button>
+        <div class="rpt-toolbar-group">
+          <el-button v-if="canShowWithdraw" size="small" type="warning" plain :loading="withdrawing" @click="doWithdraw">撤回整表</el-button>
+          <el-button v-if="canShowSubmit" size="small" type="primary" @click="submitVisible = true">整表提报</el-button>
         </div>
       </div>
 
       <!-- 各类状态提示条 -->
-      <el-alert v-if="detail.latestReject && ['MGMT_FILL', 'LEGAL_FILL'].includes(detail.processNode)"
-        type="error" show-icon :closable="false" style="margin-top:8px">
+      <el-alert
+        v-if="detail.latestReject && ['MGMT_FILL', 'LEGAL_FILL'].includes(detail.processNode)"
+        type="error"
+        show-icon
+        :closable="false"
+        class="ws-alert"
+      >
         <template #title>
           退回重填提示：{{ detail.latestReject.actor }} 于 {{ formatTime(detail.latestReject.actedAt) }} 驳回 — 「{{ detail.latestReject.comment || '请核对修改后重新提报' }}」
           <el-button link type="primary" size="small" @click="openHistory">查看完整审批时间线</el-button>
@@ -85,7 +104,7 @@
         type="warning"
         show-icon
         :closable="false"
-        style="margin-top:8px"
+        class="ws-alert"
       >
         <template #title>
           本资料复制自「{{ detail.copiedFromVersionName }}」，请核对下方复制过来的汇总金额与人工调整：
@@ -97,14 +116,22 @@
     </el-card>
 
     <!-- 当前数据块与块级操作 -->
-    <el-card shadow="never">
+    <el-card shadow="never" class="ws-body-card">
       <div v-if="activeBlock" class="block-toolbar">
         <div class="block-controls">
-          <strong>{{ activeBlock.blockName }}</strong>
-          <el-tag size="small" type="info" effect="plain">{{ detailServerTotal }} 行</el-tag>
+          <span class="rpt-section-title">{{ activeBlock.blockName }}</span>
+          <el-tag size="small" type="info" effect="plain" class="rpt-num-inline">{{ detailServerTotal }} 行</el-tag>
           <template v-if="allowMultiOrg">
-            <el-select :model-value="selectedWorkspaceCompIds" aria-label="查看单位" multiple collapse-tags
-              collapse-tags-tooltip size="small" style="width:210px" @change="onWorkspaceOrgMultiChange">
+            <el-select
+              :model-value="selectedWorkspaceCompIds"
+              aria-label="查看单位"
+              multiple
+              collapse-tags
+              collapse-tags-tooltip
+              size="small"
+              style="width:210px"
+              @change="onWorkspaceOrgMultiChange"
+            >
               <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
             </el-select>
             <template v-if="siblingCompIds.length > 1">
@@ -112,13 +139,30 @@
               <el-button size="small" @click="onWorkspaceOrgMultiChange([detail.sourceCompId])">仅本级</el-button>
             </template>
           </template>
-          <el-select v-else :model-value="detail.sourceCompId" aria-label="填报单位" size="small"
-            style="width:180px" @change="onWorkspaceOrgSingleChange">
+          <el-select
+            v-else
+            :model-value="detail.sourceCompId"
+            aria-label="填报单位"
+            size="small"
+            style="width:185px"
+            @change="onWorkspaceOrgSingleChange"
+          >
             <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
           </el-select>
+          <el-button
+            v-if="activeBlock?.tableType === 'DETAIL' && queryableFields.length"
+            size="small"
+            text
+            type="primary"
+            :aria-expanded="showDetailFilters"
+            @click="showDetailFilters = !showDetailFilters"
+          >
+            {{ showDetailFilters ? '收起筛选' : '明细筛选' }}
+            <span v-if="activeFilterCount" class="filter-count-dot">{{ activeFilterCount }}</span>
+          </el-button>
         </div>
+
         <div class="block-controls">
-          <el-button v-if="canShowSave" size="small" type="primary" :loading="savingBlock" :disabled="!canModifyRows" @click="saveCurrentBlock">保存本块</el-button>
           <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
           <el-button v-if="canShowFetch" size="small" :disabled="!canEdit" @click="openFetchDialog">接口取数</el-button>
           <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable" @click="openAggDialog">跨单位汇总</el-button>
@@ -150,12 +194,23 @@
           >
             批量删除选中({{ selectedRows.length }})
           </el-button>
+          <el-button
+            v-if="canShowSave"
+            size="small"
+            type="primary"
+            title="快捷键 Ctrl+S / Cmd+S"
+            :loading="savingBlock"
+            :disabled="!canModifyRows"
+            @click="saveCurrentBlock"
+          >
+            保存本块
+          </el-button>
         </div>
       </div>
 
       <!-- 固定查询参数只读提示条（取数/查询接口自动拼接） -->
-      <div v-if="activeFixedParams.length" style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span style="font-size:12px;color:#64748b">当前块固定查询参数（调用取数/查询接口自动拼接）：</span>
+      <div v-if="activeFixedParams.length" class="fixed-params-bar">
+        <span class="rpt-secondary">当前块固定查询参数（自动拼接）：</span>
         <el-tag v-for="fp in activeFixedParams" :key="fp.paramKey" size="small" type="info" effect="plain">
           {{ fp.label ? `${fp.label}(${fp.paramKey})` : fp.paramKey }} = {{ fp.value }}
         </el-tag>
@@ -166,7 +221,7 @@
         type="info"
         show-icon
         :closable="false"
-        style="margin-top:8px"
+        class="ws-alert"
         :title="`当前数据块选中了 ${selectedWorkspaceCompIds.length} 家单位，支持直接修改或删除已有数据并保存，以及多单位覆盖更新回导；不支持新增行与导入新增（如需新增请点“仅本级”或单选 1 家单位）。`"
       />
 
@@ -175,7 +230,7 @@
         type="warning"
         show-icon
         :closable="false"
-        style="margin-top:8px"
+        class="ws-alert"
         title="提示：下级来源单位已修改数据，本表显示“待更新”。原汇总值、人工调整及审批资格已保留，不阻断提报；如需同步最新数据请重新执行跨单位汇总。"
       />
       <el-alert
@@ -183,36 +238,36 @@
         type="error"
         show-icon
         :closable="false"
-        style="margin-top:8px"
+        class="ws-alert"
         title="当前块为不完整汇总草稿，存在未合格的下级来源单位；补齐并重新汇总后才能执行整表提报。"
       />
 
-      <!-- 明细表页内动态查询筛选栏 (F-06) -->
-      <div v-if="activeBlock?.tableType === 'DETAIL' && queryableFields.length" class="detail-filter-bar">
+      <!-- 明细表页内动态查询筛选栏 (F-06，支持折叠以最大化表格可视区) -->
+      <div v-if="activeBlock?.tableType === 'DETAIL' && queryableFields.length && showDetailFilters" class="detail-filter-bar">
         <el-form inline size="small">
           <el-form-item v-for="f in queryableFields" :key="f.fieldCode" :label="f.fieldName">
             <template v-if="f.queryMode === 'RANGE'">
-              <el-input v-model="detailFilters[f.fieldCode + '_min']" placeholder="最小" style="width:85px" clearable />
-              <span style="margin:0 4px">-</span>
-              <el-input v-model="detailFilters[f.fieldCode + '_max']" placeholder="最大" style="width:85px" clearable />
+              <el-input v-model="detailFilters[f.fieldCode + '_min']" placeholder="最小" style="width:88px" clearable />
+              <span class="range-sep">-</span>
+              <el-input v-model="detailFilters[f.fieldCode + '_max']" placeholder="最大" style="width:88px" clearable />
             </template>
-            <el-select v-else-if="f.dataType === 'ENUM' || f.enumCode || f.dictCode" v-model="detailFilters[f.fieldCode]" clearable placeholder="全部" style="width:130px">
+            <el-select v-else-if="f.dataType === 'ENUM' || f.enumCode || f.dictCode" v-model="detailFilters[f.fieldCode]" clearable placeholder="全部" style="width:135px">
               <el-option v-for="o in enumOptions(f.enumCode || f.dictCode)" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
-            <el-input v-else v-model="detailFilters[f.fieldCode]" :placeholder="f.queryMode === 'LIKE' ? '模糊匹配' : '精确值'" clearable style="width:140px" />
+            <el-input v-else v-model="detailFilters[f.fieldCode]" :placeholder="f.queryMode === 'LIKE' ? '模糊匹配' : '精确值'" clearable style="width:145px" />
           </el-form-item>
           <el-form-item>
             <el-button v-if="multiOrgReadOnly" size="small" type="primary" @click="queryMultiOrgData">查询</el-button>
             <el-button size="small" @click="resetDetailFilters">重置筛选</el-button>
-            <span v-if="multiOrgReadOnly">命中 {{ detailServerTotal }} 条</span>
-            <span v-else style="font-size:12px;color:#64748b;margin-left:8px">
-              仅筛选显示（命中 {{ filteredRows.length }} / 共 {{ tableRows.length }} 条，保留完整填报记录）
+            <span v-if="multiOrgReadOnly" class="rpt-secondary filter-hit-hint">命中 <strong class="rpt-num-inline">{{ detailServerTotal }}</strong> 条</span>
+            <span v-else class="rpt-secondary filter-hit-hint">
+              仅筛选显示（命中 <strong class="rpt-num-inline">{{ filteredRows.length }}</strong> / 共 <span class="rpt-num-inline">{{ tableRows.length }}</span> 条，保留完整填报记录）
             </span>
           </el-form-item>
         </el-form>
       </div>
 
-      <!-- 真·多级合并表头 + 类型化单元格控件 + 错误红框 -->
+      <!-- 真·多级合并表头 + 类型化单元格控件 + 错误红框（1920 弹性视口高度） -->
       <DynamicReportTable
         v-if="activeBlock"
         ref="reportTableRef"
@@ -224,7 +279,7 @@
         :selectable="isDetailSelectable"
         :show-org-column="multiOrgReadOnly"
         :show-row-delete="activeBlock.tableType === 'DETAIL' && canModifyRows"
-        :max-height="480"
+        :max-height="workspaceTableMaxHeight"
         @cell-change="onCellChange"
         @bulk-paste="onBulkPaste"
         @delete-row="onDeleteDetailRow"
@@ -233,9 +288,9 @@
 
       <!-- 明细与多单位合并查看分页器 -->
       <div v-if="(activeBlock?.tableType === 'DETAIL' && activeBlock?.queryConfig?.pagination !== false) || (multiOrgReadOnly && detailServerTotal > detailPageSize)" class="pager-bar">
-        <span style="font-size:12px;color:#64748b">
+        <span class="rpt-secondary">
           提报前强校验：<strong>{{ detail.requireValidation ? '开启' : '关闭' }}</strong>
-          <span v-if="detail.lastFetchTime" style="margin-left:14px">最近取数：{{ detail.lastFetchTime }}</span>
+          <span v-if="detail.lastFetchTime" class="meta-sep">最近取数：<span class="rpt-num-inline">{{ detail.lastFetchTime }}</span></span>
         </span>
         <el-pagination
           :current-page="detailPageNum"
@@ -249,67 +304,87 @@
         />
       </div>
       <div v-else class="pager-bar">
-        <span style="font-size:12px;color:#64748b">
+        <span class="rpt-secondary">
           提报前强校验：<strong>{{ detail.requireValidation ? '开启' : '关闭' }}</strong>
-          <span v-if="detail.lastFetchTime" style="margin-left:14px">最近取数：{{ detail.lastFetchTime }}</span>
+          <span v-if="detail.lastFetchTime" class="meta-sep">最近取数：<span class="rpt-num-inline">{{ detail.lastFetchTime }}</span></span>
         </span>
-        <span style="font-size:12px;color:#64748b">
-          浅蓝区域可编辑 · 浅黄区域为计算结果 · 红色边框为校验出错单元格
-        </span>
+        <div class="cell-legend-group" aria-label="单元格底色图例">
+          <span class="legend-item"><i class="legend-swatch swatch-input" aria-hidden="true" />可编辑</span>
+          <span class="legend-item"><i class="legend-swatch swatch-calc" aria-hidden="true" />计算结果</span>
+          <span class="legend-item"><i class="legend-swatch swatch-error" aria-hidden="true" />校验出错</span>
+        </div>
       </div>
 
-      <div class="source-legend">单元格右上角标：琥珀=公式计算 · 紫=人工覆盖 · 青=接口取数 · 绿=跨单位汇总</div>
+      <!-- 单元格右上角标图例（色块 + 文字双通道提示） -->
+      <div class="source-legend" aria-label="单元格数据来源角标图例">
+        <span class="legend-title">数据来源角标：</span>
+        <span class="legend-item"><i class="legend-corner corner-calc" aria-hidden="true" />公式计算</span>
+        <span class="legend-item"><i class="legend-corner corner-override" aria-hidden="true" />人工覆盖公式</span>
+        <span class="legend-item"><i class="legend-corner corner-fetched" aria-hidden="true" />外部接口取数</span>
+        <span class="legend-item"><i class="legend-corner corner-agg" aria-hidden="true" />跨单位汇总</span>
+        <span class="rpt-muted legend-shortcut">（提示：支持 Tab / Enter 移动单元格、Excel 区域复制粘贴、Ctrl+S 快捷保存）</span>
+      </div>
 
       <!-- 底部校验摘要 (F-05) -->
-      <div v-if="valResult" class="val-summary-bar" :class="{ 'has-err': !valResult.passed, 'has-warn': valResult.passed && (valResult.issueCount || 0) > 0 }">
-        <span v-if="valResult.passed && !(valResult.issueCount > 0)">✓ 整表校验通过（修订 #{{ valResult.dataRev }}）</span>
+      <div v-if="valResult" class="val-summary-bar" :class="{ 'has-err': !valResult.passed, 'has-warn': valResult.passed && (valResult.issueCount || 0) > 0 }" role="status" aria-live="polite">
+        <span v-if="valResult.passed && !(valResult.issueCount > 0)">✓ 整表校验通过（修订 #<span class="rpt-num-inline">{{ valResult.dataRev }}</span>）</span>
         <span v-else-if="valResult.passed">
-          校验通过，存在 {{ valResult.issueCount }} 项警告提示（允许提报）。
+          校验通过，存在 <strong class="rpt-num-inline">{{ valResult.issueCount }}</strong> 项警告提示（允许提报）。
           <el-button link type="warning" size="small" @click="valVisible = true">查看警告明细</el-button>
         </span>
         <span v-else>
-          校验未通过：共发现 {{ valResult.issueCount }} 项问题（含 {{ valBlockingCount }} 项阻断错误），出错单元格已红框高亮。
+          校验未通过：共发现 <strong class="rpt-num-inline">{{ valResult.issueCount }}</strong> 项问题（含 <strong class="rpt-num-inline">{{ valBlockingCount }}</strong> 项阻断错误），出错单元格已红框高亮。
           <el-button link type="danger" size="small" @click="valVisible = true">查看并定位全部问题</el-button>
         </span>
       </div>
     </el-card>
 
     <!-- 校验问题弹窗（支持一键定位数据块 F-05） -->
-    <el-dialog v-model="valVisible" title="整表校验结果（不改写企业原值）" width="700px">
+    <el-dialog v-model="valVisible" title="整表校验结果（不改写企业原值）" width="740px" close-on-press-escape>
       <el-alert
         :type="!valResult?.passed ? 'error' : ((valResult?.issueCount || 0) > 0 ? 'warning' : 'success')"
         :closable="false"
-        style="margin-bottom:10px"
+        class="dialog-alert"
         :title="!valResult?.passed
           ? `整表校验未通过：共发现 ${valResult?.issueCount || 0} 项问题（含 ${valBlockingCount} 项阻断错误），修复后才能提报`
           : ((valResult?.issueCount || 0) > 0
             ? `整表校验通过（含 ${valResult?.issueCount} 项警告提示，允许提报）`
             : '整表校验全部通过！')"
       />
-      <el-table v-if="valResult?.issues?.length" :data="valResult.issues" border size="small">
-        <el-table-column label="等级" width="96" align="center">
+      <el-table v-if="valResult?.issues?.length" :data="valResult.issues" border size="small" max-height="420">
+        <el-table-column label="等级" width="105" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="isBlockingIssue(row.severity) ? 'danger' : 'warning'">
+            <span class="rpt-badge" :class="isBlockingIssue(row.severity) ? 'rpt-badge--exceed' : 'rpt-badge--warning'">
               {{ isBlockingIssue(row.severity) ? '错误(阻断)' : '警告' }}
-            </el-tag>
+            </span>
           </template>
         </el-table-column>
-        <el-table-column prop="blockKey" label="数据块" width="105" />
-        <el-table-column label="项目/记录" width="105">
-          <template #default="{ row }">{{ row.itemKey || row.recordKey }}</template>
+        <el-table-column prop="blockKey" label="数据块" width="110" show-overflow-tooltip>
+          <template #default="{ row }"><span class="rpt-code">{{ row.blockKey }}</span></template>
         </el-table-column>
-        <el-table-column prop="message" label="问题描述" />
-        <el-table-column label="定位" width="85" align="center">
+        <el-table-column label="项目/记录" width="115" show-overflow-tooltip>
+          <template #default="{ row }"><span class="rpt-code">{{ row.itemKey || row.recordKey }}</span></template>
+        </el-table-column>
+        <el-table-column prop="message" label="问题描述" min-width="240" />
+        <el-table-column label="定位" width="90" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.blockKey && row.fieldKey && (row.itemKey || row.recordKey)" link type="primary" size="small"
-              :disabled="locatingIssue" @click="jumpToIssue(row)">定位单元格</el-button>
+            <el-button
+              v-if="row.blockKey && row.fieldKey && (row.itemKey || row.recordKey)"
+              link
+              type="primary"
+              size="small"
+              :disabled="locatingIssue"
+              @click="jumpToIssue(row)"
+            >
+              定位单元格
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
     </el-dialog>
 
     <!-- 整表提报弹窗 -->
-    <el-dialog v-model="submitVisible" title="整表提报审批" width="440px">
+    <el-dialog v-model="submitVisible" title="整表提报审批" width="460px" close-on-press-escape>
       <el-form label-width="105px" size="small">
         <el-form-item label="首次提报口径" v-if="detail.processNode === 'DRAFT'">
           <el-radio-group v-model="submitBasis">
@@ -317,8 +392,8 @@
             <el-radio value="LEGAL">法人口径 (法人审核→复核→办结)</el-radio>
           </el-radio-group>
         </el-form-item>
-        <div v-else style="font-size:13px;color:#475569">
-          当前将沿用既定口径（{{ reportBasisLabel(detail.reportBasis) }}）提报整张资料全部数据块。
+        <div v-else class="submit-basis-note">
+          当前将沿用既定口径（<strong>{{ reportBasisLabel(detail.reportBasis) }}</strong>）提报整张资料全部数据块。
         </div>
       </el-form>
       <template #footer>
@@ -328,7 +403,7 @@
     </el-dialog>
 
     <!-- 接口取数预览弹窗（含样例数据表 F-10） -->
-    <el-dialog v-model="fetchVisible" title="预置接口取数（拉取暂存 → 样例预检 → 原子提交）" width="760px">
+    <el-dialog v-model="fetchVisible" title="预置接口取数（拉取暂存 → 样例预检 → 原子提交）" width="780px" close-on-press-escape>
       <el-form label-width="110px" size="small">
         <el-form-item label="选择取数方案">
           <el-select v-model="selectedPlanKey" style="width:100%">
@@ -345,83 +420,88 @@
           </el-select>
         </el-form-item>
       </el-form>
-      <el-button type="primary" plain size="small" :disabled="!selectedPlanKey" @click="runFetchPreview" style="margin-bottom:10px">
+      <el-button type="primary" plain size="small" :disabled="!selectedPlanKey" @click="runFetchPreview" class="dialog-alert">
         1. 拉取并预检预览
       </el-button>
       <div v-if="fetchPreview">
-        <el-descriptions :column="4" border size="small" style="margin-bottom:10px">
-          <el-descriptions-item label="接口返回">{{ fetchPreview.sourceRowCount }} 条</el-descriptions-item>
-          <el-descriptions-item label="拟新增">{{ fetchPreview.insertCount }}</el-descriptions-item>
-          <el-descriptions-item label="拟更新">{{ fetchPreview.updateCount }}</el-descriptions-item>
-          <el-descriptions-item label="拟清/删">{{ fetchPreview.clearFieldCount }} / {{ fetchPreview.deleteCount }}</el-descriptions-item>
+        <el-descriptions :column="4" border size="small" class="dialog-alert">
+          <el-descriptions-item label="接口返回"><span class="rpt-num-inline">{{ fetchPreview.sourceRowCount }} 条</span></el-descriptions-item>
+          <el-descriptions-item label="拟新增"><span class="rpt-num-inline">{{ fetchPreview.insertCount }}</span></el-descriptions-item>
+          <el-descriptions-item label="拟更新"><span class="rpt-num-inline">{{ fetchPreview.updateCount }}</span></el-descriptions-item>
+          <el-descriptions-item label="拟清/删"><span class="rpt-num-inline">{{ fetchPreview.clearFieldCount }} / {{ fetchPreview.deleteCount }}</span></el-descriptions-item>
         </el-descriptions>
         <div v-if="fetchPreview.sampleRows?.length">
-          <div style="font-size:12px;color:#475569;margin-bottom:6px;font-weight:600">映射结果样例预览（前 {{ fetchPreview.sampleRows.length }} 条）：</div>
-          <el-table :data="fetchPreview.sampleRows" border size="small" max-height="220">
-            <el-table-column v-for="col in fetchPreview.previewFields || []" :key="col" :prop="col" :label="col" min-width="110" />
+          <div class="sample-heading">映射结果样例预览（前 {{ fetchPreview.sampleRows.length }} 条）：</div>
+          <el-table :data="fetchPreview.sampleRows" border size="small" max-height="240">
+            <el-table-column v-for="col in fetchPreview.previewFields || []" :key="col" :prop="col" :label="col" min-width="110" show-overflow-tooltip />
           </el-table>
         </div>
       </div>
       <template #footer>
         <el-button @click="fetchVisible = false">关闭</el-button>
-        <el-button type="success" :loading="committingFetch" :disabled="!fetchPreview" @click="commitFetch">2. 确认原子写入</el-button>
+        <el-button type="primary" :loading="committingFetch" :disabled="!fetchPreview" @click="commitFetch">2. 确认原子写入</el-button>
       </template>
     </el-dialog>
 
     <!-- 跨单位汇总增强弹窗（模式切换 + 候选单位实时资格徽标 F-08） -->
-    <el-dialog v-model="aggVisible" title="跨单位汇总（采用当天生效组织树 · 禁止上下级混选）" width="700px">
-      <el-form label-width="115px" size="small" style="margin-bottom:10px">
+    <el-dialog v-model="aggVisible" title="跨单位汇总（采用当天生效组织树 · 禁止上下级混选）" width="720px" close-on-press-escape>
+      <el-form label-width="115px" size="small" class="dialog-alert">
         <el-form-item label="来源单位模式">
           <el-radio-group v-model="aggMode" @change="onAggModeChange">
             <el-radio value="DIRECT">直属下级逐级汇总</el-radio>
             <el-radio value="SPECIFIED">指定下级单位汇总</el-radio>
           </el-radio-group>
-          <el-tag size="small" type="info" style="margin-left:12px">组织关系日期：{{ aggCandidatesInfo.effectiveDate }}</el-tag>
+          <el-tag size="small" type="info" effect="plain" class="rpt-num-inline" style="margin-left:12px">
+            组织关系日期：{{ aggCandidatesInfo.effectiveDate }}
+          </el-tag>
         </el-form-item>
       </el-form>
 
-      <el-table :data="aggCandidatesInfo.candidates || []" border size="small" max-height="220" style="margin-bottom:10px">
+      <el-table :data="aggCandidatesInfo.candidates || []" border size="small" max-height="240" class="dialog-alert">
         <el-table-column label="选" width="46" align="center">
           <template #default="{ row }">
             <el-checkbox
               :model-value="aggCompIds.includes(row.compId)"
               :disabled="aggMode === 'DIRECT'"
+              :aria-label="`选择候选下级单位 ${row.compName}`"
               @change="(checked: any) => toggleAggComp(row.compId, !!checked)"
             />
           </template>
         </el-table-column>
-        <el-table-column prop="compName" label="候选下级单位" min-width="150" />
-        <el-table-column label="层级" width="80" align="center">
+        <el-table-column prop="compName" label="候选下级单位" min-width="155" show-overflow-tooltip />
+        <el-table-column label="层级" width="88" align="center">
           <template #default="{ row }">{{ row.isDirectChild ? '直属下级' : '间接下级' }}</template>
         </el-table-column>
-        <el-table-column label="实时取数资格" min-width="190">
+        <el-table-column label="实时取数资格" min-width="210">
           <template #default="{ row }">
-            <el-tag :type="row.qualified ? 'success' : 'warning'" size="small">{{ row.qualified ? '具备资格' : '暂不可用' }}</el-tag>
-            <span style="font-size:12px;color:#64748b;margin-left:6px">{{ row.reason }}</span>
+            <span class="rpt-badge" :class="row.qualified ? 'rpt-badge--normal' : 'rpt-badge--warning'">
+              {{ row.qualified ? '具备资格' : '暂不可用' }}
+            </span>
+            <span class="rpt-secondary" style="margin-left:6px">{{ row.reason }}</span>
           </template>
         </el-table-column>
       </el-table>
 
-      <el-button type="primary" plain size="small" @click="runAggPreview" style="margin-bottom:10px">1. 汇总预检（校验组织树与资格）</el-button>
+      <el-button type="primary" plain size="small" @click="runAggPreview" class="dialog-alert">1. 汇总预检（校验组织树与资格）</el-button>
       <div v-if="aggPreview">
         <el-alert :type="aggPreview.allUnavailable ? 'error' : (aggPreview.complete ? 'success' : 'warning')"
           :closable="false" :title="aggPreview.message" />
       </div>
       <template #footer>
         <el-button @click="aggVisible = false">关闭</el-button>
-        <el-button type="success" :loading="aggregating" :disabled="!detail.writable || !aggPreview || aggPreview.allUnavailable" @click="runAggExecute">
+        <el-button type="primary" :loading="aggregating" :disabled="!detail.writable || !aggPreview || aggPreview.allUnavailable" @click="runAggExecute">
           {{ aggPreview?.complete ? '2. 执行完整汇总' : '2. 先保存不完整草稿' }}
         </el-button>
       </template>
     </el-dialog>
 
     <!-- 标准 Excel 回导弹窗 -->
-    <el-dialog v-model="importVisible" :title="`标准 Excel 回导 — ${activeBlock?.blockName || ''}`" width="560px" @closed="resetImportDialog">
-      <el-alert v-if="multiOrgReadOnly" type="warning" :closable="false" style="margin-bottom:12px"
+    <el-dialog v-model="importVisible" :title="`标准 Excel 回导 — ${activeBlock?.blockName || ''}`" width="580px" close-on-press-escape @closed="resetImportDialog">
+      <el-alert v-if="multiOrgReadOnly" type="warning" :closable="false" class="dialog-alert"
         title="当前为多单位覆盖更新模式（禁止导入新增）：请先导出本块标准Excel（多单位可回导），仅修改需要更新的已有行后上传；未改动行自动跳过，若改动了已提报或已冻结单位的行将被拦截。" />
-      <el-alert v-else-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" :closable="false" style="margin-bottom:12px"
+      <el-alert v-else-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" :closable="false" class="dialog-alert"
         title="当前明细块仅允许覆盖更新已有行（禁止导入新增）：请先导出本块标准Excel，仅修改已有行后回导；新增行将被拦截，未出现的已有行保持不变。" />
-      <el-alert v-else type="info" :closable="false" style="margin-bottom:12px"
+      <el-alert v-else type="info" :closable="false" class="dialog-alert"
         title="请先在本数据块点击“导出本块标准Excel”或“下载空白导入模板”，离线编辑后回导至本块（不支持上传整表多块文件或其他块文件）。" />
       <el-form label-width="120px" size="small">
         <el-form-item v-if="activeBlock?.tableType === 'DETAIL'" label="明细导入模式">
@@ -441,11 +521,20 @@
           </el-select>
         </el-form-item>
         <el-form-item label="上传标准Excel">
-          <input ref="importFileInputRef" type="file" accept=".xlsx" @change="onFileSelect" />
+          <label class="file-picker-label">
+            <span class="file-picker-btn">选择标准 Excel 文件 (.xlsx)</span>
+            <input
+              ref="importFileInputRef"
+              type="file"
+              accept=".xlsx"
+              aria-label="选择要回导的标准 Excel 文件"
+              class="sr-only-input"
+              @change="onFileSelect"
+            />
+          </label>
         </el-form-item>
       </el-form>
-      <el-alert v-if="importPreview" type="success" :closable="false"
-        :title="importPreviewSummary" />
+      <el-alert v-if="importPreview" type="success" :closable="false" :title="importPreviewSummary" />
       <template #footer>
         <el-button @click="importVisible = false">关闭</el-button>
         <el-button type="primary" :loading="committingImport" :disabled="!importPreview" @click="commitImport">确认回导写入</el-button>
@@ -453,15 +542,17 @@
     </el-dialog>
 
     <!-- 审批时间线弹窗 (F-11) -->
-    <el-dialog v-model="histVisible" title="整表审批轮次与操作时间线" width="760px">
-      <el-table :data="historyList" border size="small" empty-text="暂无审批办理记录">
-        <el-table-column prop="roundNo" label="轮次" width="55" align="center" />
-        <el-table-column label="轮次状态" width="95" align="center">
+    <el-dialog v-model="histVisible" title="整表审批轮次与操作时间线" width="780px" close-on-press-escape>
+      <el-table :data="historyList" border size="small" max-height="420">
+        <el-table-column prop="roundNo" label="轮次" width="60" align="center">
+          <template #default="{ row }"><span class="rpt-num-inline">{{ row.roundNo }}</span></template>
+        </el-table-column>
+        <el-table-column label="轮次状态" width="98" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="roundStateTagType(row.roundState)">{{ roundStateLabel(row.roundState) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="动作" width="95" align="center">
+        <el-table-column label="动作" width="98" align="center">
           <template #default="{ row }">
             <el-tag size="small" effect="plain" :type="actionTypeTagType(row.actionType)">{{ actionTypeLabel(row.actionType) }}</el-tag>
           </template>
@@ -472,8 +563,13 @@
         <el-table-column label="目标节点" width="120" align="center">
           <template #default="{ row }">{{ nodeLabel(row.toNode) }}</template>
         </el-table-column>
-        <el-table-column prop="operator" label="办理人" width="95" />
-        <el-table-column prop="reason" label="意见/说明" />
+        <el-table-column prop="operator" label="办理人" width="95" show-overflow-tooltip />
+        <el-table-column prop="reason" label="意见/说明" min-width="150" show-overflow-tooltip />
+        <template #empty>
+          <div class="rpt-empty">
+            <p class="rpt-empty-title">暂无审批办理记录</p>
+          </div>
+        </template>
       </el-table>
     </el-dialog>
   </div>
@@ -528,6 +624,28 @@ const workspaceBusy = computed(() => loadingDetail.value || savingBlock.value ||
   || validating.value || submitting.value || withdrawing.value || committingFetch.value
   || aggregating.value || committingImport.value || locatingIssue.value)
 const reportTableRef = ref<InstanceType<typeof DynamicReportTable> | null>(null)
+const showDetailFilters = ref(true)
+
+const activeFilterCount = computed(() =>
+  Object.values(detailFilters).filter((v) => v !== null && v !== undefined && String(v).trim() !== '').length
+)
+
+const workspaceTableMaxHeight = computed(() => {
+  let offset = 376
+  if (activeBlock.value?.reportInfo?.instructions) offset += 44
+  if (activeBlock.value?.tableType === 'DETAIL' && queryableFields.value.length && showDetailFilters.value) {
+    offset += 68
+  }
+  if (valResult.value) offset += 48
+  return `calc(100vh - ${offset}px)`
+})
+
+function nodeBadgeClass(node?: string) {
+  if (node === 'COMPLETED') return 'rpt-badge--approved'
+  if (node?.includes('AUDIT') || node?.includes('REVIEW')) return 'rpt-badge--warning'
+  if (node?.includes('FILL')) return 'rpt-badge--add'
+  return 'badge-neutral'
+}
 
 async function runAction(pending: Ref<boolean>, action: (isCurrent: () => boolean) => Promise<void>) {
   if (workspaceBusy.value || loadError.value || !detail.value) return
@@ -1229,7 +1347,11 @@ async function doSubmit() {
 async function doWithdraw() {
   if (!canShowWithdraw.value) return
   await runAction(withdrawing, async (isCurrent) => {
-    if (!await confirmAction('撤回后报表将返回填报节点，确定撤回整表吗？', '撤回整表')) return
+    if (!await confirmAction('撤回后报表将返回填报节点，确定撤回整表吗？', '撤回整表', {
+      type: 'warning',
+      confirmText: '撤回整表',
+      cancelText: '取消'
+    })) return
     if (!isCurrent()) return
     await api.post(`/materials/${relUnitGid.value}/withdraw`, {})
     if (!isCurrent()) return
@@ -1512,60 +1634,227 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.workspace-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rpt-space-3);
+}
+.ws-header-card :deep(.el-card__body),
+.ws-body-card :deep(.el-card__body) {
+  padding: var(--rpt-space-3) var(--rpt-space-4);
+}
+.ws-context-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-3);
+  padding-bottom: var(--rpt-space-2);
+  border-bottom: 1px solid var(--rpt-border-default);
+}
+.ws-block-select {
+  width: 230px;
+}
+.ws-rev-meta {
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-muted);
+}
+.ws-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-3);
+  margin-top: var(--rpt-space-2);
+}
+.ws-alert {
+  margin-top: var(--rpt-space-2);
+}
 .block-toolbar {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--rpt-space-2);
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: var(--rpt-space-2);
 }
 .block-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--rpt-space-2);
 }
 .block-controls :deep(.el-button + .el-button) {
   margin-left: 0;
 }
+.fixed-params-bar {
+  margin-top: var(--rpt-space-2);
+  margin-bottom: var(--rpt-space-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .detail-filter-bar {
   padding: 10px 12px 0;
-  margin-bottom: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  margin-bottom: var(--rpt-space-2);
+  background: var(--rpt-bg-subtle);
+  border: 1px solid var(--rpt-border-default);
+  border-radius: var(--rpt-radius-md);
+}
+.range-sep {
+  margin: 0 4px;
+  color: var(--rpt-text-muted);
+}
+.filter-hit-hint {
+  margin-left: var(--rpt-space-2);
 }
 .pager-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 12px;
+  margin-top: var(--rpt-space-3);
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--rpt-space-2);
 }
-.val-summary-bar {
-  margin-top: 10px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  background: #f0fdf4;
-  color: #166534;
-  border: 1px solid #bbf7d0;
+.meta-sep {
+  margin-left: 14px;
+}
+.cell-legend-group {
+  display: flex;
+  align-items: center;
+  gap: var(--rpt-space-3);
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
 }
 .source-legend {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #475569;
+  margin-top: var(--rpt-space-2);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-3);
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+}
+.legend-title {
+  font-weight: 500;
+  color: var(--rpt-text-body);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid var(--rpt-border-strong);
+}
+.swatch-input {
+  background: var(--rpt-cell-editable-bg);
+}
+.swatch-calc {
+  background: var(--rpt-cell-calc-bg);
+}
+.swatch-error {
+  background: var(--rpt-cell-error-bg);
+  border-color: var(--rpt-cell-error-border);
+}
+.legend-corner {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-left: 8px solid transparent;
+}
+.corner-calc { border-top-color: var(--rpt-source-calculated); }
+.corner-override { border-top-color: var(--rpt-source-override); }
+.corner-fetched { border-top-color: var(--rpt-source-fetched); }
+.corner-agg { border-top-color: var(--rpt-source-aggregated); }
+.legend-shortcut {
+  margin-left: auto;
+}
+.val-summary-bar {
+  margin-top: var(--rpt-space-2);
+  padding: var(--rpt-space-2) var(--rpt-space-3);
+  border-radius: var(--rpt-radius-md);
+  font-size: var(--rpt-text-body);
+  background: var(--rpt-status-normal-bg);
+  color: var(--rpt-status-normal-text);
+  border: 1px solid var(--rpt-status-normal-border);
 }
 .val-summary-bar.has-err {
-  background: #fef2f2;
-  color: #991b1b;
-  border-color: #fecaca;
+  background: var(--rpt-status-exceed-bg);
+  color: var(--rpt-status-exceed-text);
+  border-color: var(--rpt-status-exceed-border);
 }
 .val-summary-bar.has-warn {
-  background: #fffbeb;
-  color: #92400e;
-  border-color: #fde68a;
+  background: var(--rpt-status-warning-bg);
+  color: var(--rpt-status-warning-text);
+  border-color: var(--rpt-status-warning-border);
+}
+.badge-neutral {
+  color: var(--rpt-text-secondary);
+  background-color: var(--rpt-bg-subtle);
+  border-color: var(--rpt-border-default);
+}
+.badge-neutral::before {
+  background-color: var(--rpt-text-muted);
+}
+.dialog-alert {
+  margin-bottom: var(--rpt-space-3);
+}
+.submit-basis-note {
+  font-size: var(--rpt-text-body);
+  color: var(--rpt-text-secondary);
+  line-height: var(--rpt-leading-body);
+}
+.sample-heading {
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.file-picker-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.file-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 11px;
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-primary);
+  background: var(--rpt-bg-surface);
+  border: 1px solid var(--rpt-border-strong);
+  border-radius: var(--rpt-radius-sm);
+  transition: border-color 150ms ease-out, color 150ms ease-out, background-color 150ms ease-out;
+}
+@media (hover: hover) {
+  .file-picker-label:hover .file-picker-btn {
+    border-color: var(--rpt-accent-solid);
+    color: var(--rpt-accent-solid);
+    background: var(--rpt-accent-soft);
+  }
+}
+.file-picker-label:focus-within .file-picker-btn {
+  outline: 2px solid var(--rpt-focus-ring);
+  outline-offset: 2px;
+}
+.sr-only-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 </style>

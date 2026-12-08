@@ -1,0 +1,148 @@
+/* ==========================================================================
+ * Element Plus 2.8.x 主题桥接与 B 端报表交互基线
+ * 在 element-plus/dist/index.css 之后加载，统一语义色、表格密度与焦点体验。
+ * ========================================================================== */
+
+:root {
+  /* 语义色映射 */
+  --el-color-primary: var(--rpt-accent-solid);
+  --el-color-primary-dark-2: var(--rpt-accent-hover);
+  --el-color-primary-light-3: var(--rpt-accent-hover);
+  --el-color-primary-light-5: var(--raw-blue-300);
+  --el-color-primary-light-7: var(--rpt-accent-border);
+  --el-color-primary-light-8: var(--raw-blue-100);
+  --el-color-primary-light-9: var(--rpt-accent-soft);
+
+  --el-color-success: var(--rpt-status-normal-text);
+  --el-color-success-light-8: var(--rpt-status-normal-border);
+  --el-color-success-light-9: var(--rpt-status-normal-bg);
+
+  --el-color-warning: var(--rpt-status-warning-text);
+  --el-color-warning-light-8: var(--rpt-status-warning-border);
+  --el-color-warning-light-9: var(--rpt-status-warning-bg);
+
+  --el-color-danger: var(--rpt-status-exceed-text);
+  --el-color-danger-light-8: var(--rpt-status-exceed-border);
+  --el-color-danger-light-9: var(--rpt-status-exceed-bg);
+
+  --el-color-info: var(--rpt-text-muted);
+  --el-color-info-light-8: var(--rpt-border-default);
+  --el-color-info-light-9: var(--rpt-bg-subtle);
+
+  /* 文本与边框映射 */
+  --el-text-color-primary: var(--rpt-text-primary);
+  --el-text-color-regular: var(--rpt-text-body);
+  --el-text-color-secondary: var(--rpt-text-secondary);
+  --el-text-color-placeholder: var(--rpt-text-muted);
+
+  --el-border-color: var(--rpt-border-default);
+  --el-border-color-light: var(--rpt-border-default);
+  --el-border-color-lighter: var(--rpt-bg-canvas);
+  --el-fill-color-light: var(--rpt-bg-subtle);
+  --el-fill-color-blank: var(--rpt-bg-surface);
+
+  /* 字体与圆角 */
+  --el-font-family: var(--rpt-font-sans);
+  --el-font-size-base: var(--rpt-text-body);
+  --el-border-radius-base: var(--rpt-radius-sm);
+}
+
+/* 全局根字体抗锯齿与焦点可见性 */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rpt-focus-ring);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+ * Element Plus 表格基线（紧凑默认 + 标准可选 + 柔和固定列阴影）
+ * -------------------------------------------------------------------------- */
+.el-table {
+  --el-table-border-color: var(--rpt-border-grid);
+  --el-table-header-bg-color: var(--rpt-table-header-bg);
+  --el-table-header-text-color: var(--rpt-table-header-text);
+  --el-table-text-color: var(--rpt-text-body);
+  --el-table-row-hover-bg-color: var(--rpt-table-hover-bg);
+  --el-table-current-row-bg-color: var(--rpt-table-current-bg);
+  --el-fill-color-lighter: var(--rpt-table-stripe-bg);
+  font-size: var(--rpt-text-body);
+}
+
+.el-table th.el-table__cell {
+  font-size: var(--rpt-text-th);
+  font-weight: 600;
+  line-height: var(--rpt-leading-th);
+  color: var(--rpt-table-header-text);
+  background-color: var(--rpt-table-header-bg);
+}
+
+.el-table--small .el-table__cell,
+.rpt-table--compact .el-table__cell {
+  padding: var(--rpt-table-cell-py-compact) 0;
+}
+
+.el-table--small .cell,
+.rpt-table--compact .cell {
+  padding-left: var(--rpt-table-cell-px-compact);
+  padding-right: var(--rpt-table-cell-px-compact);
+  line-height: var(--rpt-leading-body);
+}
+
+.rpt-table--standard .el-table__cell {
+  padding: var(--rpt-table-cell-py-standard) 0;
+}
+
+.rpt-table--standard .cell {
+  padding-left: var(--rpt-table-cell-px-standard);
+  padding-right: var(--rpt-table-cell-px-standard);
+  line-height: var(--rpt-leading-body);
+}
+
+/* 固定列柔和阴影，避免生硬黑边 */
+.el-table.is-scrolling-middle .el-table-fixed-column--left.is-last-column::before,
+.el-table.is-scrolling-right .el-table-fixed-column--left.is-last-column::before {
+  box-shadow: var(--rpt-shadow-fixed-left);
+}
+
+.el-table.is-scrolling-middle .el-table-fixed-column--right.is-first-column::before,
+.el-table.is-scrolling-left .el-table-fixed-column--right.is-first-column::before {
+  box-shadow: var(--rpt-shadow-fixed-right);
+}
+
+/* 滚动容器隔离：防止弹窗、表格与下拉面板滚穿页面 */
+.el-dialog__body,
+.el-drawer__body,
+.el-table__body-wrapper,
+.el-select-dropdown__wrap {
+  overscroll-behavior: contain;
+}
+
+/* 卡片视觉克制：1px 清晰边框替代厚重阴影 */
+.el-card {
+  border-color: var(--rpt-border-default);
+  border-radius: var(--rpt-radius-md);
+}
+
+/* 组织树当前选中节点清晰高亮 */
+.el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content {
+  background-color: var(--rpt-accent-soft);
+  color: var(--rpt-accent-solid);
+  font-weight: 600;
+  border-radius: var(--rpt-radius-sm);
+}
+
+/* 减弱动态全局兜底（WCAG 2.3.3） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

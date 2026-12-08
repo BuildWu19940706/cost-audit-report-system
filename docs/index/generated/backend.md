@@ -432,7 +432,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 46 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 48 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -475,6 +475,8 @@
 | `cellDataType` | public | — | — |
 | `normalizeRowValues` | private | — | — |
 | `validateRowConstraints` | private | — | — |
+| `invalidateStaleManualOverrides` | private | — | — |
+| `collectRuleInputFields` | private | — | — |
 | `collectCalcTargets` | private | — | — |
 | `enforceCellWriteProtection` | private | — | `authAdapter.requireMenu` |
 | `isValidDateText` | private | — | — |

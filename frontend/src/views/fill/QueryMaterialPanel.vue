@@ -1,21 +1,21 @@
 <template>
-  <div>
+  <div class="query-panel-page">
     <!-- 顶部上下文与导出工具栏（查询类资料纯净视图：仅保留返回、单位切换与导出） -->
-    <el-card shadow="never" style="margin-bottom:12px">
-      <div class="card-toolbar" style="margin-bottom:0">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <el-card shadow="never" class="query-card">
+      <div class="rpt-toolbar query-head-toolbar">
+        <div class="rpt-toolbar-group">
           <el-button size="small" @click="emit('go-back')">← 返回编制</el-button>
-          <strong style="font-size:15px">{{ detail.materialName }}</strong>
-          <el-tag size="small">V{{ detail.template?.versionNo }}</el-tag>
-          <el-tag size="small" type="success" effect="plain">只读查询</el-tag>
-          <span v-if="activeBlock?.reportInfo?.unitInfo" style="font-size:12px;color:#64748b">
+          <span class="rpt-section-title">{{ detail.materialName }}</span>
+          <span class="rpt-badge rpt-badge--approved rpt-num-inline">V{{ detail.template?.versionNo }}</span>
+          <span class="rpt-badge rpt-badge--normal">只读查询</span>
+          <span v-if="activeBlock?.reportInfo?.unitInfo" class="rpt-secondary">
             {{ activeBlock.reportInfo.unitInfo }}
           </span>
         </div>
 
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="rpt-toolbar-group">
           <template v-if="(detail.siblingInstances || []).length">
-            <span style="font-size:12px;color:#475569;font-weight:600">
+            <span class="query-unit-label">
               {{ allowMultiOrg ? '查询单位（支持多选）：' : '查询单位：' }}
             </span>
             <el-select
@@ -23,6 +23,8 @@
               v-model="selectedCompIds"
               multiple
               collapse-tags
+              collapse-tags-tooltip
+              aria-label="选择多个查询单位"
               size="small"
               style="width:240px"
               @change="onMultiOrgChange"
@@ -37,6 +39,7 @@
             <el-select
               v-else
               :model-value="detail.sourceCompId"
+              aria-label="选择查询单位"
               size="small"
               style="width:195px"
               @change="onSingleOrgChange"
@@ -50,11 +53,11 @@
             </el-select>
           </template>
 
-          <el-button size="small" type="primary" plain :loading="exportingExcel" :disabled="!result" @click="exportExcel">
-            {{ exportAllFlag ? '全量导出 Excel' : '导出当前页 Excel' }}
-          </el-button>
           <el-button size="small" :loading="exportingCsv" :disabled="!result || loading" @click="exportCsv">
             {{ exportAllFlag ? '全量导出 CSV' : '导出当前页 CSV' }}
+          </el-button>
+          <el-button size="small" type="primary" plain :loading="exportingExcel" :disabled="!result" @click="exportExcel">
+            {{ exportAllFlag ? '全量导出 Excel' : '导出当前页 Excel' }}
           </el-button>
         </div>
       </div>
@@ -64,18 +67,18 @@
         type="info"
         show-icon
         :closable="false"
-        style="margin-top:8px"
+        class="query-multi-alert"
         :title="`当前正在合并查询 ${selectedCompIds.length} 家单位的实时接口数据，结果列表与导出文件将自动附带「编报单位」列。`"
       />
     </el-card>
 
     <!-- 查询主卡片 -->
-    <el-card shadow="never">
+    <el-card shadow="never" class="query-card">
       <el-tabs
         v-if="queryBlocks.length > 1"
         :model-value="activeBlockKey"
+        class="query-block-tabs"
         @tab-change="onSwitchBlock"
-        style="margin-bottom:8px"
       >
         <el-tab-pane
           v-for="b in queryBlocks"
@@ -91,7 +94,7 @@
           <el-form-item v-for="f in queryableFields" :key="f.fieldCode" :label="f.fieldName">
             <template v-if="f.queryMode === 'RANGE'">
               <el-input v-model="filters[f.fieldCode + '_min']" placeholder="最小值" clearable style="width:95px" />
-              <span style="margin:0 4px">~</span>
+              <span class="range-sep">~</span>
               <el-input v-model="filters[f.fieldCode + '_max']" placeholder="最大值" clearable style="width:95px" />
             </template>
             <el-select
@@ -113,27 +116,33 @@
           </el-form-item>
 
           <el-form-item>
-            <el-button type="primary" :loading="loading" @click="executeQuery(1)">执行查询</el-button>
+            <el-button type="primary" :loading="loading" native-type="submit">执行查询</el-button>
             <el-button @click="resetFilters">重置</el-button>
           </el-form-item>
         </el-form>
       </div>
 
-      <!-- 查询结果表（真多级表头 + 格式化数值 + 多单位列） -->
-      <DynamicReportTable
-        v-if="activeBlock && result"
-        :block="activeBlock"
-        :rows="result.rows || []"
-        :editable="false"
-        :enums="session.enums"
-        :selectable="!!result.queryConfig?.multiple"
-        :show-org-column="multiOrgMode"
-        :max-height="460"
-      />
+      <!-- 查询结果表（真多级表头 + 格式化数值 + 多单位列 + 1920 弹性视口高度） -->
+      <div v-loading="loading" class="query-result-wrap">
+        <DynamicReportTable
+          v-if="activeBlock && result"
+          :block="activeBlock"
+          :rows="result.rows || []"
+          :editable="false"
+          :enums="session.enums"
+          :selectable="!!result.queryConfig?.multiple"
+          :show-org-column="multiOrgMode"
+          max-height="calc(100vh - 360px)"
+        />
+        <div v-else-if="!loading" class="rpt-empty">
+          <p class="rpt-empty-title">暂无查询结果</p>
+          <p class="rpt-empty-desc">请调整上方查询条件后点击「执行查询」获取实时接口数据。</p>
+        </div>
+      </div>
 
       <!-- 分页器 -->
       <div v-if="result && result.queryConfig?.pagination !== false" class="query-pager-bar">
-        <span style="font-size:12px;color:#64748b">
+        <span class="rpt-secondary">
           {{ activeBlock?.reportInfo?.instructions || '只读查询实时接口数据，支持按当前条件导出 Excel 与 CSV。' }}
         </span>
         <el-pagination
@@ -149,7 +158,7 @@
       </div>
 
       <!-- 可折叠接口入参预览 -->
-      <el-collapse v-if="result" style="margin-top:14px">
+      <el-collapse v-if="result" class="param-collapse">
         <el-collapse-item :title="`本次接口入参预览（接口：${result.resourceCode}）`" name="params">
           <pre class="param-preview">{{ JSON.stringify(result.resolvedParams, null, 2) }}</pre>
         </el-collapse-item>
@@ -336,27 +345,64 @@ watch(
 </script>
 
 <style scoped>
+.query-panel-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rpt-space-3);
+}
+.query-card :deep(.el-card__body) {
+  padding: var(--rpt-space-3) var(--rpt-space-4);
+}
+.query-head-toolbar {
+  margin-bottom: 0;
+}
+.query-unit-label {
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+  font-weight: 600;
+}
+.query-multi-alert {
+  margin-top: var(--rpt-space-2);
+}
+.query-block-tabs {
+  margin-bottom: var(--rpt-space-2);
+}
 .query-filter-panel {
   padding: 12px 12px 0;
-  margin-bottom: 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  margin-bottom: var(--rpt-space-3);
+  background: var(--rpt-bg-subtle);
+  border: 1px solid var(--rpt-border-default);
+  border-radius: var(--rpt-radius-md);
+}
+.range-sep {
+  margin: 0 4px;
+  color: var(--rpt-text-muted);
+}
+.query-result-wrap {
+  min-height: 160px;
 }
 .query-pager-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 12px;
+  margin-top: var(--rpt-space-3);
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--rpt-space-2);
+}
+.param-collapse {
+  margin-top: var(--rpt-space-3);
 }
 .param-preview {
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--rpt-bg-code-panel);
+  color: var(--rpt-text-on-code);
+  font-family: var(--rpt-font-mono);
   padding: 10px 12px;
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--rpt-radius-md);
+  font-size: var(--rpt-text-caption);
+  line-height: var(--rpt-leading-body);
+  max-height: 260px;
+  overflow: auto;
+  overscroll-behavior: contain;
   margin: 0;
 }
 </style>

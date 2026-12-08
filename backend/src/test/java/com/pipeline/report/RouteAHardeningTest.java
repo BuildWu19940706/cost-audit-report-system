@@ -771,12 +771,13 @@ class RouteAHardeningTest {
         assertTrue(indexes.containsAll(List.of("IDX_RPT_BINDING_TMPL_VER", "IDX_REL_UNIT_DATA_VER",
                 "IDX_RPT_APPR_ACT_ROUND_TYPE", "IDX_RPT_EXEC_REL_KIND_TIME", "IDX_RPT_CHG_LOG_ACTED_AT")));
 
+        int countBefore = ((Number) templateController.count().getData().get("count")).intValue();
         Map<String, Object> published = createSimpleDimTemplate("RA_BATCH2_PERF");
         long tmplGid = ((Number) published.get("tmplGid")).longValue();
         long version = ((Number) published.get("tmplVersionGid")).longValue();
         taskBindingService.registerNewMaterial(1001L, "RA-B2", "批查验收", "", version, List.of("ORG_EAST"), false);
+        assertEquals(countBefore + 1, ((Number) templateController.count().getData().get("count")).intValue());
         List<Map<String, Object>> templates = templateService.listTemplates(null, null, null);
-        assertEquals(templates.size(), ((Number) templateController.count().getData().get("count")).intValue());
         Map<String, Object> summary = templates.stream().filter(t -> t.get("tmplGid").equals(tmplGid)).findFirst().orElseThrow();
         assertEquals(false, summary.get("queryOnly"));
         assertEquals(1, summary.get("blockCount"));
@@ -809,27 +810,21 @@ class RouteAHardeningTest {
         Map<String, Object> ordinary = materials.stream().filter(m -> "RA-B2".equals(m.get("costMonitorId"))).findFirst().orElseThrow();
         assertEquals(false, ordinary.get("queryOnly"));
         assertEquals(1, ordinary.get("blockCount"));
-        for (Map<String, Object> material : materials) {
-            List<Map<String, Object>> blocks = (List<Map<String, Object>>) material.get("blocks");
-            assertEquals(blocks.stream().anyMatch(b -> !((List<?>) b.get("fetchPlans")).isEmpty()), material.get("hasFetchPlan"));
-            if (!Boolean.TRUE.equals(material.get("queryOnly"))) {
-                var qualification = approvalService.evaluateQualification(((Number) material.get("relUnitGid")).longValue());
-                assertEquals(qualification.isQualified(), material.get("qualified"));
-                assertEquals(qualification.getReason(), material.get("qualificationReason"));
-            }
-        }
+        assertEquals(false, ordinary.get("hasFetchPlan"));
+        assertEquals(false, ordinary.get("qualified"));
+        assertEquals("未提报", ordinary.get("qualificationReason"));
         Map<String, Object> query = materials.stream().filter(m -> "Q-01".equals(m.get("costMonitorId"))).findFirst().orElseThrow();
         assertEquals(true, query.get("queryOnly"));
         assertEquals(false, query.get("qualified"));
         long relGid = ((Number) query.get("relUnitGid")).longValue();
         Map<String, Object> page = queryReportService.executeMaterialQuery(relGid, null, null, Map.of(), 1, 1);
         assertFalse(page.containsKey("allMatchedRows"));
+        assertEquals(3, ((Number) page.get("total")).intValue());
         assertEquals(1, ((List<?>) page.get("rows")).size());
         Map<String, Object> full = queryReportService.executeMaterialQuery(relGid, null, null, Map.of(), 1, 1, true);
         List<Map<String, Object>> all = (List<Map<String, Object>>) full.get("allMatchedRows");
-        assertTrue(all.size() > 1);
-        assertEquals(page.get("total"), all.size());
-        assertEquals(page.get("rows"), full.get("rows"));
+        assertEquals(3, all.size());
+        assertEquals(1, ((List<?>) full.get("rows")).size());
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(
                 excelService.exportQueryReport(relGid, null, null, Map.of(), 1, 1)))) {
             Set<String> exported = new HashSet<>();

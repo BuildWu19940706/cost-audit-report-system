@@ -1,0 +1,246 @@
+/* ==========================================================================
+ * 成本监审报表系统 — 公共语义与排版工具类
+ * 供 8 个菜单页面与资料工作台复用，减少碎片化内联样式。
+ * ========================================================================== */
+
+/* 1. 排版与数字对齐 */
+.rpt-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rpt-num-inline {
+  font-variant-numeric: tabular-nums;
+}
+
+.rpt-code {
+  font-family: var(--rpt-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+}
+
+.rpt-muted {
+  color: var(--rpt-text-muted);
+}
+
+.rpt-secondary {
+  color: var(--rpt-text-secondary);
+  font-size: var(--rpt-text-caption);
+  line-height: var(--rpt-leading-caption);
+}
+
+.rpt-section-title {
+  font-size: var(--rpt-text-section-title);
+  font-weight: 600;
+  line-height: var(--rpt-leading-heading);
+  color: var(--rpt-text-primary);
+}
+
+.rpt-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 2. 成本监审语义徽标（柔底 + 高对比字 + 清晰边框，不刺眼） */
+.rpt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: var(--rpt-radius-sm);
+  border: 1px solid transparent;
+  font-size: var(--rpt-text-caption);
+  font-weight: 500;
+  line-height: var(--rpt-leading-caption);
+  white-space: nowrap;
+}
+
+.rpt-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: currentColor;
+}
+
+.rpt-badge--normal {
+  color: var(--rpt-status-normal-text);
+  background-color: var(--rpt-status-normal-bg);
+  border-color: var(--rpt-status-normal-border);
+}
+.rpt-badge--normal::before { background-color: var(--rpt-status-normal-dot); }
+
+.rpt-badge--warning {
+  color: var(--rpt-status-warning-text);
+  background-color: var(--rpt-status-warning-bg);
+  border-color: var(--rpt-status-warning-border);
+}
+.rpt-badge--warning::before { background-color: var(--rpt-status-warning-dot); }
+
+.rpt-badge--exceed {
+  color: var(--rpt-status-exceed-text);
+  background-color: var(--rpt-status-exceed-bg);
+  border-color: var(--rpt-status-exceed-border);
+}
+.rpt-badge--exceed::before { background-color: var(--rpt-status-exceed-dot); }
+
+.rpt-badge--deduct {
+  color: var(--rpt-status-deduct-text);
+  background-color: var(--rpt-status-deduct-bg);
+  border-color: var(--rpt-status-deduct-border);
+}
+.rpt-badge--deduct::before { background-color: var(--rpt-status-deduct-dot); }
+
+.rpt-badge--add {
+  color: var(--rpt-status-add-text);
+  background-color: var(--rpt-status-add-bg);
+  border-color: var(--rpt-status-add-border);
+}
+.rpt-badge--add::before { background-color: var(--rpt-status-add-dot); }
+
+.rpt-badge--approved {
+  color: var(--rpt-status-approved-text);
+  background-color: var(--rpt-status-approved-bg);
+  border-color: var(--rpt-status-approved-border);
+}
+.rpt-badge--approved::before { background-color: var(--rpt-status-approved-dot); }
+
+/* 金额增减文字语义（配合 +/- 符号使用） */
+.rpt-amount-deduct {
+  color: var(--rpt-status-deduct-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.rpt-amount-add {
+  color: var(--rpt-status-add-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.rpt-amount-exceed {
+  color: var(--rpt-status-exceed-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* 3. 筛选工具栏与分组（组内 8px，组间 16px） */
+.rpt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-4);
+  margin-bottom: var(--rpt-space-3);
+}
+
+.rpt-toolbar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-2);
+}
+
+/* 4. 紧凑 KPI 状态概览条（适用于数据编制与审核中心） */
+.rpt-kpi-strip {
+  display: flex;
+  align-items: stretch;
+  gap: var(--rpt-space-3);
+  margin-bottom: var(--rpt-space-3);
+  flex-wrap: wrap;
+}
+
+.rpt-kpi-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rpt-space-2);
+  padding: var(--rpt-space-2) var(--rpt-space-3);
+  background: var(--rpt-bg-subtle);
+  border: 1px solid var(--rpt-border-default);
+  border-radius: var(--rpt-radius-md);
+  cursor: default;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+button.rpt-kpi-item {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  button.rpt-kpi-item:hover {
+    border-color: var(--rpt-accent-border);
+    background: var(--rpt-accent-soft);
+  }
+}
+
+.rpt-kpi-item.is-active {
+  border-color: var(--rpt-accent-solid);
+  background: var(--rpt-accent-soft);
+}
+
+.rpt-kpi-label {
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+}
+
+.rpt-kpi-value {
+  font-size: var(--rpt-text-kpi);
+  font-weight: 600;
+  line-height: var(--rpt-leading-kpi);
+  font-variant-numeric: tabular-nums;
+  color: var(--rpt-text-primary);
+}
+
+/* 5. 统一空状态容器 */
+.rpt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--rpt-space-6) var(--rpt-space-4);
+  text-align: center;
+  gap: var(--rpt-space-2);
+}
+
+.rpt-empty-title {
+  font-size: var(--rpt-text-subtitle);
+  font-weight: 600;
+  color: var(--rpt-text-primary);
+  margin: 0;
+}
+
+.rpt-empty-desc {
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-muted);
+  line-height: var(--rpt-leading-body);
+  max-width: 460px;
+  text-wrap: pretty;
+  margin: 0;
+}
+
+.rpt-empty-actions {
+  margin-top: var(--rpt-space-2);
+  display: flex;
+  gap: var(--rpt-space-2);
+}
+
+/* 6. 筛选激活计数徽标（≥12px，tabular-nums） */
+.filter-count-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 9px;
+  font-size: var(--rpt-text-caption);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--rpt-text-on-solid);
+  background: var(--rpt-accent-solid);
+}

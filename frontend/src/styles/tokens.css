@@ -1,0 +1,239 @@
+/* ==========================================================================
+ * 天然气管输定价成本监审报表系统 — 设计基线 Tokens（1920×1080 办公桌面优先）
+ * 规则：
+ *   1. --raw-* 为底层原语色阶，禁止在业务组件中直接引用。
+ *   2. 业务页面与组件一律引用 --rpt-* 语义变量。
+ *   3. 所有浅底正文/标签文本对均经 WCAG 2.1 AA（≥ 4.5:1）对比度验证。
+ * ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+   * 1. 原语色阶（Primitive Palette）
+   * ------------------------------------------------------------------------ */
+  /* Neutral Slate */
+  --raw-slate-50: #f8fafc;
+  --raw-slate-100: #f1f5f9;
+  --raw-slate-200: #e2e8f0;
+  --raw-slate-300: #cbd5e1;
+  --raw-slate-400: #94a3b8;
+  --raw-slate-500: #64748b;
+  --raw-slate-600: #475569;
+  --raw-slate-700: #334155;
+  --raw-slate-800: #1e293b;
+  --raw-slate-900: #0f172a;
+  --raw-white: #ffffff;
+  --raw-surface-stripe: #fafbfc;
+
+  /* Brand Blue（克制商务深蓝） */
+  --raw-blue-50: #eff6ff;
+  --raw-blue-100: #dbeafe;
+  --raw-blue-200: #bfdbfe;
+  --raw-blue-300: #93c5fd;
+  --raw-blue-600: #2563eb;
+  --raw-blue-700: #1d4ed8;
+  --raw-blue-800: #1e40af;
+
+  /* Sky（深色侧边栏激活色 & 单元格可编辑浅底） */
+  --raw-sky-50: #f0f9ff;
+  --raw-sky-400: #38bdf8;
+  --raw-sky-600: #0284c7;
+
+  /* Green（正常 / 通过） */
+  --raw-green-50: #f0fdf4;
+  --raw-green-200: #bbf7d0;
+  --raw-green-600: #16a34a;
+  --raw-green-700: #15803d;
+
+  /* Amber（预警 / 待审 / 计算结果底色） */
+  --raw-amber-50: #fffbeb;
+  --raw-amber-200: #fde68a;
+  --raw-amber-600: #d97706;
+  --raw-amber-700: #b45309;
+
+  /* Red（超标 / 阻断错误 / 冻结） */
+  --raw-red-50: #fef2f2;
+  --raw-red-200: #fecaca;
+  --raw-red-600: #dc2626;
+  --raw-red-700: #b91c1c;
+
+  /* Teal（核减金额 / 调减项） */
+  --raw-teal-50: #f0fdfa;
+  --raw-teal-200: #99f6e4;
+  --raw-teal-600: #0d9488;
+  --raw-teal-700: #0f766e;
+
+  /* Orange（核增金额 / 调增项） */
+  --raw-orange-50: #fff7ed;
+  --raw-orange-200: #fed7aa;
+  --raw-orange-600: #ea580c;
+  --raw-orange-700: #c2410c;
+
+  /* Indigo（已审定 / 不可变终版） */
+  --raw-indigo-50: #eef2ff;
+  --raw-indigo-200: #c7d2fe;
+  --raw-indigo-600: #4f46e5;
+  --raw-indigo-800: #3730a3;
+
+  /* Purple（人工覆盖公式角标） */
+  --raw-purple-600: #9333ea;
+
+  /* Cyan（外部接口取数角标） */
+  --raw-cyan-600: #0891b2;
+
+  /* ------------------------------------------------------------------------
+   * 2. 语义色板（Semantic Color Tokens）
+   * ------------------------------------------------------------------------ */
+  /* 品牌与交互 */
+  --rpt-accent-solid: var(--raw-blue-700);
+  --rpt-accent-hover: var(--raw-blue-800);
+  --rpt-accent-soft: var(--raw-blue-50);
+  --rpt-accent-border: var(--raw-blue-200);
+  --rpt-focus-ring: var(--raw-blue-600);
+
+  /* 表面与中性背景 */
+  --rpt-bg-canvas: var(--raw-slate-100);
+  --rpt-bg-surface: var(--raw-white);
+  --rpt-bg-subtle: var(--raw-slate-50);
+  --rpt-bg-sidebar: var(--raw-slate-900);
+  --rpt-bg-sidebar-border: var(--raw-slate-800);
+  --rpt-bg-code-panel: var(--raw-slate-900);
+
+  /* 文本阶梯（白底/浅灰表面 ≥ 4.5:1；画布底 --rpt-bg-canvas 请使用 --rpt-text-secondary） */
+  --rpt-text-primary: var(--raw-slate-900);
+  --rpt-text-body: var(--raw-slate-700);
+  --rpt-text-secondary: var(--raw-slate-600);
+  --rpt-text-muted: var(--raw-slate-500);
+  --rpt-text-on-solid: var(--raw-white);
+  --rpt-text-sidebar-strong: var(--raw-slate-50);
+  --rpt-text-sidebar: var(--raw-slate-300);
+  --rpt-text-sidebar-muted: var(--raw-slate-400);
+  --rpt-text-sidebar-active: var(--raw-sky-400);
+  --rpt-text-on-code: var(--raw-slate-200);
+
+  /* 边框与分隔 */
+  --rpt-border-default: var(--raw-slate-200);
+  --rpt-border-grid: var(--raw-slate-200);
+  --rpt-border-strong: var(--raw-slate-300);
+
+  /* 表格专属表面 */
+  --rpt-table-header-bg: var(--raw-slate-50);
+  --rpt-table-header-text: var(--raw-slate-700);
+  --rpt-table-stripe-bg: var(--raw-surface-stripe);
+  --rpt-table-hover-bg: var(--raw-blue-50);
+  --rpt-table-current-bg: var(--raw-blue-100);
+
+  /* 成本监审六大语义状态（柔底 + 高对比深字 + 1px 清晰边框） */
+  /* 正常 / 校验通过 / 有效资格 */
+  --rpt-status-normal-text: var(--raw-green-700);
+  --rpt-status-normal-bg: var(--raw-green-50);
+  --rpt-status-normal-border: var(--raw-green-200);
+  --rpt-status-normal-dot: var(--raw-green-600);
+
+  /* 预警 / 待更新 / 待审核 */
+  --rpt-status-warning-text: var(--raw-amber-700);
+  --rpt-status-warning-bg: var(--raw-amber-50);
+  --rpt-status-warning-border: var(--raw-amber-200);
+  --rpt-status-warning-dot: var(--raw-amber-600);
+
+  /* 超标 / 阻断错误 / 已冻结 / 驳回 */
+  --rpt-status-exceed-text: var(--raw-red-700);
+  --rpt-status-exceed-bg: var(--raw-red-50);
+  --rpt-status-exceed-border: var(--raw-red-200);
+  --rpt-status-exceed-dot: var(--raw-red-600);
+
+  /* 核减 / 调减金额 */
+  --rpt-status-deduct-text: var(--raw-teal-700);
+  --rpt-status-deduct-bg: var(--raw-teal-50);
+  --rpt-status-deduct-border: var(--raw-teal-200);
+  --rpt-status-deduct-dot: var(--raw-teal-600);
+
+  /* 核增 / 调增金额 */
+  --rpt-status-add-text: var(--raw-orange-700);
+  --rpt-status-add-bg: var(--raw-orange-50);
+  --rpt-status-add-border: var(--raw-orange-200);
+  --rpt-status-add-dot: var(--raw-orange-600);
+
+  /* 已审定 / 已办结 / 终版 */
+  --rpt-status-approved-text: var(--raw-indigo-800);
+  --rpt-status-approved-bg: var(--raw-indigo-50);
+  --rpt-status-approved-border: var(--raw-indigo-200);
+  --rpt-status-approved-dot: var(--raw-indigo-600);
+
+  /* 报表单元格编辑与来源语义 */
+  --rpt-cell-editable-bg: var(--raw-sky-50);
+  --rpt-cell-calc-bg: var(--raw-amber-50);
+  --rpt-cell-error-bg: var(--raw-red-50);
+  --rpt-cell-error-border: var(--raw-red-600);
+  --rpt-source-calculated: var(--raw-amber-600);
+  --rpt-source-override: var(--raw-purple-600);
+  --rpt-source-fetched: var(--raw-cyan-600);
+  --rpt-source-aggregated: var(--raw-green-600);
+
+  /* 统计图表序列色板（6 色低饱和高区分度） */
+  --rpt-chart-series-1: var(--raw-blue-700);
+  --rpt-chart-series-2: var(--raw-teal-600);
+  --rpt-chart-series-3: var(--raw-amber-600);
+  --rpt-chart-series-4: var(--raw-indigo-600);
+  --rpt-chart-series-5: var(--raw-slate-500);
+  --rpt-chart-series-6: var(--raw-sky-600);
+  --rpt-chart-waterfall-start: var(--raw-blue-700);
+  --rpt-chart-waterfall-end: var(--raw-indigo-800);
+  --rpt-chart-waterfall-add: var(--raw-orange-600);
+  --rpt-chart-waterfall-deduct: var(--raw-teal-600);
+  --rpt-chart-gridline: var(--raw-slate-200);
+
+  /* ------------------------------------------------------------------------
+   * 3. 排版字阶与行高（无单位 line-height，最小字号 12px）
+   * ------------------------------------------------------------------------ */
+  --rpt-font-sans: 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --rpt-font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  --rpt-text-kpi: 1.375rem;           /* 22px */
+  --rpt-text-page-title: 1.125rem;    /* 18px */
+  --rpt-text-section-title: 0.9375rem;/* 15px */
+  --rpt-text-subtitle: 0.875rem;      /* 14px */
+  --rpt-text-body: 0.8125rem;         /* 13px */
+  --rpt-text-th: 0.75rem;             /* 12px */
+  --rpt-text-caption: 0.75rem;        /* 12px */
+
+  --rpt-leading-kpi: 1.2;
+  --rpt-leading-heading: 1.3;
+  --rpt-leading-th: 1.35;
+  --rpt-leading-caption: 1.4;
+  --rpt-leading-body: 1.5;
+
+  /* ------------------------------------------------------------------------
+   * 4. 间距、圆角、阴影与 1920 表格密度/视口尺寸
+   * ------------------------------------------------------------------------ */
+  --rpt-space-1: 4px;
+  --rpt-space-2: 8px;
+  --rpt-space-3: 12px;
+  --rpt-space-4: 16px;
+  --rpt-space-5: 20px;
+  --rpt-space-6: 24px;
+
+  --rpt-radius-sm: 4px;
+  --rpt-radius-md: 6px;
+  --rpt-radius-lg: 8px;
+
+  /* 固定列柔和投影 */
+  --rpt-shadow-fixed-left: 6px 0 10px -4px rgba(15, 23, 42, 0.08);
+  --rpt-shadow-fixed-right: -6px 0 10px -4px rgba(15, 23, 42, 0.08);
+  --rpt-shadow-popover: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04);
+
+  /* 表格密度（紧凑默认 / 标准可选） */
+  --rpt-table-cell-py-compact: 5px;
+  --rpt-table-cell-px-compact: 8px;
+  --rpt-table-row-height-compact: 34px;
+  --rpt-table-header-height-compact: 36px;
+
+  --rpt-table-cell-py-standard: 9px;
+  --rpt-table-cell-px-standard: 12px;
+  --rpt-table-row-height-standard: 42px;
+  --rpt-table-header-height-standard: 40px;
+
+  /* 1920×1080 弹性视口高度基准 */
+  --rpt-header-height: 54px;
+  --rpt-sidebar-width: 232px;
+  --rpt-table-viewport-height: calc(100vh - 220px);
+}

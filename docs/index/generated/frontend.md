@@ -72,8 +72,8 @@
 ### frontend/src/views/approval/ApprovalCenterView.vue
 
 - 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
-- 函数：`isPendingNode`、`loadList`、`onSelChange`、`quickPass`、`batchPass`、`openInlineReview`、`submitModalReview`、`openHistory`
-- 计算属性：`pendingCount`、`displayRows`
+- 函数：`isPendingNode`、`nodeBadgeClass`、`resetFilters`、`clearSelection`、`loadList`、`onSelChange`、`quickPass`、`batchPass`、`openInlineReview`、`submitModalReview`、`openHistory`
+- 计算属性：`pendingCount`、`completedCount`、`qualifiedCount`、`compNameOptions`、`hasExtraFilter`、`displayRows`、`tableMaxHeight`、`historyModalTitle`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -86,7 +86,8 @@
 
 ### frontend/src/views/audit/AuditLogView.vue
 
-- 函数：`loadLogs`、`loadJobs`、`openDiff`、`formatJson`、`exportLogs`
+- 函数：`resetLogFilters`、`jobBadgeClass`、`loadLogs`、`loadJobs`、`openDiff`、`formatJson`、`exportLogs`
+- 计算属性：`hasLogFilter`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -96,8 +97,8 @@
 ### frontend/src/views/fill/DataCompileView.vue
 
 - 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
-- 函数：`loadMaterials`、`onSelectOrg`、`onSelectionChange`、`exportMerged`、`openWorkspace`、`freezeSingle`、`unfreezeSingle`、`reopenCompletedSingle`、`openBatchSubmit`、`confirmBatchSubmit`、`openBatchFetch`、`confirmBatchFetch`、`openGroupPreview`、`nodeLabel`、`nodeTagType`
-- 计算属性：`activeVersionName`、`manageableTree`、`selectedOrgName`、`isDelegated`、`filteredItems`、`fillableItems`
+- 函数：`filterOrgNode`、`resetFilters`、`clearSelection`、`loadMaterials`、`onSelectOrg`、`onSelectionChange`、`exportMerged`、`openWorkspace`、`freezeSingle`、`unfreezeSingle`、`reopenCompletedSingle`、`openBatchSubmit`、`confirmBatchSubmit`、`openBatchFetch`、`confirmBatchFetch`、`openGroupPreview`、`nodeBadgeClass`
+- 计算属性：`activeVersionName`、`manageableTree`、`selectedOrgName`、`isDelegated`、`catalogOptions`、`editingCount`、`inAuditCount`、`completedCount`、`alertCount`、`hasFilter`、`filteredItems`、`fillableItems`、`tableMaxHeight`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -113,8 +114,8 @@
 ### frontend/src/views/fill/MaterialWorkspaceView.vue
 
 - 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`、`QueryMaterialPanel ← ./QueryMaterialPanel.vue`
-- 函数：`runAction`、`onBulkPaste`、`formatTime`、`enumOptions`、`clearDetailFilters`、`resetDetailFilters`、`filterDetailRows`、`isBlockingIssue`、`loadDetail`、`isCurrent`、`retryDetail`、`fetchDetail`、`onDetailPageChange`、`onDetailPageSizeChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`multiOrgParams`、`loadMultiOrgData`、`clearMultiOrgDirtyTracking`、`fetchMergedPage`、`onSelectBlockChange`、`onCellChange`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`toggleNoBusiness`、`toggleFreeze`、`reopenCompletedMaterial`、`reviewCopiedAgg`、`doSubmit`、`doWithdraw`、`openFetchDialog`、`runFetchPreview`、`commitFetch`、`openAggDialog`、`onAggModeChange`、`toggleAggComp`、`runAggPreview`、`runAggExecute`、`exportExcel`、`exportCsv`、`defaultDetailImportMode`、`openImportDialog`、`resetImportDialog`、`onFileSelect`、`commitImport`、`openHistory`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
-- 计算属性：`relUnitGid`、`workspaceBusy`、`multiOrgReadOnly`、`siblingCompIds`、`activeBlock`、`allowMultiOrg`、`canEdit`、`isQueryBlock`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`queryableFields`、`filteredRows`、`pagedRows`、`valBlockingCount`、`activeBlockIssueMap`、`importPreviewSummary`
+- 函数：`nodeBadgeClass`、`runAction`、`onBulkPaste`、`formatTime`、`enumOptions`、`clearDetailFilters`、`resetDetailFilters`、`filterDetailRows`、`isBlockingIssue`、`loadDetail`、`isCurrent`、`retryDetail`、`fetchDetail`、`onDetailPageChange`、`onDetailPageSizeChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`multiOrgParams`、`loadMultiOrgData`、`clearMultiOrgDirtyTracking`、`fetchMergedPage`、`onSelectBlockChange`、`onCellChange`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`toggleNoBusiness`、`toggleFreeze`、`reopenCompletedMaterial`、`reviewCopiedAgg`、`doSubmit`、`doWithdraw`、`openFetchDialog`、`runFetchPreview`、`commitFetch`、`openAggDialog`、`onAggModeChange`、`toggleAggComp`、`runAggPreview`、`runAggExecute`、`exportExcel`、`exportCsv`、`defaultDetailImportMode`、`openImportDialog`、`resetImportDialog`、`onFileSelect`、`commitImport`、`openHistory`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
+- 计算属性：`relUnitGid`、`workspaceBusy`、`activeFilterCount`、`workspaceTableMaxHeight`、`multiOrgReadOnly`、`siblingCompIds`、`activeBlock`、`allowMultiOrg`、`canEdit`、`isQueryBlock`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`queryableFields`、`filteredRows`、`pagedRows`、`valBlockingCount`、`activeBlockIssueMap`、`importPreviewSummary`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -156,8 +157,8 @@
 
 ### frontend/src/views/task/BindingSettingView.vue
 
-- 函数：`isQueryTemplateObj`、`isQueryVersionGid`、`templateTypeLabel`、`loadData`、`onNewTemplateChange`、`openNewMaterial`、`submitNewMaterial`、`openBind`、`submitInitialBind`、`toggleValidation`、`openRebind`、`runPreview`、`confirmAdopt`、`openScopeEdit`、`saveScopeEdit`
-- 计算属性：`publishedTemplates`、`bindFormIsQuery`、`newMatIsQuery`、`rebindCandidateTemplates`
+- 函数：`resetFilters`、`isQueryTemplateObj`、`isQueryVersionGid`、`templateTypeLabel`、`focusNewMatCode`、`resetNewMatValidation`、`loadData`、`onNewTemplateChange`、`openNewMaterial`、`submitNewMaterial`、`openBind`、`submitInitialBind`、`toggleValidation`、`openRebind`、`runPreview`、`confirmAdopt`、`openScopeEdit`、`saveScopeEdit`
+- 计算属性：`publishedTemplates`、`boundCount`、`unboundCount`、`upgradableCount`、`queryOnlyCount`、`hasFilter`、`filteredBindings`、`bindFormIsQuery`、`newMatIsQuery`、`rebindCandidateTemplates`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -173,7 +174,8 @@
 
 ### frontend/src/views/task/DataVersionView.vue
 
-- 函数：`openCopy`、`loadList`、`setFreeze`、`doCopy`
+- 函数：`resetFilters`、`focusCalVersionInput`、`resetCopyValidation`、`openCopy`、`loadList`、`setFreeze`、`doCopy`
+- 计算属性：`activeVersionCount`、`frozenVersionCount`、`totalInstanceCount`、`hasFilter`、`filteredVersions`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -183,8 +185,8 @@
 
 ### frontend/src/views/task/TaskOrgView.vue
 
-- 函数：`loadAll`、`toggleScope`、`openTransferDialog`、`submitTransfer`
-- 计算属性：`activeTask`
+- 函数：`resetScopeFilter`、`filterOrgNode`、`loadAll`、`confirmLockToggle`、`toggleScope`、`resetTransferValidation`、`openTransferDialog`、`submitTransfer`
+- 计算属性：`activeTask`、`publishedScopeCount`、`unpublishedScopeCount`、`lockedScopeCount`、`hasScopeFilter`、`filteredScopes`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -195,8 +197,8 @@
 
 ### frontend/src/views/template/PublishCenterView.vue
 
-- 函数：`loadOverview`、`confirmPublish`
-- 计算属性：`filteredPublished`
+- 函数：`resetPubFilters`、`loadOverview`、`confirmPublish`
+- 计算属性：`latestPublishedCount`、`adoptedPublishedCount`、`hasPubFilter`、`filteredPublished`、`publishedTableMaxHeight`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -205,8 +207,8 @@
 
 ### frontend/src/views/template/TemplateCenterView.vue
 
-- 函数：`onTemplateSelectionChange`、`triggerJsonDownload`、`onExportBundle`、`openExcelImportDialog`、`resetExcelImport`、`onExcelTemplateSelectionChange`、`importTypeLabel`、`importTypeTag`、`downloadStandardExcelTemplate`、`onExcelFileSelect`、`confirmCreateFromExcel`、`downloadSampleBundle`、`openBundleImportDialog`、`resetBundleImport`、`onBundleFileSelect`、`confirmImportBundle`、`bundleActionLabel`、`bundleActionTag`、`typeLabel`、`typeTag`、`loadTemplates`、`loadReportTypes`、`onImportT1`、`openCreateDialog`、`addCreateBlockRow`、`submitCreate`、`addReportType`、`delReportType`、`openDesigner`、`createNewDraft`、`openVersions`、`onDesignerChanged`
-- 计算属性：`pagedTemplates`、`publishedTemplates`、`hasOpenedDesigner`
+- 函数：`setQuickStatus`、`resetAllFilters`、`onTemplateSelectionChange`、`clearSelection`、`onMoreToolCommand`、`triggerJsonDownload`、`onExportBundle`、`openExcelImportDialog`、`resetExcelImport`、`onExcelTemplateSelectionChange`、`importTypeLabel`、`importTypeTag`、`downloadStandardExcelTemplate`、`onExcelFileSelect`、`confirmCreateFromExcel`、`downloadSampleBundle`、`openBundleImportDialog`、`resetBundleImport`、`onBundleFileSelect`、`confirmImportBundle`、`bundleActionLabel`、`bundleActionTag`、`typeLabel`、`typeTag`、`loadTemplates`、`loadReportTypes`、`onImportT1`、`focusCreateCodeInput`、`resetCreateValidation`、`openCreateDialog`、`addCreateBlockRow`、`submitCreate`、`focusTypeCodeInput`、`addReportType`、`delReportType`、`openDesigner`、`createNewDraft`、`openVersions`、`onDesignerChanged`
+- 计算属性：`publishedCount`、`draftCount`、`boundCount`、`advancedFilterCount`、`hasAnyFilter`、`filteredTemplates`、`tableMaxHeight`、`pagedTemplates`、`publishedTemplates`、`hasOpenedDesigner`、`versionHistoryTitle`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|

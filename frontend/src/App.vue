@@ -71,7 +71,7 @@
           <el-breadcrumb separator="/">
             <el-breadcrumb-item>{{ route.meta.group || '报表平台' }}</el-breadcrumb-item>
             <el-breadcrumb-item>
-              <strong style="color:#0f172a">{{ route.meta.title || '工作台' }}</strong>
+              <strong class="breadcrumb-current">{{ route.meta.title || '工作台' }}</strong>
             </el-breadcrumb-item>
           </el-breadcrumb>
 
@@ -168,31 +168,37 @@ onMounted(() => {
 html, body, #app {
   margin: 0;
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  background: #f1f5f9;
+  font-family: var(--rpt-font-sans);
+  font-size: var(--rpt-text-body);
+  line-height: var(--rpt-leading-body);
+  color: var(--rpt-text-body);
+  background: var(--rpt-bg-canvas);
 }
 .app-shell {
   height: 100vh;
 }
 .app-aside {
-  background: #0f172a;
-  color: #fff;
+  background: var(--rpt-bg-sidebar);
+  color: var(--rpt-text-on-solid);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .brand {
-  padding: 16px;
-  border-bottom: 1px solid #1e293b;
+  padding: var(--rpt-space-4);
+  border-bottom: 1px solid var(--rpt-bg-sidebar-border);
 }
 .brand-title {
-  font-size: 16px;
+  font-size: var(--rpt-text-section-title);
   font-weight: 700;
-  color: #f8fafc;
+  line-height: var(--rpt-leading-heading);
+  color: var(--rpt-text-sidebar-strong);
 }
 .brand-sub {
-  font-size: 12px;
-  color: #94a3b8;
+  font-size: var(--rpt-text-caption);
+  line-height: var(--rpt-leading-caption);
+  color: var(--rpt-text-sidebar-muted);
   margin-top: 3px;
 }
 .side-menu {
@@ -209,37 +215,43 @@ html, body, #app {
   height: 18px;
   line-height: 16px;
   padding: 0 6px;
-  font-size: 11px;
+  font-size: var(--rpt-text-caption);
+  font-variant-numeric: tabular-nums;
   border-radius: 9px;
 }
 .app-header {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--rpt-bg-surface);
+  border-bottom: 1px solid var(--rpt-border-default);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 54px !important;
-  padding: 0 18px;
+  height: var(--rpt-header-height) !important;
+  padding: 0 var(--rpt-space-5);
+}
+.breadcrumb-current {
+  color: var(--rpt-text-primary);
+  font-weight: 600;
 }
 .header-left, .header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--rpt-space-3);
 }
 .user-org {
-  font-size: 13px;
-  color: #475569;
+  font-size: var(--rpt-text-body);
+  color: var(--rpt-text-secondary);
 }
 .app-main {
-  padding: 16px;
+  padding: var(--rpt-space-4);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .card-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: var(--rpt-space-3);
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--rpt-space-3);
 }
 </style>

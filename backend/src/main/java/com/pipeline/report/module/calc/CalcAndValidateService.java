@@ -811,7 +811,10 @@ public class CalcAndValidateService {
 
     private void visitBlockTopo(String bk, Map<String, Map<String, Object>> byKey, Map<String, Set<String>> deps,
                                 Set<String> visited, Set<String> visiting, List<Map<String, Object>> ordered) {
-        if (visited.contains(bk) || !byKey.containsKey(bk) || visiting.contains(bk)) return;
+        if (visiting.contains(bk)) {
+            throw new BizException("CIRCULAR_DEPENDENCY", "模板数据块间存在循环依赖，无法执行计算: " + bk);
+        }
+        if (visited.contains(bk) || !byKey.containsKey(bk)) return;
         visiting.add(bk);
         for (String dep : deps.getOrDefault(bk, Set.of())) {
             visitBlockTopo(dep, byKey, deps, visited, visiting, ordered);

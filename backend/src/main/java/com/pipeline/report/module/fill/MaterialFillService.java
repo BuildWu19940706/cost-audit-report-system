@@ -725,7 +725,11 @@ public class MaterialFillService {
                     Map<String, Object> mergedData = new LinkedHashMap<>(oldData);
                     mergedData.putAll(incomingValues);
                     Map<String, Object> mergedStates = new LinkedHashMap<>(oldStates);
+                    Set<String> changedFields = new LinkedHashSet<>();
                     for (Map.Entry<String, Object> e : incomingValues.entrySet()) {
+                        if (!Objects.equals(oldData.get(e.getKey()), e.getValue())) {
+                            changedFields.add(e.getKey());
+                        }
                         if (e.getValue() == null) {
                             mergedStates.put(e.getKey(), "CLEARED");
                         } else if (incomingStates.containsKey(e.getKey())) {
@@ -733,6 +737,9 @@ public class MaterialFillService {
                         } else if (!Objects.equals(oldData.get(e.getKey()), e.getValue())) {
                             mergedStates.put(e.getKey(), "MANUAL");
                         }
+                    }
+                    if (!changedFields.isEmpty()) {
+                        invalidateStaleManualOverrides(block, fieldByCode, itemKey, changedFields, incomingStates, mergedStates);
                     }
                     if (!JsonUtils.toJson(oldData).equals(JsonUtils.toJson(mergedData))
                             || !JsonUtils.toJson(oldStates).equals(JsonUtils.toJson(mergedStates))) {
@@ -1564,6 +1571,70 @@ public class MaterialFillService {
             }
         }
         return issues;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void invalidateStaleManualOverrides(Map<String, Object> block,
+                                                Map<String, Map<String, Object>> fieldByCode,
+                                                String itemKey,
+                                                Set<String> changedFields,
+                                                Map<String, Object> incomingStates,
+                                                Map<String, Object> mergedStates) {
+        Map<String, String> codeByKey = new HashMap<>();
+        fieldByCode.forEach((fc, f) -> codeByKey.put(String.valueOf(f.get("fieldKey")), fc));
+        for (Map<String, Object> rule : (List<Map<String, Object>>) block.getOrDefault("rules", List.of())) {
+            if (!"CALC".equals(rule.get("rulePurpose"))) continue;
+            Map<String, Object> target = (Map<String, Object>) rule.get("target");
+            if (target == null) continue;
+            String tgtItem = target.get("itemKey") != null ? target.get("itemKey").toString() : "*";
+            if (!"*".equals(tgtItem) && !itemKey.equals(tgtItem)) continue;
+            String tgtFk = target.get("fieldKey") != null ? target.get("fieldKey").toString() : "";
+            String tgtFc = target.get("fieldCode") != null ? target.get("fieldCode").toString() : codeByKey.getOrDefault(tgtFk, tgtFk);
+            if (!"MANUAL_OVERRIDE".equals(mergedStates.get(tgtFc))) continue;
+            if ("MANUAL_OVERRIDE".equals(incomingStates.get(tgtFc))) continue;
+            Set<String> inputFields = new HashSet<>();
+            collectRuleInputFields((Map<String, Object>) rule.get("expression"), codeByKey, fieldByCode, inputFields);
+            for (String changed : changedFields) {
+                if (!changed.equals(tgtFc) && inputFields.contains(changed)) {
+                    mergedStates.remove(tgtFc);
+                    break;
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void collectRuleInputFields(Map<String, Object> expr,
+                                        Map<String, String> codeByKey,
+                                        Map<String, Map<String, Object>> fieldByCode,
+                                        Set<String> out) {
+        if (expr == null) return;
+        String type = String.valueOf(expr.getOrDefault("type", ""));
+        if ("FIELD_REF".equals(type)) {
+            String fk = expr.get("fieldKey") != null ? expr.get("fieldKey").toString() : "";
+            String fc = expr.get("fieldCode") != null ? expr.get("fieldCode").toString() : codeByKey.getOrDefault(fk, fk);
+            if (!fc.isBlank()) out.add(fc);
+        } else if ("BIN_OP".equals(type)) {
+            collectRuleInputFields((Map<String, Object>) expr.get("left"), codeByKey, fieldByCode, out);
+            collectRuleInputFields((Map<String, Object>) expr.get("right"), codeByKey, fieldByCode, out);
+        } else if ("EXPR_TEXT".equals(type)) {
+            if (expr.get("sources") instanceof List<?> sources) {
+                for (Object s : sources) {
+                    if (s instanceof Map<?, ?> sm) {
+                        String fk = sm.get("fieldKey") != null ? sm.get("fieldKey").toString() : "";
+                        String fc = sm.get("fieldCode") != null ? sm.get("fieldCode").toString() : codeByKey.getOrDefault(fk, fk);
+                        if (!fc.isBlank()) out.add(fc);
+                    }
+                }
+            }
+            if (expr.get("text") != null) {
+                var matcher = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*").matcher(expr.get("text").toString());
+                while (matcher.find()) {
+                    String token = matcher.group();
+                    if (fieldByCode.containsKey(token)) out.add(token);
+                }
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")

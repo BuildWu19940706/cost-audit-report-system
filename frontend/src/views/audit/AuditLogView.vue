@@ -1,17 +1,28 @@
 <template>
-  <el-tabs type="border-card">
-    <el-tab-pane label="业务及配置变更审计日志">
-      <div class="card-toolbar">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+  <el-tabs type="border-card" class="audit-tabs">
+    <el-tab-pane :label="`业务及配置变更审计日志 (${logs.length})`">
+      <div class="rpt-toolbar">
+        <div class="rpt-toolbar-group">
           <el-input
             v-model="keyword"
-            placeholder="搜索操作类型、说明、操作人或对象ID"
+            placeholder="搜索说明、操作人或对象ID（回车查询）"
+            aria-label="搜索审计日志关键词"
             clearable
             size="small"
-            style="width:260px"
+            class="audit-search-input"
             @keyup.enter="loadLogs"
+            @clear="loadLogs"
           />
-          <el-select v-model="objectType" placeholder="操作类型" clearable size="small" style="width:185px" @change="loadLogs">
+          <el-select
+            v-model="objectType"
+            placeholder="操作类型"
+            aria-label="按操作类型筛选"
+            clearable
+            filterable
+            size="small"
+            class="audit-type-select"
+            @change="loadLogs"
+          >
             <el-option value="TEMPLATE" label="创建模板" />
             <el-option value="TEMPLATE_SAVE" label="保存模板草稿" />
             <el-option value="TEMPLATE_PUBLISH" label="模板发布" />
@@ -39,75 +50,143 @@
             <el-option value="APPROVAL_RETURN" label="审批退回" />
             <el-option value="APPROVAL_WITHDRAW" label="撤回提报" />
           </el-select>
-          <el-button size="small" type="primary" @click="loadLogs">搜索</el-button>
+          <el-button size="small" type="primary" :loading="loadingList" @click="loadLogs">查询</el-button>
+          <el-button v-if="hasLogFilter" size="small" link type="info" @click="resetLogFilters">清空筛选</el-button>
+          <span class="rpt-secondary">
+            显示最近 <strong class="rpt-num-inline">{{ logs.length }}</strong> 条（单次上限 150 条）
+          </span>
         </div>
 
-        <div style="display:flex;gap:8px">
-          <el-button size="small" @click="exportLogs">导出操作记录 (JSON)</el-button>
-          <el-button size="small" @click="loadLogs">刷新</el-button>
+        <div class="rpt-toolbar-group">
+          <el-button size="small" :disabled="!logs.length" @click="exportLogs">导出操作记录 (JSON)</el-button>
+          <el-button size="small" :loading="loadingList" @click="loadLogs">刷新</el-button>
         </div>
       </div>
 
-      <el-table v-loading="loadingList" :data="logs" border stripe size="small" max-height="500">
-        <el-table-column prop="operatedAt" label="操作时间" width="185" />
-        <el-table-column prop="operator" label="操作人" width="105" />
-        <el-table-column label="操作类型" width="165">
-          <template #default="{ row }"><el-tag size="small" type="info">{{ auditObjectTypeLabel(row.objectType) }}</el-tag></template>
+      <el-table
+        v-loading="loadingList"
+        :data="logs"
+        border
+        stripe
+        size="small"
+        class="rpt-table--compact"
+        max-height="calc(100vh - 235px)"
+      >
+        <el-table-column prop="operatedAt" label="操作时间" width="190" align="right">
+          <template #default="{ row }"><span class="rpt-num">{{ row.operatedAt }}</span></template>
         </el-table-column>
-        <el-table-column prop="reason" label="操作说明" min-width="230" />
-        <el-table-column label="上下文" width="180">
+        <el-table-column prop="operator" label="操作人" width="115" show-overflow-tooltip />
+        <el-table-column label="操作类型" width="175">
           <template #default="{ row }">
-            <span style="font-family:monospace;font-size:12px;color:#475569">
+            <el-tag size="small" type="info" effect="plain">{{ auditObjectTypeLabel(row.objectType) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="reason" label="操作说明" min-width="260" show-overflow-tooltip />
+        <el-table-column label="上下文" width="210" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="rpt-code">
               {{ [row.objectKey, row.blockKey].filter(Boolean).join(' / ') || '-' }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="变更快照" width="115" align="center" fixed="right">
+        <el-table-column label="变更快照" width="120" align="center" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDiff(row)">前后值对比</el-button>
           </template>
         </el-table-column>
+
+        <template #empty>
+          <div class="rpt-empty">
+            <template v-if="hasLogFilter">
+              <p class="rpt-empty-title">未找到匹配的审计日志</p>
+              <p class="rpt-empty-desc">当前筛选条件下暂无操作记录，可调整关键词或清空筛选查看最近日志。</p>
+              <div class="rpt-empty-actions">
+                <el-button size="small" type="primary" plain @click="resetLogFilters">清空筛选</el-button>
+              </div>
+            </template>
+            <template v-else>
+              <p class="rpt-empty-title">暂无操作审计日志</p>
+            </template>
+          </div>
+        </template>
       </el-table>
     </el-tab-pane>
 
-    <el-tab-pane label="大明细异步后台作业（>5,000行）">
-      <div class="card-toolbar">
-        <span>异步导入、导出、取数、汇总进度追踪</span>
-        <el-button size="small" @click="loadJobs">刷新</el-button>
+    <el-tab-pane :label="`大明细异步后台作业（>5,000行 · ${jobs.length}）`">
+      <div class="rpt-toolbar">
+        <div class="rpt-toolbar-group">
+          <span class="rpt-section-title">大明细异步后台作业追踪</span>
+          <span class="rpt-secondary">覆盖异步导入、导出、取数与跨单位汇总任务进度</span>
+        </div>
+        <div class="rpt-toolbar-group">
+          <el-button size="small" :loading="loadingJobs" @click="loadJobs">刷新</el-button>
+        </div>
       </div>
-      <el-table :data="jobs" border size="small" empty-text="当前没有进行中或历史异步大明细作业">
-        <el-table-column prop="jobGid" label="作业ID" width="180" />
-        <el-table-column label="类型" width="130">
+
+      <el-table
+        v-loading="loadingJobs"
+        :data="jobs"
+        border
+        stripe
+        size="small"
+        class="rpt-table--compact"
+        max-height="calc(100vh - 235px)"
+      >
+        <el-table-column prop="jobGid" label="作业ID" width="190" show-overflow-tooltip>
+          <template #default="{ row }"><span class="rpt-code">{{ row.jobGid }}</span></template>
+        </el-table-column>
+        <el-table-column label="类型" width="140">
           <template #default="{ row }">{{ jobTypeLabel(row.jobType) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="105" align="center">
+        <el-table-column label="状态" width="115" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="jobStateTagType(row.jobState)">{{ jobStateLabel(row.jobState) }}</el-tag>
+            <span class="rpt-badge" :class="jobBadgeClass(row.jobState)">{{ jobStateLabel(row.jobState) }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="totalRows" label="总行数" width="90" />
-        <el-table-column label="进度" width="160">
+        <el-table-column prop="totalRows" label="总行数" width="105" align="right">
+          <template #default="{ row }"><span class="rpt-num">{{ row.totalRows ?? 0 }}</span></template>
+        </el-table-column>
+        <el-table-column label="进度" width="180">
           <template #default="{ row }"><el-progress :percentage="row.progressPct || 0" /></template>
         </el-table-column>
-        <el-table-column prop="founder" label="发起人" width="110" />
-        <el-table-column prop="errorMessage" label="错误信息" />
+        <el-table-column prop="founder" label="发起人" width="115" show-overflow-tooltip />
+        <el-table-column prop="errorMessage" label="错误信息" min-width="220" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span v-if="row.errorMessage" class="job-error-text">{{ row.errorMessage }}</span>
+            <span v-else class="rpt-muted">-</span>
+          </template>
+        </el-table-column>
+
+        <template #empty>
+          <div class="rpt-empty">
+            <p class="rpt-empty-title">当前没有进行中或历史异步大明细作业</p>
+            <p class="rpt-empty-desc">当单次明细导入、导出、取数或跨单位汇总超过 5,000 行时，系统将自动转为后台异步作业并在此展示进度。</p>
+          </div>
+        </template>
       </el-table>
     </el-tab-pane>
   </el-tabs>
 
   <!-- 修改前后值结构化对比弹窗 (L-01) -->
-  <el-dialog v-model="diffVisible" :title="`变更前后值对比 · ${auditObjectTypeLabel(diffRow?.objectType)}`" width="760px">
+  <el-dialog
+    v-model="diffVisible"
+    :title="`变更前后值对比 · ${auditObjectTypeLabel(diffRow?.objectType)}`"
+    width="820px"
+    close-on-press-escape
+  >
     <div v-if="diffRow">
-      <div style="font-size:12px;color:#64748b;margin-bottom:10px">
-        操作人：<strong>{{ diffRow.operator }}</strong> · 时间：{{ diffRow.operatedAt }} · 说明：{{ diffRow.reason }}
+      <div class="diff-meta-bar">
+        <span>操作人：<strong>{{ diffRow.operator }}</strong></span>
+        <span>时间：<span class="rpt-num-inline">{{ diffRow.operatedAt }}</span></span>
+        <span>说明：{{ diffRow.reason || '-' }}</span>
       </div>
       <el-row :gutter="14">
         <el-col :span="12">
-          <div style="font-weight:600;font-size:13px;margin-bottom:6px;color:#dc2626">修改前快照 (Before)</div>
+          <div class="diff-col-title diff-before-title">修改前快照 (Before)</div>
           <pre class="json-box">{{ formatJson(diffRow.before) }}</pre>
         </el-col>
         <el-col :span="12">
-          <div style="font-weight:600;font-size:13px;margin-bottom:6px;color:#16a34a">修改后快照 (After)</div>
+          <div class="diff-col-title diff-after-title">修改后快照 (After)</div>
           <pre class="json-box">{{ formatJson(diffRow.after) }}</pre>
         </el-col>
       </el-row>
@@ -116,20 +195,36 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
-import { auditObjectTypeLabel, jobStateLabel, jobStateTagType, jobTypeLabel } from '../../utils/labels'
+import { auditObjectTypeLabel, jobStateLabel, jobTypeLabel } from '../../utils/labels'
 
 const keyword = ref('')
 const objectType = ref('')
 const logs = ref<any[]>([])
 const loadingList = ref(false)
+const loadingJobs = ref(false)
 let logRequest = 0
 const jobs = ref<any[]>([])
 
 const diffVisible = ref(false)
 const diffRow = ref<any>(null)
+const hasLogFilter = computed(() => Boolean(keyword.value.trim() || objectType.value))
+
+function resetLogFilters() {
+  keyword.value = ''
+  objectType.value = ''
+  loadLogs()
+}
+
+function jobBadgeClass(state?: string) {
+  if (state === 'COMPLETED') return 'rpt-badge--normal'
+  if (state === 'FAILED') return 'rpt-badge--exceed'
+  if (state === 'RUNNING') return 'rpt-badge--approved'
+  if (state === 'PENDING') return 'rpt-badge--warning'
+  return 'badge-neutral'
+}
 
 async function loadLogs() {
   const request = ++logRequest
@@ -137,7 +232,7 @@ async function loadLogs() {
   try {
     const result: any = await api.get('/audit-logs', {
       params: {
-        keyword: keyword.value || undefined,
+        keyword: keyword.value.trim() || undefined,
         objectType: objectType.value || undefined,
         limit: 150
       }
@@ -148,7 +243,12 @@ async function loadLogs() {
   }
 }
 async function loadJobs() {
-  jobs.value = (await api.get('/jobs')) as any
+  loadingJobs.value = true
+  try {
+    jobs.value = (await api.get('/jobs')) as any
+  } finally {
+    loadingJobs.value = false
+  }
 }
 function openDiff(row: any) {
   diffRow.value = row
@@ -176,14 +276,60 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.audit-tabs {
+  border-radius: var(--rpt-radius-md);
+}
+.audit-search-input {
+  width: 310px;
+}
+.audit-type-select {
+  width: 190px;
+}
+.job-error-text {
+  color: var(--rpt-status-exceed-text);
+}
+.badge-neutral {
+  color: var(--rpt-text-secondary);
+  background-color: var(--rpt-bg-subtle);
+  border-color: var(--rpt-border-default);
+}
+.badge-neutral::before {
+  background-color: var(--rpt-text-muted);
+}
+.diff-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-4);
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+  margin-bottom: var(--rpt-space-3);
+  padding: var(--rpt-space-2) var(--rpt-space-3);
+  background: var(--rpt-bg-subtle);
+  border: 1px solid var(--rpt-border-default);
+  border-radius: var(--rpt-radius-sm);
+}
+.diff-col-title {
+  font-weight: 600;
+  font-size: var(--rpt-text-body);
+  margin-bottom: 6px;
+}
+.diff-before-title {
+  color: var(--rpt-status-exceed-text);
+}
+.diff-after-title {
+  color: var(--rpt-status-normal-text);
+}
 .json-box {
-  background: #0f172a;
-  color: #e2e8f0;
-  padding: 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  max-height: 360px;
+  background: var(--rpt-bg-code-panel);
+  color: var(--rpt-text-on-code);
+  font-family: var(--rpt-font-mono);
+  padding: var(--rpt-space-3);
+  border-radius: var(--rpt-radius-md);
+  font-size: var(--rpt-text-caption);
+  line-height: var(--rpt-leading-body);
+  max-height: 420px;
   overflow: auto;
+  overscroll-behavior: contain;
   margin: 0;
 }
 </style>

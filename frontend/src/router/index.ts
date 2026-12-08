@@ -67,4 +67,9 @@ router.beforeEach(async (to, from) => {
   return true
 })
 
+router.afterEach((to) => {
+  const title = to.meta?.title ? `${to.meta.title} · 天然气管输定价成本监审报表系统` : '天然气管输定价成本监审报表系统'
+  document.title = title
+})
+
 export default router
