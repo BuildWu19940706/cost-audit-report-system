@@ -229,7 +229,7 @@ public class ExcelService {
         }
         boolean multiOrgUpdateOnlyReimportable = multiOrg && singleBlock && !presentation && !blankTemplate
                 && targetBlock != null && "DETAIL".equals(targetBlock.get("tableType"))
-                && "UPDATE_ONLY".equals(resolveExcelImportPolicy(targetBlock));
+                && !"DISABLED".equals(resolveExcelImportPolicy(targetBlock));
         return writeExport("生成报表 Excel 失败", wb -> {
             String title = sanitizeSheetName(String.valueOf(tmplDef.getOrDefault("tmplName", "报表导出")));
             if (multiOrg && !multiOrgUpdateOnlyReimportable && MULTI_ORG_META_SHEET.equalsIgnoreCase(title)) title += "_2";
@@ -641,7 +641,8 @@ public class ExcelService {
                         "role", f.getOrDefault("role", ""),
                         "dataType", f.getOrDefault("dataType", "TEXT")
                 )).toList());
-                metaBlock.put("rows", rowMetas);
+                // 明细块已通过末尾隐藏列承载行主键，不再在 __RPT_META__ 中重复存储逐行 rows
+                metaBlock.put("rows", hiddenKeyColIdx != null ? List.of() : rowMetas);
                 metaBlocks.add(metaBlock);
             }
         }
@@ -700,8 +701,8 @@ public class ExcelService {
                     throw new BizException("VALIDATION_ERROR", "多单位合并标准 Excel 仅支持在「仅覆盖更新已有行（UPDATE_ONLY）」模式下回导");
                 }
                 Map<String, Object> tb = requireFillBlock(tmplBlockByKey, targetBlockKey);
-                if (!"UPDATE_ONLY".equals(resolveExcelImportPolicy(tb))) {
-                    throw new BizException("VALIDATION_ERROR", "当前明细块未配置为「仅覆盖更新已有行」，不支持多单位回导");
+                if ("DISABLED".equals(resolveExcelImportPolicy(tb))) {
+                    throw new BizException("VALIDATION_ERROR", "模板已禁止该明细块 Excel 导入");
                 }
             }
             if (targetBlockKey != null && (!Boolean.TRUE.equals(meta.get("singleBlockExport"))
@@ -1266,7 +1267,7 @@ public class ExcelService {
                 (List<Map<String, Object>>) payload.get("blocks"), (String) payload.get("targetBlockKey"), detailMode);
         if (multiOrgUpdateOnly) {
             String targetBk = (String) payload.get("targetBlockKey");
-            if (targetBk == null || !"UPDATE_ONLY".equals(resolveExcelImportPolicy(requireFillBlock(tmplBlockByKey, targetBk)))) {
+            if (targetBk == null || "DISABLED".equals(resolveExcelImportPolicy(requireFillBlock(tmplBlockByKey, targetBk)))) {
                 throw new BizException("VALIDATION_ERROR", "当前明细块策略已变更，不再支持多单位覆盖更新回导");
             }
             Map<String, Object> unitExps = payload.get("unitExpectations") instanceof Map<?, ?> m

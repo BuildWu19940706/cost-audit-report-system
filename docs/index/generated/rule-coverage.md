@@ -2,7 +2,7 @@
 
 # 规则覆盖矩阵
 
-规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 199 条。
+规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 200 条。
 
 - 卡片：在卡片 frontmatter `rules` 或代码锚点 `@rule` 中认领该编号的功能卡片
 - 代码出现：主代码中直接出现该编号的文件数（单字母前缀编号可能含误报，仅供参考）
@@ -11,7 +11,7 @@
 ## 缺口概览
 
 - 未被任何卡片认领：186 条
-- 无测试引用：181 条
+- 无测试引用：182 条
 
 ## 明细
 
@@ -216,3 +216,4 @@
 | AT70 | 独立控制明细块的手动新增和标准回导 | excel-io, fill-workspace, template-designer | 4 | ❌ |
 | AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 2 | ❌ |
 | AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 4 | ❌ |
+| AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 3 | ❌ |

@@ -8,7 +8,7 @@ files:
   - backend/src/main/java/com/pipeline/report/common/JsonUtils.java
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
-rules: [F01, F04, F05, F06, AT68, AT70, AT71, AT72]
+rules: [F01, F04, F05, F06, AT68, AT70, AT71, AT72, AT73]
 ---
 
 # 填报工作台

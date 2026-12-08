@@ -399,7 +399,7 @@
 
 ### MaterialController
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 25 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 26 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -411,6 +411,7 @@
 | `reviewCopiedAggregation` | public | — | `fillService.reviewCopiedAggregation` |
 | `listAggregateCandidates` | public | — | `aggregationService.listAggregationCandidates` |
 | `saveBlock` | public | — | `fillService.saveBlockData` |
+| `saveMultiOrgBlock` | public | — | `fillService.saveMultiOrgBlockData` |
 | `setBusinessState` | public | — | `fillService.setBusinessState` |
 | `freeze` | public | — | `fillService.setSingleFreeze` |
 | `unfreeze` | public | — | `fillService.setSingleFreeze` |
@@ -431,7 +432,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 45 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 46 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -442,7 +443,8 @@
 | `latestReject` | private | OOS_PC_RPT_APPROVAL_ACTION | — |
 | `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `getMultiOrgBlockData` | public | — | — |
-| `getMultiOrgBlockData (重载2)` | public | — | — |
+| `getMultiOrgBlockData (重载2)` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `saveMultiOrgBlockData` | public | — | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `loadMultiOrgFilteredRows` | public | — | — |
 | `selectedCompanies` | private | — | — |
 | `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |

@@ -107,6 +107,15 @@ public class MaterialController {
         return ApiResponse.ok(fillService.saveBlockData(relUnitGid, blockKey, req));
     }
 
+    // @feature fill-workspace @rule AT73
+    @PatchMapping("/materials/{relUnitGid}/blocks/{blockKey}/multi-org-save")
+    public ApiResponse<Map<String, Object>> saveMultiOrgBlock(
+            @PathVariable Long relUnitGid,
+            @PathVariable String blockKey,
+            @RequestBody Map<String, Object> req) {
+        return ApiResponse.ok(fillService.saveMultiOrgBlockData(relUnitGid, blockKey, req));
+    }
+
     @PostMapping("/materials/{relUnitGid}/business-state")
     public ApiResponse<Map<String, Object>> setBusinessState(
             @PathVariable Long relUnitGid,

@@ -2,7 +2,7 @@
 
 # API 端点清单
 
-共 78 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 79 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
@@ -48,6 +48,7 @@
 | GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` | `fillService.getAllBlocksPreview` | `frontend/src/views/approval/ApprovalCenterView.vue#openInlineReview`<br>`frontend/src/views/fill/DataCompileView.vue#openGroupPreview` |
 | GET | `/api/v1/materials/{relUnitGid}/approval-history` | `MaterialController#approvalHistory` | `approvalService.listApprovalHistory` | `frontend/src/views/approval/ApprovalCenterView.vue#openHistory`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#openHistory` |
 | PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}` | `MaterialController#saveBlock` | `fillService.saveBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#persistCurrentBlock` |
+| PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}/multi-org-save` | `MaterialController#saveMultiOrgBlock` | `fillService.saveMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#persistCurrentBlock` |
 | POST | `/api/v1/materials/{relUnitGid}/business-state` | `MaterialController#setBusinessState` | `fillService.setBusinessState` | `frontend/src/views/fill/MaterialWorkspaceView.vue#toggleNoBusiness` |
 | POST | `/api/v1/materials/{relUnitGid}/calculate` | `MaterialController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
 | POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` | `fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |

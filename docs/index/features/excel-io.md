@@ -9,7 +9,7 @@ files:
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
-rules: [F07, E06, AT69, AT70, AT71, AT72]
+rules: [F07, E06, AT69, AT70, AT71, AT72, AT73]
 ---
 
 # 数据 Excel 导入导出

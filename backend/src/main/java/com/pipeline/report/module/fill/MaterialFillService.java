@@ -365,8 +365,132 @@ public class MaterialFillService {
         int size = pageSize == null ? 50 : pageSize <= 0 ? 10000 : Math.min(10000, pageSize);
         int start = (int) Math.min(rows.size(), (long) (page - 1) * size);
         int end = start + Math.min(size, rows.size() - start);
-        return Map.of("multiOrgReadOnly", targets.size() > 1, "selectedCompIds", targets,
-                "total", rows.size(), "pageNum", page, "pageSize", size, "rows", rows.subList(start, end));
+        Map<String, Map<String, Object>> unitRevs = new LinkedHashMap<>();
+        for (String cid : targets) {
+            List<Map<String, Object>> metaRows = jdbcTemplate.queryForList(
+                    "SELECT REL_UNIT_GID, DATA_REV, BINDING_REV FROM OOS_PC_SOURCE_IND_REL_UNIT " +
+                    "WHERE TASK_GID = ? AND DATA_VERSION_GID = ? AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
+                    ctx.getTaskGid(), ctx.getDataVersionGid(), ctx.getSourceIndexGid(), cid);
+            if (!metaRows.isEmpty()) {
+                Map<String, Object> mr = metaRows.get(0);
+                unitRevs.put(String.valueOf(mr.get("REL_UNIT_GID")), Map.of(
+                        "compId", cid,
+                        "dataRev", ((Number) mr.get("DATA_REV")).intValue(),
+                        "bindingRev", ((Number) mr.get("BINDING_REV")).intValue()
+                ));
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("multiOrgReadOnly", targets.size() > 1);
+        out.put("selectedCompIds", targets);
+        out.put("total", rows.size());
+        out.put("pageNum", page);
+        out.put("pageSize", size);
+        out.put("rows", rows.subList(start, end));
+        out.put("unitRevs", unitRevs);
+        return out;
+    }
+
+    /**
+     * 多单位协同编辑保存（支持修改与删除已有数据，严禁新增行；任一涉改单位不可写或版本冲突则整次原子回滚）。
+     */
+    // @feature fill-workspace @rule AT73
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> saveMultiOrgBlockData(Long relUnitGid, String blockKey, Map<String, Object> req) {
+        WriteGuardService.InstanceContext rootCtx = writeGuard.requireReadable(relUnitGid);
+        Map<String, Object> tmplDef = templateService.getVersionDetail(rootCtx.getTmplVersionGid());
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
+        Map<String, Object> block = blocks.stream()
+                .filter(b -> blockKey.equals(b.get("blockKey")))
+                .findFirst()
+                .orElseThrow(() -> new BizException("CONTEXT_MISMATCH", "数据块不存在于当前采用模板中: " + blockKey));
+        if (!(block.get("queryConfig") instanceof Map<?, ?> qc && Boolean.TRUE.equals(qc.get("allowMultiOrgSelect")))) {
+            throw new BizException("VALIDATION_ERROR", "当前数据块未开启多单位查看，不支持多单位保存");
+        }
+        if ("QUERY".equals(block.get("tableType"))) {
+            throw new BizException("FORBIDDEN", "查询块为只读视图，禁止写入");
+        }
+
+        CurrentUser curUser = UserContext.require();
+        Map<String, String> allowedNames = new LinkedHashMap<>();
+        for (OrgAdapter.OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
+            allowedNames.put(o.getCompId(), o.getCompName());
+        }
+
+        String periodKey = req.get("periodKey") != null && !req.get("periodKey").toString().isBlank()
+                ? req.get("periodKey").toString() : "TASK_PERIOD";
+        List<Map<String, Object>> units = req.get("units") instanceof List<?> list
+                ? (List<Map<String, Object>>) list : List.of();
+        record ValidatedUnitSave(long targetUnitGid, String compName, Map<String, Object> savePayload) {}
+        List<ValidatedUnitSave> validatedUnits = new ArrayList<>();
+
+        // 第一阶段：全量前置校验所有涉改单位的归属、管辖权、可写性、乐观锁与禁新增，任一失败零写入
+        for (Map<String, Object> unitReq : units) {
+            if (unitReq.get("relUnitGid") == null) continue;
+            long targetUnitGid = Long.parseLong(unitReq.get("relUnitGid").toString());
+            List<Map<String, Object>> uRows = unitReq.get("rows") instanceof List<?> rl ? (List<Map<String, Object>>) rl : List.of();
+            List<String> uDelKeys = unitReq.get("deleteRecordKeys") instanceof List<?> dl
+                    ? dl.stream().filter(Objects::nonNull).map(Object::toString).filter(s -> !s.isBlank()).toList()
+                    : List.of();
+            if (uRows.isEmpty() && uDelKeys.isEmpty()) continue;
+
+            WriteGuardService.InstanceContext unitCtx = writeGuard.loadContext(targetUnitGid);
+            if (!Objects.equals(unitCtx.getTaskGid(), rootCtx.getTaskGid())
+                    || !Objects.equals(unitCtx.getDataVersionGid(), rootCtx.getDataVersionGid())
+                    || !Objects.equals(unitCtx.getSourceIndexGid(), rootCtx.getSourceIndexGid())) {
+                throw new BizException("CONTEXT_MISMATCH", "目标单位实例不属于当前监审任务或资料版本: " + targetUnitGid);
+            }
+            if (!allowedNames.containsKey(unitCtx.getSourceCompId())) {
+                throw new BizException("FORBIDDEN", "无权修改非管辖单位数据: " + unitCtx.getSourceCompId());
+            }
+            String compName = allowedNames.getOrDefault(unitCtx.getSourceCompId(), unitCtx.getSourceCompId());
+            Integer expDataRev = unitReq.get("expectedDataRev") != null ? Integer.parseInt(unitReq.get("expectedDataRev").toString()) : null;
+            Integer expBindingRev = unitReq.get("expectedBindingRev") != null ? Integer.parseInt(unitReq.get("expectedBindingRev").toString()) : null;
+            try {
+                writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", expDataRev, expBindingRev);
+                if ("DETAIL".equals(block.get("tableType"))) {
+                    uDelKeys = validateExistingDetailRows(targetUnitGid, block, periodKey, uRows, uDelKeys);
+                }
+            } catch (BizException ex) {
+                throw new BizException(ex.getCode(),
+                        "单位「" + compName + "」保存失败：" + ex.getMessage(),
+                        ex.getIssues(), ex.isRetryable());
+            }
+
+            Map<String, Object> savePayload = new LinkedHashMap<>();
+            savePayload.put("periodKey", periodKey);
+            savePayload.put("rows", uRows);
+            savePayload.put("deleteRecordKeys", uDelKeys);
+            if (expDataRev != null) savePayload.put("expectedDataRev", expDataRev);
+            if (expBindingRev != null) savePayload.put("expectedBindingRev", expBindingRev);
+            validatedUnits.add(new ValidatedUnitSave(targetUnitGid, compName, savePayload));
+        }
+
+        // 第二阶段：全部校验通过后按单位依次落库
+        int totalUpserted = 0;
+        int totalDeleted = 0;
+        int affectedUnits = 0;
+        Map<String, Object> updatedUnitRevs = new LinkedHashMap<>();
+        for (ValidatedUnitSave vu : validatedUnits) {
+            try {
+                Map<String, Object> saved = saveBlockData(vu.targetUnitGid(), blockKey, vu.savePayload(), true, true);
+                totalUpserted += ((Number) saved.getOrDefault("upsertedCount", 0)).intValue();
+                totalDeleted += ((Number) saved.getOrDefault("deletedCount", 0)).intValue();
+                affectedUnits++;
+                updatedUnitRevs.put(String.valueOf(vu.targetUnitGid()), saved.get("dataRev"));
+            } catch (BizException ex) {
+                throw new BizException(ex.getCode(),
+                        "单位「" + vu.compName() + "」保存失败：" + ex.getMessage(),
+                        ex.getIssues(), ex.isRetryable());
+            }
+        }
+        return Map.of(
+                "affectedUnits", affectedUnits,
+                "upsertedCount", totalUpserted,
+                "deletedCount", totalDeleted,
+                "unitDataRevs", updatedUnitRevs
+        );
     }
 
     // @feature fill-workspace @rule AT68
@@ -495,18 +619,19 @@ public class MaterialFillService {
     // @feature fill-workspace @rule AT70
     @Transactional
     public Map<String, Object> saveBlockData(Long relUnitGid, String blockKey, Map<String, Object> req) {
-        return saveBlockData(relUnitGid, blockKey, req, true);
+        return saveBlockData(relUnitGid, blockKey, req, true, false);
     }
 
     /** 取数、汇总、计算及已校验的 Excel 回导共用正常的写入守卫和修订流程。 */
     // @feature fill-workspace @rule AT70
     @Transactional
     public Map<String, Object> saveGeneratedBlockData(Long relUnitGid, String blockKey, Map<String, Object> req) {
-        return saveBlockData(relUnitGid, blockKey, req, false);
+        return saveBlockData(relUnitGid, blockKey, req, false, false);
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> saveBlockData(Long relUnitGid, String blockKey, Map<String, Object> req, boolean manualSave) {
+    private Map<String, Object> saveBlockData(Long relUnitGid, String blockKey, Map<String, Object> req,
+                                              boolean manualSave, boolean forbidDetailInsert) {
         Integer expectedDataRev = req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
         Integer expectedBindingRev = req.get("expectedBindingRev") != null ? Integer.parseInt(req.get("expectedBindingRev").toString()) : null;
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, expectedBindingRev);
@@ -541,8 +666,9 @@ public class MaterialFillService {
         List<Map<String, Object>> rows = (List<Map<String, Object>>) req.getOrDefault("rows", List.of());
         List<String> deleteRecordKeys = (List<String>) req.getOrDefault("deleteRecordKeys", List.of());
 
-        if (manualSave && "DETAIL".equals(tableType) && block.get("queryConfig") instanceof Map<?, ?> config
-                && Boolean.FALSE.equals(config.get("allowManualAdd"))) {
+        if ("DETAIL".equals(tableType) && (forbidDetailInsert
+                || (manualSave && block.get("queryConfig") instanceof Map<?, ?> config
+                && Boolean.FALSE.equals(config.get("allowManualAdd"))))) {
             deleteRecordKeys = validateExistingDetailRows(relUnitGid, block, periodKey, rows, deleteRecordKeys);
         }
 

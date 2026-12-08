@@ -118,7 +118,7 @@
           </el-select>
         </div>
         <div class="block-controls">
-          <el-button v-if="canShowSave" size="small" type="primary" :loading="savingBlock" :disabled="!canEdit" @click="saveCurrentBlock">保存本块</el-button>
+          <el-button v-if="canShowSave" size="small" type="primary" :loading="savingBlock" :disabled="!canModifyRows" @click="saveCurrentBlock">保存本块</el-button>
           <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
           <el-button v-if="canShowFetch" size="small" :disabled="!canEdit" @click="openFetchDialog">接口取数</el-button>
           <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable" @click="openAggDialog">跨单位汇总</el-button>
@@ -163,11 +163,11 @@
 
       <el-alert
         v-if="multiOrgReadOnly"
-        type="warning"
+        type="info"
         show-icon
         :closable="false"
         style="margin-top:8px"
-        :title="`当前数据块选中了 ${selectedWorkspaceCompIds.length} 家单位，本块已进入多单位只读合并查看模式（仅锁定本块编辑，顶部整表操作仍针对当前主单位可用）；取消勾选至仅保留 1 家单位即可恢复编辑。`"
+        :title="`当前数据块选中了 ${selectedWorkspaceCompIds.length} 家单位，支持直接修改或删除已有数据并保存，以及多单位覆盖更新回导；不支持新增行与导入新增（如需新增请点“仅本级”或单选 1 家单位）。`"
       />
 
       <el-alert
@@ -218,12 +218,12 @@
         ref="reportTableRef"
         :block="activeBlock"
         :rows="pagedRows"
-        :editable="canEdit && !isQueryBlock"
+        :editable="canModifyRows"
         :enums="session.enums"
         :issue-map="activeBlockIssueMap"
         :selectable="isDetailSelectable"
         :show-org-column="multiOrgReadOnly"
-        :show-row-delete="activeBlock.tableType === 'DETAIL' && canEdit"
+        :show-row-delete="activeBlock.tableType === 'DETAIL' && canModifyRows"
         :max-height="480"
         @cell-change="onCellChange"
         @bulk-paste="onBulkPaste"
@@ -417,15 +417,15 @@
 
     <!-- 标准 Excel 回导弹窗 -->
     <el-dialog v-model="importVisible" :title="`标准 Excel 回导 — ${activeBlock?.blockName || ''}`" width="560px" @closed="resetImportDialog">
-      <el-alert v-if="excelImportPolicy === 'UPDATE_ONLY' && multiOrgReadOnly" type="warning" :closable="false" style="margin-bottom:12px"
-        title="当前为多单位覆盖更新模式：请先导出本块标准Excel（多单位可回导），仅修改需要更新的已有行后上传；未改动行自动跳过，若改动了已提报或已冻结单位的行将被拦截。" />
+      <el-alert v-if="multiOrgReadOnly" type="warning" :closable="false" style="margin-bottom:12px"
+        title="当前为多单位覆盖更新模式（禁止导入新增）：请先导出本块标准Excel（多单位可回导），仅修改需要更新的已有行后上传；未改动行自动跳过，若改动了已提报或已冻结单位的行将被拦截。" />
       <el-alert v-else-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" :closable="false" style="margin-bottom:12px"
         title="当前明细块仅允许覆盖更新已有行（禁止导入新增）：请先导出本块标准Excel，仅修改已有行后回导；新增行将被拦截，未出现的已有行保持不变。" />
       <el-alert v-else type="info" :closable="false" style="margin-bottom:12px"
         title="请先在本数据块点击“导出本块标准Excel”或“下载空白导入模板”，离线编辑后回导至本块（不支持上传整表多块文件或其他块文件）。" />
       <el-form label-width="120px" size="small">
         <el-form-item v-if="activeBlock?.tableType === 'DETAIL'" label="明细导入模式">
-          <el-tag v-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" effect="plain">
+          <el-tag v-if="multiOrgReadOnly || excelImportPolicy === 'UPDATE_ONLY'" type="warning" effect="plain">
             {{ multiOrgReadOnly ? '多单位覆盖更新已有行（按隐藏主键与行指纹匹配，禁止新增）' : '仅覆盖更新已有行（按隐藏主键匹配，禁止新增）' }}
           </el-tag>
           <el-radio-group v-else v-model="detailImportMode" @change="resetImportDialog">
@@ -435,7 +435,7 @@
             <el-radio value="APPEND">追加</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item v-if="excelImportPolicy === 'FULL' && detailImportMode === 'SYNC_KEYS' && activeBlock?.tableType === 'DETAIL'" label="业务主键字段">
+        <el-form-item v-if="!multiOrgReadOnly && excelImportPolicy === 'FULL' && detailImportMode === 'SYNC_KEYS' && activeBlock?.tableType === 'DETAIL'" label="业务主键字段">
           <el-select v-model="importKeyFields" multiple clearable placeholder="留空按隐藏记录键同步；选择字段按组合业务键精准同步" style="width:100%" @change="resetImportDialog">
             <el-option v-for="f in activeBlock?.fields || []" :key="f.fieldCode" :label="`${f.fieldName} (${f.fieldCode})`" :value="f.fieldCode" />
           </el-select>
@@ -565,6 +565,7 @@ const activeBlock = computed(() =>
 const allowMultiOrg = computed(() => !!activeBlock.value?.queryConfig?.allowMultiOrgSelect)
 const canEdit = computed(() => !!detail.value?.writable && !multiOrgReadOnly.value)
 const isQueryBlock = computed(() => activeBlock.value?.tableType === 'QUERY')
+const canModifyRows = computed(() => !isQueryBlock.value && (multiOrgReadOnly.value || !!detail.value?.writable))
 const isPureQueryMaterial = computed(() => {
   const blks = detail.value?.template?.blocks || []
   return blks.length > 0 && blks.every((b: any) => b.tableType === 'QUERY')
@@ -626,17 +627,20 @@ const canShowBlockImport = computed(() => !!activeBlock.value && !isQueryBlock.v
   && excelImportPolicy.value !== 'DISABLED')
 const canImportInCurrentView = computed(() => {
   if (!canShowBlockImport.value) return false
-  if (multiOrgReadOnly.value) return excelImportPolicy.value === 'UPDATE_ONLY'
+  if (multiOrgReadOnly.value) return activeBlock.value?.tableType === 'DETAIL'
   return !!detail.value?.writable
 })
 const blockExcelExportLabel = computed(() => {
   if (!multiOrgReadOnly.value) return '导出本块标准Excel'
-  return excelImportPolicy.value === 'UPDATE_ONLY' ? '导出本块标准Excel(多单位可回导)' : '导出本块合并Excel(只读)'
+  return activeBlock.value?.tableType === 'DETAIL' && excelImportPolicy.value !== 'DISABLED'
+    ? '导出本块标准Excel(多单位可回导)'
+    : '导出本块合并Excel(只读)'
 })
 const blockExcelImportLabel = computed(() => {
   if (!multiOrgReadOnly.value) return '标准Excel回导'
-  if (excelImportPolicy.value === 'UPDATE_ONLY') return '标准Excel回导(多单位覆盖更新)'
-  return '标准Excel回导（多单位态不可用，请先点“仅本级”）'
+  return activeBlock.value?.tableType === 'DETAIL'
+    ? '标准Excel回导(多单位覆盖更新)'
+    : '标准Excel回导（多单位态不可用，请先点“仅本级”）'
 })
 const canShowBlankTemplate = computed(() => activeBlock.value?.tableType === 'DETAIL'
   && canShowBlockExport.value && excelImportPolicy.value === 'FULL' && !multiOrgReadOnly.value)
@@ -645,7 +649,7 @@ const canShowFreeze = computed(() => !isPureQueryMaterial.value)
 const canShowSubmit = computed(() => !isPureQueryMaterial.value && !!detail.value?.writable)
 const canShowWithdraw = computed(() => !isPureQueryMaterial.value && ['MGMT_AUDIT', 'LEGAL_AUDIT'].includes(detail.value?.processNode))
 const isDetailSelectable = computed(() => activeBlock.value?.tableType === 'DETAIL' && !!activeBlock.value?.queryConfig?.multiple)
-const canShowBatchDelete = computed(() => isDetailSelectable.value && canEdit.value)
+const canShowBatchDelete = computed(() => isDetailSelectable.value && canModifyRows.value)
 const activeFixedParams = computed(() =>
   (activeBlock.value?.queryConfig?.fixedParams || []).filter((fp: any) => fp?.paramKey && String(fp.paramKey).trim())
 )
@@ -879,17 +883,30 @@ function loadMultiOrgData(pageNum: number, pageSize = detailPageSize.value) {
   return loadDetail(activeBlockKey.value, pageNum, pageSize, true)
 }
 
+const multiOrgUnitRevs = ref<Record<string, { compId: string; dataRev: number; bindingRev: number }>>({})
+const dirtyRowRefs = new Set<any>()
+const deletedByUnit = ref<Record<string, string[]>>({})
+
+function clearMultiOrgDirtyTracking() {
+  dirtyRowRefs.clear()
+  deletedByUnit.value = {}
+}
+
 async function fetchMergedPage(pageNum: number, pageSize: number, isCurrent: () => boolean) {
   const params = multiOrgParams()
   params.set('pageNum', String(pageNum))
   params.set('pageSize', String(pageSize))
   const merged: any = await api.get(`/materials/${relUnitGid.value}/multi-org-data`, { params })
   if (!isCurrent()) return false
-  tableRows.value = merged.rows
+  tableRows.value = (merged.rows || []).map((r: any) => ({ ...r, values: { ...(r.values || {}) } }))
+  multiOrgUnitRevs.value = merged.unitRevs || {}
+  clearMultiOrgDirtyTracking()
   detailServerTotal.value = merged.total
   detailPageNum.value = merged.pageNum
   detailPageSize.value = merged.pageSize
   selectedRows.value = []
+  dirty.value = false
+  session.setUnsaved(false)
   return true
 }
 
@@ -901,7 +918,8 @@ async function onSelectBlockChange(nextBlockKey: string) {
   await loadDetail(nextBlockKey)
 }
 
-function onCellChange() {
+function onCellChange(payload?: any) {
+  if (payload?.row) dirtyRowRefs.add(payload.row)
   dirty.value = true
   session.setUnsaved(true, `${detail.value?.materialName} / ${activeBlock.value?.blockName}`)
 }
@@ -918,7 +936,15 @@ async function onDeleteDetailRow({ row }: any) {
   }
   const realIdx = tableRows.value.indexOf(row)
   if (realIdx >= 0) {
-    if (row.recordKey) deletedKeys.value.push(row.recordKey)
+    if (multiOrgReadOnly.value) {
+      if (row.recordKey && row.relUnitGid != null) {
+        const key = String(row.relUnitGid)
+        deletedByUnit.value[key] = [...(deletedByUnit.value[key] || []), row.recordKey]
+      }
+      dirtyRowRefs.delete(row)
+    } else if (row.recordKey) {
+      deletedKeys.value.push(row.recordKey)
+    }
     tableRows.value.splice(realIdx, 1)
     selectedRows.value = selectedRows.value.filter((r) => r !== row)
     onCellChange()
@@ -936,14 +962,67 @@ async function batchDeleteSelectedRows() {
   }
   const toDel = new Set(selectedRows.value)
   for (const row of selectedRows.value) {
-    if (row.recordKey) deletedKeys.value.push(row.recordKey)
+    if (multiOrgReadOnly.value) {
+      if (row.recordKey && row.relUnitGid != null) {
+        const key = String(row.relUnitGid)
+        deletedByUnit.value[key] = [...(deletedByUnit.value[key] || []), row.recordKey]
+      }
+      dirtyRowRefs.delete(row)
+    } else if (row.recordKey) {
+      deletedKeys.value.push(row.recordKey)
+    }
   }
   tableRows.value = tableRows.value.filter((r) => !toDel.has(r))
   selectedRows.value = []
   onCellChange()
 }
 
+// @feature fill-workspace @rule AT73
 async function persistCurrentBlock(isCurrent: () => boolean) {
+  if (multiOrgReadOnly.value) {
+    const rowsByUnit = new Map<string, any[]>()
+    for (const r of dirtyRowRefs) {
+      if (!tableRows.value.includes(r)) continue
+      const uid = String(r.relUnitGid ?? '')
+      if (!uid) continue
+      if (!rowsByUnit.has(uid)) rowsByUnit.set(uid, [])
+      rowsByUnit.get(uid)!.push({
+        recordKey: r.recordKey,
+        itemKey: r.itemKey,
+        itemCode: r.itemCode,
+        expectedRowRev: r.rowRev || undefined,
+        values: r.values
+      })
+    }
+    const unitIds = new Set<string>([...rowsByUnit.keys(), ...Object.keys(deletedByUnit.value)])
+    const units = Array.from(unitIds).map((uid) => {
+      const rev = multiOrgUnitRevs.value[uid]
+      return {
+        relUnitGid: uid,
+        expectedDataRev: rev?.dataRev,
+        expectedBindingRev: rev?.bindingRev,
+        rows: rowsByUnit.get(uid) || [],
+        deleteRecordKeys: deletedByUnit.value[uid] || []
+      }
+    }).filter((u) => u.rows.length || u.deleteRecordKeys.length)
+    if (!units.length) {
+      dirty.value = false
+      session.setUnsaved(false)
+      ElMessage.info('没有需要保存的修改')
+      return true
+    }
+    const saved: any = await api.patch(`/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}/multi-org-save`, {
+      periodKey: detail.value.periodKey,
+      units
+    })
+    if (!isCurrent()) return false
+    clearMultiOrgDirtyTracking()
+    dirty.value = false
+    session.setUnsaved(false)
+    ElMessage.success(`多单位修改已保存（涉及 ${saved.affectedUnits ?? units.length} 家单位，更新 ${saved.upsertedCount ?? 0} 条 / 删除 ${saved.deletedCount ?? 0} 条）`)
+    valResult.value = null
+    return true
+  }
   const saved: any = await api.patch(`/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}`, {
     periodKey: detail.value.periodKey,
     expectedDataRev: detail.value.dataRev,
@@ -966,11 +1045,14 @@ async function persistCurrentBlock(isCurrent: () => boolean) {
 
 async function saveAndReload(isCurrent: () => boolean) {
   if (!await persistCurrentBlock(isCurrent)) return false
+  if (multiOrgReadOnly.value) {
+    return loadMultiOrgData(detailPageNum.value, detailPageSize.value)
+  }
   return loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
 }
 
 async function saveCurrentBlock() {
-  if (!canEdit.value || !canShowSave.value) return
+  if (!canModifyRows.value || !canShowSave.value) return
   await runAction(savingBlock, async (isCurrent) => { await saveAndReload(isCurrent) })
 }
 
@@ -1321,7 +1403,7 @@ const importPreviewSummary = computed(() => {
   return `预检通过：共解析 ${p.totalRows} 行（拟新增 ${p.insertCount ?? 0} 条 / 更新 ${p.updateCount ?? 0} 条 / 删除 ${p.deleteCount ?? 0} 条），点击确认写入。`
 })
 function defaultDetailImportMode() {
-  return excelImportPolicy.value === 'UPDATE_ONLY' ? 'UPDATE_ONLY' : 'SYNC_KEYS'
+  return (multiOrgReadOnly.value || excelImportPolicy.value === 'UPDATE_ONLY') ? 'UPDATE_ONLY' : 'SYNC_KEYS'
 }
 function openImportDialog() {
   if (!canImportInCurrentView.value) return

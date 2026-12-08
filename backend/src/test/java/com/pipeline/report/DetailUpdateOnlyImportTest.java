@@ -429,6 +429,130 @@ class DetailUpdateOnlyImportTest {
         }
     }
 
+    // @feature fill-workspace @rule AT73
+    @Test
+    @SuppressWarnings("unchecked")
+    void multiOrgOnlineSaveSupportsEditAndDeleteForbidsInsertAndGuardsFrozenUnit() throws Exception {
+        String multiJson = mvc.perform(get(url + "/multi-org-data")
+                        .param("blockKey", "F")
+                        .param("compIds", EAST, NORTH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unitRevs").isMap())
+                .andReturn().getResponse().getContentAsString();
+        Map<String, Object> multiData = (Map<String, Object>) JsonUtils.parseMap(multiJson).get("data");
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) multiData.get("rows");
+        Map<String, Object> unitRevs = (Map<String, Object>) multiData.get("unitRevs");
+        String eastRecKey = String.valueOf(rows.get(0).get("recordKey"));
+
+        // 为华北补 2 条数据用于测试跨单位修改与删除
+        UserContext.set(users.loadUserByUsername("admin"));
+        fill.saveGeneratedBlockData(northUnitGid, "F", Map.of("rows", List.of(
+                Map.of("values", Map.of("code", "NF-01", "remark", "华北F1", "secret", "s1")),
+                Map.of("values", Map.of("code", "NF-02", "remark", "华北F2", "secret", "s2"))
+        )));
+        String multiJson2 = mvc.perform(get(url + "/multi-org-data")
+                        .param("blockKey", "F")
+                        .param("compIds", EAST, NORTH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Map<String, Object> multiData2 = (Map<String, Object>) JsonUtils.parseMap(multiJson2).get("data");
+        List<Map<String, Object>> rows2 = (List<Map<String, Object>>) multiData2.get("rows");
+        Map<String, Object> revs2 = (Map<String, Object>) multiData2.get("unitRevs");
+        String northKey1 = rows2.stream().filter(r -> String.valueOf(northUnitGid).equals(String.valueOf(r.get("relUnitGid")))).findFirst().orElseThrow().get("recordKey").toString();
+        String northKey2 = rows2.stream().filter(r -> String.valueOf(northUnitGid).equals(String.valueOf(r.get("relUnitGid")))).skip(1).findFirst().orElseThrow().get("recordKey").toString();
+
+        // 1) 多单位保存严禁新增行（缺少 recordKey）
+        Map<String, Object> insertAttempt = Map.of(
+                "periodKey", "TASK_PERIOD",
+                "units", List.of(Map.of(
+                        "relUnitGid", relUnitGid,
+                        "rows", List.of(Map.of("values", Map.of("code", "NEW", "remark", "企图新增")))
+                ))
+        );
+        mvc.perform(patch(url + "/blocks/F/multi-org-save")
+                        .contentType("application/json")
+                        .content(JsonUtils.toJson(insertAttempt)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("新增")));
+
+        // 2) 冻结华北后，若同一保存请求同时改华东和删华北 -> 整次原子拦截回滚，华东也未写入
+        mvc.perform(post("/api/v1/materials/" + northUnitGid + "/freeze")).andExpect(status().isOk());
+        Map<String, Object> mixedFrozenReq = Map.of(
+                "periodKey", "TASK_PERIOD",
+                "units", List.of(
+                        Map.of("relUnitGid", relUnitGid,
+                                "expectedDataRev", ((Map<?, ?>) revs2.get(String.valueOf(relUnitGid))).get("dataRev"),
+                                "rows", List.of(Map.of("recordKey", eastRecKey, "values", Map.of("code", "F-01", "remark", "不应生效")))),
+                        Map.of("relUnitGid", northUnitGid,
+                                "expectedDataRev", ((Map<?, ?>) revs2.get(String.valueOf(northUnitGid))).get("dataRev"),
+                                "deleteRecordKeys", List.of(northKey2))
+                )
+        );
+        mvc.perform(patch(url + "/blocks/F/multi-org-save")
+                        .contentType("application/json")
+                        .content(JsonUtils.toJson(mixedFrozenReq)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(containsString("冻结")));
+
+        UserContext.set(users.loadUserByUsername("admin"));
+        List<Map<String, Object>> eastAfterRollback = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        assertEquals("旧F1", ((Map<?, ?>) eastAfterRollback.get(0).get("values")).get("remark"));
+
+        // 3) 解冻华北后同时修改华东与华北并删除华北第 2 行 -> 原子成功
+        mvc.perform(post("/api/v1/materials/" + northUnitGid + "/unfreeze")).andExpect(status().isOk());
+        Map<String, Object> validMultiSave = Map.of(
+                "periodKey", "TASK_PERIOD",
+                "units", List.of(
+                        Map.of("relUnitGid", relUnitGid,
+                                "expectedDataRev", ((Map<?, ?>) revs2.get(String.valueOf(relUnitGid))).get("dataRev"),
+                                "rows", List.of(Map.of("recordKey", eastRecKey, "values", Map.of("code", "F-01", "remark", "华东改后F1")))),
+                        Map.of("relUnitGid", northUnitGid,
+                                "expectedDataRev", ((Map<?, ?>) revs2.get(String.valueOf(northUnitGid))).get("dataRev"),
+                                "rows", List.of(Map.of("recordKey", northKey1, "values", Map.of("code", "NF-01", "remark", "华北改后F1"))),
+                                "deleteRecordKeys", List.of(northKey2))
+                )
+        );
+        mvc.perform(patch(url + "/blocks/F/multi-org-save")
+                        .contentType("application/json")
+                        .content(JsonUtils.toJson(validMultiSave)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.affectedUnits").value(2))
+                .andExpect(jsonPath("$.data.upsertedCount").value(2))
+                .andExpect(jsonPath("$.data.deletedCount").value(1));
+
+        UserContext.set(users.loadUserByUsername("admin"));
+        List<Map<String, Object>> eastFinal = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        assertEquals("华东改后F1", ((Map<?, ?>) eastFinal.get(0).get("values")).get("remark"));
+        List<Map<String, Object>> northFinal = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(northUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        assertEquals(1, northFinal.size());
+        assertEquals("华北改后F1", ((Map<?, ?>) northFinal.get(0).get("values")).get("remark"));
+
+        // 4) FULL 策略明细块也支持多单位单块标准导出（__RPT_META__ rows 已去重为空）与 UPDATE_ONLY 多单位覆盖回导
+        byte[] fullMultiExport = mvc.perform(post(url + "/export")
+                        .param("exportMode", "STANDARD")
+                        .param("singleBlock", "true")
+                        .param("blockKey", "F")
+                        .param("compIds", EAST, NORTH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(fullMultiExport))) {
+            Map<String, Object> meta = readMeta(wb);
+            Map<String, Object> blkMeta = ((List<Map<String, Object>>) meta.get("blocks")).get(0);
+            assertTrue(((List<?>) blkMeta.get("rows")).isEmpty());
+        }
+        byte[] fullMultiChanged = mutateWorkbook(fullMultiExport, (wb, start, hiddenCol) ->
+                wb.getSheetAt(0).getRow(start).getCell(1).setCellValue("FULL多单位回导覆盖"));
+        String fp = mvc.perform(multipart(url + "/import/preview")
+                        .file(new MockMultipartFile("file", "fm.xlsx", "application/octet-stream", fullMultiChanged))
+                        .param("detailImportMode", "UPDATE_ONLY")
+                        .param("targetBlockKey", "F"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updateCount").value(1))
+                .andReturn().getResponse().getContentAsString();
+        long fpExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(fp).get("data")).get("execGid")));
+        mvc.perform(post("/api/v1/import-executions/" + fpExec + "/commit")).andExpect(status().isOk());
+    }
+
     @FunctionalInterface
     interface SheetMutator {
         void apply(Workbook wb, int dataStartRow, int hiddenColIdx);

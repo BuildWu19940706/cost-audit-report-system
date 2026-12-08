@@ -216,13 +216,15 @@ class DetailBlockControlAndSingleExportTest {
                         .param("singleBlock", "true").param("blockKey", "B")).andExpect(status().isOk()).andReturn().getResponse();
         byte[] bytes = response.getContentAsByteArray();
         try (var wb = WorkbookFactory.create(new ByteArrayInputStream(bytes))) {
-            var meta = metadata(wb, "__META__");
-            assertEquals(false, meta.get("reimportable"));
+            var meta = metadata(wb, "__RPT_META__");
+            assertEquals(true, meta.get("reimportable"));
+            assertEquals(true, meta.get("multiOrgUpdateOnly"));
             var blocks = metadataBlocks(meta);
             assertEquals(List.of("B"), blocks.stream().map(b -> b.get("blockKey")).toList());
             int start = ((Number) blocks.get(0).get("dataStartRow")).intValue();
             assertEquals("合同名称", wb.getSheetAt(0).getRow(start - 1).getCell(0).getStringCellValue());
         }
+        // 多单位合并单块标准文件禁止 APPEND 新增导入（仅允许 UPDATE_ONLY 覆盖更新）
         mvc.perform(preview(bytes, "B", "APPEND")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
