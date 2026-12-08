@@ -30,8 +30,8 @@
       <div
         class="dyn-cell"
         :class="cellClass(row, node.field)"
-        :title="cellIssue(row, node.field) || ''"
-        @keydown.capture="onEditorKey($event, row, node.field)"
+        :data-cell-id="issueCellDomId(row, node.field)"
+        :title="cellTitle(row, node.field)"
       >
         <!-- 维度表固定项目列 -->
         <template v-if="node.field.role === 'ITEM_CODE'">
@@ -59,6 +59,8 @@
           tabindex="0"
           @click="activateCell(row, node.field)"
           @focus="activateCell(row, node.field)"
+          @keydown.tab="onTab($event, row, node.field)"
+          @paste="onPaste($event, row, node.field)"
         >{{ displayOf(row, node.field) }}</div>
 
         <!-- 仅在激活当前单元格时挂载输入控件 -->
@@ -66,9 +68,10 @@
           <el-select
             v-if="policyOf(row, node.field).dataType === 'BOOLEAN'"
             ref="editor"
-            @blur="finishEdit(row, node.field)"
+            @visible-change="(visible: boolean) => { if (!visible) finishEdit(row, node.field) }"
             :model-value="normalizeBool(row.values?.[node.field.fieldCode])"
             size="small"
+            automatic-dropdown
             clearable
             placeholder="请选择"
             style="width:100%"
@@ -81,9 +84,10 @@
           <el-select
             v-else-if="policyOf(row, node.field).dataType === 'ENUM' || policyOf(row, node.field).enumCode"
             ref="editor"
-            @blur="finishEdit(row, node.field)"
+            @visible-change="(visible: boolean) => { if (!visible) finishEdit(row, node.field) }"
             :model-value="row.values?.[node.field.fieldCode] ?? ''"
             size="small"
+            automatic-dropdown
             clearable
             filterable
             placeholder="请选择"
@@ -101,7 +105,7 @@
           <el-date-picker
             v-else-if="policyOf(row, node.field).dataType === 'DATE'"
             ref="editor"
-            @blur="finishEdit(row, node.field)"
+            @visible-change="(visible: boolean) => { if (!visible) finishEdit(row, node.field) }"
             :model-value="row.values?.[node.field.fieldCode] ?? ''"
             :type="datePickerType(policyOf(row, node.field).dateFormat)"
             :value-format="dateValueFormat(policyOf(row, node.field).dateFormat)"
@@ -115,6 +119,8 @@
             v-else
             ref="editor"
             @blur="finishEdit(row, node.field)"
+            @keydown="onEditorKey($event, row, node.field)"
+            @paste="onPaste($event, row, node.field)"
             :model-value="row.values?.[node.field.fieldCode] ?? ''"
             size="small"
             :maxlength="policyOf(row, node.field).maxLength || undefined"
@@ -133,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { inject, nextTick, ref } from 'vue'
+import { inject, nextTick, ref, watch } from 'vue'
 import { reportTableKey, formatCellDisplay, type HeaderNode } from '../utils/headerTree'
 
 defineOptions({ name: 'HeaderColumnNode' })
@@ -161,33 +167,43 @@ function colWidth(f: any) {
   return 135
 }
 
-const { itemMap, enumMap, getCellPolicy: policyOf, cellKey, activeCellKey, setActiveCell } = inject(reportTableKey)!
+const {
+  itemMap, enumMap, getCellPolicy: policyOf, cellKey, activeCellKey, setActiveCell,
+  moveToAdjacentCell, pasteMatrix, issueCellDomId, flashingCellKey
+} = inject(reportTableKey)!
 const editor = ref<{ focus: () => void }>()
+watch(editor, mounted => mounted?.focus(), { flush: 'post' })
 let restoringFocus = false
 
-async function activateCell(row: any, field: any) {
-  if (restoringFocus) return
-  const key = cellKey(row, field)
-  setActiveCell(key)
-  await nextTick()
-  if (activeCellKey.value === key) editor.value?.focus()
+function activateCell(row: any, field: any) {
+  if (!restoringFocus) setActiveCell(cellKey(row, field))
 }
 
 function finishEdit(row: any, field: any) {
   if (activeCellKey.value === cellKey(row, field)) setActiveCell('')
 }
 
+function onTab(event: KeyboardEvent, row: any, field: any) {
+  if (!event.isComposing && moveToAdjacentCell(row, field, event.shiftKey ? 'prev' : 'next')) event.preventDefault()
+}
+
+function onPaste(event: ClipboardEvent, row: any, field: any) {
+  const text = event.clipboardData?.getData('text/plain')
+  if (text && pasteMatrix(row, field, text)) event.preventDefault()
+}
+
 async function onEditorKey(event: KeyboardEvent, row: any, field: any) {
-  if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return
+  if (event.isComposing) return
+  if (event.key === 'Tab') return onTab(event, row, field)
+  if (event.key !== 'Enter' && event.key !== 'Escape') return
   const key = cellKey(row, field)
   if (activeCellKey.value !== key) return
-  const container = event.currentTarget as HTMLElement
-  // 等选择器处理回车选项和日期提交后，再卸载控件并恢复键盘焦点。
-  await nextTick()
-  if (activeCellKey.value !== key) return
+  event.preventDefault()
+  if (event.key === 'Enter' && moveToAdjacentCell(row, field, 'down')) return
+  const container = (event.currentTarget as HTMLElement).closest('.dyn-cell')
   setActiveCell('')
   await nextTick()
-  if (activeCellKey.value || !container.isConnected) return
+  if (activeCellKey.value || !container?.isConnected) return
   restoringFocus = true
   container.querySelector<HTMLElement>('.cell-display-trigger')?.focus()
   restoringFocus = false
@@ -247,15 +263,30 @@ function cellIssue(row: any, field: any): string {
   )
 }
 
+const valueSources: Record<string, { className: string, label: string }> = {
+  CALCULATED: { className: 'state-calculated', label: '公式计算' },
+  MANUAL_OVERRIDE: { className: 'state-override', label: '人工覆盖公式' },
+  FETCHED: { className: 'state-fetched', label: '外部接口取数' },
+  AGGREGATED: { className: 'state-aggregated', label: '跨单位汇总' }
+}
+
+function cellTitle(row: any, field: any) {
+  const issue = cellIssue(row, field)
+  const source = valueSources[row.valueStates?.[field.fieldCode]]
+  if (!source) return issue
+  return issue ? `${issue}\n来源：${source.label}` : `来源：${source.label}`
+}
+
 function cellClass(row: any, field: any) {
   const pol = policyOf(row, field)
   const hasErr = !!cellIssue(row, field)
-  return {
+  return [valueSources[row.valueStates?.[field.fieldCode]]?.className, {
+    'cell-flash-highlight': flashingCellKey.value && flashingCellKey.value === cellKey(row, field),
     'cell-error': hasErr,
     'cell-fixed': pol.kind === 'FIXED_TEXT' || ['ITEM_CODE', 'ITEM_NAME', 'FIXED_ITEM'].includes(field.role),
     'cell-calc': pol.kind === 'RESULT',
     'cell-input': props.editable && !pol.readonly && pol.kind === 'INPUT'
-  }
+  }]
 }
 
 function onUpdate(row: any, field: any, val: any) {
@@ -267,6 +298,7 @@ function onUpdate(row: any, field: any, val: any) {
 
 <style scoped>
 .dyn-cell {
+  position: relative;
   min-height: 26px;
   display: flex;
   align-items: center;
@@ -274,10 +306,37 @@ function onUpdate(row: any, field: any, val: any) {
   border-radius: 3px;
   padding: 1px 2px;
 }
+.state-calculated { --corner-color: #d97706; }
+.state-override { --corner-color: #9333ea; }
+.state-fetched { --corner-color: #0891b2; }
+.state-aggregated { --corner-color: #16a34a; }
+.dyn-cell:is(.state-calculated, .state-override, .state-fetched, .state-aggregated)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-top: 6px solid var(--corner-color);
+  border-left: 6px solid transparent;
+  pointer-events: none;
+}
+.cell-flash-highlight {
+  animation: cell-flash .8s ease-in-out infinite alternate;
+}
+@keyframes cell-flash {
+  from { box-shadow: inset 0 0 0 2px #2563eb; }
+  to { box-shadow: inset 0 0 0 3px #93c5fd; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell-flash-highlight { animation: none; box-shadow: inset 0 0 0 2px #2563eb; }
+}
 .cell-display-trigger {
   width: 100%;
   min-height: 24px;
   line-height: 24px;
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   cursor: text;
 }
 .cell-display-trigger:empty {

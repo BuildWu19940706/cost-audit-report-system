@@ -2,6 +2,7 @@ package com.pipeline.report.common;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -54,6 +55,19 @@ public final class JsonUtils {
     public static Map<String, Object> parseMap(String json) {
         if (json == null || json.isBlank()) return new LinkedHashMap<>();
         return fromJson(json, new TypeReference<>() {});
+    }
+
+    public static Map<String, Object> parseFilters(String json) {
+        if (json == null || json.isBlank()) return Map.of();
+        try {
+            Map<String, Object> filters = MAPPER.readerFor(new TypeReference<Map<String, Object>>() {})
+                    .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readValue(json);
+            if (filters != null) return filters;
+        } catch (JsonProcessingException ignored) {
+            // 统一向调用方返回参数错误。
+        }
+        throw new BizException("VALIDATION_ERROR", "filtersJson 必须是 JSON 对象");
     }
 
     public static Map<String, Object> parseMap(Object jsonObj) {

@@ -59,7 +59,7 @@
         </div>
       </div>
 
-      <el-table :data="filteredItems" border stripe size="small" @selection-change="onSelectionChange">
+      <el-table v-loading="loadingList" :data="filteredItems" border stripe size="small" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="42" :selectable="(row: any) => !row.queryOnly" />
         <el-table-column prop="labelName" label="目录" width="105" />
         <el-table-column prop="costMonitorId" label="表号" width="75" />
@@ -204,6 +204,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api/client'
+import { confirmAction } from '../../utils/confirmAction'
 import { useSessionStore } from '../../stores/session'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
 
@@ -251,8 +252,10 @@ const filteredItems = computed(() => {
 const fillableItems = computed(() => filteredItems.value.filter((x) => !x.queryOnly))
 
 let ledgerRequest = 0
+const loadingList = ref(false)
 async function loadMaterials() {
   const request = ++ledgerRequest
+  loadingList.value = false
   selectedRows.value = []
   items.value = []
   if (!session.activeTaskGid || !session.activeDataVersionGid) return
@@ -264,8 +267,13 @@ async function loadMaterials() {
   params.append('taskGid', session.activeTaskGid)
   params.append('dataVersionGid', session.activeDataVersionGid)
   params.append('compIds', selectedCompId.value)
-  const res: any = await api.get(`/materials?${params.toString()}`)
-  if (request === ledgerRequest) items.value = res.items || []
+  loadingList.value = true
+  try {
+    const res: any = await api.get(`/materials?${params.toString()}`)
+    if (request === ledgerRequest) items.value = res.items || []
+  } finally {
+    if (request === ledgerRequest) loadingList.value = false
+  }
 }
 
 function onSelectOrg(node: any) {
@@ -303,6 +311,7 @@ function openWorkspace(row: any) {
 }
 
 async function freezeSingle(row: any) {
+  if (!await confirmAction(`冻结「${row.materialName}」后将暂停本表填报和审批，是否继续？`, '冻结本表')) return
   await api.post(`/materials/${row.relUnitGid}/freeze`)
   ElMessage.success('已单表冻结（未改变当前审批节点与汇总资格）')
   await loadMaterials()

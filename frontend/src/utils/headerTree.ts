@@ -1,5 +1,7 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 
+export type CellDirection = 'next' | 'prev' | 'down' | 'up'
+
 export const reportTableKey: InjectionKey<{
   itemMap: ComputedRef<Map<string, any>>
   enumMap: ComputedRef<Map<string, any>>
@@ -7,6 +9,10 @@ export const reportTableKey: InjectionKey<{
   cellKey: (row: any, field: any) => string
   activeCellKey: Ref<string>
   setActiveCell: (key: string) => void
+  issueCellDomId: (row: any, field: any) => string
+  flashingCellKey: Ref<string>
+  moveToAdjacentCell: (row: any, field: any, direction: CellDirection) => boolean
+  pasteMatrix: (row: any, field: any, text: string) => boolean
 }> = Symbol('报表单元格')
 
 export interface HeaderNode {
@@ -72,6 +78,34 @@ export function buildHeaderTree(fields: any[]): HeaderNode[] {
     })
   }
   return roots
+}
+
+export function collectLeafFields(nodes: HeaderNode[]): any[] {
+  return nodes.flatMap(node => node.children?.length ? collectLeafFields(node.children) : node.field ? [node.field] : [])
+}
+
+export function parseClipboardMatrix(text: string): string[][] | null {
+  const source = text.replace(/\r\n/g, '\n').replace(/\n$/, '')
+  if (!/[\t\n]/.test(source)) return null
+  const matrix: string[][] = [[]]
+  // Excel 对包含制表符、换行或引号的字段加双引号，字段内部的双引号写成两个。
+  const quotedField = /"((?:[^"]|"")*)"(?=[\t\n]|$)/y
+  let start = 0
+  while (start <= source.length) {
+    quotedField.lastIndex = start
+    const quoted = source[start] === '"' ? quotedField.exec(source) : null
+    let end = start
+    if (quoted) {
+      end = quotedField.lastIndex
+      matrix[matrix.length - 1].push(quoted[1].replace(/""/g, '"'))
+    } else {
+      while (end < source.length && source[end] !== '\t' && source[end] !== '\n') end++
+      matrix[matrix.length - 1].push(source.slice(start, end))
+    }
+    if (source[end] === '\n') matrix.push([])
+    start = end + 1
+  }
+  return matrix.length > 1 || matrix[0].length > 1 ? matrix : null
 }
 
 export function resolveCellPolicy(block: any, row: any, field: any, itemMap?: Map<string, any>) {

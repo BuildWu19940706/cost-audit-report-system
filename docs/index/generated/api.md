@@ -52,7 +52,7 @@
 | POST | `/api/v1/materials/{relUnitGid}/calculate` | `MaterialController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
 | POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` | `fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
 | POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialController#freeze` | `fillService.setSingleFreeze` | `frontend/src/views/fill/DataCompileView.vue#freezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
-| GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `MaterialController#getMultiOrgData` | `fillService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#onWorkspaceOrgMultiChange` |
+| GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `MaterialController#getMultiOrgData` | `fillService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#fetchMergedPage` |
 | POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
 | POST | `/api/v1/materials/{relUnitGid}/reopen` | `MaterialController#reopen` | `fillService.reopenCompleted` | `frontend/src/views/fill/DataCompileView.vue#reopenCompletedSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#reopenCompletedMaterial` |
 | POST | `/api/v1/materials/{relUnitGid}/review` | `MaterialController#review` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
@@ -83,7 +83,7 @@
 |---|---|---|---|---|
 | PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | `taskBindingService.updateBindingConfig` | `frontend/src/views/task/BindingSettingView.vue#saveScopeEdit`<br>`frontend/src/views/task/BindingSettingView.vue#toggleValidation` |
 | POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | `taskBindingService.adoptMigration` | `frontend/src/views/task/BindingSettingView.vue#confirmAdopt` |
-| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | `taskBindingService.updateDisplayOrder` | `frontend/src/views/fill/MaterialWorkspaceView.vue#moveActiveTab` |
+| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | `taskBindingService.updateDisplayOrder` | — |
 | POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | `taskBindingService.previewRebind` | `frontend/src/views/task/BindingSettingView.vue#runPreview` |
 | POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
 | POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |

@@ -113,14 +113,14 @@
 ### frontend/src/views/fill/MaterialWorkspaceView.vue
 
 - 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`、`QueryMaterialPanel ← ./QueryMaterialPanel.vue`
-- 函数：`runAction`、`onBulkPaste`、`formatTime`、`enumOptions`、`clearDetailFilters`、`resetDetailFilters`、`isBlockingIssue`、`loadDetail`、`isCurrent`、`retryDetail`、`fetchDetail`、`onDetailPageChange`、`onDetailPageSizeChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`onSwitchBlock`、`onCellChange`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`toggleNoBusiness`、`toggleFreeze`、`reopenCompletedMaterial`、`reviewCopiedAgg`、`moveActiveTab`、`doSubmit`、`doWithdraw`、`openFetchDialog`、`runFetchPreview`、`commitFetch`、`openAggDialog`、`onAggModeChange`、`toggleAggComp`、`runAggPreview`、`runAggExecute`、`exportExcel`、`exportCsv`、`resetImportDialog`、`onFileSelect`、`commitImport`、`openHistory`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
-- 计算属性：`relUnitGid`、`workspaceBusy`、`multiOrgReadOnly`、`activeBlockIdx`、`activeBlock`、`allowMultiOrg`、`canEdit`、`isQueryBlock`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`canShowImport`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`queryableFields`、`filteredRows`、`pagedRows`、`valBlockingCount`、`activeBlockIssueMap`
+- 函数：`runAction`、`onBulkPaste`、`formatTime`、`enumOptions`、`clearDetailFilters`、`resetDetailFilters`、`isBlockingIssue`、`loadDetail`、`isCurrent`、`retryDetail`、`fetchDetail`、`onDetailPageChange`、`onDetailPageSizeChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`multiOrgParams`、`loadMultiOrgData`、`fetchMergedPage`、`confirmBlockSwitch`、`onSwitchBlock`、`onCellChange`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`toggleNoBusiness`、`toggleFreeze`、`reopenCompletedMaterial`、`reviewCopiedAgg`、`doSubmit`、`doWithdraw`、`openFetchDialog`、`runFetchPreview`、`commitFetch`、`openAggDialog`、`onAggModeChange`、`toggleAggComp`、`runAggPreview`、`runAggExecute`、`exportExcel`、`exportCsv`、`resetImportDialog`、`onFileSelect`、`commitImport`、`openHistory`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
+- 计算属性：`relUnitGid`、`workspaceBusy`、`multiOrgReadOnly`、`siblingCompIds`、`activeBlock`、`allowMultiOrg`、`canEdit`、`isQueryBlock`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`canShowImport`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`queryableFields`、`filteredRows`、`pagedRows`、`valBlockingCount`、`activeBlockIssueMap`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
 | `fetchDetail` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
 | `fetchDetail` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
-| `onWorkspaceOrgMultiChange` | GET | `/materials/${relUnitGid.value}/multi-org-data?${params.toString()}` | `MaterialController#getMultiOrgData` |
+| `fetchMergedPage` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `MaterialController#getMultiOrgData` |
 | `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}` | `MaterialController#saveBlock` |
 | `runCalc` | POST | `/materials/${relUnitGid.value}/calculate` | `MaterialController#calculate` |
 | `runValidate` | POST | `/materials/${relUnitGid.value}/validate` | `MaterialController#validate` |
@@ -130,7 +130,6 @@
 | `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialController#unfreeze` |
 | `reopenCompletedMaterial` | POST | `/materials/${relUnitGid.value}/reopen` | `MaterialController#reopen` |
 | `reviewCopiedAgg` | POST | `/materials/${relUnitGid.value}/review-copied-aggregation` | `MaterialController#reviewCopiedAggregation` |
-| `moveActiveTab` | PATCH | `/bindings/${detail.value.bindingGid}/display-order` | `TaskController#updateDisplayOrder` |
 | `doSubmit` | POST | `/materials/${relUnitGid.value}/submit` | `MaterialController#submit` |
 | `doWithdraw` | POST | `/materials/${relUnitGid.value}/withdraw` | `MaterialController#withdraw` |
 | `runFetchPreview` | POST | `/materials/${relUnitGid.value}/fetch/preview` | `MaterialController#previewFetch` |

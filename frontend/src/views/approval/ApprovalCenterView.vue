@@ -17,7 +17,7 @@
       </div>
     </div>
 
-    <el-table :data="displayRows" border stripe size="small" @selection-change="onSelChange">
+    <el-table v-loading="loadingList" :data="displayRows" border stripe size="small" @selection-change="onSelChange">
       <el-table-column type="selection" width="44" :selectable="(r: any) => isPendingNode(r.processNode)" />
       <el-table-column prop="materialName" label="资料名称" min-width="210" />
       <el-table-column prop="sourceCompName" label="编报单位" width="145" />
@@ -31,7 +31,9 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="reportBasis" label="报送口径" width="105" align="center" />
+      <el-table-column label="报送口径" width="105" align="center">
+        <template #default="{ row }">{{ reportBasisLabel(row.reportBasis) }}</template>
+      </el-table-column>
       <el-table-column label="取数资格" width="95" align="center">
         <template #default="{ row }">
           <el-tag :type="row.qualified ? 'success' : 'info'" size="small">{{ row.qualified ? '有效' : '未获得' }}</el-tag>
@@ -62,7 +64,7 @@
         <el-descriptions-item label="当前节点">
           <el-tag type="warning" size="small">{{ nodeLabel(reviewData.processNode) }}</el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="报送口径">{{ reviewData.reportBasis || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="报送口径">{{ reportBasisLabel(reviewData.reportBasis) }}</el-descriptions-item>
         <el-descriptions-item label="数据修订 / 绑定修订">r{{ reviewData.dataRev }} / r{{ reviewData.bindingRev }}</el-descriptions-item>
         <el-descriptions-item label="业务状态">
           {{ reviewData.businessState === 'NO_BUSINESS' ? '已声明无相关业务' : '正常有业务数据' }}
@@ -107,13 +109,34 @@
   </el-dialog>
 
   <!-- 轮次记录弹窗 -->
-  <el-dialog v-model="histVisible" title="整表审批轮次与动作事实" width="680px">
+  <el-dialog v-model="failureVisible" title="批量审批失败明细" width="650px">
+    <el-table :data="failedRows" border size="small">
+      <el-table-column prop="costMonitorId" label="资料编码" width="110" />
+      <el-table-column prop="materialName" label="资料名称" min-width="150" />
+      <el-table-column prop="sourceCompName" label="编报单位" width="110" />
+      <el-table-column prop="message" label="失败原因" min-width="180" />
+    </el-table>
+  </el-dialog>
+
+  <el-dialog v-model="histVisible" title="整表审批轮次与动作事实" width="760px">
     <el-table :data="historyList" border size="small">
-      <el-table-column prop="roundNo" label="轮次" width="60" />
-      <el-table-column prop="roundState" label="轮次状态" width="105" />
-      <el-table-column prop="actionType" label="动作" width="85" />
-      <el-table-column prop="fromNode" label="原节点" width="115" />
-      <el-table-column prop="toNode" label="目标节点" width="115" />
+      <el-table-column prop="roundNo" label="轮次" width="55" align="center" />
+      <el-table-column label="轮次状态" width="95" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" :type="roundStateTagType(row.roundState)">{{ roundStateLabel(row.roundState) }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="动作" width="95" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" effect="plain" :type="actionTypeTagType(row.actionType)">{{ actionTypeLabel(row.actionType) }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="原节点" width="120" align="center">
+        <template #default="{ row }">{{ nodeLabel(row.fromNode) }}</template>
+      </el-table-column>
+      <el-table-column label="目标节点" width="120" align="center">
+        <template #default="{ row }">{{ nodeLabel(row.toNode) }}</template>
+      </el-table-column>
       <el-table-column prop="operator" label="办理人" width="95" />
       <el-table-column prop="reason" label="意见/原因" />
     </el-table>
@@ -124,6 +147,15 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
+import { confirmAction } from '../../utils/confirmAction'
+import {
+  actionTypeLabel,
+  actionTypeTagType,
+  nodeLabel,
+  reportBasisLabel,
+  roundStateLabel,
+  roundStateTagType
+} from '../../utils/labels'
 import { useSessionStore } from '../../stores/session'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
 
@@ -148,9 +180,13 @@ const displayRows = computed(() => {
 })
 
 let listRequest = 0
+const loadingList = ref(false)
+const failureVisible = ref(false)
+const failedRows = ref<any[]>([])
 async function loadList() {
   const request = ++listRequest
   if (!session.manageableOrgs.length) {
+    loadingList.value = false
     allRows.value = []
     return
   }
@@ -159,8 +195,13 @@ async function loadList() {
   params.append('dataVersionGid', session.activeDataVersionGid)
   params.append('excludeQuery', 'true')
   session.manageableOrgs.forEach((o: any) => params.append('compIds', o.compId))
-  const res: any = await api.get(`/materials?${params.toString()}`)
-  if (request === listRequest) allRows.value = (res.items || []).filter((r: any) => !r.queryOnly)
+  loadingList.value = true
+  try {
+    const res: any = await api.get(`/materials?${params.toString()}`)
+    if (request === listRequest) allRows.value = (res.items || []).filter((r: any) => !r.queryOnly)
+  } finally {
+    if (request === listRequest) loadingList.value = false
+  }
 }
 
 function onSelChange(sel: any[]) {
@@ -168,6 +209,7 @@ function onSelChange(sel: any[]) {
 }
 
 async function quickPass(row: any) {
+  if (!await confirmAction(`确认通过「${row.sourceCompName}」的「${row.materialName}」吗？`, '快速通过')) return
   await api.post(`/materials/${row.relUnitGid}/review`, {
     actionType: 'PASS',
     expectedNode: row.processNode,
@@ -178,12 +220,23 @@ async function quickPass(row: any) {
 }
 
 async function batchPass() {
+  const ids = [...selectedIds.value]
+  if (!ids.length || !await confirmAction(`确认通过所选的 ${ids.length} 份资料吗？`, '批量通过')) return
+  const materials = new Map(allRows.value.map(row => [String(row.relUnitGid), row]))
   const res: any = await api.post('/materials/batch-review', {
-    relUnitGids: selectedIds.value,
+    relUnitGids: ids,
     actionType: 'PASS',
     reason: '批量审核通过'
   })
-  ElMessage.success(`批量办理完成：成功 ${res.succeeded.length} 份，失败 ${res.failed.length} 份`)
+  failedRows.value = (res.failed || []).map((failure: any) => {
+    const row = materials.get(String(failure.relUnitGid))
+    return { ...row, costMonitorId: row?.costMonitorId || failure.relUnitGid, message: failure.message }
+  })
+  failureVisible.value = failedRows.value.length > 0
+  ElMessage({
+    type: failureVisible.value ? 'warning' : 'success',
+    message: `批量办理完成：成功 ${res.succeeded.length} 份，失败 ${failedRows.value.length} 份`
+  })
   await loadList()
 }
 
@@ -218,13 +271,6 @@ const historyList = ref<any[]>([])
 async function openHistory(row: any) {
   historyList.value = (await api.get(`/materials/${row.relUnitGid}/approval-history`)) as any
   histVisible.value = true
-}
-
-function nodeLabel(n: string) {
-  return ({
-    DRAFT: '初始填报', MGMT_FILL: '管理填报(退回)', MGMT_AUDIT: '待管理审核', MGMT_REVIEW: '待管理复核',
-    LEGAL_FILL: '法人填报', LEGAL_AUDIT: '待法人审核', LEGAL_REVIEW: '待法人复核', COMPLETED: '已办结'
-  } as any)[n] || n
 }
 
 watch(() => [session.activeTaskGid, session.activeDataVersionGid, session.currentUsername, session.manageableOrgs], loadList, { immediate: true })

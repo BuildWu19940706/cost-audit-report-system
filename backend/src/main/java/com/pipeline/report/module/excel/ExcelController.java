@@ -1,6 +1,7 @@
 package com.pipeline.report.module.excel;
 
 import com.pipeline.report.common.ApiResponse;
+import com.pipeline.report.common.JsonUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -24,8 +25,12 @@ public class ExcelController {
     public ResponseEntity<byte[]> exportExcel(
             @PathVariable Long relUnitGid,
             @RequestParam(defaultValue = "TASK_PERIOD") String periodKey,
-            @RequestParam(defaultValue = "STANDARD") String exportMode) {
-        return workbookResponse(excelService.exportMaterial(relUnitGid, periodKey, exportMode), "report_" + relUnitGid + ".xlsx");
+            @RequestParam(defaultValue = "STANDARD") String exportMode,
+            @RequestParam(required = false) String blockKey,
+            @RequestParam(required = false) List<String> compIds,
+            @RequestParam(required = false) String filtersJson) {
+        var filters = compIds != null && compIds.size() > 1 ? JsonUtils.parseFilters(filtersJson) : Map.<String, Object>of();
+        return workbookResponse(excelService.exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters), "report_" + relUnitGid + ".xlsx");
     }
 
     public record MergedExportRequest(List<Long> relUnitGids, String periodKey) {}

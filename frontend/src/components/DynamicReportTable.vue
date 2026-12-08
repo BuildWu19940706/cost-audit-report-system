@@ -1,5 +1,5 @@
 <template>
-  <div class="dyn-report-wrap">
+  <div ref="tableRoot" class="dyn-report-wrap">
     <div v-if="showHeaderMeta && (block?.reportInfo?.title || block?.reportInfo?.unitInfo)" class="report-meta-bar">
       <strong class="report-title">{{ block?.reportInfo?.title || block?.blockName }}</strong>
       <span class="report-unit">{{ block?.reportInfo?.unitInfo || '' }}</span>
@@ -41,9 +41,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, ref, toRaw, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, ref, toRaw, watch, watchEffect } from 'vue'
 import HeaderColumnNode from './HeaderColumnNode.vue'
-import { buildHeaderTree, reportTableKey, resolveCellPolicy } from '../utils/headerTree'
+import { buildHeaderTree, collectLeafFields, parseClipboardMatrix, reportTableKey, resolveCellPolicy, type CellDirection } from '../utils/headerTree'
 
 const props = withDefaults(defineProps<{
   block: any
@@ -66,10 +66,13 @@ const props = withDefaults(defineProps<{
   maxHeight: 500
 })
 
-const emit = defineEmits(['cell-change', 'delete-row', 'selection-change'])
+const emit = defineEmits(['cell-change', 'delete-row', 'selection-change', 'bulk-paste'])
 
 const fields = computed(() => (props.block?.fields || []).filter((f: any) => f.visible !== false))
 const headerTree = computed(() => buildHeaderTree(fields.value))
+const leafFields = computed(() => collectLeafFields(headerTree.value))
+const rowPositions = computed(() => new Map(props.rows.map((row, i) => [toRaw(row), i])))
+const fieldPositions = computed(() => new Map(leafFields.value.map((field, i) => [field.fieldKey || field.fieldCode, i])))
 const itemMap = computed(() => {
   const items = new Map<string, any>()
   for (const item of props.block?.items || []) {
@@ -105,8 +108,19 @@ function cellKey(row: any, field: any) {
   return `${rowKey}::${field.fieldKey || field.fieldCode}`
 }
 
+const cacheByColumn = computed(() => props.block?.tableType !== 'DIMENSION' && !props.block?.items?.length)
+function policyKey(row: any, field: any) {
+  return cacheByColumn.value ? String(field.fieldKey || field.fieldCode) : cellKey(row, field)
+}
+
 const policyCache = computed(() => {
   const policies = new Map<string, ReturnType<typeof resolveCellPolicy>>()
+  if (cacheByColumn.value) {
+    for (const field of fields.value) {
+      policies.set(policyKey(null, field), resolveCellPolicy(props.block, null, field, itemMap.value))
+    }
+    return policies
+  }
   for (const row of props.rows) {
     for (const field of fields.value) {
       policies.set(cellKey(row, field), resolveCellPolicy(props.block, row, field, itemMap.value))
@@ -119,12 +133,92 @@ function setActiveCell(key: string) {
   activeCellKey.value = key
 }
 watch([() => props.block, () => props.editable], () => setActiveCell(''))
-watch(policyCache, (cache) => {
-  if (activeCellKey.value && !cache.has(activeCellKey.value)) setActiveCell('')
+watchEffect(() => {
+  const key = activeCellKey.value
+  if (!key) return
+  if (cacheByColumn.value) {
+    const separator = key.indexOf('::')
+    const rowKey = Number(key.slice(0, separator))
+    if (policyCache.value.has(key.slice(separator + 2)) && props.rows.some(row => rowKeys.get(toRaw(row)) === rowKey)) return
+  } else if (policyCache.value.has(key)) return
+  setActiveCell('')
 })
+function getCellPolicy(row: any, field: any) {
+  return policyCache.value.get(policyKey(row, field)) ?? resolveCellPolicy(props.block, row, field, itemMap.value)
+}
+
+function canEditCell(row: any, field: any) {
+  return props.editable && !field.fixedItem && !['ITEM_CODE', 'ITEM_NAME', 'FIXED_ITEM'].includes(field.role)
+    && !getCellPolicy(row, field).readonly
+}
+
+function moveToAdjacentCell(row: any, field: any, direction: CellDirection) {
+  const r = rowPositions.value.get(toRaw(row))
+  const c = fieldPositions.value.get(field.fieldKey || field.fieldCode)
+  if (!props.editable || r === undefined || c === undefined) return false
+  const width = leafFields.value.length
+  const step = { next: 1, prev: -1, down: width, up: -width }[direction]
+  const size = props.rows.length * width
+  for (let i = r * width + c + step; i >= 0 && i < size; i += step) {
+    const targetRow = props.rows[Math.floor(i / width)]
+    const targetField = leafFields.value[i % width]
+    if (canEditCell(targetRow, targetField)) {
+      setActiveCell(cellKey(targetRow, targetField))
+      return true
+    }
+  }
+  return false
+}
+
+function pasteMatrix(startRow: any, startField: any, text: string) {
+  const r = rowPositions.value.get(toRaw(startRow))
+  const c = fieldPositions.value.get(startField.fieldKey || startField.fieldCode)
+  if (!props.editable || r === undefined || c === undefined) return false
+  const matrix = parseClipboardMatrix(text)
+  if (!matrix) return false
+  let updatedCount = 0
+  for (let y = 0; y < matrix.length && r + y < props.rows.length; y++) {
+    const row = props.rows[r + y]
+    for (let x = 0; x < matrix[y].length && c + x < leafFields.value.length; x++) {
+      const field = leafFields.value[c + x]
+      if (!canEditCell(row, field)) continue
+      const value = matrix[y][x]
+      row.values ??= {}
+      row.values[field.fieldCode] = value
+      emit('cell-change', { row, field, value })
+      updatedCount++
+    }
+  }
+  emit('bulk-paste', { updatedCount })
+  return true
+}
+
+const tableRoot = ref<HTMLElement>()
+const flashingCellKey = ref('')
+let flashTimeout: ReturnType<typeof setTimeout> | undefined
+function issueCellDomId(row: any, field: any) {
+  const id = row.itemKey || row.recordKey
+  return id ? `${id}::${field.fieldKey || field.fieldCode}` : cellKey(row, field)
+}
+
+async function focusCell(rowId: string, fieldKeyOrCode: string) {
+  if (!rowId || !fieldKeyOrCode) return
+  const row = props.rows.find(r => r.itemKey === rowId || r.recordKey === rowId)
+  const field = leafFields.value.find(f => f.fieldKey === fieldKeyOrCode || f.fieldCode === fieldKeyOrCode)
+  if (!row || !field) return
+  clearTimeout(flashTimeout)
+  flashingCellKey.value = cellKey(row, field)
+  flashTimeout = setTimeout(() => { flashingCellKey.value = '' }, 2500)
+  await nextTick()
+  const id = CSS.escape(issueCellDomId(row, field))
+  tableRoot.value?.querySelector(`[data-cell-id="${id}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' })
+}
+onBeforeUnmount(() => clearTimeout(flashTimeout))
+defineExpose({ focusCell })
+
 provide(reportTableKey, {
-  itemMap, enumMap, activeCellKey, setActiveCell, cellKey,
-  getCellPolicy: (row, field) => policyCache.value.get(cellKey(row, field)) ?? resolveCellPolicy(props.block, row, field, itemMap.value)
+  itemMap, enumMap, activeCellKey, setActiveCell, cellKey, getCellPolicy, issueCellDomId, flashingCellKey,
+  moveToAdjacentCell, pasteMatrix
 })
 </script>
 

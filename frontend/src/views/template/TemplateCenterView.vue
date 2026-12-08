@@ -46,7 +46,7 @@
       </div>
     </div>
 
-    <el-table :data="pagedTemplates" row-key="tmplGid" border stripe size="small" @selection-change="onTemplateSelectionChange">
+    <el-table v-loading="loadingList" :data="pagedTemplates" row-key="tmplGid" border stripe size="small" @selection-change="onTemplateSelectionChange">
       <el-table-column type="selection" width="44" align="center" :reserve-selection="true" />
       <el-table-column prop="tmplCode" label="模板编码" width="175" />
       <el-table-column prop="tmplName" label="模板名称" min-width="210" />
@@ -217,8 +217,12 @@
     <el-table :data="reportTypes" border size="small">
       <el-table-column prop="typeCode" label="类型编码" width="135" />
       <el-table-column prop="typeName" label="类型名称" min-width="160" />
-      <el-table-column prop="tableType" label="基础分类" width="100" />
-      <el-table-column prop="storageMode" label="存储方式" width="110" />
+      <el-table-column label="基础分类" width="100" align="center">
+        <template #default="{ row }">{{ tableTypeLabel(row.tableType) }}</template>
+      </el-table-column>
+      <el-table-column label="存储方式" width="110" align="center">
+        <template #default="{ row }">{{ storageModeLabel(row.storageMode) }}</template>
+      </el-table-column>
       <el-table-column label="来源" width="75" align="center">
         <template #default="{ row }"><el-tag size="small" :type="row.builtin ? 'info' : 'success'">{{ row.builtin ? '内置' : '自定义' }}</el-tag></template>
       </el-table-column>
@@ -236,7 +240,7 @@
     <el-table :data="versionHistory" border size="small">
       <el-table-column label="版本" width="80"><template #default="{ row }">V{{ row.versionNo }}</template></el-table-column>
       <el-table-column label="状态" width="100">
-        <template #default="{ row }"><el-tag size="small" :type="row.versionState === 'DRAFT' ? 'warning' : 'success'">{{ row.versionState }}</el-tag></template>
+        <template #default="{ row }"><el-tag size="small" :type="row.versionState === 'DRAFT' ? 'warning' : 'success'">{{ versionStateLabel(row.versionState) }}</el-tag></template>
       </el-table-column>
       <el-table-column prop="publishedBy" label="发布人" width="110" />
       <el-table-column prop="publishedAt" label="发布时间" />
@@ -322,7 +326,7 @@
                   <div style="font-size:12px;color:#334155;margin-bottom:4px;font-weight:600">业务字段 ({{ blk.fields?.length || 0 }})：</div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
                     <el-tag v-for="f in blk.fields || []" :key="f.fieldKey" size="small" effect="plain">
-                      {{ f.headerPath ? `${f.headerPath} / ` : '' }}{{ f.fieldName }} ({{ f.fieldCode }} · {{ f.dataType }}<template v-if="f.queryable"> · 查询:{{ f.queryMode }}</template>)
+                      {{ f.headerPath ? `${f.headerPath} / ` : '' }}{{ f.fieldName }} ({{ f.fieldCode }} · {{ dataTypeLabel(f.dataType) }}<template v-if="f.queryable"> · 查询:{{ queryModeLabel(f.queryMode) }}</template>)
                     </el-tag>
                   </div>
                   <div v-if="blk.tableType === 'DIMENSION' && blk.items?.length">
@@ -436,7 +440,8 @@
 
   <!-- 多块可视化设计器弹窗 -->
   <TemplateDesignerDialog
-    v-if="designerVisible"
+    v-if="hasOpenedDesigner"
+    :key="designerOpenCount"
     v-model:visible="designerVisible"
     :version-gid="designerVerGid"
     :report-types="reportTypes"
@@ -451,6 +456,14 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
 import { useSessionStore } from '../../stores/session'
+import { confirmAction } from '../../utils/confirmAction'
+import {
+  dataTypeLabel,
+  queryModeLabel,
+  storageModeLabel,
+  tableTypeLabel,
+  versionStateLabel
+} from '../../utils/labels'
 
 const TemplateDesignerDialog = defineAsyncComponent(() => import('./TemplateDesignerDialog.vue'))
 
@@ -461,6 +474,8 @@ const keyword = ref('')
 const scopeType = ref('')
 const tableType = ref('')
 const templates = ref<any[]>([])
+const loadingList = ref(false)
+let latestListRequest = 0
 const reportTypes = ref<any[]>([])
 const pageNo = ref(1)
 const pageSize = ref(10)
@@ -668,17 +683,24 @@ function typeTag(t: string) {
 }
 
 async function loadTemplates() {
-  templates.value = (await api.get('/templates', {
-    params: {
-      keyword: keyword.value || undefined,
-      scopeType: scopeType.value || undefined,
-      tableType: tableType.value || undefined
-    }
-  })) as any
-  if (!keyword.value && !scopeType.value && !tableType.value) {
-    session.templateCount = templates.value.length
+  const request = ++latestListRequest
+  const params = {
+    keyword: keyword.value || undefined,
+    scopeType: scopeType.value || undefined,
+    tableType: tableType.value || undefined
   }
-  pageNo.value = 1
+  loadingList.value = true
+  try {
+    const list: any = await api.get('/templates', { params })
+    if (request !== latestListRequest) return
+    templates.value = list
+    if (!params.keyword && !params.scopeType && !params.tableType) {
+      session.templateCount = templates.value.length
+    }
+    pageNo.value = 1
+  } finally {
+    if (request === latestListRequest) loadingList.value = false
+  }
 }
 
 async function loadReportTypes() {
@@ -765,6 +787,7 @@ async function addReportType() {
   await loadReportTypes()
 }
 async function delReportType(row: any) {
+  if (!await confirmAction(`确定删除自定义报表类型「${row.typeName}」吗？`, '删除报表类型')) return
   await api.delete(`/templates/types/${row.typeGid}`)
   ElMessage.success('已删除自定义报表类型')
   await loadReportTypes()
@@ -772,11 +795,14 @@ async function delReportType(row: any) {
 
 // 设计器 & 历史版本
 const designerVisible = ref(false)
+const designerOpenCount = ref(0)
+const hasOpenedDesigner = computed(() => designerOpenCount.value > 0)
 const designerVerGid = ref<string | number | null>(null)
 const verListVisible = ref(false)
 const versionHistory = ref<any[]>([])
 
 function openDesigner(verGid: any) {
+  designerOpenCount.value++
   designerVerGid.value = verGid
   designerVisible.value = true
 }

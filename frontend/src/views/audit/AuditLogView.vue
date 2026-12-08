@@ -48,11 +48,11 @@
         </div>
       </div>
 
-      <el-table :data="logs" border stripe size="small" max-height="500">
+      <el-table v-loading="loadingList" :data="logs" border stripe size="small" max-height="500">
         <el-table-column prop="operatedAt" label="操作时间" width="185" />
         <el-table-column prop="operator" label="操作人" width="105" />
         <el-table-column label="操作类型" width="165">
-          <template #default="{ row }"><el-tag size="small" type="info">{{ row.objectType }}</el-tag></template>
+          <template #default="{ row }"><el-tag size="small" type="info">{{ auditObjectTypeLabel(row.objectType) }}</el-tag></template>
         </el-table-column>
         <el-table-column prop="reason" label="操作说明" min-width="230" />
         <el-table-column label="上下文" width="180">
@@ -77,8 +77,14 @@
       </div>
       <el-table :data="jobs" border size="small" empty-text="当前没有进行中或历史异步大明细作业">
         <el-table-column prop="jobGid" label="作业ID" width="180" />
-        <el-table-column prop="jobType" label="类型" width="120" />
-        <el-table-column prop="jobState" label="状态" width="110" />
+        <el-table-column label="类型" width="130">
+          <template #default="{ row }">{{ jobTypeLabel(row.jobType) }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="105" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="jobStateTagType(row.jobState)">{{ jobStateLabel(row.jobState) }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="totalRows" label="总行数" width="90" />
         <el-table-column label="进度" width="160">
           <template #default="{ row }"><el-progress :percentage="row.progressPct || 0" /></template>
@@ -90,7 +96,7 @@
   </el-tabs>
 
   <!-- 修改前后值结构化对比弹窗 (L-01) -->
-  <el-dialog v-model="diffVisible" :title="`变更前后值对比 · ${diffRow?.objectType || ''}`" width="760px">
+  <el-dialog v-model="diffVisible" :title="`变更前后值对比 · ${auditObjectTypeLabel(diffRow?.objectType)}`" width="760px">
     <div v-if="diffRow">
       <div style="font-size:12px;color:#64748b;margin-bottom:10px">
         操作人：<strong>{{ diffRow.operator }}</strong> · 时间：{{ diffRow.operatedAt }} · 说明：{{ diffRow.reason }}
@@ -113,23 +119,33 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
+import { auditObjectTypeLabel, jobStateLabel, jobStateTagType, jobTypeLabel } from '../../utils/labels'
 
 const keyword = ref('')
 const objectType = ref('')
 const logs = ref<any[]>([])
+const loadingList = ref(false)
+let logRequest = 0
 const jobs = ref<any[]>([])
 
 const diffVisible = ref(false)
 const diffRow = ref<any>(null)
 
 async function loadLogs() {
-  logs.value = (await api.get('/audit-logs', {
-    params: {
-      keyword: keyword.value || undefined,
-      objectType: objectType.value || undefined,
-      limit: 150
-    }
-  })) as any
+  const request = ++logRequest
+  loadingList.value = true
+  try {
+    const result: any = await api.get('/audit-logs', {
+      params: {
+        keyword: keyword.value || undefined,
+        objectType: objectType.value || undefined,
+        limit: 150
+      }
+    })
+    if (request === logRequest) logs.value = result
+  } finally {
+    if (request === logRequest) loadingList.value = false
+  }
 }
 async function loadJobs() {
   jobs.value = (await api.get('/jobs')) as any

@@ -201,6 +201,27 @@ public class MaterialFillService {
         return result;
     }
 
+    private Map<String, Object> latestReject(Long relUnitGid, String processNode) {
+        // 退回动作记在旧轮次。仅展示最近一次进入当前节点的退回，避免正常转入法人填报时回显旧意见。
+        return jdbcTemplate.query("""
+                SELECT FROM_NODE, TO_NODE, ACTOR, REASON, ACTED_AT FROM (
+                    SELECT ACTION_TYPE, FROM_NODE, TO_NODE, ACTOR, REASON, ACTED_AT
+                    FROM OOS_PC_RPT_APPROVAL_ACTION
+                    WHERE REL_UNIT_GID = ? AND TO_NODE = ?
+                    ORDER BY ACTION_GID DESC LIMIT 1
+                ) last_action WHERE ACTION_TYPE IN ('RETURN', 'REJECT')
+                """, rs -> {
+            if (!rs.next()) return null;
+            Map<String, Object> feedback = new LinkedHashMap<>();
+            feedback.put("fromNode", rs.getString("FROM_NODE"));
+            feedback.put("toNode", rs.getString("TO_NODE"));
+            feedback.put("actor", rs.getString("ACTOR"));
+            feedback.put("comment", rs.getString("REASON"));
+            feedback.put("actedAt", rs.getTimestamp("ACTED_AT").toInstant());
+            return feedback;
+        }, relUnitGid, processNode);
+    }
+
     /**
      * 进入资料填报页（F02～F05 / AT67：按绑定级展示排序返回页签）。
      */
@@ -260,6 +281,8 @@ public class MaterialFillService {
         res.put("bindingRev", ctx.getBindingRev());
         res.put("dataRev", ctx.getDataRev());
         res.put("processNode", queryOnly ? "QUERY_ONLY" : ctx.getProcessNode());
+        boolean fillNode = "MGMT_FILL".equals(ctx.getProcessNode()) || "LEGAL_FILL".equals(ctx.getProcessNode());
+        res.put("latestReject", !queryOnly && fillNode ? latestReject(relUnitGid, ctx.getProcessNode()) : null);
         res.put("reportBasis", queryOnly ? null : ctx.getReportBasis());
         res.put("roundRev", ctx.getRoundRev());
         res.put("effectiveFrozen", !queryOnly && ctx.isEffectiveFrozen());
@@ -328,9 +351,39 @@ public class MaterialFillService {
     /**
      * 填报页内多单位只读查看数据（当模板配置允许填报页单位多选时调用）。
      */
-    @SuppressWarnings("unchecked")
     public Map<String, Object> getMultiOrgBlockData(Long relUnitGid, String blockKey, String periodKey, List<String> compIds) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        return getMultiOrgBlockData(relUnitGid, blockKey, periodKey, compIds, Map.of(), 1, 5000);
+    }
+
+    // @feature fill-workspace @rule AT68
+    public Map<String, Object> getMultiOrgBlockData(Long relUnitGid, String blockKey, String periodKey, List<String> compIds,
+                                                    Map<String, Object> filters, Integer pageNum, Integer pageSize) {
+        var ctx = writeGuard.requireReadable(relUnitGid);
+        List<String> targets = selectedCompanies(ctx, compIds);
+        var rows = loadMultiOrgFilteredRows(ctx, blockKey, periodKey, targets, filters);
+        int page = pageNum == null ? 1 : Math.max(1, pageNum);
+        int size = pageSize == null ? 50 : pageSize <= 0 ? 10000 : Math.min(10000, pageSize);
+        int start = (int) Math.min(rows.size(), (long) (page - 1) * size);
+        int end = start + Math.min(size, rows.size() - start);
+        return Map.of("multiOrgReadOnly", targets.size() > 1, "selectedCompIds", targets,
+                "total", rows.size(), "pageNum", page, "pageSize", size, "rows", rows.subList(start, end));
+    }
+
+    // @feature fill-workspace @rule AT68
+    public List<Map<String, Object>> loadMultiOrgFilteredRows(Long relUnitGid, String blockKey, String periodKey,
+                                                              List<String> compIds, Map<String, Object> filters) {
+        var ctx = writeGuard.requireReadable(relUnitGid);
+        return loadMultiOrgFilteredRows(ctx, blockKey, periodKey, selectedCompanies(ctx, compIds), filters);
+    }
+
+    private List<String> selectedCompanies(WriteGuardService.InstanceContext ctx, List<String> compIds) {
+        if (compIds == null || compIds.isEmpty()) return List.of(ctx.getSourceCompId());
+        return compIds.stream().distinct().toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> loadMultiOrgFilteredRows(WriteGuardService.InstanceContext ctx, String blockKey,
+                                                               String periodKey, List<String> targetComps, Map<String, Object> filters) {
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
         Map<String, Object> block = blocks.stream()
@@ -342,7 +395,6 @@ public class MaterialFillService {
         for (OrgAdapter.OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
             allowedNames.put(o.getCompId(), o.getCompName());
         }
-        List<String> targetComps = (compIds == null || compIds.isEmpty()) ? List.of(ctx.getSourceCompId()) : compIds;
         for (String c : targetComps) {
             if (!allowedNames.containsKey(c)) {
                 throw new BizException("FORBIDDEN", "无权查看非管辖单位数据: " + c);
@@ -350,14 +402,16 @@ public class MaterialFillService {
         }
         String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
         List<Map<String, Object>> mergedRows = new ArrayList<>();
+        var fields = (List<Map<String, Object>>) block.getOrDefault("fields", List.of());
         for (String cid : targetComps) {
             List<Long> rels = jdbcTemplate.queryForList(
                     "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE TASK_GID = ? AND DATA_VERSION_GID = ? AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
                     Long.class, ctx.getTaskGid(), ctx.getDataVersionGid(), ctx.getSourceIndexGid(), cid);
             if (rels.isEmpty()) continue;
-            Map<String, Object> loaded = loadBlockRows(rels.get(0), block, effPeriod, 1, 5000);
+            Map<String, Object> loaded = loadBlockRows(rels.get(0), block, effPeriod, 1, Integer.MAX_VALUE);
             List<Map<String, Object>> rows = (List<Map<String, Object>>) loaded.getOrDefault("rows", List.of());
             for (Map<String, Object> r : rows) {
+                if (filters != null && !filters.isEmpty() && !matchesFilters((Map<?, ?>) r.get("values"), fields, filters)) continue;
                 Map<String, Object> copy = new LinkedHashMap<>(r);
                 copy.put("sourceCompId", cid);
                 copy.put("sourceCompName", allowedNames.get(cid));
@@ -365,12 +419,37 @@ public class MaterialFillService {
                 mergedRows.add(copy);
             }
         }
-        return Map.of(
-                "multiOrgReadOnly", targetComps.size() > 1,
-                "selectedCompIds", targetComps,
-                "total", mergedRows.size(),
-                "rows", mergedRows
-        );
+        return mergedRows;
+    }
+
+    private boolean matchesFilters(Map<?, ?> values, List<Map<String, Object>> fields, Map<String, Object> filters) {
+        for (var field : fields) {
+            String code = String.valueOf(field.get("fieldCode"));
+            Object value = values.get(code);
+            if ("RANGE".equals(field.get("queryMode"))) {
+                String min = Objects.toString(filters.get(code + "_min"), "").trim();
+                String max = Objects.toString(filters.get(code + "_max"), "").trim();
+                if (min.isEmpty() && max.isEmpty()) continue;
+                try {
+                    BigDecimal number = DecimalUtils.parse(value);
+                    if (number == null) return false;
+                    if (!min.isEmpty() && number.compareTo(new BigDecimal(min)) < 0) return false;
+                    if (!max.isEmpty() && number.compareTo(new BigDecimal(max)) > 0) return false;
+                } catch (NumberFormatException invalidNumber) {
+                    return false;
+                }
+            } else {
+                String filter = Objects.toString(filters.get(code), "");
+                if (filter.isEmpty()) continue;
+                String actual = Objects.toString(value, "");
+                if ("LIKE".equals(field.get("queryMode"))) {
+                    if (!actual.toLowerCase(Locale.ROOT).contains(filter.toLowerCase(Locale.ROOT))) return false;
+                } else if (!actual.equals(filter)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**

@@ -843,6 +843,38 @@ class RouteAHardeningTest {
         assertEquals("LIMIT_EXCEEDED", limit.getCode());
     }
 
+    @Test
+    void test10_Batch3LatestRejectFeedbackInMaterialDetail() {
+        login("admin");
+        Map<String, Object> published = createSimpleDimTemplate("RA_BATCH3_REJECT");
+        long version = ((Number) published.get("tmplVersionGid")).longValue();
+        Map<String, Object> binding = taskBindingService.registerNewMaterial(
+                1001L, "RA-B3", "华东折旧费用表", "", version, List.of("ORG_EAST"), false);
+        long instance = findInstanceGid(1001L, 2001L, ((Number) binding.get("sourceIndexGid")).longValue(), "ORG_EAST");
+
+        login("east_filler");
+        fillService.saveBlockData(instance, "BLK_DIM", Map.of(
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amtA", "100")))));
+        assertEquals("MGMT_AUDIT", approvalService.submit(instance, "MANAGEMENT", null, fillService.hasAnyBusinessData(instance), "B3-SUB-1").get("processNode"));
+        login("admin");
+        String comment = "请核实折旧费用口径";
+        assertEquals("MGMT_FILL", approvalService.review(instance, "RETURN", comment, "MGMT_AUDIT", "B3-RET").get("processNode"));
+
+        login("east_filler");
+        Map<String, Object> detail = fillService.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
+        Map<?, ?> feedback = assertInstanceOf(Map.class, detail.get("latestReject"));
+        assertEquals(comment, feedback.get("comment"));
+        assertEquals("admin", feedback.get("actor"));
+        assertEquals("MGMT_AUDIT", feedback.get("fromNode"));
+        assertEquals("MGMT_FILL", feedback.get("toNode"));
+        assertNotNull(feedback.get("actedAt"));
+
+        assertEquals("MGMT_AUDIT", approvalService.submit(instance, "MANAGEMENT", null, fillService.hasAnyBusinessData(instance), "B3-SUB-2").get("processNode"));
+        detail = fillService.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
+        assertTrue(detail.containsKey("latestReject"));
+        assertNull(detail.get("latestReject"));
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> createSimpleDimTemplate(String code) {
         Map<String, Object> created = templateService.createTemplate(Map.of(

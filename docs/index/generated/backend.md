@@ -150,7 +150,7 @@
 
 ### JsonUtils
 
-`backend/src/main/java/com/pipeline/report/common/JsonUtils.java` · class · 8 个方法
+`backend/src/main/java/com/pipeline/report/common/JsonUtils.java` · class · 9 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -160,6 +160,7 @@
 | `fromJson` | public | — | — |
 | `fromJson (重载2)` | public | — | — |
 | `parseMap` | public | — | — |
+| `parseFilters` | public | — | — |
 | `parseMap (重载2)` | public | — | — |
 | `sha256` | public | — | — |
 
@@ -338,14 +339,15 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 23 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 24 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `exportQueryReport` | public | — | `queryReportService.executeMaterialQuery` |
 | `exportOriginalLayout` | public | — | — |
 | `exportPresentationLayout` | public | — | — |
-| `exportMaterial` | public | — | `templateService.getVersionDetail` |
+| `exportMaterial` | public | — | — |
+| `exportMaterial (重载2)` | public | — | `fillService.loadMultiOrgFilteredRows`, `templateService.getVersionDetail` |
 | `exportMergedPresentation` | public | OOS_PC_SOURCE_INDEX | `templateService.getVersionDetail` |
 | `writeExport` | private | — | — |
 | `effectivePeriod` | private | — | — |
@@ -417,7 +419,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 37 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 42 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -427,7 +429,12 @@
 | `loadMaterialBlocks` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TMPL_BLOCK | — |
 | `latestReject` | private | OOS_PC_RPT_APPROVAL_ACTION | — |
 | `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
-| `getMultiOrgBlockData` | public | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `getMultiOrgBlockData` | public | — | — |
+| `getMultiOrgBlockData (重载2)` | public | — | — |
+| `loadMultiOrgFilteredRows` | public | — | — |
+| `selectedCompanies` | private | — | — |
+| `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `matchesFilters` | private | — | — |
 | `getAllBlocksPreview` | public | — | — |
 | `reviewCopiedAggregation` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `saveBlockData` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail` |

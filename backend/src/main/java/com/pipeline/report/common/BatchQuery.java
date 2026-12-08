@@ -18,7 +18,9 @@ public final class BatchQuery {
     /** 按去重后的标识分批查询，空集合无需访问数据库。 */
     public static void forEach(JdbcTemplate jdbc, String sql, Collection<?> ids, Map<String, ?> parameters,
                                RowCallbackHandler handler) {
+        if (ids == null || ids.isEmpty()) return;
         List<?> keys = ids.stream().filter(Objects::nonNull).distinct().toList();
+        if (keys.isEmpty()) return;
         NamedParameterJdbcTemplate namedJdbc = new NamedParameterJdbcTemplate(jdbc);
         for (int start = 0; start < keys.size(); start += BATCH_SIZE) {
             MapSqlParameterSource args = new MapSqlParameterSource(parameters);

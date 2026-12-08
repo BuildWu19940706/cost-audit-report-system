@@ -1,6 +1,7 @@
 package com.pipeline.report.module.fill;
 
 import com.pipeline.report.common.ApiResponse;
+import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.module.aggregate.UnitAggregationService;
 import com.pipeline.report.module.approval.ApprovalService;
@@ -78,8 +79,12 @@ public class MaterialController {
             @PathVariable Long relUnitGid,
             @RequestParam String blockKey,
             @RequestParam(required = false) String periodKey,
-            @RequestParam(required = false) List<String> compIds) {
-        return ApiResponse.ok(fillService.getMultiOrgBlockData(relUnitGid, blockKey, periodKey, compIds));
+            @RequestParam(required = false) List<String> compIds,
+            @RequestParam(required = false) Integer pageNum,
+            @RequestParam(required = false) Integer pageSize,
+            @RequestParam(required = false) String filtersJson) {
+        return ApiResponse.ok(fillService.getMultiOrgBlockData(relUnitGid, blockKey, periodKey, compIds,
+                JsonUtils.parseFilters(filtersJson), pageNum, pageSize));
     }
 
     @PostMapping("/materials/{relUnitGid}/review-copied-aggregation")

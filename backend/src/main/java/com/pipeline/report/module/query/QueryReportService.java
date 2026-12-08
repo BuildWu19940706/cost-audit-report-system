@@ -231,6 +231,7 @@ public class QueryReportService {
             if (!resp.isSuccess()) {
                 throw new BizException("FETCH_FAILED", "查询接口调用失败：" + resp.getErrorMessage());
             }
+            if (resp.getRows() == null) return;
             for (Map<String, Object> raw : resp.getRows()) {
                 if (resultMappings.isEmpty()) {
                     consumer.accept(new LinkedHashMap<>(raw));

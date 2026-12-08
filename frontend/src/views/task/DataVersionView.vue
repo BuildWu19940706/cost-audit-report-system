@@ -8,12 +8,12 @@
         </span>
       </div>
       <div style="display:flex;gap:8px">
-        <el-button size="small" @click="session.loadDataVersions()">刷新</el-button>
+        <el-button size="small" @click="loadList">刷新</el-button>
         <el-button type="primary" size="small" @click="openCopy">+ 复制新增数据版本</el-button>
       </div>
     </div>
 
-    <el-table :data="session.dataVersions" border stripe size="small">
+    <el-table v-loading="loadingList" :data="session.dataVersions" border stripe size="small">
       <el-table-column prop="calVersion" label="版本编码" width="95" />
       <el-table-column prop="versionName" label="数据版本名称" min-width="180" />
       <el-table-column label="复制来源" width="160">
@@ -39,8 +39,8 @@
       <el-table-column prop="detailDesc" label="说明" min-width="160" />
       <el-table-column label="操作" width="160" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="!row.frozen" link type="danger" size="small" @click="setFreeze(row.dataVersionGid, true)">整版本冻结</el-button>
-          <el-button v-else link type="success" size="small" @click="setFreeze(row.dataVersionGid, false)">解除冻结</el-button>
+          <el-button v-if="!row.frozen" link type="danger" size="small" @click="setFreeze(row, true)">整版本冻结</el-button>
+          <el-button v-else link type="success" size="small" @click="setFreeze(row, false)">解除冻结</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -74,6 +74,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
+import { confirmAction } from '../../utils/confirmAction'
 import { useSessionStore } from '../../stores/session'
 
 const session = useSessionStore()
@@ -90,10 +91,22 @@ function openCopy() {
   copyVisible.value = true
 }
 
-async function setFreeze(verGid: any, freeze: boolean) {
-  await api.post(`/data-versions/${verGid}/${freeze ? 'freeze' : 'unfreeze'}`)
+const loadingList = ref(false)
+async function loadList() {
+  loadingList.value = true
+  try {
+    await session.loadDataVersions()
+  } finally {
+    loadingList.value = false
+  }
+}
+
+async function setFreeze(row: any, freeze: boolean) {
+  const action = freeze ? '冻结' : '解冻'
+  if (!await confirmAction(`确认${action}「${row.versionName}」吗？此操作将影响该版本下全部编报单位。`, `整版本${action}`)) return
+  await api.post(`/data-versions/${row.dataVersionGid}/${freeze ? 'freeze' : 'unfreeze'}`)
   ElMessage.success(freeze ? '整套数据版本已冻结（如需编辑单张报表可前往数据编制单独重开）' : '已解除数据版本冻结')
-  await session.loadDataVersions()
+  await loadList()
 }
 
 async function doCopy() {
@@ -102,11 +115,11 @@ async function doCopy() {
     const res: any = await api.post(`/tasks/${session.activeTaskGid}/data-versions/copy`, copyForm)
     ElMessage.success(`复制成功：共复制 ${res.copiedInstances} 份实例、${res.copiedRows} 行数据`)
     copyVisible.value = false
-    await session.loadDataVersions()
+    await loadList()
   } finally {
     copying.value = false
   }
 }
 
-onMounted(() => session.loadDataVersions())
+onMounted(loadList)
 </script>

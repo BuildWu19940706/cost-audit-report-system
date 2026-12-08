@@ -317,7 +317,7 @@ async function exportCsv() {
     if (exportAllFlag.value && result.value.total > rowsToExport.length) {
       // 沿用上次已执行的筛选条件，避免将表单中尚未提交的修改带入导出。
       const full: any = await api.post(request.url, request.body, { params: { includeAllRows: true } })
-      rowsToExport = full.allMatchedRows
+      rowsToExport = full.allMatchedRows ?? full.rows ?? []
     }
     exportRowsToCsv(filename, fields, rowsToExport, includeOrg)
     ElMessage.success(`已导出 ${rowsToExport.length} 条记录`)

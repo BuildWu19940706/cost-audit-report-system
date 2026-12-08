@@ -79,8 +79,12 @@
                 <el-input v-model="row.blockName" size="small" :disabled="editingVer.readOnly" @input="markDirty" />
               </template>
             </el-table-column>
-            <el-table-column prop="tableType" label="报表类型" width="115" />
-            <el-table-column prop="storageMode" label="存储方式" width="115" />
+            <el-table-column label="报表类型" width="115" align="center">
+              <template #default="{ row }">{{ tableTypeLabel(row.tableType) }}</template>
+            </el-table-column>
+            <el-table-column label="存储方式" width="115" align="center">
+              <template #default="{ row }">{{ storageModeLabel(row.storageMode) }}</template>
+            </el-table-column>
             <el-table-column label="字段 / 项目" width="115" align="center">
               <template #default="{ row }">{{ row.fields?.length || 0 }} / {{ row.items?.length || 0 }}</template>
             </el-table-column>
@@ -128,7 +132,7 @@
                       @change="markDirty"
                     />
                     <span class="hint" style="margin-left:8px">
-                      开启后进入工作台可多选本单位及下级合并查看（多选只读，单选编辑）
+                      按数据块独立生效：开启后该块在填报页展示单位多选控件，中间层级单位进入时默认全选本级及全部下级（多选只读合并查看，单选可编辑）
                     </span>
                   </el-form-item>
                   <template v-if="currentBlock.tableType === 'DIMENSION'">
@@ -929,6 +933,9 @@
 
         <!-- 7. 查询接口配置 (D-11, QUERY专用) -->
         <el-tab-pane lazy v-if="currentBlock.tableType === 'QUERY'" label="查询接口配置" name="interface">
+          <div class="tab-toolbar">
+            <el-button size="small" @click="resourceCatalogVisible = true">查看系统接口与实体目录</el-button>
+          </div>
           <el-form label-width="120px" size="small" style="max-width:600px;margin-bottom:12px">
             <el-form-item label="绑定预置查询接口">
               <el-select v-model="currentBlock.queryInterface.resourceCode" style="width:100%" :disabled="editingVer.readOnly" @change="markDirty">
@@ -1069,6 +1076,20 @@
                       </el-form-item>
                     </el-col>
                   </el-row>
+                  <el-form-item v-if="!editingVer.readOnly && expressionTokens.length" label="插入字段或变量">
+                    <div class="expression-tokens">
+                      <button
+                        v-for="(token, index) in expressionTokens"
+                        :key="index"
+                        type="button"
+                        :title="token.label"
+                        class="expression-token"
+                        @click="appendExpressionToken(token.code)"
+                      >
+                        <el-tag size="small" effect="plain" :type="token.source ? 'success' : 'primary'">{{ token.code }}</el-tag>
+                      </button>
+                    </div>
+                  </el-form-item>
                   <el-form-item label="受限表达式">
                     <el-input
                       v-model="ruleForm.expressionText"
@@ -1244,6 +1265,9 @@
 
         <!-- 9. 可视化多方案取数配置 (D-13) -->
         <el-tab-pane lazy v-if="currentBlock.tableType !== 'QUERY'" label="取数方案配置" name="fetch">
+          <div class="tab-toolbar">
+            <el-button size="small" @click="resourceCatalogVisible = true">查看系统接口与实体目录</el-button>
+          </div>
           <el-row :gutter="14">
             <el-col :span="8">
               <div class="tab-toolbar">
@@ -1252,7 +1276,9 @@
               </div>
               <el-table :data="currentBlock.fetchPlans || []" border size="small" highlight-current-row max-height="400" @row-click="selectFetchPlan">
                 <el-table-column prop="planName" label="方案名称" min-width="120" />
-                <el-table-column prop="writeStrategy" label="策略" width="110" />
+                <el-table-column label="策略" width="110" align="center">
+                  <template #default="{ row }">{{ writeStrategyLabel(row.writeStrategy) }}</template>
+                </el-table-column>
                 <el-table-column v-if="!editingVer.readOnly" label="删" width="48" align="center">
                   <template #default="{ $index }"><el-button link type="danger" size="small" @click.stop="deleteFetchPlan($index)">删</el-button></template>
                 </el-table-column>
@@ -1500,6 +1526,37 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="resourceCatalogVisible" title="系统接口与实体目录" width="min(820px, 95vw)" append-to-body>
+      <el-table :data="catalogResources" row-key="resourceGid" border size="small" max-height="440">
+        <el-table-column type="expand" width="42">
+          <template #default="{ row }">
+            <div class="resource-contract">
+              <template v-if="['ENTITY', 'ENTITY_CATALOG'].includes(row.resourceKind)">
+                <strong>物理字段</strong>
+                <el-table :data="row.contract?.columns || []" border size="small" empty-text="暂无登记字段">
+                  <el-table-column prop="code" label="字段编码" min-width="170" />
+                  <el-table-column prop="name" label="字段名称" />
+                  <el-table-column prop="type" label="数据类型" width="110" />
+                </el-table>
+              </template>
+              <el-descriptions v-else :column="1" border size="small">
+                <el-descriptions-item label="契约参数">{{ row.contract?.params?.join('、') || '无' }}</el-descriptions-item>
+                <el-descriptions-item label="返回字段">{{ row.contract?.returnFields?.join('、') || '无' }}</el-descriptions-item>
+              </el-descriptions>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="resourceCode" label="资源编码" min-width="190" />
+        <el-table-column prop="resourceName" label="资源名称" min-width="170" />
+        <el-table-column label="类型" width="110">
+          <template #default="{ row }">{{ resourceKinds[row.resourceKind] }}</template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button type="primary" @click="resourceCatalogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 系统枚举字典目录弹窗 -->
     <el-dialog v-model="enumDictVisible" title="系统标准枚举字典目录" width="760px" append-to-body>
       <el-alert
@@ -1657,10 +1714,19 @@
         :title="checkIssues.length ? `检查发现 ${checkIssues.length} 项问题，请逐项核对处理` : '模型结构、字段编码、固定项目及依赖环检查全部通过！'"
       />
       <el-table v-if="checkIssues.length" :data="checkIssues" border size="small">
-        <el-table-column prop="severity" label="级别" width="95" />
+        <el-table-column label="级别" width="105" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="severityTagType(row.severity)">{{ severityLabel(row.severity) }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="blockKey" label="数据块" width="110" />
         <el-table-column prop="code" label="问题码" width="145" />
         <el-table-column prop="message" label="问题描述" />
+        <el-table-column label="定位" width="60" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="locateCheckIssue(row)">定位</el-button>
+          </template>
+        </el-table-column>
       </el-table>
     </el-dialog>
   </el-dialog>
@@ -1671,6 +1737,14 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api/client'
 import { useSessionStore } from '../../stores/session'
+import { confirmAction } from '../../utils/confirmAction'
+import {
+  severityLabel,
+  severityTagType,
+  storageModeLabel,
+  tableTypeLabel,
+  writeStrategyLabel
+} from '../../utils/labels'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
 
 const props = defineProps<{
@@ -1699,6 +1773,12 @@ const dialogTitle = computed(() =>
 const apiResources = computed(() =>
   session.resources.filter((r: any) => ['MID_API', 'INNER_API', 'QUERY_API', 'API'].includes(r.resourceKind) || String(r.resourceCode || '').startsWith('IF_'))
 )
+const resourceCatalogVisible = ref(false)
+const resourceKinds: Record<string, string> = {
+  MID_API: '中台接口', QUERY_API: '查询接口', INNER_API: '内部接口', FETCH_API: '取数接口',
+  API: '接口', ENTITY: '物理实体', ENTITY_CATALOG: '物理实体'
+}
+const catalogResources = computed(() => session.resources.filter(r => resourceKinds[r.resourceKind]))
 
 const dataFields = computed(() => (currentBlock.value?.fields || []).filter((f: any) => !isFixedField(f)))
 const showHiddenFixedCols = ref(false)
@@ -1815,14 +1895,16 @@ function normalizeBlockDefaults(ver: any) {
   }
 }
 
-async function loadVersion(verGid: string | number) {
+async function loadVersion(verGid: string | number, isClosed = () => false) {
   const ver: any = await api.get(`/templates/versions/${verGid}`)
+  if (isClosed()) return
   normalizeBlockDefaults(ver)
   editingVer.value = ver
   const [vers, allTmpls]: any = await Promise.all([
     api.get(`/templates/${ver.tmplGid}/versions`),
     api.get('/templates')
   ])
+  if (isClosed()) return
   versions.value = vers || []
   allTemplatesCatalog.value = allTmpls || []
   activeBlockIdx.value = 0
@@ -1840,8 +1922,7 @@ watch(
     if (!visible || !versionGid) return
     let closed = false
     onCleanup(() => { closed = true })
-    await session.ensureDesignerMetaLoaded()
-    if (!closed) await loadVersion(versionGid)
+    await Promise.all([session.ensureDesignerMetaLoaded(), loadVersion(versionGid, () => closed)])
   },
   { immediate: true }
 )
@@ -1943,7 +2024,13 @@ function moveBlock(idx: number, delta: number) {
   activeBlockIdx.value = next
   markDirty()
 }
-function removeBlock(idx: number) {
+async function confirmRemoval(kind: string, name: string) {
+  const version = editingVer.value
+  const confirmed = await confirmAction(`确定删除${kind}「${name}」吗？`, `删除${kind}`)
+  return confirmed && props.visible && editingVer.value === version && !version.readOnly
+}
+async function removeBlock(idx: number) {
+  if (!await confirmRemoval('数据块', editingVer.value.blocks[idx].blockName)) return
   editingVer.value.blocks.splice(idx, 1)
   activeBlockIdx.value = Math.max(0, idx - 1)
   markDirty()
@@ -2074,7 +2161,8 @@ function addField(isFixed: boolean) {
   })
   markDirty()
 }
-function removeField(idx: number, f: any) {
+async function removeField(idx: number, f: any) {
+  if (!await confirmRemoval('字段', f.fieldName || f.fieldCode)) return
   currentBlock.value.fields.splice(idx, 1)
   markDirty()
   ElMessage.info(`已删除字段 ${f.fieldName}`)
@@ -2259,8 +2347,9 @@ function moveItem(idx: number, delta: number) {
   ;[arr[idx], arr[next]] = [arr[next], arr[idx]]
   markDirty()
 }
-function removeItem(idx: number, row: any) {
+async function removeItem(idx: number, row: any) {
   if (isHeaderIdentifierItem(row)) return
+  if (!await confirmRemoval('固定项目', row.itemName || row.itemCode)) return
   currentBlock.value.items.splice(idx, 1)
   markDirty()
   ElMessage.info(`已删除固定项目 ${row.itemName}`)
@@ -2888,6 +2977,17 @@ function sourceFilterCount(src: any) {
 
 const ruleIdx = ref(-1)
 const ruleForm = ref<any>(null)
+const expressionTokens = computed(() => [
+  ...dataFields.value.filter((field: any) => field.fieldCode).map((field: any) => ({
+    code: field.fieldCode, label: field.fieldName, source: false
+  })),
+  ...(ruleForm.value?.sources || []).filter((source: any) => source.alias?.trim()).map((source: any) => ({
+    code: source.alias, label: `来源变量 ${source.alias}`, source: true
+  }))
+])
+function appendExpressionToken(code: string) {
+  ruleForm.value.expressionText += code
+}
 function newRule(purpose: 'CALC' | 'VALIDATE') {
   ruleIdx.value = -1
   ruleForm.value = {
@@ -2987,7 +3087,9 @@ function saveRuleForm() {
   markDirty()
   ElMessage.success('规则已写入草稿（请点击右上角保存草稿持久化）')
 }
-function deleteRule(idx: number) {
+async function deleteRule(idx: number) {
+  const rule = currentBlock.value.rules[idx]
+  if (!await confirmRemoval('规则', rule.ruleName || rule.ruleKey)) return
   currentBlock.value.rules.splice(idx, 1)
   if (ruleIdx.value === idx) {
     ruleIdx.value = -1
@@ -3041,7 +3143,9 @@ function saveFetchPlanForm() {
   markDirty()
   ElMessage.success('取数方案已写入草稿（请点击右上角保存草稿持久化）')
 }
-function deleteFetchPlan(idx: number) {
+async function deleteFetchPlan(idx: number) {
+  const plan = currentBlock.value.fetchPlans[idx]
+  if (!await confirmRemoval('取数方案', plan.planName || plan.planKey)) return
   currentBlock.value.fetchPlans.splice(idx, 1)
   if (fetchIdx.value === idx) {
     fetchIdx.value = -1
@@ -3078,6 +3182,30 @@ const previewSampleRows = computed(() => {
 // 保存 / 检查 / 发布
 const checkVisible = ref(false)
 const checkIssues = ref<any[]>([])
+const checkCodesByTab = {
+  fields: ['NO_FIELDS', 'DUP_FIELD_KEY', 'DUP_FIELD_CODE', 'RESERVED_SYSTEM_CODE', 'MISSING_ENUM_CODE',
+    'INVALID_ENUM_CODE', 'MISSING_ITEM_CODE_FIELD', 'MISSING_HEADER_GROUP_PATH'],
+  items: ['DUP_ITEM_KEY', 'DUP_ITEM_CODE'],
+  rules: ['INVALID_OTHER_BLOCK', 'MISSING_SOURCE_BLOCK', 'QUERY_BLOCK_SOURCE', 'MISSING_SOURCE_FIELD',
+    'MISSING_EXT_TMPL', 'EXT_SELF_REF', 'EXT_NOT_PUBLISHED', 'EXT_SCOPE_FORBIDDEN', 'MISSING_EXT_BLOCK',
+    'EXT_QUERY_FORBIDDEN', 'MISSING_EXT_FIELD', 'DUP_CALC_TARGET', 'SELF_REF_RULE', 'CYCLE_RULE', 'EXT_CYCLE_RULE'],
+  interface: ['MISSING_QUERY_INTERFACE', 'INVALID_QUERY_INTERFACE'],
+  info: ['INVALID_FIXED_PARAM', 'DUP_FIXED_PARAM', 'INVALID_PAGE_SIZE', 'INVALID_DYNAMIC_HEADER_EXPORT',
+    'MISSING_HEADER_SOURCE_ITEM', 'INVALID_HEADER_REPLACE_TARGET', 'AGG_FORBIDDEN']
+}
+
+function locateCheckIssue(issue: { blockKey?: string; code: string }) {
+  const blocks = editingVer.value.blocks
+  const tab = Object.entries(checkCodesByTab).find(([, codes]) => codes.includes(issue.code))?.[0] || 'blocks'
+  let idx = blocks.findIndex((block: any) => block.blockKey === issue.blockKey)
+  if (!issue.blockKey && tab === 'rules' && !currentBlock.value?.rules?.length) {
+    idx = blocks.findIndex((block: any) => block.tableType !== 'QUERY' && block.rules?.length)
+  }
+  if (idx >= 0) activeBlockIdx.value = idx
+  activeTab.value = tab
+  checkVisible.value = false
+  if (issue.code === 'NO_BLOCKS') addBlockVisible.value = true
+}
 
 async function saveDraft() {
   // 若右侧规则或取数方案表单处于打开编辑态，自动先并入当前块，防止忘记点局部“保存”导致静默丢数
@@ -3170,6 +3298,23 @@ async function publishDraft() {
   margin-bottom: 10px;
   gap: 8px;
   flex-wrap: wrap;
+}
+.resource-contract {
+  display: grid;
+  gap: 6px;
+  padding: 8px 16px;
+}
+.expression-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.expression-token {
+  display: inline-flex;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
 }
 .hint {
   font-size: 12px;

@@ -14,7 +14,7 @@
       </div>
     </div>
 
-    <el-table :data="bindings" border stripe size="small">
+    <el-table v-loading="loadingList" :data="bindings" border stripe size="small">
       <el-table-column prop="costMonitorId" label="资料编码" width="90" />
       <el-table-column label="资料名称" min-width="220">
         <template #default="{ row }">
@@ -116,7 +116,7 @@
   <!-- 首次绑定弹窗 -->
   <el-dialog v-model="bindVisible" :title="`首次绑定模板：${currentRow?.materialName || ''}`" width="540px">
     <el-form label-width="115px" size="small">
-      <el-form-item label="最新已发布模板">
+      <el-form-item label="最新已发布模板" required>
         <el-select v-model="bindForm.tmplVersionGid" filterable style="width:100%" placeholder="选择最新已发布模板（含填报类与查询表）">
           <el-option
             v-for="t in publishedTemplates"
@@ -222,13 +222,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api/client'
 import { useSessionStore } from '../../stores/session'
 
 const router = useRouter()
 const session = useSessionStore()
 const bindings = ref<any[]>([])
+const loadingList = ref(false)
+let listRequest = 0
 const allTemplates = ref<any[]>([])
 const taskScopes = ref<any[]>([])
 const publishedTemplates = computed(() =>
@@ -272,14 +274,21 @@ const scopeVisible = ref(false)
 const editScopeCompIds = ref<string[]>([])
 
 async function loadData() {
-  const [bindingList, templates, scopes]: any = await Promise.all([
-    api.get(`/tasks/${session.activeTaskGid}/bindings`),
-    api.get('/templates'),
-    api.get(`/tasks/${session.activeTaskGid}/scopes`)
-  ])
-  bindings.value = bindingList
-  allTemplates.value = templates
-  taskScopes.value = scopes
+  const request = ++listRequest
+  loadingList.value = true
+  try {
+    const [bindingList, templates, scopes]: any = await Promise.all([
+      api.get(`/tasks/${session.activeTaskGid}/bindings`),
+      api.get('/templates'),
+      api.get(`/tasks/${session.activeTaskGid}/scopes`)
+    ])
+    if (request !== listRequest) return
+    bindings.value = bindingList
+    allTemplates.value = templates
+    taskScopes.value = scopes
+  } finally {
+    if (request === listRequest) loadingList.value = false
+  }
 }
 
 function onNewTemplateChange(verGid: string) {
@@ -304,6 +313,11 @@ function openNewMaterial() {
   newMatVisible.value = true
 }
 async function submitNewMaterial() {
+  newMatForm.costMonitorId = newMatForm.costMonitorId.trim()
+  newMatForm.materialName = newMatForm.materialName.trim()
+  if (!newMatForm.costMonitorId || !newMatForm.materialName || !newMatForm.tmplVersionGid) {
+    return ElMessageBox.alert('请填写资料编码和名称，并选择已发布模板。', '资料信息不完整', { type: 'warning' })
+  }
   await api.post(`/tasks/${session.activeTaskGid}/materials`, newMatForm)
   ElMessage.success('报表资料已登记并初始化全部数据版本与编报单位实例')
   newMatVisible.value = false
@@ -318,6 +332,9 @@ function openBind(row: any) {
   bindVisible.value = true
 }
 async function submitInitialBind() {
+  if (!bindForm.tmplVersionGid) {
+    return ElMessageBox.alert('请选择要绑定的已发布模板。', '缺少模板', { type: 'warning' })
+  }
   await api.post(`/tasks/${session.activeTaskGid}/bindings`, {
     sourceIndexGid: currentRow.value.sourceIndexGid,
     tmplVersionGid: bindForm.tmplVersionGid,

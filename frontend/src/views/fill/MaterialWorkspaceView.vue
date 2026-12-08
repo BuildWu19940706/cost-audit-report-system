@@ -1,17 +1,24 @@
 <template>
+  <el-result v-if="loadError" icon="error" title="资料加载失败" :sub-title="loadError">
+    <template #extra>
+      <el-button type="primary" @click="retryDetail">重新加载</el-button>
+    </template>
+  </el-result>
+  <el-skeleton v-else-if="loadingDetail && !detail" :rows="8" animated />
   <QueryMaterialPanel
-    v-if="detail && detail.queryOnly"
+    v-else-if="detail && detail.queryOnly"
     :detail="detail"
     @go-back="goBack"
     @switch-unit="onWorkspaceOrgSingleChange"
   />
-  <div v-else-if="detail">
+  <div v-else-if="detail" :inert="workspaceBusy">
     <!-- 顶部上下文与核心办理工具栏 -->
     <el-card shadow="never" style="margin-bottom:12px">
       <div class="card-toolbar" style="margin-bottom:8px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <el-button size="small" @click="goBack">← 返回编制</el-button>
           <strong style="font-size:15px">{{ detail.materialName }}</strong>
+          <el-tag size="small" type="primary" effect="plain">{{ detail.sourceCompName }}</el-tag>
           <el-tag size="small">V{{ detail.template?.versionNo }} · 修订#{{ detail.dataRev }}</el-tag>
           <el-tag size="small" type="warning">{{ nodeLabel(detail.processNode) }}</el-tag>
           <el-tag size="small" :type="detail.qualified ? 'success' : 'info'">
@@ -22,72 +29,46 @@
           <el-tag v-if="dirty" size="small" type="warning">有未保存修改</el-tag>
           <el-tag v-else size="small" type="success" effect="plain">已保存</el-tag>
         </div>
-
-        <!-- 填报页单位控制（由模板配置 allowMultiOrgSelect 决定单选切换 or 多选查看） -->
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:12px;color:#475569;font-weight:600">
-            {{ allowMultiOrg ? '查看/填报单位（模板允许页内多选）：' : '填报单位（模板仅单选）：' }}
-          </span>
-          <el-select
-            v-if="allowMultiOrg"
-            v-model="selectedWorkspaceCompIds"
-            multiple
-            collapse-tags
-            size="small"
-            style="width:260px"
-            @change="onWorkspaceOrgMultiChange"
-          >
-            <el-option
-              v-for="s in detail.siblingInstances || []"
-              :key="s.compId"
-              :label="`${s.compName}${s.delegatedFill ? ' (下级)' : ''}`"
-              :value="s.compId"
-            />
-          </el-select>
-          <el-select
-            v-else
-            :model-value="detail.sourceCompId"
-            size="small"
-            style="width:210px"
-            @change="onWorkspaceOrgSingleChange"
-          >
-            <el-option
-              v-for="s in detail.siblingInstances || []"
-              :key="s.compId"
-              :label="`${s.compName}${s.delegatedFill ? ' (代填下级)' : ''}`"
-              :value="s.compId"
-            />
-          </el-select>
-        </div>
       </div>
 
       <!-- 业务操作按钮组（按当前模板/数据块配置自动调整显隐） -->
       <div class="card-toolbar" style="margin-bottom:0">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <el-button v-if="canShowSave" size="small" type="primary" :disabled="!canEdit" @click="saveCurrentBlock">保存本块</el-button>
-          <el-button v-if="canShowCalc" size="small" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
-          <el-button v-if="canShowValidate" size="small" :disabled="multiOrgReadOnly" @click="runValidate">整表校验</el-button>
+          <el-button v-if="canShowSave" size="small" type="primary" :loading="savingBlock" :disabled="!canEdit" @click="saveCurrentBlock">保存本块</el-button>
+          <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
+          <el-button v-if="canShowValidate" size="small" :loading="validating" @click="runValidate">整表校验</el-button>
           <el-button v-if="canShowFetch" size="small" :disabled="!canEdit" @click="openFetchDialog">接口取数</el-button>
-          <el-button v-if="canShowAggregate" size="small" :disabled="!canEdit" @click="openAggDialog">跨单位汇总</el-button>
-          <el-button v-if="canShowExport" size="small" title="保留模板占位表头与标识行，用于离线填报与标准回导闭环"
-            @click="exportExcel('STANDARD')">导出原版式Excel</el-button>
-          <el-button v-if="canShowExport && hasDynamicHeaderExport" size="small" type="primary" plain
-            title="生成上报展示版 Excel" @click="exportExcel('PRESENTATION')">替换表头合并导出</el-button>
-          <el-button v-if="canShowExport" size="small" @click="exportCsv">{{ csvExportLabel }}</el-button>
-          <el-button v-if="canShowImport" size="small" :disabled="!canEdit" @click="importVisible = true">标准Excel回导</el-button>
-          <el-button v-if="canShowNoBusiness" size="small" :disabled="!canEdit" @click="toggleNoBusiness">
-            {{ detail.businessState === 'NO_BUSINESS' ? '取消无业务声明' : '声明无相关业务' }}
-          </el-button>
-          <template v-if="canShowFreeze">
-            <el-button v-if="detail.effectiveFrozen" size="small" type="warning" plain :disabled="multiOrgReadOnly" @click="toggleFreeze(false)">单表解冻</el-button>
-            <el-button v-else size="small" type="danger" plain :disabled="multiOrgReadOnly" @click="toggleFreeze(true)">冻结本表</el-button>
-            <el-button v-if="detail.processNode === 'COMPLETED'" size="small" type="warning" :disabled="multiOrgReadOnly" @click="reopenCompletedMaterial">已办结重开</el-button>
-          </template>
+          <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable" @click="openAggDialog">跨单位汇总</el-button>
+          <el-dropdown v-if="canShowExport || canShowImport" trigger="click">
+            <el-button size="small">导入/导出 ▾</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="canShowExport" @click="exportExcel('STANDARD')">导出原版式Excel</el-dropdown-item>
+                <el-dropdown-item v-if="canShowExport && hasDynamicHeaderExport" @click="exportExcel('PRESENTATION')">替换表头合并导出</el-dropdown-item>
+                <el-dropdown-item v-if="canShowExport" @click="exportCsv">{{ csvExportLabel }}</el-dropdown-item>
+                <el-dropdown-item v-if="canShowImport" :disabled="!canEdit" @click="importVisible = true">标准Excel回导</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-dropdown v-if="canShowNoBusiness || canShowFreeze" trigger="click">
+            <el-button size="small">更多状态操作 ▾</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="canShowNoBusiness" :disabled="!detail.writable" @click="toggleNoBusiness">
+                  {{ detail.businessState === 'NO_BUSINESS' ? '取消无业务声明' : '声明无相关业务' }}
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canShowFreeze" @click="toggleFreeze(!detail.effectiveFrozen)">
+                  {{ detail.effectiveFrozen ? '单表解冻' : '冻结本表' }}
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canShowFreeze && detail.processNode === 'COMPLETED'" @click="reopenCompletedMaterial">已办结重开</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
 
         <div style="display:flex;gap:6px;align-items:center">
           <el-button v-if="canShowSubmit" size="small" type="success" @click="submitVisible = true">整表提报</el-button>
-          <el-button v-if="canShowWithdraw" size="small" type="warning" @click="doWithdraw">撤回整表</el-button>
+          <el-button v-if="canShowWithdraw" size="small" type="warning" :loading="withdrawing" @click="doWithdraw">撤回整表</el-button>
           <el-button size="small" link type="info" @click="openHistory">审批时间线</el-button>
         </div>
       </div>
@@ -101,16 +82,23 @@
       </div>
 
       <!-- 各类状态提示条 -->
+      <el-alert v-if="detail.latestReject && ['MGMT_FILL', 'LEGAL_FILL'].includes(detail.processNode)"
+        type="error" show-icon :closable="false" style="margin-top:8px">
+        <template #title>
+          退回重填提示：{{ detail.latestReject.actor }} 于 {{ formatTime(detail.latestReject.actedAt) }} 驳回 — 「{{ detail.latestReject.comment || '请核对修改后重新提报' }}」
+          <el-button link type="primary" size="small" @click="openHistory">查看完整审批时间线</el-button>
+        </template>
+      </el-alert>
       <el-alert
         v-if="multiOrgReadOnly"
         type="warning"
         show-icon
         :closable="false"
         style="margin-top:8px"
-        :title="`当前在页内选中了 ${selectedWorkspaceCompIds.length} 家单位，已自动进入多单位只读合并查看模式；切回单选 1 家单位即可恢复填报与办理。`"
+        :title="`当前数据块选中了 ${selectedWorkspaceCompIds.length} 家单位，本块已进入多单位只读合并查看模式（仅锁定本块编辑，顶部整表操作仍针对当前主单位可用）；取消勾选至仅保留 1 家单位即可恢复编辑。`"
       />
       <el-alert
-        v-if="detail.copiedFromVersionName && !detail.copiedAggregationReviewed && !multiOrgReadOnly"
+        v-if="detail.copiedFromVersionName && !detail.copiedAggregationReviewed"
         type="warning"
         show-icon
         :closable="false"
@@ -118,7 +106,7 @@
       >
         <template #title>
           本资料复制自「{{ detail.copiedFromVersionName }}」，请核对下方复制过来的汇总金额与人工调整：
-          <el-button size="small" type="primary" plain style="margin-left:8px" :disabled="!canEdit" @click="reviewCopiedAgg">
+          <el-button size="small" type="primary" plain style="margin-left:8px" :disabled="!detail.writable" @click="reviewCopiedAgg">
             复核并沿用当前值
           </el-button>
         </template>
@@ -144,7 +132,7 @@
     <!-- 多页签数据填报主卡片 -->
     <el-card shadow="never">
       <div class="tab-header-row">
-        <el-tabs :model-value="activeBlockKey" @tab-change="onSwitchBlock" style="flex:1">
+        <el-tabs :model-value="activeBlockKey" :before-leave="confirmBlockSwitch" @tab-change="onSwitchBlock" style="flex:1;min-width:0">
           <el-tab-pane
             v-for="b in detail.template.blocks"
             :key="b.blockKey"
@@ -159,11 +147,21 @@
           </el-tab-pane>
         </el-tabs>
 
-        <div style="display:flex;gap:6px;margin-left:12px;align-items:center">
-          <template v-if="detail.template.blocks.length > 1 && !multiOrgReadOnly">
-            <el-button size="small" :disabled="activeBlockIdx <= 0" @click="moveActiveTab(-1)">页签前移</el-button>
-            <el-button size="small" :disabled="activeBlockIdx >= detail.template.blocks.length - 1" @click="moveActiveTab(1)">页签后移</el-button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <template v-if="allowMultiOrg">
+            <el-select :model-value="selectedWorkspaceCompIds" aria-label="查看单位" multiple collapse-tags
+              collapse-tags-tooltip size="small" style="width:210px" @change="onWorkspaceOrgMultiChange">
+              <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
+            </el-select>
+            <template v-if="siblingCompIds.length > 1">
+              <el-button size="small" @click="onWorkspaceOrgMultiChange(siblingCompIds)">全选</el-button>
+              <el-button size="small" @click="onWorkspaceOrgMultiChange([detail.sourceCompId])">仅本级</el-button>
+            </template>
           </template>
+          <el-select v-else :model-value="detail.sourceCompId" aria-label="填报单位" size="small"
+            style="width:180px" @change="onWorkspaceOrgSingleChange">
+            <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
+          </el-select>
           <el-button v-if="activeBlock?.tableType === 'DETAIL' && canEdit" size="small" type="primary" plain @click="addDetailRow">
             + 新增明细行
           </el-button>
@@ -195,8 +193,10 @@
             <el-input v-else v-model="detailFilters[f.fieldCode]" :placeholder="f.queryMode === 'LIKE' ? '模糊匹配' : '精确值'" clearable style="width:140px" />
           </el-form-item>
           <el-form-item>
+            <el-button v-if="multiOrgReadOnly" size="small" type="primary" @click="queryMultiOrgData">查询</el-button>
             <el-button size="small" @click="resetDetailFilters">重置筛选</el-button>
-            <span style="font-size:12px;color:#64748b;margin-left:8px">
+            <span v-if="multiOrgReadOnly">命中 {{ detailServerTotal }} 条</span>
+            <span v-else style="font-size:12px;color:#64748b;margin-left:8px">
               仅筛选显示（命中 {{ filteredRows.length }} / 共 {{ tableRows.length }} 条，保留完整填报记录）
             </span>
           </el-form-item>
@@ -206,6 +206,7 @@
       <!-- 真·多级合并表头 + 类型化单元格控件 + 错误红框 -->
       <DynamicReportTable
         v-if="activeBlock"
+        ref="reportTableRef"
         :block="activeBlock"
         :rows="pagedRows"
         :editable="canEdit && !isQueryBlock"
@@ -216,12 +217,13 @@
         :show-row-delete="activeBlock.tableType === 'DETAIL' && canEdit"
         :max-height="480"
         @cell-change="onCellChange"
+        @bulk-paste="onBulkPaste"
         @delete-row="onDeleteDetailRow"
         @selection-change="onTableSelectionChange"
       />
 
-      <!-- 明细分页器 (F-06)：多单位合并查看态为全量只读合并，不显示单单位分页器 -->
-      <div v-if="activeBlock?.tableType === 'DETAIL' && !multiOrgReadOnly && activeBlock?.queryConfig?.pagination !== false" class="pager-bar">
+      <!-- 明细与多单位合并查看分页器 -->
+      <div v-if="(activeBlock?.tableType === 'DETAIL' && activeBlock?.queryConfig?.pagination !== false) || (multiOrgReadOnly && detailServerTotal > detailPageSize)" class="pager-bar">
         <span style="font-size:12px;color:#64748b">
           提报前强校验：<strong>{{ detail.requireValidation ? '开启' : '关闭' }}</strong>
           <span v-if="detail.lastFetchTime" style="margin-left:14px">最近取数：{{ detail.lastFetchTime }}</span>
@@ -246,6 +248,8 @@
           浅蓝区域可编辑 · 浅黄区域为计算结果 · 红色边框为校验出错单元格
         </span>
       </div>
+
+      <div class="source-legend">单元格右上角标：琥珀=公式计算 · 紫=人工覆盖 · 青=接口取数 · 绿=跨单位汇总</div>
 
       <!-- 底部校验摘要 (F-05) -->
       <div v-if="valResult" class="val-summary-bar" :class="{ 'has-err': !valResult.passed, 'has-warn': valResult.passed && (valResult.issueCount || 0) > 0 }">
@@ -282,11 +286,14 @@
           </template>
         </el-table-column>
         <el-table-column prop="blockKey" label="数据块" width="105" />
-        <el-table-column prop="itemKey" label="项目/记录" width="105" />
+        <el-table-column label="项目/记录" width="105">
+          <template #default="{ row }">{{ row.itemKey || row.recordKey }}</template>
+        </el-table-column>
         <el-table-column prop="message" label="问题描述" />
         <el-table-column label="定位" width="85" align="center">
           <template #default="{ row }">
-            <el-button v-if="row.blockKey" link type="primary" size="small" @click="jumpToIssueBlock(row.blockKey)">定位页签</el-button>
+            <el-button v-if="row.blockKey && row.fieldKey && (row.itemKey || row.recordKey)" link type="primary" size="small"
+              :disabled="locatingIssue" @click="jumpToIssue(row)">定位单元格</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -302,12 +309,12 @@
           </el-radio-group>
         </el-form-item>
         <div v-else style="font-size:13px;color:#475569">
-          当前将沿用既定口径（{{ detail.reportBasis }}）提报整张资料全部数据块。
+          当前将沿用既定口径（{{ reportBasisLabel(detail.reportBasis) }}）提报整张资料全部数据块。
         </div>
       </el-form>
       <template #footer>
         <el-button @click="submitVisible = false">取消</el-button>
-        <el-button type="primary" @click="doSubmit">确认整表提报</el-button>
+        <el-button type="primary" :loading="submitting" @click="doSubmit">确认整表提报</el-button>
       </template>
     </el-dialog>
 
@@ -317,7 +324,7 @@
         <el-form-item label="选择取数方案">
           <el-select v-model="selectedPlanKey" style="width:100%">
             <el-option v-for="p in activeBlock?.fetchPlans || []" :key="p.planKey"
-              :label="`${p.planName} [${p.writeStrategy} / 空集:${p.emptyPolicy}]`" :value="p.planKey" />
+              :label="`${p.planName} [${writeStrategyLabel(p.writeStrategy)} / 空集:${emptyPolicyLabel(p.emptyPolicy)}]`" :value="p.planKey" />
           </el-select>
         </el-form-item>
         <el-form-item label="模拟接口场景">
@@ -348,7 +355,7 @@
       </div>
       <template #footer>
         <el-button @click="fetchVisible = false">关闭</el-button>
-        <el-button type="success" :disabled="!fetchPreview" @click="commitFetch">2. 确认原子写入</el-button>
+        <el-button type="success" :loading="committingFetch" :disabled="!fetchPreview" @click="commitFetch">2. 确认原子写入</el-button>
       </template>
     </el-dialog>
 
@@ -393,7 +400,7 @@
       </div>
       <template #footer>
         <el-button @click="aggVisible = false">关闭</el-button>
-        <el-button type="success" :disabled="!aggPreview || aggPreview.allUnavailable" @click="runAggExecute">
+        <el-button type="success" :loading="aggregating" :disabled="!detail.writable || !aggPreview || aggPreview.allUnavailable" @click="runAggExecute">
           {{ aggPreview?.complete ? '2. 执行完整汇总' : '2. 先保存不完整草稿' }}
         </el-button>
       </template>
@@ -422,18 +429,30 @@
         :title="`预检通过：共解析 ${importPreview.totalRows} 行（拟新增 ${importPreview.insertCount ?? 0} 条 / 更新 ${importPreview.updateCount ?? 0} 条 / 删除 ${importPreview.deleteCount ?? 0} 条），点击确认写入。`" />
       <template #footer>
         <el-button @click="importVisible = false">关闭</el-button>
-        <el-button type="primary" :disabled="!importPreview" @click="commitImport">确认回导写入</el-button>
+        <el-button type="primary" :loading="committingImport" :disabled="!importPreview" @click="commitImport">确认回导写入</el-button>
       </template>
     </el-dialog>
 
     <!-- 审批时间线弹窗 (F-11) -->
-    <el-dialog v-model="histVisible" title="整表审批轮次与操作时间线" width="680px">
+    <el-dialog v-model="histVisible" title="整表审批轮次与操作时间线" width="760px">
       <el-table :data="historyList" border size="small" empty-text="暂无审批办理记录">
         <el-table-column prop="roundNo" label="轮次" width="55" align="center" />
-        <el-table-column prop="roundState" label="轮次状态" width="95" />
-        <el-table-column prop="actionType" label="动作" width="85" />
-        <el-table-column prop="fromNode" label="原节点" width="115" />
-        <el-table-column prop="toNode" label="目标节点" width="115" />
+        <el-table-column label="轮次状态" width="95" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="roundStateTagType(row.roundState)">{{ roundStateLabel(row.roundState) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="动作" width="95" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" effect="plain" :type="actionTypeTagType(row.actionType)">{{ actionTypeLabel(row.actionType) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="原节点" width="120" align="center">
+          <template #default="{ row }">{{ nodeLabel(row.fromNode) }}</template>
+        </el-table-column>
+        <el-table-column label="目标节点" width="120" align="center">
+          <template #default="{ row }">{{ nodeLabel(row.toNode) }}</template>
+        </el-table-column>
         <el-table-column prop="operator" label="办理人" width="95" />
         <el-table-column prop="reason" label="意见/说明" />
       </el-table>
@@ -442,14 +461,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../api/client'
+import {
+  actionTypeLabel,
+  actionTypeTagType,
+  emptyPolicyLabel,
+  nodeLabel,
+  reportBasisLabel,
+  roundStateLabel,
+  roundStateTagType,
+  writeStrategyLabel
+} from '../../utils/labels'
 import { useSessionStore } from '../../stores/session'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
 import QueryMaterialPanel from './QueryMaterialPanel.vue'
 import { exportRowsToCsv } from '../../utils/headerTree'
+import { confirmAction } from '../../utils/confirmAction'
 
 const route = useRoute()
 const router = useRouter()
@@ -457,18 +487,59 @@ const session = useSessionStore()
 const relUnitGid = computed(() => String(route.params.relUnitGid))
 
 const detail = ref<any>(null)
+const loadingDetail = ref(true)
+const loadError = ref('')
+let retryParams: [string?, number?, number?] = []
+let detailRequest = 0
+let disposed = false
 const activeBlockKey = ref('')
 const tableRows = ref<any[]>([])
 const deletedKeys = ref<string[]>([])
 const dirty = ref(false)
+const savingBlock = ref(false)
+const calculating = ref(false)
+const validating = ref(false)
+const submitting = ref(false)
+const withdrawing = ref(false)
+const committingFetch = ref(false)
+const aggregating = ref(false)
+const committingImport = ref(false)
+const locatingIssue = ref(false)
+const workspaceBusy = computed(() => loadingDetail.value || savingBlock.value || calculating.value
+  || validating.value || submitting.value || withdrawing.value || committingFetch.value
+  || aggregating.value || committingImport.value || locatingIssue.value)
+const reportTableRef = ref<InstanceType<typeof DynamicReportTable> | null>(null)
+
+async function runAction(pending: Ref<boolean>, action: (isCurrent: () => boolean) => Promise<void>) {
+  if (workspaceBusy.value || loadError.value || !detail.value) return
+  const gid = relUnitGid.value
+  const block = activeBlockKey.value
+  pending.value = true
+  try {
+    await action(() => !disposed && relUnitGid.value === gid && activeBlockKey.value === block)
+  } finally {
+    pending.value = false
+  }
+}
+
+function onBulkPaste({ updatedCount }: { updatedCount: number }) {
+  ElMessage.success(`已粘贴填充 ${updatedCount} 个可编辑单元格`)
+}
+
+function formatTime(value: string | number | null) {
+  if (value == null) return '时间未知'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('zh-CN', { hour12: false })
+}
 
 // 页内单位多选状态
 const selectedWorkspaceCompIds = ref<string[]>([])
 const multiOrgReadOnly = computed(() => allowMultiOrg.value && selectedWorkspaceCompIds.value.length > 1)
 
-const activeBlockIdx = computed(() =>
-  (detail.value?.template?.blocks || []).findIndex((b: any) => b.blockKey === activeBlockKey.value)
-)
+const blockOrgSelections = ref<Record<string, string[]>>({})
+const siblingCompIds = computed<string[]>(() => (detail.value?.siblingInstances || []).map((s: any) => s.compId))
+let pendingUnitSwitch: { gid: string, blockKey: string, compId: string } | undefined
+
 const activeBlock = computed(() =>
   detail.value?.template?.blocks?.find((b: any) => b.blockKey === activeBlockKey.value)
 )
@@ -524,8 +595,8 @@ const csvExportLabel = computed(() => {
 const canShowImport = computed(() => !isQueryBlock.value)
 const canShowNoBusiness = computed(() => !isPureQueryMaterial.value)
 const canShowFreeze = computed(() => !isPureQueryMaterial.value)
-const canShowSubmit = computed(() => !isPureQueryMaterial.value && canEdit.value)
-const canShowWithdraw = computed(() => !isPureQueryMaterial.value && !multiOrgReadOnly.value && ['MGMT_AUDIT', 'LEGAL_AUDIT'].includes(detail.value?.processNode))
+const canShowSubmit = computed(() => !isPureQueryMaterial.value && !!detail.value?.writable)
+const canShowWithdraw = computed(() => !isPureQueryMaterial.value && ['MGMT_AUDIT', 'LEGAL_AUDIT'].includes(detail.value?.processNode))
 const isDetailSelectable = computed(() => activeBlock.value?.tableType === 'DETAIL' && !!activeBlock.value?.queryConfig?.multiple)
 const canShowBatchDelete = computed(() => isDetailSelectable.value && canEdit.value)
 const activeFixedParams = computed(() =>
@@ -546,13 +617,19 @@ const queryableFields = computed(() =>
 function enumOptions(code: string) {
   return session.enums.find((e) => e.code === code)?.options || []
 }
-function resetDetailFilters() {
+const appliedFilters = ref<Record<string, unknown>>({})
+function clearDetailFilters() {
+  appliedFilters.value = {}
   Object.keys(detailFilters).forEach((k) => delete detailFilters[k])
+}
+function resetDetailFilters() {
+  clearDetailFilters()
+  if (multiOrgReadOnly.value) return loadMultiOrgData(1)
   detailPageNum.value = 1
 }
 
 const filteredRows = computed(() => {
-  if (activeBlock.value?.tableType !== 'DETAIL' || !queryableFields.value.length) return tableRows.value
+  if (multiOrgReadOnly.value || activeBlock.value?.tableType !== 'DETAIL' || !queryableFields.value.length) return tableRows.value
   return tableRows.value.filter((row) => {
     for (const f of queryableFields.value) {
       const fc = f.fieldCode
@@ -601,6 +678,7 @@ const valBlockingCount = computed(() => {
 })
 const activeBlockIssueMap = computed(() => {
   const map: Record<string, string> = {}
+  if (multiOrgReadOnly.value) return map
   for (const iss of valResult.value?.issues || []) {
     if (iss.blockKey && iss.blockKey !== activeBlockKey.value) continue
     const rk = iss.itemKey || iss.recordKey || '*'
@@ -610,37 +688,71 @@ const activeBlockIssueMap = computed(() => {
   return map
 })
 
-async function loadDetail(blockKey?: string, targetPageNum?: number, targetPageSize?: number) {
+async function loadDetail(blockKey?: string, targetPageNum?: number, targetPageSize?: number, mergedOnly = false) {
+  const request = ++detailRequest
+  const gid = relUnitGid.value
+  const isCurrent = () => !disposed && request === detailRequest && gid === relUnitGid.value
+  retryParams = [blockKey, targetPageNum, targetPageSize]
+  loadingDetail.value = true
+  loadError.value = ''
+  try {
+    if (mergedOnly) {
+      return await fetchMergedPage(targetPageNum ?? 1, targetPageSize ?? detailPageSize.value, isCurrent)
+    }
+    return await fetchDetail(gid, isCurrent, blockKey, targetPageNum, targetPageSize)
+  } catch (error) {
+    if (isCurrent()) loadError.value = (error as { message?: string })?.message || '请稍后重试'
+    return false
+  } finally {
+    if (isCurrent()) loadingDetail.value = false
+  }
+}
+
+function retryDetail() {
+  return loadDetail(...retryParams)
+}
+
+async function fetchDetail(gid: string, isCurrent: () => boolean, blockKey?: string, targetPageNum?: number, targetPageSize?: number) {
   const reqBlockKey = blockKey || activeBlockKey.value || undefined
   const reqPageNum = targetPageNum ?? 1
-  const knownBlk = (detail.value?.blocks || []).find((b: any) => b.blockKey === reqBlockKey)
+  const knownBlk = (detail.value?.template?.blocks || []).find((b: any) => b.blockKey === reqBlockKey)
   const knownNoPagination = knownBlk?.tableType === 'DETAIL' && knownBlk?.queryConfig?.pagination === false
   const reqPageSize = targetPageSize ?? (knownNoPagination ? 5000 : (knownBlk?.queryConfig?.defaultPageSize || detailPageSize.value || 50))
-  let res: any = await api.get(`/materials/${relUnitGid.value}`, {
+  let res: any = await api.get(`/materials/${gid}`, {
     params: {
       blockKey: reqBlockKey,
       pageNum: reqPageNum,
       pageSize: reqPageSize
     }
   })
+  if (!isCurrent()) return false
   // 首次加载或切块时，若模板关闭分页或配置了自定义 defaultPageSize 与当前请求页大小不一致，按模板配置精确拉取一次
-  const loadedBlk = (res.blocks || []).find((b: any) => b.blockKey === res.activeBlockKey)
+  const loadedBlk = (res.template?.blocks || []).find((b: any) => b.blockKey === res.activeBlockKey)
   if (loadedBlk?.tableType === 'DETAIL' && targetPageSize === undefined) {
     const noPag = loadedBlk.queryConfig?.pagination === false
     const desiredSize = noPag ? 5000 : Number(loadedBlk.queryConfig?.defaultPageSize || 50)
     if (desiredSize !== reqPageSize && (noPag ? Number(res.data?.total ?? 0) > reqPageSize : desiredSize !== reqPageSize)) {
-      res = await api.get(`/materials/${relUnitGid.value}`, {
+      res = await api.get(`/materials/${gid}`, {
         params: {
           blockKey: res.activeBlockKey,
           pageNum: reqPageNum,
           pageSize: desiredSize
         }
       })
+      if (!isCurrent()) return false
     }
   }
   detail.value = res
   activeBlockKey.value = res.activeBlockKey
-  selectedWorkspaceCompIds.value = [res.sourceCompId]
+  const remembered = blockOrgSelections.value[res.activeBlockKey]
+  const available = siblingCompIds.value
+  const ids = allowMultiOrg.value ? (remembered || available).filter(id => available.includes(id)) : []
+  selectedWorkspaceCompIds.value = ids.length ? ids : [res.sourceCompId]
+  if (ids.length === 1 && ids[0] !== res.sourceCompId) {
+    await onWorkspaceOrgSingleChange(ids[0])
+    return false
+  }
+  if (allowMultiOrg.value) blockOrgSelections.value[res.activeBlockKey] = selectedWorkspaceCompIds.value
   tableRows.value = (res.data?.rows || []).map((r: any) => ({ ...r, values: { ...(r.values || {}) } }))
   detailServerTotal.value = Number(res.data?.total ?? tableRows.value.length)
   detailPageNum.value = Number(res.data?.pageNum ?? reqPageNum)
@@ -650,18 +762,25 @@ async function loadDetail(blockKey?: string, targetPageNum?: number, targetPageS
   selectedRows.value = []
   dirty.value = false
   session.setUnsaved(false)
+  if (multiOrgReadOnly.value) {
+    const size = loadedBlk?.queryConfig?.pagination === false && !targetPageSize ? 10000 : detailPageSize.value
+    return fetchMergedPage(reqPageNum, size, isCurrent)
+  }
+  return true
 }
 
 async function onDetailPageChange(nextPageNum: number) {
   if (nextPageNum === detailPageNum.value) return
   const ok = await session.confirmDiscardIfDirty('切换分页')
   if (!ok) return
+  if (multiOrgReadOnly.value) return loadMultiOrgData(nextPageNum)
   await loadDetail(activeBlockKey.value, nextPageNum, detailPageSize.value)
 }
 
 async function onDetailPageSizeChange(nextPageSize: number) {
   const ok = await session.confirmDiscardIfDirty('调整每页条数')
   if (!ok) return
+  if (multiOrgReadOnly.value) return loadMultiOrgData(1, nextPageSize)
   await loadDetail(activeBlockKey.value, 1, nextPageSize)
 }
 
@@ -670,43 +789,65 @@ async function onWorkspaceOrgSingleChange(compId: string) {
   if (!target || String(target.relUnitGid) === relUnitGid.value) return
   const ok = await session.confirmDiscardIfDirty(`切换到「${target.compName}」`)
   if (!ok) return
-  router.push(`/materials/${target.relUnitGid}`)
+  pendingUnitSwitch = { gid: String(target.relUnitGid), blockKey: activeBlockKey.value, compId }
+  try {
+    await router.push(`/materials/${target.relUnitGid}`)
+  } finally {
+    pendingUnitSwitch = undefined
+  }
 }
 
+// @feature fill-workspace @rule AT68
 async function onWorkspaceOrgMultiChange(compIds: string[]) {
-  if (!compIds.length) {
-    selectedWorkspaceCompIds.value = [detail.value.sourceCompId]
-    return
-  }
-  if (compIds.length === 1) {
-    if (compIds[0] !== detail.value.sourceCompId) {
-      await onWorkspaceOrgSingleChange(compIds[0])
-    } else {
-      await loadDetail(activeBlockKey.value)
-    }
-    return
-  }
-  const ok = await session.confirmDiscardIfDirty('切换为多单位合并查看')
-  if (!ok) {
-    selectedWorkspaceCompIds.value = [detail.value.sourceCompId]
-    return
-  }
-  const params = new URLSearchParams()
-  params.append('blockKey', activeBlockKey.value)
-  params.append('periodKey', detail.value.periodKey || 'TASK_PERIOD')
-  compIds.forEach((c) => params.append('compIds', c))
-  const merged: any = await api.get(`/materials/${relUnitGid.value}/multi-org-data?${params.toString()}`)
-  tableRows.value = (merged.rows || []).map((r: any) => ({ ...r, values: { ...(r.values || {}) } }))
+  const ids = compIds.length ? compIds : [detail.value.sourceCompId]
+  if (ids.length === 1 && ids[0] !== detail.value.sourceCompId) return onWorkspaceOrgSingleChange(ids[0])
+  if (ids.length === selectedWorkspaceCompIds.value.length && ids.every(id => selectedWorkspaceCompIds.value.includes(id))) return
+  if (!await session.confirmDiscardIfDirty('切换查看单位')) return
+  selectedWorkspaceCompIds.value = ids
+  blockOrgSelections.value[activeBlockKey.value] = ids
+  if (ids.length === 1) return loadDetail(activeBlockKey.value, 1)
   dirty.value = false
-  session.setUnsaved(false)
+  deletedKeys.value = []
+  return queryMultiOrgData()
 }
 
-async function onSwitchBlock(bk: any) {
+function queryMultiOrgData() {
+  appliedFilters.value = Object.fromEntries(Object.entries(detailFilters).filter(([, v]) => v != null && v !== ''))
+  return loadMultiOrgData(1)
+}
+
+function multiOrgParams() {
+  const params = new URLSearchParams({ blockKey: activeBlockKey.value, periodKey: detail.value.periodKey || 'TASK_PERIOD' })
+  selectedWorkspaceCompIds.value.forEach(id => params.append('compIds', id))
+  if (Object.keys(appliedFilters.value).length) params.set('filtersJson', JSON.stringify(appliedFilters.value))
+  return params
+}
+
+function loadMultiOrgData(pageNum: number, pageSize = detailPageSize.value) {
+  return loadDetail(activeBlockKey.value, pageNum, pageSize, true)
+}
+
+async function fetchMergedPage(pageNum: number, pageSize: number, isCurrent: () => boolean) {
+  const params = multiOrgParams()
+  params.set('pageNum', String(pageNum))
+  params.set('pageSize', String(pageSize))
+  const merged: any = await api.get(`/materials/${relUnitGid.value}/multi-org-data`, { params })
+  if (!isCurrent()) return false
+  tableRows.value = merged.rows
+  detailServerTotal.value = merged.total
+  detailPageNum.value = merged.pageNum
+  detailPageSize.value = merged.pageSize
+  selectedRows.value = []
+  return true
+}
+
+function confirmBlockSwitch(nextBlock: string | number) {
+  return nextBlock === activeBlockKey.value || session.confirmDiscardIfDirty('切换数据块页签')
+}
+async function onSwitchBlock(bk: string | number) {
   const nextBk = String(bk)
   if (nextBk === activeBlockKey.value) return
-  const ok = await session.confirmDiscardIfDirty('切换数据块页签')
-  if (!ok) return
-  resetDetailFilters()
+  clearDetailFilters()
   await loadDetail(nextBk)
 }
 
@@ -752,7 +893,7 @@ async function batchDeleteSelectedRows() {
   onCellChange()
 }
 
-async function persistCurrentBlock() {
+async function persistCurrentBlock(isCurrent: () => boolean) {
   const saved: any = await api.patch(`/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}`, {
     periodKey: detail.value.periodKey,
     expectedDataRev: detail.value.dataRev,
@@ -763,45 +904,104 @@ async function persistCurrentBlock() {
     })),
     deleteRecordKeys: deletedKeys.value
   })
+  if (!isCurrent()) return false
+  deletedKeys.value = []
   detail.value.dataRev = saved.dataRev
   dirty.value = false
   session.setUnsaved(false)
   ElMessage.success('本块业务数据已保存')
   valResult.value = null
+  return true
+}
+
+async function saveAndReload(isCurrent: () => boolean) {
+  if (!await persistCurrentBlock(isCurrent)) return false
+  return loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
 }
 
 async function saveCurrentBlock() {
-  await persistCurrentBlock()
-  await loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
+  if (!canEdit.value || !canShowSave.value) return
+  await runAction(savingBlock, async (isCurrent) => { await saveAndReload(isCurrent) })
 }
 
 async function runCalc() {
-  if (dirty.value) await persistCurrentBlock()
-  try {
-    const res: any = await api.post(`/materials/${relUnitGid.value}/calculate`, {
-      blockKey: activeBlockKey.value,
-      periodKey: detail.value.periodKey,
-      expectedDataRev: detail.value.dataRev
-    })
-    ElMessage.success(`计算完成：执行 ${res.evaluatedRules} 条规则，更新 ${res.updatedCells} 个单元格`)
-    valResult.value = null
-  } finally {
-    // 即使计算失败，也要取回刚保存的行键及修订号，供下次编辑使用。
-    await loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
-  }
+  if (!canEdit.value || !canShowCalc.value) return
+  await runAction(calculating, async (isCurrent) => {
+    if (dirty.value && !await persistCurrentBlock(isCurrent)) return
+    try {
+      const res: any = await api.post(`/materials/${relUnitGid.value}/calculate`, {
+        blockKey: activeBlockKey.value,
+        periodKey: detail.value.periodKey,
+        expectedDataRev: detail.value.dataRev
+      })
+      if (!isCurrent()) return
+      ElMessage.success(`计算完成：执行 ${res.evaluatedRules} 条规则，更新 ${res.updatedCells} 个单元格`)
+      valResult.value = null
+    } finally {
+      // 计算失败时也要取回已保存的行键与修订号。
+      if (isCurrent()) await loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
+    }
+  })
 }
 
 async function runValidate() {
-  if (dirty.value && canEdit.value) await saveCurrentBlock()
-  valResult.value = (await api.post(`/materials/${relUnitGid.value}/validate`, {
-    periodKey: detail.value.periodKey
-  })) as any
-  if (valResult.value.persisted) detail.value.blockStates = valResult.value.blockStates
-  valVisible.value = true
+  if (!canShowValidate.value) return
+  await runAction(validating, async (isCurrent) => {
+    if (dirty.value && canEdit.value && !await saveAndReload(isCurrent)) return
+    const result: any = await api.post(`/materials/${relUnitGid.value}/validate`, {
+      periodKey: detail.value.periodKey
+    })
+    if (!isCurrent()) return
+    valResult.value = result
+    if (result.persisted) detail.value.blockStates = result.blockStates
+    valVisible.value = true
+  })
 }
-async function jumpToIssueBlock(bk: string) {
-  valVisible.value = false
-  if (bk !== activeBlockKey.value) await onSwitchBlock(bk)
+
+async function jumpToIssue(issue: { blockKey: string, itemKey?: string, recordKey?: string, fieldKey: string }) {
+  if (workspaceBusy.value) return
+  const rowId = issue.itemKey || issue.recordKey
+  if (!rowId || !issue.fieldKey) return
+  const gid = relUnitGid.value
+  const matchesRow = (row: any) => (row.itemKey || row.recordKey) === rowId
+  locatingIssue.value = true
+  try {
+    if (issue.blockKey !== activeBlockKey.value || multiOrgReadOnly.value) {
+      if (!await session.confirmDiscardIfDirty('定位主单位校验问题')) return
+      blockOrgSelections.value[issue.blockKey] = [detail.value.sourceCompId]
+      if (!await loadDetail(issue.blockKey)) return
+    }
+    clearDetailFilters()
+    if (!tableRows.value.some(matchesRow) && activeBlock.value?.tableType === 'DETAIL') {
+      if (!await session.confirmDiscardIfDirty('定位其他明细页')) return
+      // 校验结果只含记录键。按批查找其行序号，再按用户当前每页条数展示目标页。
+      const pageSize = detailPageSize.value
+      const searchSize = Math.max(500, pageSize)
+      for (let offset = 0; offset < detailServerTotal.value; offset += searchSize) {
+        const result: any = await api.get(`/materials/${gid}`, {
+          params: { blockKey: issue.blockKey, pageNum: offset / searchSize + 1, pageSize: searchSize }
+        })
+        if (disposed || gid !== relUnitGid.value || activeBlockKey.value !== issue.blockKey) return
+        const rows = result.data?.rows || []
+        const index = rows.findIndex(matchesRow)
+        if (index >= 0) {
+          if (!await loadDetail(issue.blockKey, Math.floor((offset + index) / pageSize) + 1, pageSize)) return
+          break
+        }
+        if (rows.length < searchSize) break
+      }
+    }
+    if (!tableRows.value.some(matchesRow)) {
+      ElMessage.warning('未找到对应记录，请重新校验')
+      return
+    }
+    valVisible.value = false
+    locatingIssue.value = false
+    await nextTick()
+    reportTableRef.value?.focusCell(rowId, issue.fieldKey)
+  } finally {
+    locatingIssue.value = false
+  }
 }
 
 async function toggleNoBusiness() {
@@ -877,36 +1077,33 @@ async function reviewCopiedAgg() {
   await loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
 }
 
-async function moveActiveTab(delta: number) {
-  const ok = await session.confirmDiscardIfDirty('调整页签展示顺序')
-  if (!ok) return
-  const keys = detail.value.template.blocks.map((b: any) => b.blockKey)
-  const idx = keys.indexOf(activeBlockKey.value)
-  const next = idx + delta
-  if (next < 0 || next >= keys.length) return
-  ;[keys[idx], keys[next]] = [keys[next], keys[idx]]
-  await api.patch(`/bindings/${detail.value.bindingGid}/display-order`, { blockOrder: keys })
-  ElMessage.success('页签展示顺序已调整（纯展示不影响审批与取数资格）')
-  await loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
-}
-
 // 提报 & 撤回
 const submitVisible = ref(false)
 const submitBasis = ref('MANAGEMENT')
 async function doSubmit() {
-  if (dirty.value) await saveCurrentBlock()
-  await api.post(`/materials/${relUnitGid.value}/submit`, {
-    reportBasis: submitBasis.value,
-    expectedDataRev: detail.value.dataRev
+  if (!canShowSubmit.value) return
+  await runAction(submitting, async (isCurrent) => {
+    if (dirty.value && !await saveAndReload(isCurrent)) return
+    await api.post(`/materials/${relUnitGid.value}/submit`, {
+      reportBasis: submitBasis.value,
+      expectedDataRev: detail.value.dataRev
+    })
+    if (!isCurrent()) return
+    ElMessage.success('整表提报成功')
+    submitVisible.value = false
+    await loadDetail(activeBlockKey.value)
   })
-  ElMessage.success('整表提报成功')
-  submitVisible.value = false
-  await loadDetail(activeBlockKey.value)
 }
 async function doWithdraw() {
-  await api.post(`/materials/${relUnitGid.value}/withdraw`, {})
-  ElMessage.success('整表已撤回')
-  await loadDetail(activeBlockKey.value)
+  if (!canShowWithdraw.value) return
+  await runAction(withdrawing, async (isCurrent) => {
+    if (!await confirmAction('撤回后报表将返回填报节点，确定撤回整表吗？', '撤回整表')) return
+    if (!isCurrent()) return
+    await api.post(`/materials/${relUnitGid.value}/withdraw`, {})
+    if (!isCurrent()) return
+    ElMessage.success('整表已撤回')
+    await loadDetail(activeBlockKey.value)
+  })
 }
 
 // 接口取数 (F-10)
@@ -928,10 +1125,14 @@ async function runFetchPreview() {
   })) as any
 }
 async function commitFetch() {
-  await api.post(`/executions/${fetchPreview.value.execGid}/commit`, {})
-  ElMessage.success('接口取数已原子提交')
-  fetchVisible.value = false
-  await loadDetail(activeBlockKey.value)
+  if (!canEdit.value || !fetchPreview.value) return
+  await runAction(committingFetch, async (isCurrent) => {
+    await api.post(`/executions/${fetchPreview.value.execGid}/commit`, {})
+    if (!isCurrent()) return
+    ElMessage.success('接口取数已原子提交')
+    fetchVisible.value = false
+    await loadDetail(activeBlockKey.value)
+  })
 }
 
 // 跨单位汇总 (F-08)
@@ -967,22 +1168,29 @@ async function runAggPreview() {
   })) as any
 }
 async function runAggExecute() {
-  const res: any = await api.post(`/materials/${relUnitGid.value}/aggregate/execute`, {
-    blockKey: activeBlockKey.value,
-    periodKey: detail.value.periodKey,
-    selectedCompIds: aggCompIds.value,
-    allowIncomplete: !aggPreview.value.complete
+  if (!detail.value?.writable || !aggPreview.value || aggPreview.value.allUnavailable) return
+  await runAction(aggregating, async (isCurrent) => {
+    const res: any = await api.post(`/materials/${relUnitGid.value}/aggregate/execute`, {
+      blockKey: activeBlockKey.value,
+      periodKey: detail.value.periodKey,
+      selectedCompIds: aggCompIds.value,
+      allowIncomplete: !aggPreview.value.complete
+    })
+    if (!isCurrent()) return
+    ElMessage.success(res.complete ? '跨单位完整汇总已完成' : '已保存不完整汇总草稿')
+    aggVisible.value = false
+    await loadDetail(activeBlockKey.value)
   })
-  ElMessage.success(res.complete ? '跨单位完整汇总已完成' : '已保存不完整汇总草稿')
-  aggVisible.value = false
-  await loadDetail(activeBlockKey.value)
 }
 
 // 导出 & 回导（校验 Blob 是否为错误 JSON，防止下载损坏文件）
 async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION') {
   const { materialName, sourceCompName, periodKey } = detail.value
+  const merged = multiOrgReadOnly.value
+  const params = merged ? multiOrgParams() : new URLSearchParams({ periodKey })
+  params.set('exportMode', exportMode)
   const resp = await api.post<Blob>(`/materials/${relUnitGid.value}/export`, null, {
-    params: { periodKey, exportMode },
+    params,
     responseType: 'blob'
   })
   const blob: Blob = resp.data
@@ -999,14 +1207,28 @@ async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION') {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${materialName}_${sourceCompName}${exportMode === 'PRESENTATION' ? '_正式展示版' : ''}.xlsx`
+  a.download = `${materialName}_${merged ? '多单位合并' : sourceCompName}${exportMode === 'PRESENTATION' ? '_正式展示版' : ''}.xlsx`
   a.click()
   URL.revokeObjectURL(url)
   if (exportMode === 'PRESENTATION') ElMessage.success('正式展示版 Excel 已导出')
 }
-function exportCsv() {
-  const rowsToExport = activeBlock.value?.queryConfig?.exportAll === false ? pagedRows.value : filteredRows.value
-  exportRowsToCsv(`${detail.value.materialName}_${activeBlock.value?.blockName}.csv`, activeBlock.value?.fields || [], rowsToExport, multiOrgReadOnly.value)
+async function exportCsv() {
+  const block = activeBlock.value
+  const filename = `${detail.value.materialName}_${block.blockName}.csv`
+  let rowsToExport = pagedRows.value
+  if (multiOrgReadOnly.value && block.queryConfig?.exportAll !== false) {
+    const params = multiOrgParams()
+    params.set('pageSize', '10000')
+    const url = `/materials/${relUnitGid.value}/multi-org-data`
+    rowsToExport = []
+    for (let page = 1; ; page++) {
+      params.set('pageNum', String(page))
+      const result: any = await api.get(url, { params })
+      rowsToExport.push(...result.rows)
+      if (!result.rows.length || rowsToExport.length >= result.total) break
+    }
+  }
+  exportRowsToCsv(filename, block.fields || [], rowsToExport, false)
   ElMessage.success(`已导出 ${rowsToExport.length} 条记录`)
 }
 
@@ -1038,11 +1260,15 @@ async function onFileSelect(ev: Event) {
   if (input.files?.[0] === file) importPreview.value = preview
 }
 async function commitImport() {
-  await api.post(`/import-executions/${importPreview.value.execGid}/commit`)
-  ElMessage.success('标准 Excel 回导提交成功')
-  importVisible.value = false
-  resetImportDialog()
-  await loadDetail(activeBlockKey.value, 1, detailPageSize.value)
+  if (!canEdit.value || !importPreview.value) return
+  await runAction(committingImport, async (isCurrent) => {
+    await api.post(`/import-executions/${importPreview.value.execGid}/commit`)
+    if (!isCurrent()) return
+    ElMessage.success('标准 Excel 回导提交成功')
+    importVisible.value = false
+    resetImportDialog()
+    await loadDetail(activeBlockKey.value, 1, detailPageSize.value)
+  })
 }
 
 // 审批时间线
@@ -1057,13 +1283,6 @@ function goBack() {
   router.push('/compile')
 }
 
-function nodeLabel(n: string) {
-  return ({
-    DRAFT: '初始填报', MGMT_FILL: '管理填报(退回)', MGMT_AUDIT: '待管理审核', MGMT_REVIEW: '待管理复核',
-    LEGAL_FILL: '法人填报', LEGAL_AUDIT: '待法人审核', LEGAL_REVIEW: '待法人复核', COMPLETED: '已办结'
-  } as any)[n] || n
-}
-
 function handleBeforeUnload(e: BeforeUnloadEvent) {
   if (dirty.value) {
     e.preventDefault()
@@ -1071,17 +1290,38 @@ function handleBeforeUnload(e: BeforeUnloadEvent) {
   }
 }
 
-watch(relUnitGid, () => {
+function handleSaveShortcut(e: KeyboardEvent) {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return
+  e.preventDefault()
+  if (!e.repeat && canEdit.value && canShowSave.value && !workspaceBusy.value) void saveCurrentBlock()
+}
+
+watch(relUnitGid, (gid) => {
+  const target = pendingUnitSwitch?.gid === gid ? pendingUnitSwitch : undefined
+  blockOrgSelections.value = {}
+  if (target?.blockKey) blockOrgSelections.value[target.blockKey] = [target.compId]
+  selectedWorkspaceCompIds.value = []
+  detail.value = null
+  activeBlockKey.value = ''
   valResult.value = null
-  resetDetailFilters()
-  loadDetail()
+  valVisible.value = false
+  fetchVisible.value = false
+  submitVisible.value = false
+  aggVisible.value = false
+  importVisible.value = false
+  histVisible.value = false
+  clearDetailFilters()
+  loadDetail(target?.blockKey)
 })
 onMounted(() => {
   window.addEventListener('beforeunload', handleBeforeUnload)
+  window.addEventListener('keydown', handleSaveShortcut)
   loadDetail()
 })
 onBeforeUnmount(() => {
+  disposed = true
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  window.removeEventListener('keydown', handleSaveShortcut)
   session.setUnsaved(false)
 })
 </script>
@@ -1090,6 +1330,8 @@ onBeforeUnmount(() => {
 .tab-header-row {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   margin-bottom: 8px;
 }
@@ -1116,6 +1358,11 @@ onBeforeUnmount(() => {
   background: #f0fdf4;
   color: #166534;
   border: 1px solid #bbf7d0;
+}
+.source-legend {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #475569;
 }
 .val-summary-bar.has-err {
   background: #fef2f2;

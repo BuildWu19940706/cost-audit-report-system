@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 public class ExcelService {
 
     private static final String META_SHEET = "__RPT_META__";
+    private static final String MULTI_ORG_META_SHEET = "__META__";
     private static final int MAX_MERGED_SHEETS = 50;
 
     private final JdbcTemplate jdbcTemplate;
@@ -164,25 +165,46 @@ public class ExcelService {
     }
 
     public byte[] exportMaterial(Long relUnitGid, String periodKey, String exportMode) {
+        return exportMaterial(relUnitGid, periodKey, exportMode, null, List.of(), Map.of());
+    }
+
+    // @feature excel-io @rule AT69
+    public byte[] exportMaterial(Long relUnitGid, String periodKey, String exportMode, String blockKey,
+                                 List<String> compIds, Map<String, Object> filters) {
+        boolean multiOrg = compIds != null && compIds.size() > 1;
         boolean presentation = "PRESENTATION".equals(exportMode);
         if (!presentation && !"STANDARD".equals(exportMode)) {
             throw new BizException("VALIDATION_ERROR", "不支持的导出模式：" + exportMode);
         }
         WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
         if (ctx.isQueryOnly()) {
+            if (multiOrg) throw new BizException("VALIDATION_ERROR", "填报页合并导出仅支持填报类资料");
             if (presentation) throw new BizException("VALIDATION_ERROR", "正式展示版导出仅支持填报类资料");
             return exportQueryReport(relUnitGid, null, null, Map.of(), 1, 500);
         }
         String period = effectivePeriod(periodKey);
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        Map<String, List<Map<String, Object>>> mergedRows = new HashMap<>();
+        if (multiOrg) {
+            for (var block : (List<Map<String, Object>>) tmplDef.get("blocks")) {
+                String key = String.valueOf(block.get("blockKey"));
+                if (blockKey != null && !key.equals(blockKey)) continue;
+                if (block.get("queryConfig") instanceof Map<?, ?> config && Boolean.TRUE.equals(config.get("allowMultiOrgSelect"))) {
+                    mergedRows.put(key, fillService.loadMultiOrgFilteredRows(relUnitGid, key, period, compIds, filters));
+                }
+            }
+            if (mergedRows.isEmpty()) throw new BizException("VALIDATION_ERROR", "未找到允许多单位合并导出的目标数据块");
+        }
         return writeExport("生成报表 Excel 失败", wb -> {
             String title = sanitizeSheetName(String.valueOf(tmplDef.getOrDefault("tmplName", "报表导出")));
+            if (multiOrg && MULTI_ORG_META_SHEET.equalsIgnoreCase(title)) title += "_2";
             Sheet sheet = wb.createSheet(uniqueSheetName(wb, title));
-            List<Map<String, Object>> blocks = renderMaterialSheet(sheet, ctx, tmplDef, period, presentation);
+            List<Map<String, Object>> blocks = renderMaterialSheet(sheet, ctx, tmplDef, period, presentation, mergedRows);
             Map<String, Object> meta = new LinkedHashMap<>();
             meta.put("format", presentation ? "PIPELINE_PRESENTATION_EXCEL_V1" : "PIPELINE_STANDARD_EXCEL_V1");
             meta.put("exportMode", exportMode);
-            meta.put("reimportable", !presentation);
+            meta.put("reimportable", !presentation && !multiOrg);
+            if (multiOrg) meta.put("multiOrgExport", true);
             meta.put("taskGid", String.valueOf(ctx.getTaskGid()));
             meta.put("relUnitGid", String.valueOf(ctx.getRelUnitGid()));
             meta.put("sourceCompId", ctx.getSourceCompId());
@@ -221,7 +243,7 @@ public class ExcelService {
                         String.class, ctx.getSourceIndexGid());
                 Sheet sheet = wb.createSheet(uniqueSheetName(wb, materialName));
                 Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
-                renderMaterialSheet(sheet, ctx, tmplDef, period, true);
+                renderMaterialSheet(sheet, ctx, tmplDef, period, true, Map.of());
             }
             writeMetadata(wb, Map.of("format", "PIPELINE_PRESENTATION_EXCEL_V1", "exportMode", "PRESENTATION",
                     "merged", true, "reimportable", false));
@@ -268,7 +290,7 @@ public class ExcelService {
     }
 
     private static void writeMetadata(Workbook wb, Map<String, Object> metadata) {
-        Sheet sheet = wb.createSheet(META_SHEET);
+        Sheet sheet = wb.createSheet(Boolean.TRUE.equals(metadata.get("multiOrgExport")) ? MULTI_ORG_META_SHEET : META_SHEET);
         wb.setSheetHidden(wb.getSheetIndex(sheet), true);
         String json = JsonUtils.toJson(metadata);
         // Excel 单元格限制为 32,767 个字符，标准回导元数据需分片。
@@ -279,7 +301,8 @@ public class ExcelService {
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> renderMaterialSheet(Sheet sheet, WriteGuardService.InstanceContext ctx,
-                                                           Map<String, Object> tmplDef, String effPeriod, boolean presentation) {
+                                                           Map<String, Object> tmplDef, String effPeriod, boolean presentation,
+                                                           Map<String, List<Map<String, Object>>> mergedRows) {
         Workbook wb = sheet.getWorkbook();
         Long relUnitGid = ctx.getRelUnitGid();
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
@@ -307,8 +330,10 @@ public class ExcelService {
             List<Map<String, Object>> exportFields = allFields.stream()
                     .filter(f -> f.get("exportable") == null || Boolean.TRUE.equals(f.get("exportable")))
                     .toList();
-            Map<String, Object> loaded = fillService.loadBlockRows(relUnitGid, block, effPeriod, 1, 100000);
-            List<Map<String, Object>> dataRows = (List<Map<String, Object>>) loaded.get("rows");
+            List<Map<String, Object>> dataRows = mergedRows.get(bk);
+            if (dataRows == null) {
+                dataRows = (List<Map<String, Object>>) fillService.loadBlockRows(relUnitGid, block, effPeriod, 1, 100000).get("rows");
+            }
             if (presentation) {
                 var resolved = DynamicHeaderExportResolver.resolve(block, exportFields, dataRows);
                 exportFields = resolved.resolvedFields();
@@ -433,6 +458,9 @@ public class ExcelService {
 
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(excelBytes))) {
             Sheet metaSheet = wb.getSheet(META_SHEET);
+            if (metaSheet == null && wb.getSheet(MULTI_ORG_META_SHEET) != null) {
+                throw new BizException("VALIDATION_ERROR", "多单位合并导出的文件不能回导至单个单位");
+            }
             if (metaSheet == null) {
                 throw new BizException("VALIDATION_ERROR", "上传文件缺少标准身份元数据工作表，请先导出与当前模板一致的标准 Excel");
             }
