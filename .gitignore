@@ -18,3 +18,6 @@ __pycache__/
 # 本地运行产生的文件
 *.log
 backend/data/
+
+# AI 协作任务过程文档（含本机绝对路径，不纳入版本管理）
+.agents/codex-tasks/

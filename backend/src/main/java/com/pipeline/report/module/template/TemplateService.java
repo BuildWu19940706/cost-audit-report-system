@@ -146,6 +146,7 @@ public class TemplateService {
      * 模型发布中心总览（P-01：待发布草稿清单 + 已发布模型台账与任务采用统计）。
      */
     public Map<String, Object> getPublishOverview() {
+        requireTemplateViewMenu();
         ensureDefaultQueryTemplate();
         List<Map<String, Object>> drafts = jdbcTemplate.query(
                 "SELECT v.TMPL_VERSION_GID, v.TMPL_GID, v.VERSION_NO, v.DRAFT_REV, v.LAST_UP_TIME, " +
@@ -899,6 +900,7 @@ public class TemplateService {
      */
     @SuppressWarnings("unchecked")
     public List<ValidationIssue> checkDraft(Long tmplVersionGid) {
+        requireTemplateViewMenu();
         Map<String, Object> detail = getVersionDetail(tmplVersionGid);
         Long curTmplGid = ((Number) detail.get("tmplGid")).longValue();
         String curScopeType = String.valueOf(detail.getOrDefault("scopeType", "COMMON"));
@@ -1195,7 +1197,9 @@ public class TemplateService {
                     if (!"CALC".equals(r.get("rulePurpose"))) continue;
                     Map<String, Object> target = (Map<String, Object>) r.get("target");
                     if (target == null) continue;
-                    String tNode = bk + ":" + target.getOrDefault("itemKey", "*") + ":" + target.get("fieldKey");
+                    String tgtItemRaw = target.get("itemKey") != null ? target.get("itemKey").toString().trim() : "*";
+                    String tgtItemNorm = (tgtItemRaw.isEmpty() || "CURRENT".equals(tgtItemRaw)) ? "*" : tgtItemRaw;
+                    String tNode = bk + ":" + tgtItemNorm + ":" + target.get("fieldKey");
                     if (!calcTargets.add(tNode)) {
                         issues.add(ValidationIssue.builder().severity("BLOCKING").code("DUP_CALC_TARGET").blockKey(bk)
                                 .message("存在重复计算目标: " + tNode).build());
@@ -1353,7 +1357,7 @@ public class TemplateService {
         authAdapter.requireMenu("TEMPLATE_DESIGN");
         Path path = Path.of(t1TemplatePath);
         if (!Files.exists(path)) {
-            throw new BizException("NOT_FOUND", "未找到 T1 模板配置文件: " + path.toAbsolutePath());
+            throw new BizException("NOT_FOUND", "未找到 T1 模板配置文件，请检查服务端配置");
         }
         try {
             Map<String, Object> root = JsonUtils.fromJson(Files.readString(path), new TypeReference<>() {});
@@ -2171,6 +2175,22 @@ public class TemplateService {
         }
     }
 
+    private void requireTemplateViewMenu() {
+        CurrentUser u = UserContext.require();
+        if (!u.hasMenu("TEMPLATE_DESIGN") && !u.hasMenu("TEMPLATE_PUBLISH")) {
+            throw new BizException("FORBIDDEN", "当前账号缺少模板设计或模板发布查看权限");
+        }
+    }
+
+    /**
+     * 递归提取计算规则 AST 的三段式依赖键（格式：{@code blockKey:itemKey:fieldKey}），供发布前整表循环依赖检测使用。
+     * <p>
+     * 约定：
+     * <ul>
+     *   <li>{@code FIELD_REF} 中 {@code itemKey} 为 {@code "CURRENT"} 或空白时统一归一化为通配符 {@code "*"}，以与目标节点 {@code tNode} 对齐；</li>
+     *   <li>跳过 {@code EXTERNAL_TEMPLATE} 引用（跨模板循环依赖由 {@link #hasExternalTemplateCycle} 独立校验）。</li>
+     * </ul>
+     */
     @SuppressWarnings("unchecked")
     private Set<String> extractRuleDeps(String defaultBlock, Map<String, Object> expr, Map<String, Map<String, Object>> blockByKey) {
         Set<String> deps = new HashSet<>();

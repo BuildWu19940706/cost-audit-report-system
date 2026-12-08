@@ -72,15 +72,23 @@ public class AuditLogService {
                 "FROM OOS_PC_RPT_CHANGE_LOG l " +
                 "LEFT JOIN OOS_PC_SOURCE_IND_REL_UNIT u ON l.REL_UNIT_GID = u.REL_UNIT_GID WHERE 1=1");
         List<Object> args = new ArrayList<>();
-        if (curUser != null && !manageableCompIds.isEmpty()) {
-            String placeholders = String.join(",", Collections.nCopies(manageableCompIds.size(), "?"));
-            if (isGlobalAdmin) {
-                sql.append(" AND (l.REL_UNIT_GID IS NULL OR u.SOURCE_COMP_ID IN (").append(placeholders).append("))");
+        if (curUser != null) {
+            if (!manageableCompIds.isEmpty()) {
+                String placeholders = String.join(",", Collections.nCopies(manageableCompIds.size(), "?"));
+                if (isGlobalAdmin) {
+                    sql.append(" AND (l.REL_UNIT_GID IS NULL OR u.SOURCE_COMP_ID IN (").append(placeholders).append("))");
+                } else {
+                    sql.append(" AND ((l.REL_UNIT_GID IS NOT NULL AND u.SOURCE_COMP_ID IN (").append(placeholders).append(")) OR (l.REL_UNIT_GID IS NULL AND l.ACTOR = ?))");
+                }
+                args.addAll(manageableCompIds);
+                if (!isGlobalAdmin) {
+                    args.add(curUser.getUsername());
+                }
+            } else if (isGlobalAdmin) {
+                // 可管辖组织为空时（如所属组织停用）仍保持 Fail-Closed，仅允许查看无单位归属的系统级日志
+                sql.append(" AND l.REL_UNIT_GID IS NULL");
             } else {
-                sql.append(" AND ((l.REL_UNIT_GID IS NOT NULL AND u.SOURCE_COMP_ID IN (").append(placeholders).append(")) OR (l.REL_UNIT_GID IS NULL AND l.ACTOR = ?))");
-            }
-            args.addAll(manageableCompIds);
-            if (!isGlobalAdmin) {
+                sql.append(" AND l.REL_UNIT_GID IS NULL AND l.ACTOR = ?");
                 args.add(curUser.getUsername());
             }
         }

@@ -5,7 +5,14 @@ import com.pipeline.report.module.template.HeaderAssembler;
 import java.util.*;
 import java.util.regex.Pattern;
 
+/**
+ * 动态表头导出解析器（用于表 4-3 {@code GROUP_HEADER} 分组表头替换与表 4-9 {@code LEAF_HEADER} 叶列名替换）。
+ * <p>
+ * 当维度块在 {@code reportInfo.dynamicHeaderExport} 中启用动态表头时，从指定来源行提取用户填写的自定义名称，
+ * 替换导出列标题并按策略隐藏空白槽位，同时保留原始分组路径（{@code _headerGroupKeyPath}）以防改名后相邻同名分组错误合并。
+ */
 public final class DynamicHeaderExportResolver {
+    /** 视为“未填写有效名称”的常见占位符集合（不触发动态改名，受 hideEmpty 约束）。 */
     private static final Set<String> PLACEHOLDERS = Set.of("—", "——", "--", "-", "……", "...");
     private static final Set<String> META_ROLES = Set.of("ITEM_CODE", "ITEM_NAME", "FIXED_ITEM");
 
@@ -67,6 +74,12 @@ public final class DynamicHeaderExportResolver {
         return META_ROLES.contains(String.valueOf(field.get("role"))) || Boolean.TRUE.equals(field.get("fixedItem"));
     }
 
+    /**
+     * 判断叶列是否受保护（受保护列不参与动态改名，也不被 hideEmpty 隐藏）：
+     * 1. 固定元数据列（ITEM_CODE/ITEM_NAME/FIXED_ITEM）；
+     * 2. 来源行单元格配置为 FIXED_TEXT 或 readonly 的列；
+     * 3. 未命名时的内置保护列（年度分组、运维资产名称、项目名称、备注）。
+     */
     private static boolean isProtectedLeaf(Map<String, Object> field, Map<String, Object> source, boolean named) {
         if (isFixedMetaColumn(field)) return true;
         if (source.get("cellConfig") instanceof Map<?, ?> config) {
@@ -92,9 +105,11 @@ public final class DynamicHeaderExportResolver {
             } else if (named) {
                 Map<String, Object> leaf = new LinkedHashMap<>(field);
                 leaf.put("fieldName", value.toString().trim());
+                // 保留原始分组键路径，避免动态改名后 HeaderAssembler 将原本不同的相邻分组错误合并
                 leaf.put("_headerGroupKeyPath", HeaderAssembler.parseHeaderPath(field.get("headerPath")));
                 result.add(leaf);
             } else if (!hideEmpty || populated.contains(code)) {
+                // 即使开启 hideEmpty，只要正文行存在已填数据（populated）仍强制保留列以防导出丢数
                 result.add(field);
             }
         }
@@ -122,6 +137,7 @@ public final class DynamicHeaderExportResolver {
             String name = group.stream().map(f -> names.get(f.get("fieldCode")))
                     .filter(DynamicHeaderExportResolver::isMeaningfulValue)
                     .map(value -> value.toString().trim()).findFirst().orElse(null);
+            // 仅当分组未命名且正文所有列均无数据时才允许隐藏，防止误隐含数据的分组列
             if (name == null && hideEmpty && group.stream().noneMatch(f -> populated.contains(f.get("fieldCode")))) continue;
 
             int last = path.size() - 1;
@@ -132,6 +148,7 @@ public final class DynamicHeaderExportResolver {
             for (Map<String, Object> field : group) {
                 Map<String, Object> leaf = new LinkedHashMap<>(field);
                 leaf.put("headerPath", displayPath);
+                // 以原始 path 作为分组边界键，确保相邻两个动态改名为同名的分组在表头中保持独立边界
                 leaf.put("_headerGroupKeyPath", path);
                 String title = String.valueOf(field.get("fieldName"));
                 if (stripPrefix) leaf.put("fieldName", prefix.matcher(title).replaceFirst(""));

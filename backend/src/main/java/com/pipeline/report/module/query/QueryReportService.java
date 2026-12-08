@@ -221,18 +221,29 @@ public class QueryReportService {
         return resolvedParams;
     }
 
+    private static final int MAX_QUERY_FETCH_PAGES = 200;
+    private static final int MAX_QUERY_FETCH_ROWS = 100_000;
+
     @SuppressWarnings("unchecked")
     private void forEachMappedRow(String resourceCode, Map<String, Object> resolvedParams,
                                   Map<String, Object> queryInterface, Consumer<Map<String, Object>> consumer) {
         List<Map<String, Object>> resultMappings = queryInterface.get("resultMappings") instanceof List<?> rm
                 ? (List<Map<String, Object>>) rm : List.of();
+        int totalFetched = 0;
         for (int page = 1; ; page++) {
+            if (page > MAX_QUERY_FETCH_PAGES) {
+                throw new BizException("LIMIT_EXCEEDED", "查询接口分页次数超过上限(" + MAX_QUERY_FETCH_PAGES + "页)，已中止拉取");
+            }
             ExternalFetchAdapter.FetchPageResponse resp = fetchAdapter.fetchPage(resourceCode, resolvedParams, page, 500);
             if (!resp.isSuccess()) {
                 throw new BizException("FETCH_FAILED", "查询接口调用失败：" + resp.getErrorMessage());
             }
             if (resp.getRows() == null) return;
             for (Map<String, Object> raw : resp.getRows()) {
+                totalFetched++;
+                if (totalFetched > MAX_QUERY_FETCH_ROWS) {
+                    throw new BizException("LIMIT_EXCEEDED", "查询接口返回总行数超过上限(" + MAX_QUERY_FETCH_ROWS + "行)，请缩小查询条件");
+                }
                 if (resultMappings.isEmpty()) {
                     consumer.accept(new LinkedHashMap<>(raw));
                 } else {
@@ -263,7 +274,7 @@ public class QueryReportService {
 
         QueryRows(Map<String, Object> config, int pageNo, int pageSize, boolean includeAllRows) {
             this.pageNo = Math.max(1, pageNo);
-            this.pageSize = Math.max(1, pageSize);
+            this.pageSize = includeAllRows ? Math.max(1, pageSize) : Math.max(1, Math.min(pageSize, 500));
             boolean pagination = !Boolean.FALSE.equals(config.get("pagination"));
             from = pagination ? (long) (this.pageNo - 1) * this.pageSize : 0;
             to = pagination ? from + this.pageSize : Long.MAX_VALUE;

@@ -15,3 +15,7 @@ spring:
 
 report:
   db-dialect: h2
+  security:
+    allow-demo-fallback: true
+    expose-available-users: true
+    cors-allowed-origin-patterns: http://localhost:*,http://127.0.0.1:*

@@ -683,6 +683,8 @@ public class MaterialFillService {
         Set<String> formulaTargets = collectCalcTargets(block, fieldByCode);
 
         if ("DIMENSION".equals(tableType)) {
+            Map<String, Set<String>> changedFieldsByItem = new LinkedHashMap<>();
+            Set<String> explicitlyOverriddenCells = new HashSet<>();
             for (Map<String, Object> r : rows) {
                 String itemKey = String.valueOf(r.get("itemKey"));
                 if (!itemsByKey.isEmpty() && !itemsByKey.containsKey(itemKey)) {
@@ -693,6 +695,11 @@ public class MaterialFillService {
                 Map<String, Object> itemDef = itemsByKey.get(itemKey);
                 Map<String, Object> incomingValues = normalizeRowValues(fieldByCode, itemDef, (Map<String, Object>) r.getOrDefault("values", Map.of()));
                 Map<String, Object> incomingStates = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
+                incomingStates.forEach((k, v) -> {
+                    if ("MANUAL_OVERRIDE".equals(v)) {
+                        explicitlyOverriddenCells.add(itemKey + ":" + k);
+                    }
+                });
 
                 // 检查公式人工覆盖权限
                 if (incomingStates.values().stream().anyMatch("MANUAL_OVERRIDE"::equals)) {
@@ -715,6 +722,7 @@ public class MaterialFillService {
                             "VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, '{}', 1, ?, ?, ?, ?)",
                             idGenerator.nextId(), relUnitGid, blockKey, recKey, itemKey, periodKey, dimKey,
                             JsonUtils.toJson(incomingValues), JsonUtils.toJson(incomingStates), now, user, now, user);
+                    changedFieldsByItem.computeIfAbsent(itemKey, k -> new LinkedHashSet<>()).addAll(incomingValues.keySet());
                     anyChanged = true;
                     upsertedCount++;
                     auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, incomingValues, "维度填报新增");
@@ -727,18 +735,20 @@ public class MaterialFillService {
                     Map<String, Object> mergedStates = new LinkedHashMap<>(oldStates);
                     Set<String> changedFields = new LinkedHashSet<>();
                     for (Map.Entry<String, Object> e : incomingValues.entrySet()) {
-                        if (!Objects.equals(oldData.get(e.getKey()), e.getValue())) {
+                        boolean changed = !isValueEquivalent(oldData.get(e.getKey()), e.getValue());
+                        if (changed) {
                             changedFields.add(e.getKey());
                         }
                         if (e.getValue() == null) {
                             mergedStates.put(e.getKey(), "CLEARED");
                         } else if (incomingStates.containsKey(e.getKey())) {
                             mergedStates.put(e.getKey(), incomingStates.get(e.getKey()));
-                        } else if (!Objects.equals(oldData.get(e.getKey()), e.getValue())) {
+                        } else if (changed) {
                             mergedStates.put(e.getKey(), "MANUAL");
                         }
                     }
                     if (!changedFields.isEmpty()) {
+                        changedFieldsByItem.computeIfAbsent(itemKey, k -> new LinkedHashSet<>()).addAll(changedFields);
                         invalidateStaleManualOverrides(block, fieldByCode, itemKey, changedFields, incomingStates, mergedStates);
                     }
                     if (!JsonUtils.toJson(oldData).equals(JsonUtils.toJson(mergedData))
@@ -768,6 +778,10 @@ public class MaterialFillService {
                                 String.valueOf(ex.get("RECORD_KEY")), blockKey, null, oldData, mergedData, "维度填报修改");
                     }
                 }
+            }
+            if (!changedFieldsByItem.isEmpty()) {
+                invalidateCrossRowManualOverrides(relUnitGid, block, periodKey, fieldByCode,
+                        changedFieldsByItem, explicitlyOverriddenCells, now, user);
             }
         } else if ("DTL_JSON".equals(storageMode)) {
             for (String delKey : deleteRecordKeys) {
@@ -1103,7 +1117,7 @@ public class MaterialFillService {
             long parentRelId = ((Number) pe.get("REL_UNIT_GID")).longValue();
             String bk = pe.get("BLOCK_KEY") != null ? pe.get("BLOCK_KEY").toString() : null;
             List<String> bsList = jdbcTemplate.queryForList(
-                    "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?",
+                    "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
                     String.class, parentRelId);
             if (bsList.isEmpty()) continue;
             Map<String, Object> bStates = JsonUtils.parseMap(bsList.get(0));
@@ -1132,7 +1146,7 @@ public class MaterialFillService {
         String bk = String.valueOf(block.get("blockKey"));
         String tableType = String.valueOf(block.get("tableType"));
         String storageMode = String.valueOf(block.get("storageMode"));
-        int offset = Math.max(0, (Math.max(1, page) - 1) * Math.max(1, pageSize));
+        long offset = Math.max(0L, (long) (Math.max(1, page) - 1) * Math.max(1, pageSize));
 
         if ("DIMENSION".equals(tableType)) {
             List<Map<String, Object>> items = (List<Map<String, Object>>) block.getOrDefault("items", List.of());
@@ -1239,7 +1253,7 @@ public class MaterialFillService {
     private Map<String, Object> loadEntityRows(Long relUnitGid, Map<String, Object> block, String periodKey, int page, int pageSize) {
         String bk = String.valueOf(block.get("blockKey"));
         String table = resolveEntityTable(block);
-        int offset = Math.max(0, (Math.max(1, page) - 1) * Math.max(1, pageSize));
+        long offset = Math.max(0L, (long) (Math.max(1, page) - 1) * Math.max(1, pageSize));
         Integer total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(1) FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
                 Integer.class, relUnitGid, bk, periodKey);
@@ -1573,6 +1587,35 @@ public class MaterialFillService {
         return issues;
     }
 
+    private static final java.util.regex.Pattern EXPR_IDENT_PATTERN = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+
+    /**
+     * 比较新旧单元格值是否等价：均可解析为数字时按 {@link BigDecimal#compareTo} 比较，
+     * 避免 JSON 反序列化类型差异（如 {@code Integer(100)} 与 {@code "100.00"}）误判为已变更。
+     */
+    private boolean isValueEquivalent(Object oldVal, Object newVal) {
+        if (Objects.equals(oldVal, newVal)) return true;
+        if (oldVal == null || newVal == null) return false;
+        try {
+            BigDecimal oldNum = DecimalUtils.parse(oldVal);
+            BigDecimal newNum = DecimalUtils.parse(newVal);
+            if (oldNum != null && newNum != null) {
+                return oldNum.compareTo(newNum) == 0;
+            }
+        } catch (NumberFormatException ignored) {
+            // 非数值文本按字符串比较
+        }
+        return Objects.equals(oldVal.toString(), newVal.toString());
+    }
+
+    /**
+     * 清除本行因上游输入字段变更而过期的 {@code MANUAL_OVERRIDE} 标记（C11 / AT09）。
+     * <p>
+     * 仅清除状态标记而不直接清空原值，以便后续公式重算能够覆盖过期人工值；
+     * 采用固定点迭代沿本行公式链（如 {@code A -> B -> C}）传递扩散；
+     * 若本次保存同时显式提交了目标列的 {@code MANUAL_OVERRIDE}，则尊重本次人工覆写不予清除。
+     */
+    // @feature fill-workspace @rule AT09
     @SuppressWarnings("unchecked")
     private void invalidateStaleManualOverrides(Map<String, Object> block,
                                                 Map<String, Map<String, Object>> fieldByCode,
@@ -1580,47 +1623,213 @@ public class MaterialFillService {
                                                 Set<String> changedFields,
                                                 Map<String, Object> incomingStates,
                                                 Map<String, Object> mergedStates) {
+        String currentBlockKey = String.valueOf(block.getOrDefault("blockKey", ""));
         Map<String, String> codeByKey = new HashMap<>();
         fieldByCode.forEach((fc, f) -> codeByKey.put(String.valueOf(f.get("fieldKey")), fc));
-        for (Map<String, Object> rule : (List<Map<String, Object>>) block.getOrDefault("rules", List.of())) {
+        List<Map<String, Object>> rules = (List<Map<String, Object>>) block.getOrDefault("rules", List.of());
+
+        Set<String> affectedFields = new LinkedHashSet<>(changedFields);
+        boolean expanded = true;
+        while (expanded) {
+            expanded = false;
+            for (Map<String, Object> rule : rules) {
+                if (!"CALC".equals(rule.get("rulePurpose"))) continue;
+                Map<String, Object> target = (Map<String, Object>) rule.get("target");
+                if (target == null) continue;
+                String tgtItem = target.get("itemKey") != null && !target.get("itemKey").toString().isBlank()
+                        ? target.get("itemKey").toString() : "*";
+                if (!"*".equals(tgtItem) && !"CURRENT".equals(tgtItem) && !itemKey.equals(tgtItem)) continue;
+                String tgtFk = target.get("fieldKey") != null ? target.get("fieldKey").toString() : "";
+                String tgtFc = target.get("fieldCode") != null ? target.get("fieldCode").toString() : codeByKey.getOrDefault(tgtFk, tgtFk);
+                if (tgtFc.isBlank()) continue;
+
+                Set<String> inputFields = new HashSet<>();
+                collectRuleInputFields((Map<String, Object>) rule.get("expression"), currentBlockKey, codeByKey, fieldByCode, inputFields);
+                boolean hit = false;
+                for (String aff : affectedFields) {
+                    if (!aff.equals(tgtFc) && inputFields.contains(aff)) {
+                        hit = true;
+                        break;
+                    }
+                }
+                if (!hit) continue;
+                if (affectedFields.add(tgtFc)) {
+                    expanded = true;
+                }
+                if ("MANUAL_OVERRIDE".equals(mergedStates.get(tgtFc))
+                        && !"MANUAL_OVERRIDE".equals(incomingStates.get(tgtFc))) {
+                    mergedStates.remove(tgtFc);
+                }
+            }
+        }
+    }
+
+    /**
+     * 处理同块内跨行汇总/跨行引用公式的 {@code MANUAL_OVERRIDE} 失效联动（AT09 核心场景：修改明细项后清除合计行的人工覆盖）。
+     */
+    // @feature fill-workspace @rule AT09
+    @SuppressWarnings("unchecked")
+    private void invalidateCrossRowManualOverrides(Long relUnitGid,
+                                                   Map<String, Object> block,
+                                                   String periodKey,
+                                                   Map<String, Map<String, Object>> fieldByCode,
+                                                   Map<String, Set<String>> changedFieldsByItem,
+                                                   Set<String> explicitlyOverriddenCells,
+                                                   Timestamp now,
+                                                   String user) {
+        String currentBlockKey = String.valueOf(block.getOrDefault("blockKey", ""));
+        Map<String, String> codeByKey = new HashMap<>();
+        fieldByCode.forEach((fc, f) -> codeByKey.put(String.valueOf(f.get("fieldKey")), fc));
+        List<Map<String, Object>> rules = (List<Map<String, Object>>) block.getOrDefault("rules", List.of());
+
+        Map<String, Set<String>> fieldsToInvalidateByItem = new LinkedHashMap<>();
+        for (Map<String, Object> rule : rules) {
             if (!"CALC".equals(rule.get("rulePurpose"))) continue;
             Map<String, Object> target = (Map<String, Object>) rule.get("target");
             if (target == null) continue;
-            String tgtItem = target.get("itemKey") != null ? target.get("itemKey").toString() : "*";
-            if (!"*".equals(tgtItem) && !itemKey.equals(tgtItem)) continue;
+            String tgtItem = target.get("itemKey") != null && !target.get("itemKey").toString().isBlank()
+                    ? target.get("itemKey").toString() : "*";
+            if ("*".equals(tgtItem) || "CURRENT".equals(tgtItem)) continue;
             String tgtFk = target.get("fieldKey") != null ? target.get("fieldKey").toString() : "";
             String tgtFc = target.get("fieldCode") != null ? target.get("fieldCode").toString() : codeByKey.getOrDefault(tgtFk, tgtFk);
-            if (!"MANUAL_OVERRIDE".equals(mergedStates.get(tgtFc))) continue;
-            if ("MANUAL_OVERRIDE".equals(incomingStates.get(tgtFc))) continue;
-            Set<String> inputFields = new HashSet<>();
-            collectRuleInputFields((Map<String, Object>) rule.get("expression"), codeByKey, fieldByCode, inputFields);
-            for (String changed : changedFields) {
-                if (!changed.equals(tgtFc) && inputFields.contains(changed)) {
-                    mergedStates.remove(tgtFc);
-                    break;
+            if (tgtFc.isBlank() || explicitlyOverriddenCells.contains(tgtItem + ":" + tgtFc)) continue;
+
+            if (isRuleAffectedByCrossRowChanges((Map<String, Object>) rule.get("expression"), currentBlockKey,
+                    tgtItem, codeByKey, fieldByCode, changedFieldsByItem)) {
+                fieldsToInvalidateByItem.computeIfAbsent(tgtItem, k -> new LinkedHashSet<>()).add(tgtFc);
+            }
+        }
+        if (fieldsToInvalidateByItem.isEmpty()) return;
+
+        for (Map.Entry<String, Set<String>> entry : fieldsToInvalidateByItem.entrySet()) {
+            String tgtItem = entry.getKey();
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT DIM_DATA_GID, VALUE_STATE_JSON FROM OOS_PC_RPT_DIM_DATA " +
+                    "WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND ITEM_KEY = ? AND PERIOD_KEY = ?",
+                    relUnitGid, currentBlockKey, tgtItem, periodKey);
+            for (Map<String, Object> row : rows) {
+                Map<String, Object> states = new LinkedHashMap<>(JsonUtils.parseMap(row.get("VALUE_STATE_JSON")));
+                boolean modified = false;
+                for (String fc : entry.getValue()) {
+                    if ("MANUAL_OVERRIDE".equals(states.get(fc))) {
+                        states.remove(fc);
+                        modified = true;
+                    }
+                }
+                if (modified) {
+                    jdbcTemplate.update(
+                            "UPDATE OOS_PC_RPT_DIM_DATA SET VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, " +
+                            "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DIM_DATA_GID = ?",
+                            JsonUtils.toJson(states), now, user, ((Number) row.get("DIM_DATA_GID")).longValue());
                 }
             }
         }
     }
 
     @SuppressWarnings("unchecked")
+    private boolean isRuleAffectedByCrossRowChanges(Map<String, Object> expr,
+                                                    String currentBlockKey,
+                                                    String tgtItem,
+                                                    Map<String, String> codeByKey,
+                                                    Map<String, Map<String, Object>> fieldByCode,
+                                                    Map<String, Set<String>> changedFieldsByItem) {
+        if (expr == null) return false;
+        String type = String.valueOf(expr.getOrDefault("type", ""));
+        if ("AGG_RANGE".equals(type)) {
+            String fk = expr.get("fieldKey") != null ? expr.get("fieldKey").toString() : "";
+            String fc = expr.get("fieldCode") != null ? expr.get("fieldCode").toString() : codeByKey.getOrDefault(fk, fk);
+            Set<String> srcItems = new HashSet<>();
+            if (expr.get("itemKeys") instanceof List<?> iks) {
+                iks.forEach(o -> srcItems.add(String.valueOf(o)));
+            }
+            for (Map.Entry<String, Set<String>> ce : changedFieldsByItem.entrySet()) {
+                if (ce.getKey().equals(tgtItem)) continue;
+                if ((srcItems.isEmpty() || srcItems.contains(ce.getKey())) && ce.getValue().contains(fc)) {
+                    return true;
+                }
+            }
+            return false;
+        } else if ("FIELD_REF".equals(type)) {
+            Object bk = expr.get("blockKey");
+            if (bk != null && !bk.toString().isBlank() && !currentBlockKey.equals(bk.toString())) return false;
+            String refItem = expr.get("itemKey") != null ? expr.get("itemKey").toString() : "";
+            if (refItem.isBlank() || "CURRENT".equals(refItem) || "*".equals(refItem) || refItem.equals(tgtItem)) return false;
+            String fk = expr.get("fieldKey") != null ? expr.get("fieldKey").toString() : "";
+            String fc = expr.get("fieldCode") != null ? expr.get("fieldCode").toString() : codeByKey.getOrDefault(fk, fk);
+            return changedFieldsByItem.getOrDefault(refItem, Set.of()).contains(fc);
+        } else if ("BIN_OP".equals(type)) {
+            return isRuleAffectedByCrossRowChanges((Map<String, Object>) expr.get("left"), currentBlockKey, tgtItem, codeByKey, fieldByCode, changedFieldsByItem)
+                    || isRuleAffectedByCrossRowChanges((Map<String, Object>) expr.get("right"), currentBlockKey, tgtItem, codeByKey, fieldByCode, changedFieldsByItem);
+        } else if ("FUNC".equals(type) && expr.get("args") instanceof List<?> args) {
+            for (Object a : args) {
+                if (a instanceof Map<?, ?> m && isRuleAffectedByCrossRowChanges((Map<String, Object>) m, currentBlockKey, tgtItem, codeByKey, fieldByCode, changedFieldsByItem)) {
+                    return true;
+                }
+            }
+            return false;
+        } else if ("EXPR_TEXT".equals(type) && expr.get("sources") instanceof List<?> sources) {
+            for (Object s : sources) {
+                if (!(s instanceof Map<?, ?> sm)) continue;
+                String srcKind = sm.get("sourceKind") != null ? sm.get("sourceKind").toString() : "CURRENT_RECORD";
+                if ("EXTERNAL_TEMPLATE".equals(srcKind) || ("OTHER_BLOCK".equals(srcKind)
+                        && sm.get("sourceBlockKey") != null && !currentBlockKey.equals(sm.get("sourceBlockKey").toString()))) {
+                    continue;
+                }
+                String fk = sm.get("fieldKey") != null ? sm.get("fieldKey").toString() : "";
+                String fc = sm.get("fieldCode") != null ? sm.get("fieldCode").toString() : codeByKey.getOrDefault(fk, fk);
+                Set<String> srcItems = new HashSet<>();
+                if (sm.get("itemKeys") instanceof List<?> iks) {
+                    iks.forEach(o -> srcItems.add(String.valueOf(o)));
+                }
+                if ("RECORD_SET".equals(srcKind) || !srcItems.isEmpty()) {
+                    for (Map.Entry<String, Set<String>> ce : changedFieldsByItem.entrySet()) {
+                        if (ce.getKey().equals(tgtItem)) continue;
+                        if ((srcItems.isEmpty() || srcItems.contains(ce.getKey())) && ce.getValue().contains(fc)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 递归提取本块计算规则表达式直接引用的本块字段编码（兼容 FIELD_REF / BIN_OP / FUNC / EXPR_TEXT 四种 AST 形态，过滤跨块引用）。
+     */
+    @SuppressWarnings("unchecked")
     private void collectRuleInputFields(Map<String, Object> expr,
+                                        String currentBlockKey,
                                         Map<String, String> codeByKey,
                                         Map<String, Map<String, Object>> fieldByCode,
                                         Set<String> out) {
         if (expr == null) return;
         String type = String.valueOf(expr.getOrDefault("type", ""));
         if ("FIELD_REF".equals(type)) {
+            Object bk = expr.get("blockKey");
+            if (bk != null && !bk.toString().isBlank() && !currentBlockKey.equals(bk.toString())) return;
             String fk = expr.get("fieldKey") != null ? expr.get("fieldKey").toString() : "";
             String fc = expr.get("fieldCode") != null ? expr.get("fieldCode").toString() : codeByKey.getOrDefault(fk, fk);
             if (!fc.isBlank()) out.add(fc);
         } else if ("BIN_OP".equals(type)) {
-            collectRuleInputFields((Map<String, Object>) expr.get("left"), codeByKey, fieldByCode, out);
-            collectRuleInputFields((Map<String, Object>) expr.get("right"), codeByKey, fieldByCode, out);
+            collectRuleInputFields((Map<String, Object>) expr.get("left"), currentBlockKey, codeByKey, fieldByCode, out);
+            collectRuleInputFields((Map<String, Object>) expr.get("right"), currentBlockKey, codeByKey, fieldByCode, out);
+        } else if ("FUNC".equals(type) && expr.get("args") instanceof List<?> args) {
+            for (Object a : args) {
+                if (a instanceof Map<?, ?> m) {
+                    collectRuleInputFields((Map<String, Object>) m, currentBlockKey, codeByKey, fieldByCode, out);
+                }
+            }
         } else if ("EXPR_TEXT".equals(type)) {
             if (expr.get("sources") instanceof List<?> sources) {
                 for (Object s : sources) {
                     if (s instanceof Map<?, ?> sm) {
+                        String srcKind = sm.get("sourceKind") != null ? sm.get("sourceKind").toString() : "CURRENT_RECORD";
+                        if ("EXTERNAL_TEMPLATE".equals(srcKind)) continue;
+                        if ("OTHER_BLOCK".equals(srcKind) && sm.get("sourceBlockKey") != null
+                                && !currentBlockKey.equals(sm.get("sourceBlockKey").toString())) {
+                            continue;
+                        }
                         String fk = sm.get("fieldKey") != null ? sm.get("fieldKey").toString() : "";
                         String fc = sm.get("fieldCode") != null ? sm.get("fieldCode").toString() : codeByKey.getOrDefault(fk, fk);
                         if (!fc.isBlank()) out.add(fc);
@@ -1628,7 +1837,7 @@ public class MaterialFillService {
                 }
             }
             if (expr.get("text") != null) {
-                var matcher = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*").matcher(expr.get("text").toString());
+                var matcher = EXPR_IDENT_PATTERN.matcher(expr.get("text").toString());
                 while (matcher.find()) {
                     String token = matcher.group();
                     if (fieldByCode.containsKey(token)) out.add(token);
@@ -1661,6 +1870,15 @@ public class MaterialFillService {
         return targets;
     }
 
+    /**
+     * 单元格级写保护门禁（AT44），按四类规则依次放行或拦截：
+     * <ol>
+     *   <li>值未变化或属于系统级写入（{@code CALCULATED / CALC / FETCHED / AGGREGATED}）：直接放行；</li>
+     *   <li>公式计算目标格（模板规则目标、历史计算态或单元格配置 {@code RESULT}）：仅当具备 {@code OVERRIDE_FORMULA} 权限且允许覆盖时放行，并强制写入 {@code MANUAL_OVERRIDE} 状态；</li>
+     *   <li>只读或固定文本格（{@code FIXED_TEXT / readonly / editable=false}）：仅允许回传 {@code null} 或预设默认值（兼容 Excel 回导带回“—”），其余篡改抛 {@code READONLY_CELL}；</li>
+     *   <li>普通可编辑单元格：放行。</li>
+     * </ol>
+     */
     @SuppressWarnings("unchecked")
     private void enforceCellWriteProtection(Map<String, Map<String, Object>> fieldByCode,
                                             Map<String, Object> itemDef, String itemKey,

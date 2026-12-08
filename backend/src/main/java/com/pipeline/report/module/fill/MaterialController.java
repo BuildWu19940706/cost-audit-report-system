@@ -9,10 +9,12 @@ import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fetch.FetchExecutionService;
 import com.pipeline.report.module.query.QueryReportService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -41,7 +43,6 @@ public class MaterialController {
     @SuppressWarnings("unchecked")
     public ApiResponse<Map<String, Object>> queryMaterial(
             @PathVariable Long relUnitGid,
-            @RequestParam(defaultValue = "false") boolean includeAllRows,
             @RequestBody(required = false) Map<String, Object> req) {
         Map<String, Object> body = req != null ? req : Map.of();
         String blockKey = body.get("blockKey") != null ? body.get("blockKey").toString() : null;
@@ -51,8 +52,10 @@ public class MaterialController {
         int pageNum = body.get("pageNum") != null ? Integer.parseInt(body.get("pageNum").toString())
                 : (body.get("pageNo") != null ? Integer.parseInt(body.get("pageNo").toString())
                 : (body.get("page") != null ? Integer.parseInt(body.get("page").toString()) : 1));
-        int pageSize = body.get("pageSize") != null ? Integer.parseInt(body.get("pageSize").toString()) : 20;
-        return ApiResponse.ok(queryReportService.executeMaterialQuery(relUnitGid, blockKey, compIds, filters, pageNum, pageSize, includeAllRows));
+        int rawPageSize = body.get("pageSize") != null ? Integer.parseInt(body.get("pageSize").toString()) : 20;
+        int pageSize = Math.max(1, Math.min(rawPageSize, 500));
+        // 对外查询接口固定 includeAllRows=false，全量行仅限服务端内部导出通道使用，防 OOM
+        return ApiResponse.ok(queryReportService.executeMaterialQuery(relUnitGid, blockKey, compIds, filters, pageNum, pageSize, false));
     }
 
     @GetMapping("/materials/{relUnitGid}")
@@ -64,7 +67,8 @@ public class MaterialController {
             @RequestParam(required = false) Integer page,
             @RequestParam(defaultValue = "100") int pageSize) {
         int effPageNum = pageNum != null ? pageNum : (page != null ? page : 1);
-        return ApiResponse.ok(fillService.getMaterialDetail(relUnitGid, blockKey, periodKey, effPageNum, pageSize));
+        int safePageSize = Math.max(1, Math.min(pageSize, 10000));
+        return ApiResponse.ok(fillService.getMaterialDetail(relUnitGid, blockKey, periodKey, effPageNum, safePageSize));
     }
 
     @GetMapping("/materials/{relUnitGid}/all-blocks")
@@ -83,8 +87,9 @@ public class MaterialController {
             @RequestParam(required = false) Integer pageNum,
             @RequestParam(required = false) Integer pageSize,
             @RequestParam(required = false) String filtersJson) {
+        Integer safePageSize = pageSize != null ? Math.max(1, Math.min(pageSize, 10000)) : null;
         return ApiResponse.ok(fillService.getMultiOrgBlockData(relUnitGid, blockKey, periodKey, compIds,
-                JsonUtils.parseFilters(filtersJson), pageNum, pageSize));
+                JsonUtils.parseFilters(filtersJson), pageNum, safePageSize));
     }
 
     @PostMapping("/materials/{relUnitGid}/review-copied-aggregation")
@@ -287,7 +292,8 @@ public class MaterialController {
             } catch (BizException be) {
                 results.add(Map.of("relUnitGid", id, "success", false, "message", be.getMessage()));
             } catch (Exception ex) {
-                results.add(Map.of("relUnitGid", id, "success", false, "message", ex.getMessage() != null ? ex.getMessage() : "提报失败"));
+                log.error("Batch submit failed for relUnitGid={}", id, ex);
+                results.add(Map.of("relUnitGid", id, "success", false, "message", "提报发生内部异常，请联系管理员"));
             }
         }
         return ApiResponse.ok(Map.of("total", uniqueIds.size(), "successCount", ok, "failCount", uniqueIds.size() - ok, "results", results));
@@ -319,9 +325,13 @@ public class MaterialController {
                 results.add(Map.of("relUnitGid", relUnitGid, "materialName", materialName, "blockName", blockName, "success", true,
                         "message", "取数成功（新增 " + preview.get("insertCount") + " / 更新 " + preview.get("updateCount") + "）"));
                 ok++;
-            } catch (Exception ex) {
+            } catch (BizException be) {
                 results.add(Map.of("relUnitGid", relUnitGid, "materialName", materialName, "blockName", blockName, "success", false,
-                        "message", ex.getMessage() != null ? ex.getMessage() : "取数失败"));
+                        "message", be.getMessage()));
+            } catch (Exception ex) {
+                log.error("Batch fetch failed for relUnitGid={}, blockKey={}", relUnitGid, blockKey, ex);
+                results.add(Map.of("relUnitGid", relUnitGid, "materialName", materialName, "blockName", blockName, "success", false,
+                        "message", "取数发生内部异常，请联系管理员"));
             }
         }
         return ApiResponse.ok(Map.of("total", items.size(), "successCount", ok, "results", results));

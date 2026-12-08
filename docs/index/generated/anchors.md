@@ -33,6 +33,8 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `saveMultiOrgBlock` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateStaleManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |

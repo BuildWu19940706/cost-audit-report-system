@@ -84,6 +84,11 @@ export function collectLeafFields(nodes: HeaderNode[]): any[] {
   return nodes.flatMap(node => node.children?.length ? collectLeafFields(node.children) : node.field ? [node.field] : [])
 }
 
+/**
+ * 解析剪贴板中的 TSV/多行矩阵文本（兼容 Excel 双引号包裹与双引号转义）。
+ * @param text 剪贴板纯文本
+ * @returns 至少包含 2 行或 2 列时返回二维字符串矩阵；单格纯文本返回 `null`（调用方据此放行原生粘贴）
+ */
 export function parseClipboardMatrix(text: string): string[][] | null {
   const source = text.replace(/\r\n/g, '\n').replace(/\n$/, '')
   if (!/[\t\n]/.test(source)) return null
@@ -108,6 +113,11 @@ export function parseClipboardMatrix(text: string): string[][] | null {
   return matrix.length > 1 || matrix[0].length > 1 ? matrix : null
 }
 
+/**
+ * 解析单个单元格的有效填报策略（M24 / AT44）：
+ * 单元格级 `item.cellConfig` 优先覆写字段级默认属性；`RESULT`（公式结果）列默认只读，
+ * 仅当配置了 `allowManualOverride` 或 `formulaOverridable` 时允许具备权限的用户人工覆盖。
+ */
 export function resolveCellPolicy(block: any, row: any, field: any, itemMap?: Map<string, any>) {
   const item = itemMap
     ? itemMap.get(row?.itemKey) ?? itemMap.get(row?.itemCode)
@@ -139,6 +149,12 @@ export function resolveCellPolicy(block: any, row: any, field: any, itemMap?: Ma
   }
 }
 
+/**
+ * 按单元格策略格式化展示值：
+ * - BOOLEAN 映射为 是/否；ENUM 按字典编码映射为显示标签；
+ * - NUMBER 按 displayFormat（PLAIN / THOUSANDS / PERCENT）与 displayScale 格式化，
+ *   其中 PERCENT 遵循“存储小数、展示乘 100 并附 %”口径（如 0.125 -> 12.50%）。
+ */
 export function formatCellDisplay(val: any, policy: any, enums: any[] = [], enumMap?: Map<string, any>): string {
   if (val === null || val === undefined || val === '') return ''
   if (policy.dataType === 'BOOLEAN') {

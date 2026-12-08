@@ -57,6 +57,18 @@ public class WriteGuardService {
         private boolean queryOnly;
     }
 
+    /**
+     * 加载资料实例的完整运行上下文快照（含当前审批轮次、整版本/单表冻结状态、绑定状态与查询类判定）。
+     * <ul>
+     *   <li>冻结优先级（AT66）：单表冻结 {@code instFrozen} 优先；整版本冻结 {@code verFrozen} 可被单表重开标记
+     *       {@code freezeOverride} 豁免，即 {@code effectiveFrozen = instFrozen || (verFrozen && !freezeOverride)}。</li>
+     *   <li>只读查询类判定：{@code queryOnly} 为 {@code true} 当且仅当模板存在数据块且全部为 {@code QUERY} 类型。</li>
+     * </ul>
+     *
+     * @param relUnitGid 资料实例主键（OOS_PC_SOURCE_IND_REL_UNIT.REL_UNIT_GID）
+     * @return 资料实例上下文快照
+     * @throws BizException 当资料实例不存在时抛出 {@code NOT_FOUND}
+     */
     public InstanceContext loadContext(Long relUnitGid) {
         List<InstanceContext> list = jdbcTemplate.query(
                 "SELECT u.REL_UNIT_GID, u.TASK_GID, u.DATA_VERSION_GID, u.SOURCE_INDEX_GID, u.SOURCE_COMP_ID, " +
@@ -135,6 +147,37 @@ public class WriteGuardService {
             throw new BizException("FORBIDDEN", "无权操作非本单位及下属单位的数据: " + ctx.getSourceCompId());
         }
 
+        // 2~5. 校验任务有效未归档、任务范围下发未锁定、资料范围有效及绑定版本一致
+        requireTaskAndBindingActive(ctx);
+
+        // 6. 冻结校验（支持 AT66 冻结版本下单表重开）
+        if (ctx.isEffectiveFrozen()) {
+            throw new BizException("FROZEN", "当前资料或所属数据版本已冻结，禁止写入（如需修改请先单独重开本表）");
+        }
+
+        // 7. 流程节点可写校验（AT18: 审核/复核/办结阶段全块只读）
+        if (!WRITABLE_NODES.contains(ctx.getProcessNode())) {
+            throw new BizException("NODE_READONLY", "当前整表审批节点 [" + ctx.getProcessNode() + "] 只读，禁止修改任何数据块");
+        }
+
+        // 8. 并发乐观锁校验
+        if (expectedBindingRev != null && !expectedBindingRev.equals(ctx.getBindingRev())) {
+            throw new BizException("BINDING_CHANGED", "模板绑定版本已变更，请刷新页面", null, true);
+        }
+        if (expectedDataRev != null && !expectedDataRev.equals(ctx.getDataRev())) {
+            throw new BizException("REV_CONFLICT", "数据已被其他用户更新（当前修订 " + ctx.getDataRev() + "），请刷新后重试", null, true);
+        }
+
+        return ctx;
+    }
+
+    /**
+     * 校验资料所属监审任务未停用/未归档、单位已下发且未被锁定、处于有效资料编报范围，且绑定状态为 READY 且模板版本一致。
+     * 供数据写入守卫及整表审批/撤回流转共用，防止已归档/已锁定或换版中的资料继续办理。
+     *
+     * @param ctx 已加载的资料实例上下文
+     */
+    public void requireTaskAndBindingActive(InstanceContext ctx) {
         // 2. 任务有效且未归档
         Integer validTask = jdbcTemplate.queryForObject(
                 "SELECT COUNT(1) FROM OOS_PC_AUDIT_TASKS WHERE TASK_GID = ? AND IS_ENABLED = 1 AND IS_DELETE = 0 AND ARCHIVAL_STATUS = 0",
@@ -163,33 +206,20 @@ public class WriteGuardService {
 
         // 5. 绑定与模板版本一致性
         if (!"READY".equals(ctx.getBindingState())) {
-            throw new BizException("BINDING_CHANGED", "任务资料绑定正在换版准备中，暂不可写入");
+            throw new BizException("BINDING_CHANGED", "任务资料绑定正在换版准备中，暂不可操作");
         }
         if (ctx.getBindingTmplVersionGid() == null || !ctx.getBindingTmplVersionGid().equals(ctx.getTmplVersionGid())) {
             throw new BizException("BINDING_CHANGED", "实例模板版本与任务绑定不一致，请刷新重试");
         }
-
-        // 6. 冻结校验（支持 AT66 冻结版本下单表重开）
-        if (ctx.isEffectiveFrozen()) {
-            throw new BizException("FROZEN", "当前资料或所属数据版本已冻结，禁止写入（如需修改请先单独重开本表）");
-        }
-
-        // 7. 流程节点可写校验（AT18: 审核/复核/办结阶段全块只读）
-        if (!WRITABLE_NODES.contains(ctx.getProcessNode())) {
-            throw new BizException("NODE_READONLY", "当前整表审批节点 [" + ctx.getProcessNode() + "] 只读，禁止修改任何数据块");
-        }
-
-        // 8. 并发乐观锁校验
-        if (expectedBindingRev != null && !expectedBindingRev.equals(ctx.getBindingRev())) {
-            throw new BizException("BINDING_CHANGED", "模板绑定版本已变更，请刷新页面", null, true);
-        }
-        if (expectedDataRev != null && !expectedDataRev.equals(ctx.getDataRev())) {
-            throw new BizException("REV_CONFLICT", "数据已被其他用户更新（当前修订 " + ctx.getDataRev() + "），请刷新后重试", null, true);
-        }
-
-        return ctx;
     }
 
+    /**
+     * 校验当前登录用户对目标资料实例具备只读权限（仅允许查看本单位及下属单位数据）。
+     *
+     * @param relUnitGid 资料实例主键
+     * @return 资料实例上下文快照
+     * @throws BizException 非管辖单位时抛出 {@code FORBIDDEN}
+     */
     public InstanceContext requireReadable(Long relUnitGid) {
         InstanceContext ctx = loadContext(relUnitGid);
         CurrentUser user = UserContext.require();

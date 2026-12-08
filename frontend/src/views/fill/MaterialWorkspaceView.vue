@@ -82,7 +82,7 @@
 
         <div class="rpt-toolbar-group">
           <el-button v-if="canShowWithdraw" size="small" type="warning" plain :loading="withdrawing" @click="doWithdraw">撤回整表</el-button>
-          <el-button v-if="canShowSubmit" size="small" type="primary" @click="submitVisible = true">整表提报</el-button>
+          <el-button v-if="canShowSubmit" size="small" type="primary" plain @click="submitVisible = true">整表提报</el-button>
         </div>
       </div>
 
@@ -257,7 +257,7 @@
             <el-input v-else v-model="detailFilters[f.fieldCode]" :placeholder="f.queryMode === 'LIKE' ? '模糊匹配' : '精确值'" clearable style="width:145px" />
           </el-form-item>
           <el-form-item>
-            <el-button v-if="multiOrgReadOnly" size="small" type="primary" @click="queryMultiOrgData">查询</el-button>
+            <el-button v-if="multiOrgReadOnly" size="small" type="primary" plain @click="queryMultiOrgData">查询</el-button>
             <el-button size="small" @click="resetDetailFilters">重置筛选</el-button>
             <span v-if="multiOrgReadOnly" class="rpt-secondary filter-hit-hint">命中 <strong class="rpt-num-inline">{{ detailServerTotal }}</strong> 条</span>
             <span v-else class="rpt-secondary filter-hit-hint">

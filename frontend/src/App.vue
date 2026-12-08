@@ -212,8 +212,10 @@ html, body, #app {
   width: 100%;
 }
 .menu-badge {
+  display: inline-flex;
+  align-items: center;
   height: 18px;
-  line-height: 16px;
+  line-height: var(--rpt-leading-caption);
   padding: 0 6px;
   font-size: var(--rpt-text-caption);
   font-variant-numeric: tabular-nums;

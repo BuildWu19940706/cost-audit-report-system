@@ -203,22 +203,25 @@
 
 ### WebConfig
 
-`backend/src/main/java/com/pipeline/report/common/WebConfig.java` · class · @Configuration · 3 个方法
+`backend/src/main/java/com/pipeline/report/common/WebConfig.java` · class · @Configuration · 5 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `configurePoiSecurity` | public | — | — |
 | `longToStringCustomizer` | public | — | — |
+| `reportTaskExecutor` | public | — | — |
 | `addCorsMappings` | public | — | — |
 | `addInterceptors` | public | — | `authAdapter.loadUserByUsername` |
 
 ### WriteGuardService
 
-`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · @Service · 3 个方法
+`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · @Service · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `loadContext` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `requireWritable` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE | `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
+| `requireWritable` | public | — | `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
+| `requireTaskAndBindingActive` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE | — |
 | `requireReadable` | public | — | `orgAdapter.isSelfOrDescendant` |
 
 ### WriteGuardService.InstanceContext
@@ -268,7 +271,7 @@
 
 ### CalcAndValidateService
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 19 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 21 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -282,7 +285,9 @@
 | `BlockRowsKey` | private | — | — |
 | `ExternalSource` | private | — | — |
 | `evalAst` | private | — | — |
+| `evalAst (重载2)` | private | — | — |
 | `topoOrderBlocks` | private | — | — |
+| `collectCrossBlockDeps` | private | — | — |
 | `visitBlockTopo` | private | — | — |
 | `aggregateSourceRows` | private | — | — |
 | `matchesFieldFilters` | private | — | — |
@@ -339,7 +344,7 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 36 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 37 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -370,6 +375,7 @@
 | `buildCompositeBizKey` | private | — | — |
 | `commitImport` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData`, `templateService.getVersionDetail` |
 | `writeTypedCell` | private | — | — |
+| `isPotentialFormulaText` | private | — | — |
 | `resolveDisplayScale` | private | — | — |
 | `resolveNumericStyle` | private | — | — |
 | `readTypedCell` | private | — | — |
@@ -432,7 +438,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 48 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 51 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -475,7 +481,10 @@
 | `cellDataType` | public | — | — |
 | `normalizeRowValues` | private | — | — |
 | `validateRowConstraints` | private | — | — |
+| `isValueEquivalent` | private | — | — |
 | `invalidateStaleManualOverrides` | private | — | — |
+| `invalidateCrossRowManualOverrides` | private | OOS_PC_RPT_DIM_DATA | — |
+| `isRuleAffectedByCrossRowChanges` | private | — | — |
 | `collectRuleInputFields` | private | — | — |
 | `collectCalcTargets` | private | — | — |
 | `enforceCellWriteProtection` | private | — | `authAdapter.requireMenu` |
@@ -489,13 +498,14 @@
 
 ### AsyncJobService
 
-`backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java` · class · @Service · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java` · class · @Service · 8 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `createJob` | public | OOS_PC_RPT_ASYNC_JOB | — |
-| `runAsync` | public | OOS_PC_RPT_ASYNC_JOB | — |
+| `runAsync` | public | — | — |
 | `runAsync (重载2)` | public | — | — |
+| `executeJob` | private | OOS_PC_RPT_ASYNC_JOB | — |
 | `getJob` | public | OOS_PC_RPT_ASYNC_JOB, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `listJobs` | public | OOS_PC_RPT_ASYNC_JOB, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `enforceJobOrgScope` | private | — | — |
@@ -562,10 +572,10 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listTasks` | public | OOS_PC_AUDIT_TASKS | — |
-| `listTaskScopes` | public | OOS_PC_AUDIT_TASK_SCOPE, SYS_MOCK_ORG | — |
+| `listTaskScopes` | public | OOS_PC_AUDIT_TASK_SCOPE, SYS_MOCK_ORG | `authAdapter.requireMenu` |
 | `updateTaskScope` | public | OOS_PC_AUDIT_TASK_SCOPE | `authAdapter.requireMenu` |
 | `listDataVersions` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `listOrgTransfers` | public | SYS_MOCK_ORG, SYS_MOCK_ORG_TRANSFER | — |
+| `listOrgTransfers` | public | SYS_MOCK_ORG, SYS_MOCK_ORG_TRANSFER | `authAdapter.requireMenu` |
 | `recordOrgTransfer` | public | SYS_MOCK_ORG, SYS_MOCK_ORG_TRANSFER | `auditLogService.record`, `authAdapter.requireMenu` |
 | `setVersionFreeze` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `copyDataVersion` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | `auditLogService.record`, `authAdapter.requireMenu` |
@@ -578,7 +588,7 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `ensureDefaultQueryMaterial` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX | `templateService.ensureDefaultQueryTemplate` |
-| `listTaskBindings` | public | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
+| `listTaskBindings` | public | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu` |
 | `registerNewMaterial` | public | OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
 | `createInitialBinding` | public | OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
 | `updateBindingConfig` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
@@ -694,7 +704,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 68 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 69 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -745,6 +755,7 @@
 | `loadFetchPlans` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
 | `copyVersionContent` | private | — | — |
 | `checkTemplateCodeUnique` | private | OOS_PC_RPT_TEMPLATE | — |
+| `requireTemplateViewMenu` | private | — | — |
 | `extractRuleDeps` | private | — | — |
 | `hasCycle` | private | — | — |
 | `dfsCycle` | private | — | — |

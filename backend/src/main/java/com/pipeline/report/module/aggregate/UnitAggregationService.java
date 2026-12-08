@@ -249,13 +249,23 @@ public class UnitAggregationService {
         Timestamp now = Timestamp.from(Instant.now());
         long execGid = idGenerator.nextId();
         String reqId = (requestId != null && !requestId.isBlank()) ? requestId : ("AGG-" + execGid);
-        String previewHash = JsonUtils.sha256(preview);
+        // 基于稳定请求参数计算幂等哈希，避免相同 requestId 跨资料/跨数据块重放返回错误结果
+        String requestHash = JsonUtils.sha256(Map.of(
+                "targetRelUnitGid", targetRelUnitGid,
+                "blockKey", blockKey,
+                "periodKey", effPeriod,
+                "allowIncomplete", allowIncomplete
+        ));
         if (requestId != null && !requestId.isBlank()) {
             List<Map<String, Object>> dup = jdbcTemplate.queryForList(
                     "SELECT EXEC_GID, REQUEST_HASH, RESULT_JSON FROM OOS_PC_RPT_EXECUTION " +
                     "WHERE TASK_GID = ? AND EXEC_KIND = 'AGGREGATE' AND REQUEST_ID = ?",
                     targetCtx.getTaskGid(), reqId);
             if (!dup.isEmpty()) {
+                String prevHash = dup.get(0).get("REQUEST_HASH") != null ? dup.get(0).get("REQUEST_HASH").toString() : "";
+                if (!prevHash.isBlank() && !requestHash.equals(prevHash)) {
+                    throw new BizException("IDEMPOTENT_CONFLICT", "幂等请求ID [" + reqId + "] 已使用且汇总参数不一致，拒绝重放");
+                }
                 Map<String, Object> prevRes = JsonUtils.parseMap(dup.get(0).get("RESULT_JSON"));
                 Map<String, Object> ret = new LinkedHashMap<>(prevRes);
                 ret.put("execGid", ((Number) dup.get(0).get("EXEC_GID")).longValue());
@@ -276,7 +286,7 @@ public class UnitAggregationService {
                 "INSERT INTO OOS_PC_RPT_EXECUTION (EXEC_GID, TASK_GID, REL_UNIT_GID, BLOCK_KEY, EXEC_KIND, REQUEST_ID, REQUEST_HASH, " +
                 "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, RESULT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
                 "VALUES (?, ?, ?, ?, 'AGGREGATE', ?, ?, 'COMMITTED', ?, '{}', ?, ?, ?, ?, ?)",
-                execGid, targetCtx.getTaskGid(), targetRelUnitGid, blockKey, reqId, JsonUtils.sha256(preview),
+                execGid, targetCtx.getTaskGid(), targetRelUnitGid, blockKey, reqId, requestHash,
                 JsonUtils.toJson(preview), JsonUtils.toJson(Map.of("writtenRows", writtenRows, "complete", complete)),
                 now, user, now, user);
 
@@ -298,9 +308,12 @@ public class UnitAggregationService {
                     blockKey, JsonUtils.toJson(ms), String.valueOf(ms.get("reason")), now, user, now, user);
         }
 
-        // 更新目标块完整性状态并清除 dependencyStale（重新汇总已同步最新来源）
-        WriteGuardService.InstanceContext latest = writeGuard.loadContext(targetRelUnitGid);
-        Map<String, Object> bStates = new LinkedHashMap<>(latest.getBlockState());
+        // 更新目标块完整性状态并清除 dependencyStale（先 FOR UPDATE 行锁，防并发读-改-写覆盖 BLOCK_STATE_JSON）
+        List<String> lockedBsList = jdbcTemplate.queryForList(
+                "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
+                String.class, targetRelUnitGid);
+        Map<String, Object> bStates = new LinkedHashMap<>(
+                lockedBsList.isEmpty() ? Map.of() : JsonUtils.parseMap(lockedBsList.get(0)));
         Map<String, Object> bs = bStates.get(blockKey) instanceof Map<?, ?> m
                 ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
         bs.put("completeness", complete ? "COMPLETE" : "INCOMPLETE");

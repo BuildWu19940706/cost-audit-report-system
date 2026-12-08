@@ -39,6 +39,11 @@ public final class HeaderAssembler {
         private List<String> leafFieldKeys;
     }
 
+    /**
+     * 将字段的 {@code headerPath} 解析为多级表头路径段列表。
+     * 支持列表与字符串两种输入；字符串支持 {@code /}、{@code >}、{@code |} 作为层级分隔符，
+     * 并通过 {@code \/} 转义保留表头标题中字面意义的斜杠。
+     */
     public static List<String> parseHeaderPath(Object rawPath) {
         if (rawPath == null) return List.of();
         if (rawPath instanceof List<?> list) {
@@ -64,6 +69,15 @@ public final class HeaderAssembler {
         return segments;
     }
 
+    /**
+     * 将有序字段列表装配为多级合并表头结构（供前端渲染与 Excel 导出共用）。
+     * <p>
+     * 若字段携带 {@code _headerGroupKeyPath}（由 {@code DynamicHeaderExportResolver} 注入），
+     * 则使用该原始路径作为相邻分组合并边界键，使展示文案与合并边界解耦。
+     *
+     * @param fields    数据块字段定义列表
+     * @param forExport {@code true} 按 {@code exportable} 过滤（导出用），{@code false} 按 {@code visible} 过滤（前端用）
+     */
     public static AssembledHeader assemble(List<Map<String, Object>> fields, boolean forExport) {
         List<Map<String, Object>> filtered = fields.stream()
                 .filter(f -> {

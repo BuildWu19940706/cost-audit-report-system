@@ -34,7 +34,7 @@
     </el-table>
 
     <div v-if="showHeaderMeta && block?.reportInfo?.instructions" class="report-instructions">
-      <span style="font-weight:600;color:#475569">填报说明：</span>
+      <span style="font-weight:600;color:var(--rpt-text-secondary)">填报说明：</span>
       <span style="white-space:pre-wrap">{{ block.reportInfo.instructions }}</span>
     </div>
   </div>
@@ -108,6 +108,7 @@ function cellKey(row: any, field: any) {
   return `${rowKey}::${field.fieldKey || field.fieldCode}`
 }
 
+// 无固定项目（items）的明细表各行共享相同列策略，按列缓存可将策略解析开销从 O(行×列) 降至 O(列)
 const cacheByColumn = computed(() => props.block?.tableType !== 'DIMENSION' && !props.block?.items?.length)
 function policyKey(row: any, field: any) {
   return cacheByColumn.value ? String(field.fieldKey || field.fieldCode) : cellKey(row, field)
@@ -133,6 +134,7 @@ function setActiveCell(key: string) {
   activeCellKey.value = key
 }
 watch([() => props.block, () => props.editable], () => setActiveCell(''))
+// 当筛选、翻页或删除行导致当前激活行/列离开视图时，自动失活编辑器（按列缓存模式下需拆分 rowKey::fieldKey 双向校验）
 watchEffect(() => {
   const key = activeCellKey.value
   if (!key) return
@@ -152,6 +154,10 @@ function canEditCell(row: any, field: any) {
     && !getCellPolicy(row, field).readonly
 }
 
+/**
+ * 将二维单元格网格展开为一维下标，按方向步长（1 / -1 / width / -width）顺序跳过只读与固定列，
+ * 激活首个可达的可编辑单元格；无可达目标时返回 false。
+ */
 function moveToAdjacentCell(row: any, field: any, direction: CellDirection) {
   const r = rowPositions.value.get(toRaw(row))
   const c = fieldPositions.value.get(field.fieldKey || field.fieldCode)
@@ -170,6 +176,10 @@ function moveToAdjacentCell(row: any, field: any, direction: CellDirection) {
   return false
 }
 
+/**
+ * Excel 多格矩阵粘贴：单格纯文本时 parseClipboardMatrix 返回 null，放行浏览器原生粘贴；
+ * 多格矩阵从起点单元格按行列边界写入，自动跳过只读/固定列且不越界，结束后发出 bulk-paste 汇总事件。
+ */
 function pasteMatrix(startRow: any, startField: any, text: string) {
   const r = rowPositions.value.get(toRaw(startRow))
   const c = fieldPositions.value.get(startField.fieldKey || startField.fieldCode)

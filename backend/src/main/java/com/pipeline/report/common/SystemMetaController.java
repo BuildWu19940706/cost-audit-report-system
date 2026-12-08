@@ -3,6 +3,7 @@ package com.pipeline.report.common;
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.adapter.OrgAdapter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,6 +18,9 @@ public class SystemMetaController {
     private final OrgAdapter orgAdapter;
     private final JdbcTemplate jdbcTemplate;
 
+    @Value("${report.security.expose-available-users:false}")
+    private boolean exposeAvailableUsers;
+
     @GetMapping("/auth/me")
     public ApiResponse<Map<String, Object>> me() {
         CurrentUser u = UserContext.require();
@@ -24,7 +28,8 @@ public class SystemMetaController {
         data.put("user", u);
         data.put("org", orgAdapter.getOrg(u.getCompId()));
         data.put("manageableOrgs", orgAdapter.listSelfAndDescendants(u.getCompId()));
-        data.put("availableUsers", authAdapter.listAllUsers());
+        // 仅在本地演示模式开启时返回可切换账号列表，避免生产环境泄露账号与权限字典
+        data.put("availableUsers", exposeAvailableUsers ? authAdapter.listAllUsers() : List.of());
         return ApiResponse.ok(data);
     }
 

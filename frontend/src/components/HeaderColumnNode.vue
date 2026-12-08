@@ -175,8 +175,11 @@ const {
   itemMap, enumMap, getCellPolicy: policyOf, cellKey, activeCellKey, setActiveCell,
   moveToAdjacentCell, pasteMatrix, issueCellDomId, flashingCellKey
 } = inject(reportTableKey)!
+// 表格仅对当前激活的单个单元格按需挂载编辑器以控制大表 DOM 开销；挂载后在 post 阶段自动聚焦
 const editor = ref<{ focus: () => void }>()
 watch(editor, mounted => mounted?.focus(), { flush: 'post' })
+// 防重入锁：按 Escape / 末行 Enter 退出编辑并把焦点还原回 .cell-display-trigger 时，
+// 避免触发该元素上的 @focus="activateCell" 导致立即重新激活编辑器陷入死循环
 let restoringFocus = false
 
 function activateCell(row: any, field: any) {
@@ -196,6 +199,12 @@ function onPaste(event: ClipboardEvent, row: any, field: any) {
   if (text && pasteMatrix(row, field, text)) event.preventDefault()
 }
 
+/**
+ * 编辑器键盘导航：
+ * - 忽略中文输入法（IME）合成态按键（event.isComposing），避免候选选词时误跳格；
+ * - Tab / Shift+Tab 横向跳至相邻可编辑格；Enter 向下跳格；
+ * - Escape 或末行 Enter 退出编辑态，并在 nextTick 后借 restoringFocus 安全还原焦点至展示触发器。
+ */
 async function onEditorKey(event: KeyboardEvent, row: any, field: any) {
   if (event.isComposing) return
   if (event.key === 'Tab') return onTab(event, row, field)
@@ -352,15 +361,17 @@ function onUpdate(row: any, field: any, val: any) {
 }
 @keyframes cell-flash {
   from { box-shadow: inset 0 0 0 2px var(--rpt-focus-ring); }
-  to { box-shadow: inset 0 0 0 3px #93c5fd; }
+  to { box-shadow: inset 0 0 0 3px var(--rpt-accent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cell-flash-highlight { animation: none; box-shadow: inset 0 0 0 2px var(--rpt-focus-ring); }
 }
 .cell-display-trigger {
+  display: flex;
+  align-items: center;
   width: 100%;
   min-height: 24px;
-  line-height: 24px;
+  line-height: var(--rpt-leading-body);
   padding: 0 4px;
   overflow: hidden;
   white-space: nowrap;

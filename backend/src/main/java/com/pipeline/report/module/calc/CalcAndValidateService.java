@@ -20,6 +20,9 @@ import java.util.*;
 public class CalcAndValidateService {
 
     private static final MathContext MC = new MathContext(18, RoundingMode.HALF_UP);
+    private static final int MAX_EXPR_DEPTH = 64;
+    private static final int MIN_ROUND_SCALE = -6;
+    private static final int MAX_ROUND_SCALE = 18;
 
     private final JdbcTemplate jdbcTemplate;
     private final WriteGuardService writeGuard;
@@ -122,6 +125,9 @@ public class CalcAndValidateService {
                     BigDecimal val = evalAst(expr, cache, block, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy);
                     Integer roundScale = config.get("scale") != null ? Integer.parseInt(config.get("scale").toString()) : null;
                     if (val != null && roundScale != null) {
+                        if (roundScale < MIN_ROUND_SCALE || roundScale > MAX_ROUND_SCALE) {
+                            throw new BizException("VALIDATION_ERROR", "公式小数位 scale 超出允许范围 [" + MIN_ROUND_SCALE + ", " + MAX_ROUND_SCALE + "]: " + roundScale);
+                        }
                         val = val.setScale(roundScale, RoundingMode.HALF_UP);
                     }
                     String canonical = DecimalUtils.toCanonicalString(val);
@@ -167,6 +173,13 @@ public class CalcAndValidateService {
 
     private record InBlockDep(String fieldCode, Set<String> itemKeys, boolean recordSet) {}
 
+    /**
+     * 对单个数据块内的 CALC 规则执行 Kahn 拓扑排序（AT08）。
+     * <p>
+     * 依赖边分为两类：本行横向字段引用（目标行范围存在交集）与跨行 {@code RECORD_SET} 纵向汇总；
+     * 对于未显式限定 {@code itemKeys} 的全行纵向汇总，通过 {@code (producer != i) && "*".equals(prodTargetItem)} 豁免自身对自身的伪自环；
+     * 排序结果少于规则总数时说明块内存在循环依赖，直接抛出 {@code CIRCULAR_DEPENDENCY}。
+     */
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> topoOrderRulesInBlock(List<Map<String, Object>> rules,
                                                             Map<String, Object> fieldCodeByKey,
@@ -251,6 +264,10 @@ public class CalcAndValidateService {
         return ordered;
     }
 
+    /**
+     * 提取单条块内规则 AST 所依赖的字段与行范围（区分普通本行引用与 {@code RECORD_SET} 纵向汇总引用），
+     * 供 {@link #topoOrderRulesInBlock} 构造块内 DAG。
+     */
     @SuppressWarnings("unchecked")
     private List<InBlockDep> extractInBlockDeps(Map<String, Object> node, Map<String, Object> fieldCodeByKey) {
         List<InBlockDep> deps = new ArrayList<>();
@@ -467,13 +484,43 @@ public class CalcAndValidateService {
 
         long blockingCount = allIssues.stream().filter(i -> isBlockingSeverity(i.getSeverity())).count();
         boolean passed = blockingCount == 0;
-        // 仅当实例当前未冻结且处于可写节点时才持久化更新校验元数据；只读/冻结/审核中查看不执行写库
+        // 仅当实例当前未冻结、处于可写节点、具备 REPORT_FILL 写权限且任务/绑定处于有效活跃状态时才持久化更新校验元数据；
+        // 只读/冻结/审核中或已归档锁定场景仅返回内存校验结果，不执行写库（M-01）
         boolean persisted = false;
-        if (!ctx.isEffectiveFrozen() && WriteGuardService.WRITABLE_NODES.contains(ctx.getProcessNode())) {
-            jdbcTemplate.update(
-                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
-                    JsonUtils.toJson(blockStates), relUnitGid);
-            persisted = true;
+        if (!ctx.isEffectiveFrozen()
+                && WriteGuardService.WRITABLE_NODES.contains(ctx.getProcessNode())
+                && UserContext.require().hasMenu("REPORT_FILL")) {
+            boolean taskActive = true;
+            try {
+                writeGuard.requireTaskAndBindingActive(ctx);
+            } catch (BizException ignored) {
+                taskActive = false;
+            }
+            if (taskActive) {
+                // 使用 FOR UPDATE 行锁重新读取最新 BLOCK_STATE_JSON 并仅合并校验字段，避免覆盖并发写入的 dependencyStale（M-07）
+                List<String> lockedBs = jdbcTemplate.queryForList(
+                        "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
+                        String.class, relUnitGid);
+                Map<String, Object> latestStates = new LinkedHashMap<>(
+                        lockedBs.isEmpty() ? Map.of() : JsonUtils.parseMap(lockedBs.get(0)));
+                for (Map.Entry<String, Object> entry : blockStates.entrySet()) {
+                    if (entry.getValue() instanceof Map<?, ?> computedBs) {
+                        Map<String, Object> mergedBs = latestStates.get(entry.getKey()) instanceof Map<?, ?> curBs
+                                ? new LinkedHashMap<>((Map<String, Object>) curBs) : new LinkedHashMap<>();
+                        for (String key : List.of("validatedDataRev", "validationStatus", "blockingCount", "warningCount")) {
+                            if (computedBs.containsKey(key)) {
+                                mergedBs.put(key, computedBs.get(key));
+                            }
+                        }
+                        latestStates.put(entry.getKey(), mergedBs);
+                    }
+                }
+                jdbcTemplate.update(
+                        "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
+                        JsonUtils.toJson(latestStates), relUnitGid);
+                blockStates = latestStates;
+                persisted = true;
+            }
         }
 
         return Map.of(
@@ -584,13 +631,32 @@ public class CalcAndValidateService {
         }
     }
 
+    /**
+     * 统一求值公式 AST 节点，支持 7 类节点：{@code CONST}、{@code EXPR_TEXT}、{@code FIELD_REF}、
+     * {@code BIN_OP}、{@code AGG_RANGE}、{@code CROSS_TABLE} 与 {@code FUNC}（ABS/ROUND/MAX/MIN）。
+     * <p>
+     * 空值策略：加减按 0 参与（双空返回 null），乘法按 {@code nullStrategy.mulNull}（默认 NULL，配 ZERO 按 0），
+     * 除零或引用外部 {@code NO_BUSINESS} 表统一返回 {@code null}；强制校验递归深度与 ROUND 小数位上限。
+     */
     @SuppressWarnings("unchecked")
     private BigDecimal evalAst(Map<String, Object> node, CalcContextCache cache,
                                Map<String, Object> curBlock, Map<String, Map<String, Object>> allBlocksMap,
                                Map<String, Object> curRow,
                                Map<String, Map<String, Object>> rowByItemKey, Map<String, Object> fieldCodeByKey,
                                Map<String, Object> nullStrategy) {
+        return evalAst(node, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, 0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private BigDecimal evalAst(Map<String, Object> node, CalcContextCache cache,
+                               Map<String, Object> curBlock, Map<String, Map<String, Object>> allBlocksMap,
+                               Map<String, Object> curRow,
+                               Map<String, Map<String, Object>> rowByItemKey, Map<String, Object> fieldCodeByKey,
+                               Map<String, Object> nullStrategy, int depth) {
         if (node == null) return null;
+        if (depth > MAX_EXPR_DEPTH) {
+            throw new BizException("VALIDATION_ERROR", "公式 AST 嵌套深度超过上限(" + MAX_EXPR_DEPTH + ")");
+        }
         String type = String.valueOf(node.get("type"));
         switch (type) {
             case "CONST":
@@ -718,8 +784,8 @@ public class CalcAndValidateService {
             }
             case "BIN_OP": {
                 String op = String.valueOf(node.get("op"));
-                BigDecimal l = evalAst((Map<String, Object>) node.get("left"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy);
-                BigDecimal r = evalAst((Map<String, Object>) node.get("right"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy);
+                BigDecimal l = evalAst((Map<String, Object>) node.get("left"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1);
+                BigDecimal r = evalAst((Map<String, Object>) node.get("right"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1);
                 return switch (op) {
                     case "+" -> {
                         // C10 已确认：普通加减未填来源按 0 参与运算（若两侧皆空仍按 0 或可配置）
@@ -756,13 +822,16 @@ public class CalcAndValidateService {
                 List<Map<String, Object>> args = (List<Map<String, Object>>) node.getOrDefault("args", List.of());
                 List<BigDecimal> vals = new ArrayList<>();
                 for (Map<String, Object> a : args) {
-                    vals.add(evalAst(a, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy));
+                    vals.add(evalAst(a, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1));
                 }
                 return switch (fn) {
                     case "ABS" -> vals.isEmpty() || vals.get(0) == null ? null : vals.get(0).abs();
                     case "ROUND" -> {
                         if (vals.isEmpty() || vals.get(0) == null) yield null;
                         int sc = vals.size() > 1 && vals.get(1) != null ? vals.get(1).intValue() : 2;
+                        if (sc < MIN_ROUND_SCALE || sc > MAX_ROUND_SCALE) {
+                            throw new BizException("VALIDATION_ERROR", "ROUND 小数位超出允许范围 [" + MIN_ROUND_SCALE + ", " + MAX_ROUND_SCALE + "]: " + sc);
+                        }
                         yield vals.get(0).setScale(sc, RoundingMode.HALF_UP);
                     }
                     case "MAX" -> vals.stream().filter(Objects::nonNull).max(BigDecimal::compareTo).orElse(null);
@@ -776,7 +845,7 @@ public class CalcAndValidateService {
     }
 
     /**
-     * 按本模板内 OTHER_BLOCK 依赖对数据块做拓扑排序，确保被依赖块先计算。
+     * 按本模板内跨块依赖（同时覆盖 EXPR_TEXT.sources 与 AST FIELD_REF/BIN_OP/FUNC 节点）对数据块做拓扑排序，确保被依赖块先计算。
      */
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> topoOrderBlocks(List<Map<String, Object>> blocks) {
@@ -788,15 +857,7 @@ public class CalcAndValidateService {
             Set<String> d = new LinkedHashSet<>();
             for (Map<String, Object> r : (List<Map<String, Object>>) b.getOrDefault("rules", List.of())) {
                 if (!"CALC".equals(r.get("rulePurpose"))) continue;
-                Map<String, Object> expr = (Map<String, Object>) r.get("expression");
-                if (expr != null && expr.get("sources") instanceof List<?> srcs) {
-                    for (Object sObj : srcs) {
-                        if (sObj instanceof Map<?, ?> sm && "OTHER_BLOCK".equals(sm.get("sourceKind")) && sm.get("sourceBlockKey") != null) {
-                            String depBk = sm.get("sourceBlockKey").toString();
-                            if (!depBk.equals(bk)) d.add(depBk);
-                        }
-                    }
-                }
+                collectCrossBlockDeps((Map<String, Object>) r.get("expression"), bk, d);
             }
             deps.put(bk, d);
         }
@@ -809,6 +870,36 @@ public class CalcAndValidateService {
         return ordered;
     }
 
+    @SuppressWarnings("unchecked")
+    private void collectCrossBlockDeps(Map<String, Object> expr, String selfBlockKey, Set<String> out) {
+        if (expr == null) return;
+        String type = String.valueOf(expr.getOrDefault("type", ""));
+        if ("EXPR_TEXT".equals(type) && expr.get("sources") instanceof List<?> srcs) {
+            for (Object sObj : srcs) {
+                if (sObj instanceof Map<?, ?> sm && "OTHER_BLOCK".equals(sm.get("sourceKind")) && sm.get("sourceBlockKey") != null) {
+                    String depBk = sm.get("sourceBlockKey").toString();
+                    if (!depBk.isBlank() && !depBk.equals(selfBlockKey)) out.add(depBk);
+                }
+            }
+        } else if ("FIELD_REF".equals(type) && expr.get("blockKey") != null) {
+            String depBk = expr.get("blockKey").toString();
+            if (!depBk.isBlank() && !depBk.equals(selfBlockKey)) out.add(depBk);
+        } else if ("BIN_OP".equals(type)) {
+            collectCrossBlockDeps((Map<String, Object>) expr.get("left"), selfBlockKey, out);
+            collectCrossBlockDeps((Map<String, Object>) expr.get("right"), selfBlockKey, out);
+        } else if ("FUNC".equals(type) && expr.get("args") instanceof List<?> args) {
+            for (Object a : args) {
+                if (a instanceof Map<?, ?> m) {
+                    collectCrossBlockDeps((Map<String, Object>) m, selfBlockKey, out);
+                }
+            }
+        }
+    }
+
+    /**
+     * 三色 DFS 遍历数据块依赖图：{@code visiting} 表示当前递归栈中的灰节点，再次命中即存在跨块循环依赖，
+     * 直接抛出 {@code CIRCULAR_DEPENDENCY}（AT08）；{@code visited} 表示已完成拓扑输出的白/黑节点。
+     */
     private void visitBlockTopo(String bk, Map<String, Map<String, Object>> byKey, Map<String, Set<String>> deps,
                                 Set<String> visited, Set<String> visiting, List<Map<String, Object>> ordered) {
         if (visiting.contains(bk)) {
@@ -917,22 +1008,30 @@ public class CalcAndValidateService {
     }
 
     /**
-     * 递归下降解析四则受限表达式（支持变量、数字、括号与 + - * /，严格遵循规则空值策略）。
+     * 递归下降解析四则受限表达式（支持变量、数字、括号与 + - * /，严格遵循规则空值策略，限制最大嵌套深度并拦截非法尾部字符）。
      */
     private BigDecimal evalSimpleExpr(String expr, Map<String, BigDecimal> env, Map<String, Object> nullStrategy) {
         int[] pos = {0};
-        return parseAddSub(expr, pos, env, nullStrategy);
+        BigDecimal result = parseAddSub(expr, pos, env, nullStrategy, 0);
+        skipWs(expr, pos);
+        if (pos[0] < expr.length()) {
+            throw new BizException("VALIDATION_ERROR", "公式表达式包含无法识别的字符: " + expr.substring(pos[0]));
+        }
+        return result;
     }
 
-    private BigDecimal parseAddSub(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns) {
-        BigDecimal left = parseMulDiv(s, pos, env, ns);
+    private BigDecimal parseAddSub(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns, int depth) {
+        if (depth > MAX_EXPR_DEPTH) {
+            throw new BizException("VALIDATION_ERROR", "公式表达式嵌套深度超过上限(" + MAX_EXPR_DEPTH + ")");
+        }
+        BigDecimal left = parseMulDiv(s, pos, env, ns, depth);
         while (true) {
             skipWs(s, pos);
             if (pos[0] >= s.length()) break;
             char c = s.charAt(pos[0]);
             if (c != '+' && c != '-') break;
             pos[0]++;
-            BigDecimal right = parseMulDiv(s, pos, env, ns);
+            BigDecimal right = parseMulDiv(s, pos, env, ns, depth);
             if (left == null && right == null) left = null;
             else if (c == '+') left = (left == null ? BigDecimal.ZERO : left).add(right == null ? BigDecimal.ZERO : right);
             else left = (left == null ? BigDecimal.ZERO : left).subtract(right == null ? BigDecimal.ZERO : right);
@@ -940,15 +1039,15 @@ public class CalcAndValidateService {
         return left;
     }
 
-    private BigDecimal parseMulDiv(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns) {
-        BigDecimal left = parsePrimary(s, pos, env, ns);
+    private BigDecimal parseMulDiv(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns, int depth) {
+        BigDecimal left = parsePrimary(s, pos, env, ns, depth);
         while (true) {
             skipWs(s, pos);
             if (pos[0] >= s.length()) break;
             char c = s.charAt(pos[0]);
             if (c != '*' && c != '/') break;
             pos[0]++;
-            BigDecimal right = parsePrimary(s, pos, env, ns);
+            BigDecimal right = parsePrimary(s, pos, env, ns, depth);
             if (c == '*') {
                 if (left == null || right == null) {
                     left = "ZERO".equalsIgnoreCase(String.valueOf(ns.getOrDefault("mulNull", "NULL")))
@@ -964,20 +1063,27 @@ public class CalcAndValidateService {
         return left;
     }
 
-    private BigDecimal parsePrimary(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns) {
+    private BigDecimal parsePrimary(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns, int depth) {
+        if (depth > MAX_EXPR_DEPTH) {
+            throw new BizException("VALIDATION_ERROR", "公式表达式嵌套深度超过上限(" + MAX_EXPR_DEPTH + ")");
+        }
         skipWs(s, pos);
         if (pos[0] >= s.length()) return null;
         char c = s.charAt(pos[0]);
         if (c == '(') {
             pos[0]++;
-            BigDecimal v = parseAddSub(s, pos, env, ns);
+            BigDecimal v = parseAddSub(s, pos, env, ns, depth + 1);
             skipWs(s, pos);
-            if (pos[0] < s.length() && s.charAt(pos[0]) == ')') pos[0]++;
+            if (pos[0] < s.length() && s.charAt(pos[0]) == ')') {
+                pos[0]++;
+            } else {
+                throw new BizException("VALIDATION_ERROR", "公式表达式缺少匹配的右括号 ')'");
+            }
             return v;
         }
         if (c == '-' || c == '+') {
             pos[0]++;
-            BigDecimal v = parsePrimary(s, pos, env, ns);
+            BigDecimal v = parsePrimary(s, pos, env, ns, depth + 1);
             return (v != null && c == '-') ? v.negate() : v;
         }
         if (Character.isDigit(c) || c == '.') {
@@ -987,6 +1093,9 @@ public class CalcAndValidateService {
         }
         int start = pos[0];
         while (pos[0] < s.length() && (Character.isLetterOrDigit(s.charAt(pos[0])) || s.charAt(pos[0]) == '_')) pos[0]++;
+        if (pos[0] == start) {
+            throw new BizException("VALIDATION_ERROR", "公式表达式包含非法字符: '" + c + "'");
+        }
         String ident = s.substring(start, pos[0]);
         return env.get(ident);
     }

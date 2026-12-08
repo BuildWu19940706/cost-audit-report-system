@@ -71,6 +71,7 @@ public class TaskBindingService {
     }
 
     public List<Map<String, Object>> listTaskBindings(Long taskGid) {
+        authAdapter.requireMenu("TASK_SETTING");
         ensureDefaultQueryMaterial(taskGid);
         List<Map<String, Object>> bindings = jdbcTemplate.query(
                 "SELECT idx.SOURCE_INDEX_GID, idx.COST_MONITOR_ID, idx.PRJ_NAME, idx.LABEL_NAME, idx.CLOSE_DATE, idx.IS_NOT_CLCT, " +
@@ -608,6 +609,16 @@ public class TaskBindingService {
         }
     }
 
+    /**
+     * 按换版差异映射重写以 {@code fieldCode} 为键的历史 JSON Map（AT17 / AT61）。
+     *
+     * @param source         原始 JSON Map（DATA_JSON 或 VALUE_STATE_JSON）
+     * @param renameCodeMap  改码映射（oldCode -> newCode），保留原值
+     * @param removedSet     已删除字段编码集合，直接移除
+     * @param clearedSet     数据类型变更字段编码集合
+     * @param nullOutCleared {@code true} 时对类型变更字段写入 {@code null}（用于 DATA_JSON 清空待补）；
+     *                       {@code false} 时直接丢弃键（用于 VALUE_STATE_JSON 清除旧状态）
+     */
     private Map<String, Object> remapFieldKeyedMap(Map<String, Object> source, Map<String, String> renameCodeMap,
                                                    Set<String> removedSet, Set<String> clearedSet, boolean nullOutCleared) {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -624,6 +635,10 @@ public class TaskBindingService {
         return result;
     }
 
+    /**
+     * 基于稳定身份 {@code fieldKey} 比对新旧模板版本的字段结构差异（AT17 / AT61）：
+     * 识别改码（同 fieldKey 不同 fieldCode，保留原值）、删除字段（移除并留审计）、数据类型变更（清空待补）与新增字段。
+     */
     @SuppressWarnings("unchecked")
     private Map<String, Object> computeSchemaDiff(Map<String, Object> fromDef, Map<String, Object> toDef) {
         Map<String, Map<String, Object>> fromBlocks = new LinkedHashMap<>();

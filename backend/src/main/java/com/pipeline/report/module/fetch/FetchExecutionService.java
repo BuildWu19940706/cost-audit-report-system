@@ -36,6 +36,27 @@ public class FetchExecutionService {
     private final OrgAdapter orgAdapter;
     private final AuditLogService auditLogService;
 
+    private static final int MAX_FETCH_PAGES = 200;
+    private static final int MAX_FETCH_ROWS = 100_000;
+
+    /**
+     * 预检并暂存外部接口取数结果（承载 4 写 3 空策略 T01–T09 / AT48–AT59）。
+     * <p>
+     * 核心约束：
+     * <ul>
+     *   <li>{@code periodKey} 在 {@code ROW_PERIOD} 模式下按指定期间隔离写入范围，在 {@code TASK_WIDE} 模式下固定归入 {@code TASK_PERIOD}。</li>
+     *   <li>系统上下文入参（taskGid/dataVersionGid/compId/compCode）在末位强制覆盖，防止业务参数注入越权。</li>
+     *   <li>维度表禁止使用删除记录类策略（CLEAR_DATA_WRITE / SYNC_KEYS）与 CLEAR_SCOPE 空集策略。</li>
+     *   <li>外部接口失败、缺少契约字段或分页不完整时直接阻断并返回原数据完整保留（AT54 / AT59）。</li>
+     * </ul>
+     *
+     * @param relUnitGid    资料实例主键
+     * @param blockKey      数据块标识
+     * @param planKey       取数方案标识
+     * @param periodKey     期间键（可选）
+     * @param runtimeParams 运行时业务查询参数（可选）
+     * @return 含 {@code execGid}、增改删统计与抽样预览的预检摘要
+     */
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewFetch(Long relUnitGid, String blockKey, String planKey,
                                             String periodKey, Map<String, Object> runtimeParams) {
@@ -94,10 +115,14 @@ public class FetchExecutionService {
         String resourceCode = String.valueOf(plan.get("resourceCode"));
         List<Map<String, Object>> sourceRows = new ArrayList<>();
         String sourceBatch = null;
+        // 用 Math.max 追踪各页响应声明的最大总页数与总条数，防止外部接口中途误返回 hasMore=false 造成截断数据覆盖原表
         int declaredTotalPages = 0;
         int declaredTotalCount = 0;
         int pageNo = 1;
         while (true) {
+            if (pageNo > MAX_FETCH_PAGES) {
+                throw new BizException("LIMIT_EXCEEDED", "取数接口分页次数超过上限(" + MAX_FETCH_PAGES + "页)，原数据已完整保留");
+            }
             ExternalFetchAdapter.FetchPageResponse resp = fetchAdapter.fetchPage(resourceCode, callParams, pageNo, 500);
             if (!resp.isSuccess()) {
                 throw new BizException("FETCH_FAILED", "取数接口执行失败，原数据已完整保留: " + resp.getErrorMessage());
@@ -114,6 +139,9 @@ public class FetchExecutionService {
                         }
                     }
                     sourceRows.add(r);
+                    if (sourceRows.size() > MAX_FETCH_ROWS) {
+                        throw new BizException("LIMIT_EXCEEDED", "取数接口返回总行数超过上限(" + MAX_FETCH_ROWS + "行)，原数据已完整保留");
+                    }
                 }
             }
             if (!resp.isHasMore() || (resp.getTotalPages() > 0 && pageNo >= resp.getTotalPages())) {
@@ -121,6 +149,7 @@ public class FetchExecutionService {
             }
             pageNo++;
         }
+        // 分页循环结束后二次核验：实际拉取页数或总行数未达到接口声明值，视为截断异常直接阻断（T09 / AT54）
         if ((declaredTotalPages > 0 && pageNo < declaredTotalPages)
                 || (declaredTotalCount > 0 && sourceRows.size() < declaredTotalCount)) {
             throw new BizException("FETCH_INCOMPLETE",
@@ -310,13 +339,14 @@ public class FetchExecutionService {
             });
         }
 
+        Timestamp expiresAt = Timestamp.from(Instant.now().plusSeconds(2L * 3600));
         transactionTemplate.executeWithoutResult(status -> {
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_EXECUTION (EXEC_GID, TASK_GID, REL_UNIT_GID, BLOCK_KEY, EXEC_KIND, REQUEST_ID, REQUEST_HASH, " +
-                    "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, STAGE_HASH, RESULT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                    "VALUES (?, ?, ?, ?, 'FETCH', ?, ?, 'PREVIEWED', ?, '{}', ?, ?, ?, ?, ?, ?)",
+                    "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, STAGE_HASH, RESULT_JSON, EXPIRES_AT, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, 'FETCH', ?, ?, 'PREVIEWED', ?, '{}', ?, ?, ?, ?, ?, ?, ?)",
                     execGid, ctx.getTaskGid(), relUnitGid, blockKey, "PRE_" + execGid, stageHash,
-                    contextJson, stageHash, contextJson, now, user, now, user);
+                    contextJson, stageHash, contextJson, expiresAt, now, user, now, user);
 
             for (int start = 0; start < stageArgs.size(); start += 500) {
                 jdbcTemplate.batchUpdate(
@@ -362,6 +392,9 @@ public class FetchExecutionService {
         if (!"PREVIEWED".equals(exec.get("EXEC_STATE"))) {
             throw new BizException("INVALID_STATE", "取数批次当前状态不允许提交: " + exec.get("EXEC_STATE"));
         }
+        if (exec.get("EXPIRES_AT") instanceof Timestamp expTs && expTs.toInstant().isBefore(Instant.now())) {
+            throw new BizException("EXPIRED", "该取数预览批次已过期，请重新执行取数预览");
+        }
         Long relUnitGid = ((Number) exec.get("REL_UNIT_GID")).longValue();
         String blockKey = String.valueOf(exec.get("BLOCK_KEY"));
         Map<String, Object> pCtx = JsonUtils.parseMap(exec.get("EXPECTED_CONTEXT_JSON"));
@@ -377,11 +410,11 @@ public class FetchExecutionService {
 
         List<Map<String, Object>> upsertRows = new ArrayList<>();
         List<String> deleteKeys = new ArrayList<>();
-        List<Map<String, Object>> hashCheckItems = new ArrayList<>();
+        List<Map<String, Object>> stagePayloads = new ArrayList<>();
         for (Map<String, Object> s : stages) {
             String op = String.valueOf(s.get("OPERATION"));
             Map<String, Object> payload = JsonUtils.parseMap(s.get("PAYLOAD_JSON"));
-            hashCheckItems.add(Map.of("op", op, "recKey", String.valueOf(s.get("RECORD_KEY")), "payload", payload));
+            stagePayloads.add(payload);
             if ("DELETE".equals(op)) {
                 deleteKeys.add(String.valueOf(s.get("RECORD_KEY")));
             } else {
@@ -401,8 +434,8 @@ public class FetchExecutionService {
             }
         }
         String storedStageHash = exec.get("STAGE_HASH") != null ? exec.get("STAGE_HASH").toString() : "";
-        if (!storedStageHash.isBlank() && !storedStageHash.equals(JsonUtils.sha256(hashCheckItems))) {
-            // 仅在旧哈希规则一致时校对；若 preview 生成方式不同，不影响合法预览提交，此处统一在 preview 中同步格式
+        if (!storedStageHash.isBlank() && !storedStageHash.equals(JsonUtils.sha256(stagePayloads))) {
+            throw new BizException("STAGE_CORRUPTED", "取数暂存明细校验和与预览批次不一致，已拒绝提交以防数据篡改");
         }
 
         String user = UserContext.require().getUsername();
@@ -473,6 +506,11 @@ public class FetchExecutionService {
         return "";
     }
 
+    /**
+     * 生成目标表已存行的归一化主键（格式：{@code keyField1=val1|keyField2=val2}）。
+     * 维度表会按字段维度角色（{@code ITEM_CODE} / {@code ITEM_NAME}）回退读取行顶层属性；
+     * 若任一主键字段为空则返回 {@code null}，表示该行不可参与主键匹配。
+     */
     @SuppressWarnings("unchecked")
     private String buildTargetNormalizedKey(Map<String, Object> tr, List<String> keyFields, String tableType, Map<String, Object> block) {
         Map<String, Object> vals = (Map<String, Object>) tr.getOrDefault("values", Map.of());
@@ -493,6 +531,11 @@ public class FetchExecutionService {
         return String.join("|", parts);
     }
 
+    /**
+     * 生成外部接口源数据的归一化主键（格式同 {@link #buildTargetNormalizedKey}）。
+     * 优先取映射后字段值，其次取原始字段值，维度表仍为空时再按 {@code ITEM_CODE}/{@code ITEM_NAME} 角色回退；
+     * 任一主键缺失返回 {@code null}，触发上层拒写或跳过逻辑。
+     */
     private String buildSourceNormalizedKey(Map<String, Object> sr, Map<String, Object> mappedVals, List<String> keyFields, String tableType, Map<String, Object> block) {
         List<String> parts = new ArrayList<>();
         for (String kf : keyFields) {

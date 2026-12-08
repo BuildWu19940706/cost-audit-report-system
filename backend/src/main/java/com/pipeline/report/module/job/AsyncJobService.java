@@ -7,6 +7,7 @@ import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.SnowflakeIdGenerator;
 import com.pipeline.report.common.UserContext;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import java.util.function.Supplier;
 /**
  * 大明细（>5,000行）异步作业调度与进度追踪服务（Q15）。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AsyncJobService {
@@ -39,8 +41,17 @@ public class AsyncJobService {
         return jobGid;
     }
 
-    @Async
+    @Async("taskExecutor")
     public void runAsync(Long jobGid, CurrentUser callerSnapshot, Supplier<Map<String, Object>> task) {
+        executeJob(jobGid, callerSnapshot, task);
+    }
+
+    @Async("taskExecutor")
+    public void runAsync(Long jobGid, Supplier<Map<String, Object>> task) {
+        executeJob(jobGid, UserContext.get(), task);
+    }
+
+    private void executeJob(Long jobGid, CurrentUser callerSnapshot, Supplier<Map<String, Object>> task) {
         if (callerSnapshot != null) {
             UserContext.set(callerSnapshot);
         }
@@ -57,16 +68,19 @@ public class AsyncJobService {
                     JsonUtils.toJson(result), end, end, jobGid);
         } catch (Exception ex) {
             Timestamp end = Timestamp.from(Instant.now());
+            String safeMessage;
+            if (ex instanceof BizException) {
+                safeMessage = ex.getMessage();
+            } else {
+                log.error("Async job {} failed unexpectedly", jobGid, ex);
+                safeMessage = "异步任务执行发生内部异常，请联系管理员查看服务端日志";
+            }
             jdbcTemplate.update(
                     "UPDATE OOS_PC_RPT_ASYNC_JOB SET JOB_STATE = 'FAILED', ERROR_MESSAGE = ?, FINISHED_AT = ?, LAST_UP_TIME = ? WHERE JOB_GID = ?",
-                    ex.getMessage(), end, end, jobGid);
+                    safeMessage, end, end, jobGid);
         } finally {
             UserContext.clear();
         }
-    }
-
-    public void runAsync(Long jobGid, Supplier<Map<String, Object>> task) {
-        runAsync(jobGid, UserContext.get(), task);
     }
 
     public Map<String, Object> getJob(Long jobGid) {

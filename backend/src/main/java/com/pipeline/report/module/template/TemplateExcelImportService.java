@@ -171,12 +171,21 @@ public class TemplateExcelImportService {
      */
     public Map<String, Object> previewExcel(String fileName, byte[] bytes) {
         authAdapter.requireMenu("TEMPLATE_DESIGN");
-        if (bytes == null || bytes.length == 0) {
+        if (bytes == null || bytes.length < 4) {
             throw new BizException("INVALID_FILE", "请上传有效的 .xlsx 或 .xls 文件");
+        }
+        if (bytes.length > 20 * 1024 * 1024) {
+            throw new BizException("INVALID_FILE", "上传的模板 Excel 超过大小上限（20MB）");
         }
         String lower = fileName != null ? fileName.toLowerCase(Locale.ROOT) : "";
         if (!lower.endsWith(".xlsx") && !lower.endsWith(".xls")) {
             throw new BizException("INVALID_FILE_TYPE", "仅支持上传 .xlsx 或 .xls 格式的标准导入模板");
+        }
+        boolean isZipMagic = bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04;
+        boolean isOle2Magic = (bytes[0] & 0xFF) == 0xD0 && (bytes[1] & 0xFF) == 0xCF
+                && (bytes[2] & 0xFF) == 0x11 && (bytes[3] & 0xFF) == 0xE0;
+        if (!isZipMagic && !isOle2Magic) {
+            throw new BizException("INVALID_FILE_TYPE", "文件内容不是有效的 Excel 工作簿（魔数校验失败）");
         }
 
         List<Map<String, Object>> errors = new ArrayList<>();

@@ -28,6 +28,11 @@ rules: [F07, E06, AT69, AT70, AT71, AT72, AT73]
 
 块工具栏预检携带 `targetBlockKey`，检查当前模板配置、文件来源标记及块范围。旧接口省略该参数时逐块检查导入开关。提交前复核权限与预检范围，三种明细导入模式均独立于手动新增开关。DetailBlockControlAndSingleExportTest 检查工作簿及预检、提交后的数据。
 
+## 安全与防护约定
+
+- `WebConfig#configurePoiSecurity` 收紧 Apache POI `ZipSecureFile` 解压阈值防 Zip Bomb；`ExcelService#previewImport` 强制校验 20MB 大小上限与 `.xlsx` ZIP 魔数，元数据表使用 `DataFormatter` 安全读取。
+- 展示版导出与查询导出对以 `= + - @ \t \r` 开头的文本单元格执行前置单引号转义防 Excel 公式注入（CWE-1236），标准可回导导出保持原值无损。
+
 ## 变更历史
 
 - [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)

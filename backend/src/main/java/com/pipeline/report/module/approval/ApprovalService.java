@@ -257,6 +257,7 @@ public class ApprovalService {
         if (!orgAdapter.isSelfOrDescendant(user.getCompId(), ctx.getSourceCompId())) {
             throw new BizException("FORBIDDEN", "无权审核非本单位及下属单位的资料");
         }
+        writeGuard.requireTaskAndBindingActive(ctx);
         if (ctx.isEffectiveFrozen()) {
             throw new BizException("FROZEN", "当前资料已冻结，禁止审批流转");
         }
@@ -393,6 +394,7 @@ public class ApprovalService {
         if (!orgAdapter.isSelfOrDescendant(user.getCompId(), ctx.getSourceCompId())) {
             throw new BizException("FORBIDDEN", "无权撤回非管辖单位的资料");
         }
+        writeGuard.requireTaskAndBindingActive(ctx);
         if (ctx.isEffectiveFrozen()) {
             throw new BizException("FROZEN", "当前资料已冻结，禁止撤回");
         }

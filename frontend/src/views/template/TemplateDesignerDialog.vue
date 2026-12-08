@@ -403,7 +403,7 @@
                     >
                       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
                         <span>{{ enumDisplayLabel(en) }}</span>
-                        <span style="font-size:11px;color:#94a3b8">{{ (en.options || []).length }}项</span>
+                        <span style="font-size:var(--rpt-text-caption);color:var(--rpt-text-muted)">{{ (en.options || []).length }}项</span>
                       </div>
                     </el-option>
                   </el-select>
@@ -480,8 +480,8 @@
             <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
               <el-checkbox v-model="showHiddenFixedCols">
                 显示隐藏固定字段列
-                <span v-if="hiddenFixedFieldsCount > 0" style="color:#f59e0b;font-weight:600">（含 {{ hiddenFixedFieldsCount }} 个隐藏列）</span>
-                <span v-else style="color:#94a3b8">（当前无隐藏固定列）</span>
+                <span v-if="hiddenFixedFieldsCount > 0" style="color:var(--rpt-status-warning);font-weight:600">（含 {{ hiddenFixedFieldsCount }} 个隐藏列）</span>
+                <span v-else style="color:var(--rpt-text-muted)">（当前无隐藏固定列）</span>
               </el-checkbox>
               <span class="hint">隐藏状态来源于“字段定义”中固定列的“显示”开关；按稳定内部身份 (itemKey) 维护项目兼容。</span>
             </div>
@@ -1596,7 +1596,7 @@
                 <el-table-column prop="value" label="枚举值编码" width="180" />
                 <el-table-column prop="label" label="显示名称" />
               </el-table>
-              <div v-if="enumAliasesOf(row.code).length" style="margin-top:6px;font-size:11px;color:#64748b">
+              <div v-if="enumAliasesOf(row.code).length" style="margin-top:6px;font-size:var(--rpt-text-caption);color:var(--rpt-text-secondary)">
                 兼容历史简写编码：{{ enumAliasesOf(row.code).join('、') }}
               </div>
             </div>
@@ -1866,6 +1866,12 @@ function markDirty() {
   session.setUnsaved(true, editingVer.value?.tmplName || '模板草稿')
 }
 
+/**
+ * 补齐并归一化模板草稿的默认结构与历史版本向前兼容兜底：
+ * - presetTable（预置表）强制禁用跨单位汇总并默认开启列扩展；
+ * - DETAIL 块将旧字段 allowExcelImport 迁移映射为新三态枚举 excelImportPolicy（FULL / UPDATE_ONLY / DISABLED）；
+ * - 补齐 dynamicHeaderExport 的 sourceItemKey / sourceItemCode 双向对齐及默认查询分页配置。
+ */
 function normalizeBlockDefaults(ver: any) {
   if (!ver.manifest) ver.manifest = { tmplName: ver.tmplName }
   if (!ver.manifest.tmplName) ver.manifest.tmplName = ver.tmplName

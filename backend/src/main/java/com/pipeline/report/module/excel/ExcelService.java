@@ -8,6 +8,7 @@ import com.pipeline.report.module.query.QueryReportService;
 import com.pipeline.report.module.template.HeaderAssembler;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.WorkbookUtil;
@@ -28,6 +29,7 @@ import java.util.function.Consumer;
 /**
  * 原版式 Excel 导出与标准回导服务（E01～E07 / F07 / AT19 / AT20 / AT27 / AT33 / AT44 / Q08）。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ExcelService {
@@ -35,6 +37,7 @@ public class ExcelService {
     private static final String META_SHEET = "__RPT_META__";
     private static final String MULTI_ORG_META_SHEET = "__META__";
     private static final int MAX_MERGED_SHEETS = 50;
+    private static final int MAX_IMPORT_BYTES = 20 * 1024 * 1024;
     private static final String SINGLE_BLOCK_IMPORT_MESSAGE =
             "当前数据块仅支持回导由本块导出的单块标准 Excel，请先在本块导出标准 Excel 后再回导";
 
@@ -312,7 +315,8 @@ public class ExcelService {
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {
-            throw new BizException("EXPORT_FAILED", errorMessage + "：" + e.getMessage());
+            log.error("Excel export failed: {}", errorMessage, e);
+            throw new BizException("EXPORT_FAILED", errorMessage + "，请联系管理员查看服务端日志");
         }
     }
 
@@ -382,6 +386,10 @@ public class ExcelService {
         return keys;
     }
 
+    /**
+     * 筛选数据块中允许人工编辑且非公式计算目标的字段编码集合（排除固定项目列、只读列及 CALC 规则目标列）。
+     * 用于多单位合并导出/回导（UPDATE_ONLY）时的行级指纹计算范围限定。
+     */
     @SuppressWarnings("unchecked")
     private static Set<String> editableFieldCodes(Map<String, Object> tmplBlock) {
         Set<String> calcTargetKeys = new HashSet<>();
@@ -433,6 +441,12 @@ public class ExcelService {
         }
     }
 
+    /**
+     * 计算单行可编辑非公式字段的内容指纹（前 32 位 SHA-256），供多单位合并标准 Excel 回导差量判定使用。
+     * <p>
+     * 采用 {@code fieldCode=length:normalizedValue;} 的长度前缀编码，防止不同字段内容拼接产生哈希碰撞；
+     * 数值字段经 {@link #normalizeForHash} 转规范字符串，消除 {@code 100} 与 {@code 100.00} 的格式差异。
+     */
     // @feature excel-io @rule AT72
     private static String editableRowHash(List<Map<String, Object>> exportFields, Set<String> editableCodes, Map<String, Object> values) {
         StringBuilder sb = new StringBuilder();
@@ -679,6 +693,16 @@ public class ExcelService {
         if (targetBlockKey != null) {
             checkExcelImportAllowed(requireFillBlock(tmplBlockByKey, targetBlockKey), true, effDetailMode);
         }
+        if (excelBytes == null || excelBytes.length < 4) {
+            throw new BizException("VALIDATION_ERROR", "上传文件为空或格式无效，请上传标准 .xlsx 文件");
+        }
+        if (excelBytes.length > MAX_IMPORT_BYTES) {
+            throw new BizException("VALIDATION_ERROR", "上传 Excel 文件超过大小上限（20MB），请拆分后导入");
+        }
+        // 校验 .xlsx (ZIP) 魔数 50 4B 03 04，拦截伪装扩展名的非 Excel 文件
+        if (excelBytes[0] != 0x50 || excelBytes[1] != 0x4B || excelBytes[2] != 0x03 || excelBytes[3] != 0x04) {
+            throw new BizException("VALIDATION_ERROR", "文件格式非法，仅支持标准 .xlsx 工作簿");
+        }
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(excelBytes))) {
             Sheet metaSheet = wb.getSheet(META_SHEET);
             if (metaSheet == null && wb.getSheet(MULTI_ORG_META_SHEET) != null) {
@@ -687,10 +711,11 @@ public class ExcelService {
             if (metaSheet == null) {
                 throw new BizException("VALIDATION_ERROR", "上传文件缺少标准身份元数据工作表，请先导出与当前模板一致的标准 Excel");
             }
+            DataFormatter metaFormatter = new DataFormatter();
             StringBuilder sb = new StringBuilder();
             for (Row r : metaSheet) {
                 Cell c = r.getCell(0);
-                if (c != null) sb.append(c.getStringCellValue());
+                if (c != null) sb.append(metaFormatter.formatCellValue(c));
             }
             Map<String, Object> meta = JsonUtils.parseMap(sb.toString());
             boolean multiOrgUpdateOnly = Boolean.TRUE.equals(meta.get("multiOrgUpdateOnly"));
@@ -1428,8 +1453,19 @@ public class ExcelService {
                 return;
             }
         }
-        cell.setCellValue(rawVal.toString());
+        String textVal = rawVal.toString();
+        // 展示版与查询导出防 Excel 公式注入（CWE-1236）：危险引导符前加单引号转义；标准可回导版保持原值以保证无损回导
+        if (applyDisplayFormat && isPotentialFormulaText(textVal)) {
+            textVal = "'" + textVal;
+        }
+        cell.setCellValue(textVal);
         cell.setCellStyle(textStyle);
+    }
+
+    private static boolean isPotentialFormulaText(String text) {
+        if (text == null || text.isEmpty()) return false;
+        char first = text.charAt(0);
+        return first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r';
     }
 
     private int resolveDisplayScale(Map<String, Object> cellCfg, Map<String, Object> field) {

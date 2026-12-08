@@ -10,7 +10,7 @@
 
 ## 缺口概览
 
-- 未被任何卡片认领：186 条
+- 未被任何卡片认领：183 条
 - 无测试引用：158 条
 
 ## 明细
@@ -40,7 +40,7 @@
 | M21 | 合并表头组装 | ❌ | 2 | ❌ |
 | M22 | 预置行列结构 | ❌ | 0 | ❌ |
 | M23 | 指定行字段默认值 | ❌ | 0 | ❌ |
-| M24 | 单元格配置 | ❌ | 1 | ❌ |
+| M24 | 单元格配置 | ❌ | 2 | ❌ |
 | M25 | 明细业务类型与存储模式 | ❌ | 0 | ❌ |
 | M26 | 实体业务字段预置 | ❌ | 0 | ❌ |
 | M27 | 内置系统上下文 | ❌ | 0 | ❌ |
@@ -80,7 +80,7 @@
 | C08 | 计算依赖 | ❌ | 0 | ❌ |
 | C09 | 精度、显示与计量单位 | ❌ | 0 | ❌ |
 | C10 | 空值及异常处理 | ❌ | 1 | ❌ |
-| C11 | 公式人工覆盖 | ❌ | 0 | ❌ |
+| C11 | 公式人工覆盖 | fill-workspace | 1 | ❌ |
 | C12 | 执行触发与范围 | ❌ | 0 | ❌ |
 | C13 | 计算来源与解释 | ❌ | 1 | ❌ |
 | C14 | 提报前计算检查 | ❌ | 1 | ❌ |
@@ -158,8 +158,8 @@
 | AT05 | 项目A=5、项目B=7，跨行合计 | ❌ | 0 | ❌ |
 | AT06 | D2乙单位从另一张报表取指定已保存指标 | ❌ | 1 | ❌ |
 | AT07 | 单一来源跨表条件汇总及内部接口取数 | ❌ | 1 | ❌ |
-| AT08 | 比例除零、来源空值与真正计算错误 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT09 | 人工覆盖合计后改无关字段，再改输入字段 | ❌ | 2 | ❌ |
+| AT08 | 比例除零、来源空值与真正计算错误 | template-designer | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT09 | 人工覆盖合计后改无关字段，再改输入字段 | fill-workspace | 2 | ❌ |
 | AT10 | 中台返回两条同名“其他” | ❌ | 0 | ❌ |
 | AT11 | 取数预览后另一人保存或任务换版 | ❌ | 1 | FetchExecutionSeamTest#compositeBusinessKeySyncsIndependentlyAndCommitRejectsConcurrentModification |
 | AT12 | 下级甲合格、乙未审核，先生成汇总 | ❌ | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
@@ -194,7 +194,7 @@
 | AT41 | 新任务需要不同年度 | ❌ | 0 | ❌ |
 | AT42 | 选择“枚举－资产类型” | ❌ | 0 | ❌ |
 | AT43 | 固定项目调整排序 | ❌ | 0 | ❌ |
-| AT44 | 同一数值列某比率格保存0.125 | ❌ | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT44 | 同一数值列某比率格保存0.125 | ❌ | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT45 | 表4-3、4-16、4-9进入填报 | ❌ | 2 | ❌ |
 | AT46 | 已启用汇总的维度表选定字段 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT47 | 来源备注和目标未参与字段并存 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |

@@ -40,6 +40,7 @@ public class TaskAndVersionService {
     }
 
     public List<Map<String, Object>> listTaskScopes(Long taskGid) {
+        authAdapter.requireMenu("TASK_SETTING");
         return jdbcTemplate.query(
                 "SELECT s.TASK_SCOPE_GID, s.TASK_GID, s.SOURCE_COMP_ID, s.IS_PUBLISH, s.IS_LOCKED, " +
                 "o.COMP_CODE, o.COMP_NAME, o.PARENT_COMP_ID, o.ORG_LEVEL " +
@@ -118,6 +119,7 @@ public class TaskAndVersionService {
      * 登记组织调动（V-02：按生效日期更新组织直属上级关系，用于验证跨单位汇总按当天组织树执行）。
      */
     public List<Map<String, Object>> listOrgTransfers(Long taskGid) {
+        authAdapter.requireMenu("TASK_SETTING");
         return jdbcTemplate.query(
                 "SELECT t.TRANSFER_GID, t.TASK_GID, t.COMP_ID, t.OLD_PARENT_COMP_ID, t.NEW_PARENT_COMP_ID, " +
                 "t.EFFECTIVE_DATE, t.REASON, t.CRE_TIME, t.FOUNDER, " +
