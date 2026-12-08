@@ -413,7 +413,7 @@ public class FetchExecutionService {
             saveReq.put("expectedBindingRev", expBindingRev);
             saveReq.put("rows", upsertRows);
             saveReq.put("deleteRecordKeys", deleteKeys);
-            saveResult = fillService.saveBlockData(relUnitGid, blockKey, saveReq);
+            saveResult = fillService.saveGeneratedBlockData(relUnitGid, blockKey, saveReq);
         }
 
         auditLogService.record(ctx.getTaskGid(), relUnitGid, execGid, "FETCH_COMMIT", String.valueOf(execGid),

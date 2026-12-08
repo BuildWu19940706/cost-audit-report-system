@@ -19,6 +19,11 @@
           <el-button size="small" @click="goBack">← 返回编制</el-button>
           <strong style="font-size:15px">{{ detail.materialName }}</strong>
           <el-tag size="small" type="primary" effect="plain">{{ detail.sourceCompName }}</el-tag>
+          <el-select v-if="detail.template?.blocks?.length" :model-value="activeBlockKey" size="small"
+            aria-label="切换数据块" style="width:220px" :disabled="detail.template.blocks.length === 1" @change="onSelectBlockChange">
+            <el-option v-for="b in detail.template.blocks" :key="b.blockKey" :value="b.blockKey"
+              :label="`${b.blockName} (${detail.blockRowCounts?.[b.blockKey] ?? 0} 行)`" />
+          </el-select>
           <el-tag size="small">V{{ detail.template?.versionNo }} · 修订#{{ detail.dataRev }}</el-tag>
           <el-tag size="small" type="warning">{{ nodeLabel(detail.processNode) }}</el-tag>
           <el-tag size="small" :type="detail.qualified ? 'success' : 'info'">
@@ -31,22 +36,16 @@
         </div>
       </div>
 
-      <!-- 业务操作按钮组（按当前模板/数据块配置自动调整显隐） -->
+      <!-- 整表办理操作 -->
       <div class="card-toolbar" style="margin-bottom:0">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <el-button v-if="canShowSave" size="small" type="primary" :loading="savingBlock" :disabled="!canEdit" @click="saveCurrentBlock">保存本块</el-button>
-          <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
           <el-button v-if="canShowValidate" size="small" :loading="validating" @click="runValidate">整表校验</el-button>
-          <el-button v-if="canShowFetch" size="small" :disabled="!canEdit" @click="openFetchDialog">接口取数</el-button>
-          <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable" @click="openAggDialog">跨单位汇总</el-button>
-          <el-dropdown v-if="canShowExport || canShowImport" trigger="click">
-            <el-button size="small">导入/导出 ▾</el-button>
+          <el-dropdown v-if="canShowMaterialExport" trigger="click">
+            <el-button size="small">整表导出 ▾</el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-if="canShowExport" @click="exportExcel('STANDARD')">导出原版式Excel</el-dropdown-item>
-                <el-dropdown-item v-if="canShowExport && hasDynamicHeaderExport" @click="exportExcel('PRESENTATION')">替换表头合并导出</el-dropdown-item>
-                <el-dropdown-item v-if="canShowExport" @click="exportCsv">{{ csvExportLabel }}</el-dropdown-item>
-                <el-dropdown-item v-if="canShowImport" :disabled="!canEdit" @click="importVisible = true">标准Excel回导</el-dropdown-item>
+                <el-dropdown-item @click="exportExcel('STANDARD')">导出整表原版式Excel</el-dropdown-item>
+                <el-dropdown-item v-if="hasDynamicHeaderExport" @click="exportExcel('PRESENTATION')">替换表头合并导出</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -73,14 +72,6 @@
         </div>
       </div>
 
-      <!-- 固定查询参数只读提示条（取数/查询接口自动拼接） -->
-      <div v-if="activeFixedParams.length" style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span style="font-size:12px;color:#64748b">当前块固定查询参数（调用取数/查询接口自动拼接）：</span>
-        <el-tag v-for="fp in activeFixedParams" :key="fp.paramKey" size="small" type="info" effect="plain">
-          {{ fp.label ? `${fp.label}(${fp.paramKey})` : fp.paramKey }} = {{ fp.value }}
-        </el-tag>
-      </div>
-
       <!-- 各类状态提示条 -->
       <el-alert v-if="detail.latestReject && ['MGMT_FILL', 'LEGAL_FILL'].includes(detail.processNode)"
         type="error" show-icon :closable="false" style="margin-top:8px">
@@ -89,14 +80,6 @@
           <el-button link type="primary" size="small" @click="openHistory">查看完整审批时间线</el-button>
         </template>
       </el-alert>
-      <el-alert
-        v-if="multiOrgReadOnly"
-        type="warning"
-        show-icon
-        :closable="false"
-        style="margin-top:8px"
-        :title="`当前数据块选中了 ${selectedWorkspaceCompIds.length} 家单位，本块已进入多单位只读合并查看模式（仅锁定本块编辑，顶部整表操作仍针对当前主单位可用）；取消勾选至仅保留 1 家单位即可恢复编辑。`"
-      />
       <el-alert
         v-if="detail.copiedFromVersionName && !detail.copiedAggregationReviewed"
         type="warning"
@@ -111,6 +94,77 @@
           </el-button>
         </template>
       </el-alert>
+    </el-card>
+
+    <!-- 当前数据块与块级操作 -->
+    <el-card shadow="never">
+      <div v-if="activeBlock" class="block-toolbar">
+        <div class="block-controls">
+          <strong>{{ activeBlock.blockName }}</strong>
+          <el-tag size="small" type="info" effect="plain">{{ detailServerTotal }} 行</el-tag>
+          <template v-if="allowMultiOrg">
+            <el-select :model-value="selectedWorkspaceCompIds" aria-label="查看单位" multiple collapse-tags
+              collapse-tags-tooltip size="small" style="width:210px" @change="onWorkspaceOrgMultiChange">
+              <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
+            </el-select>
+            <template v-if="siblingCompIds.length > 1">
+              <el-button size="small" @click="onWorkspaceOrgMultiChange(siblingCompIds)">全选</el-button>
+              <el-button size="small" @click="onWorkspaceOrgMultiChange([detail.sourceCompId])">仅本级</el-button>
+            </template>
+          </template>
+          <el-select v-else :model-value="detail.sourceCompId" aria-label="填报单位" size="small"
+            style="width:180px" @change="onWorkspaceOrgSingleChange">
+            <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
+          </el-select>
+        </div>
+        <div class="block-controls">
+          <el-button v-if="canShowSave" size="small" type="primary" :loading="savingBlock" :disabled="!canEdit" @click="saveCurrentBlock">保存本块</el-button>
+          <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
+          <el-button v-if="canShowFetch" size="small" :disabled="!canEdit" @click="openFetchDialog">接口取数</el-button>
+          <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable" @click="openAggDialog">跨单位汇总</el-button>
+          <el-dropdown v-if="canShowBlockExport || canShowBlockImport" trigger="click">
+            <el-button size="small">本块导入/导出 ▾</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="canShowBlockExport && !isQueryBlock" @click="exportExcel('STANDARD', true)">导出本块标准Excel</el-dropdown-item>
+                <el-dropdown-item v-if="canShowBlockExport" @click="exportCsv">{{ csvExportLabel }}</el-dropdown-item>
+                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canEdit" @click="importVisible = true">标准Excel回导</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-button v-if="activeBlock.tableType === 'DETAIL' && allowManualAdd && canEdit" size="small" type="primary" plain @click="addDetailRow">
+            + 新增明细行
+          </el-button>
+          <el-button
+            v-if="canShowBatchDelete"
+            size="small"
+            type="danger"
+            plain
+            :disabled="!selectedRows.length"
+            @click="batchDeleteSelectedRows"
+          >
+            批量删除选中({{ selectedRows.length }})
+          </el-button>
+        </div>
+      </div>
+
+      <!-- 固定查询参数只读提示条（取数/查询接口自动拼接） -->
+      <div v-if="activeFixedParams.length" style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span style="font-size:12px;color:#64748b">当前块固定查询参数（调用取数/查询接口自动拼接）：</span>
+        <el-tag v-for="fp in activeFixedParams" :key="fp.paramKey" size="small" type="info" effect="plain">
+          {{ fp.label ? `${fp.label}(${fp.paramKey})` : fp.paramKey }} = {{ fp.value }}
+        </el-tag>
+      </div>
+
+      <el-alert
+        v-if="multiOrgReadOnly"
+        type="warning"
+        show-icon
+        :closable="false"
+        style="margin-top:8px"
+        :title="`当前数据块选中了 ${selectedWorkspaceCompIds.length} 家单位，本块已进入多单位只读合并查看模式（仅锁定本块编辑，顶部整表操作仍针对当前主单位可用）；取消勾选至仅保留 1 家单位即可恢复编辑。`"
+      />
+
       <el-alert
         v-if="currentBlockState?.dependencyStale"
         type="warning"
@@ -127,56 +181,6 @@
         style="margin-top:8px"
         title="当前块为不完整汇总草稿，存在未合格的下级来源单位；补齐并重新汇总后才能执行整表提报。"
       />
-    </el-card>
-
-    <!-- 多页签数据填报主卡片 -->
-    <el-card shadow="never">
-      <div class="tab-header-row">
-        <el-tabs :model-value="activeBlockKey" :before-leave="confirmBlockSwitch" @tab-change="onSwitchBlock" style="flex:1;min-width:0">
-          <el-tab-pane
-            v-for="b in detail.template.blocks"
-            :key="b.blockKey"
-            :name="b.blockKey"
-          >
-            <template #label>
-              <span>{{ b.blockName }}</span>
-              <el-tag size="small" type="info" effect="plain" style="margin-left:5px">
-                {{ detail.blockRowCounts?.[b.blockKey] ?? 0 }} 行
-              </el-tag>
-            </template>
-          </el-tab-pane>
-        </el-tabs>
-
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <template v-if="allowMultiOrg">
-            <el-select :model-value="selectedWorkspaceCompIds" aria-label="查看单位" multiple collapse-tags
-              collapse-tags-tooltip size="small" style="width:210px" @change="onWorkspaceOrgMultiChange">
-              <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
-            </el-select>
-            <template v-if="siblingCompIds.length > 1">
-              <el-button size="small" @click="onWorkspaceOrgMultiChange(siblingCompIds)">全选</el-button>
-              <el-button size="small" @click="onWorkspaceOrgMultiChange([detail.sourceCompId])">仅本级</el-button>
-            </template>
-          </template>
-          <el-select v-else :model-value="detail.sourceCompId" aria-label="填报单位" size="small"
-            style="width:180px" @change="onWorkspaceOrgSingleChange">
-            <el-option v-for="s in detail.siblingInstances || []" :key="s.compId" :label="s.compName" :value="s.compId" />
-          </el-select>
-          <el-button v-if="activeBlock?.tableType === 'DETAIL' && canEdit" size="small" type="primary" plain @click="addDetailRow">
-            + 新增明细行
-          </el-button>
-          <el-button
-            v-if="canShowBatchDelete"
-            size="small"
-            type="danger"
-            plain
-            :disabled="!selectedRows.length"
-            @click="batchDeleteSelectedRows"
-          >
-            批量删除选中({{ selectedRows.length }})
-          </el-button>
-        </div>
-      </div>
 
       <!-- 明细表页内动态查询筛选栏 (F-06) -->
       <div v-if="activeBlock?.tableType === 'DETAIL' && queryableFields.length" class="detail-filter-bar">
@@ -265,7 +269,7 @@
       </div>
     </el-card>
 
-    <!-- 校验问题弹窗（支持一键定位页签 F-05） -->
+    <!-- 校验问题弹窗（支持一键定位数据块 F-05） -->
     <el-dialog v-model="valVisible" title="整表校验结果（不改写企业原值）" width="700px">
       <el-alert
         :type="!valResult?.passed ? 'error' : ((valResult?.issueCount || 0) > 0 ? 'warning' : 'success')"
@@ -407,9 +411,11 @@
     </el-dialog>
 
     <!-- 标准 Excel 回导弹窗 -->
-    <el-dialog v-model="importVisible" title="标准 Excel 回导（预检 → 确认提交）" width="560px" @closed="resetImportDialog">
+    <el-dialog v-model="importVisible" :title="`标准 Excel 回导 — ${activeBlock?.blockName || ''}`" width="560px" @closed="resetImportDialog">
+      <el-alert type="info" :closable="false" style="margin-bottom:12px"
+        title="请先在本数据块点击“导出本块标准Excel”，离线编辑后回导至本块（不支持上传整表多块文件或其他块文件）。" />
       <el-form label-width="120px" size="small">
-        <el-form-item label="明细导入模式">
+        <el-form-item v-if="activeBlock?.tableType === 'DETAIL'" label="明细导入模式">
           <el-radio-group v-model="detailImportMode" @change="resetImportDialog">
             <el-radio value="SYNC_KEYS">按主键同步增删改</el-radio>
             <el-radio value="REPLACE_PERIOD">清空当期覆盖</el-radio>
@@ -581,7 +587,9 @@ const canShowAggregate = computed(() => {
   if (b.tableType === 'DETAIL') return true
   return !!b.unitAggregation?.enabled && !b.unitAggregation?.forbidden && !b.reportInfo?.presetTable
 })
-const canShowExport = computed(() => {
+const canShowMaterialExport = computed(() => (detail.value?.template?.blocks || [])
+  .some((block: any) => (block.fields || []).some((field: any) => field.exportable !== false)))
+const canShowBlockExport = computed(() => {
   const fields = activeBlock.value?.fields || []
   return fields.some((f: any) => f.exportable !== false)
 })
@@ -592,7 +600,10 @@ const csvExportLabel = computed(() => {
   if (activeBlock.value?.tableType === 'DIMENSION') return '导出CSV'
   return activeBlock.value?.queryConfig?.exportAll === false ? '导出CSV(当前页)' : '导出CSV(全量)'
 })
-const canShowImport = computed(() => !isQueryBlock.value)
+// @feature fill-workspace @rule AT70
+const allowManualAdd = computed(() => activeBlock.value?.queryConfig?.allowManualAdd !== false)
+const canShowBlockImport = computed(() => !!activeBlock.value && !isQueryBlock.value
+  && (activeBlock.value.tableType !== 'DETAIL' || activeBlock.value.queryConfig?.allowExcelImport !== false))
 const canShowNoBusiness = computed(() => !isPureQueryMaterial.value)
 const canShowFreeze = computed(() => !isPureQueryMaterial.value)
 const canShowSubmit = computed(() => !isPureQueryMaterial.value && !!detail.value?.writable)
@@ -841,14 +852,12 @@ async function fetchMergedPage(pageNum: number, pageSize: number, isCurrent: () 
   return true
 }
 
-function confirmBlockSwitch(nextBlock: string | number) {
-  return nextBlock === activeBlockKey.value || session.confirmDiscardIfDirty('切换数据块页签')
-}
-async function onSwitchBlock(bk: string | number) {
-  const nextBk = String(bk)
-  if (nextBk === activeBlockKey.value) return
+// @feature fill-workspace @rule AT71
+async function onSelectBlockChange(nextBlockKey: string) {
+  if (nextBlockKey === activeBlockKey.value) return
+  if (dirty.value && !await session.confirmDiscardIfDirty('切换数据块')) return
   clearDetailFilters()
-  await loadDetail(nextBk)
+  await loadDetail(nextBlockKey)
 }
 
 function onCellChange() {
@@ -1184,10 +1193,16 @@ async function runAggExecute() {
 }
 
 // 导出 & 回导（校验 Blob 是否为错误 JSON，防止下载损坏文件）
-async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION') {
+// @feature excel-io @rule AT71
+async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION', singleBlock = false) {
   const { materialName, sourceCompName, periodKey } = detail.value
-  const merged = multiOrgReadOnly.value
+  const blockName = singleBlock ? activeBlock.value.blockName : ''
+  const merged = singleBlock && multiOrgReadOnly.value
   const params = merged ? multiOrgParams() : new URLSearchParams({ periodKey })
+  if (singleBlock) {
+    params.set('singleBlock', 'true')
+    params.set('blockKey', activeBlockKey.value)
+  }
   params.set('exportMode', exportMode)
   const resp = await api.post<Blob>(`/materials/${relUnitGid.value}/export`, null, {
     params,
@@ -1207,7 +1222,7 @@ async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION') {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${materialName}_${merged ? '多单位合并' : sourceCompName}${exportMode === 'PRESENTATION' ? '_正式展示版' : ''}.xlsx`
+  a.download = `${materialName}${blockName ? '_' + blockName : ''}_${merged ? '多单位合并' : sourceCompName}${exportMode === 'PRESENTATION' ? '_正式展示版' : ''}.xlsx`
   a.click()
   URL.revokeObjectURL(url)
   if (exportMode === 'PRESENTATION') ElMessage.success('正式展示版 Excel 已导出')
@@ -1237,18 +1252,24 @@ const detailImportMode = ref('SYNC_KEYS')
 const importKeyFields = ref<string[]>([])
 const importFileInputRef = ref<HTMLInputElement | null>(null)
 const importPreview = ref<any>(null)
+watch(activeBlockKey, () => {
+  importKeyFields.value = []
+  detailImportMode.value = 'SYNC_KEYS'
+  resetImportDialog()
+})
 function resetImportDialog() {
   importPreview.value = null
   if (importFileInputRef.value) importFileInputRef.value.value = ''
 }
+// @feature excel-io @rule AT71
 async function onFileSelect(ev: Event) {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]
   importPreview.value = null
-  if (!file) return
+  if (!file || !canShowBlockImport.value || !canEdit.value) return
   const fd = new FormData()
   fd.append('file', file)
-  const qs = new URLSearchParams()
+  const qs = new URLSearchParams({ targetBlockKey: activeBlockKey.value })
   qs.append('detailImportMode', detailImportMode.value)
   if (detailImportMode.value === 'SYNC_KEYS' && importKeyFields.value.length) {
     importKeyFields.value.forEach((kf) => qs.append('keyFields', kf))
@@ -1257,10 +1278,10 @@ async function onFileSelect(ev: Event) {
     `/materials/${relUnitGid.value}/import/preview?${qs.toString()}`,
     fd
   )
-  if (input.files?.[0] === file) importPreview.value = preview
+  if (importVisible.value && input === importFileInputRef.value && input.files?.[0] === file) importPreview.value = preview
 }
 async function commitImport() {
-  if (!canEdit.value || !importPreview.value) return
+  if (!canShowBlockImport.value || !canEdit.value || !importPreview.value) return
   await runAction(committingImport, async (isCurrent) => {
     await api.post(`/import-executions/${importPreview.value.execGid}/commit`)
     if (!isCurrent()) return
@@ -1327,13 +1348,22 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.tab-header-row {
+.block-toolbar {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
+}
+.block-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.block-controls :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 .detail-filter-bar {
   padding: 10px 12px 0;

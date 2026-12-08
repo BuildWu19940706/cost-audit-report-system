@@ -64,7 +64,7 @@
         <!-- 1. 数据块管理 (D-03) -->
         <el-tab-pane lazy label="数据块管理" name="blocks">
           <div class="tab-toolbar">
-            <span class="hint">同一报表模板可包含多个数据块，按此处顺序在填报页以页签展示。</span>
+            <span class="hint">填报页的数据块下拉列表按此处顺序展示。</span>
             <el-button v-if="!editingVer.readOnly" size="small" type="primary" @click="addBlockVisible = true">+ 新增数据块</el-button>
           </div>
           <el-table :data="editingVer.blocks" border size="small">
@@ -74,7 +74,7 @@
                 <el-input v-model="row.blockKey" size="small" :disabled="editingVer.readOnly" @input="markDirty" />
               </template>
             </el-table-column>
-            <el-table-column label="块名称（页签标题）" min-width="200">
+            <el-table-column label="块名称" min-width="200">
               <template #default="{ row }">
                 <el-input v-model="row.blockName" size="small" :disabled="editingVer.readOnly" @input="markDirty" />
               </template>
@@ -135,6 +135,19 @@
                       按数据块独立生效：开启后该块在填报页展示单位多选控件，中间层级单位进入时默认全选本级及全部下级（多选只读合并查看，单选可编辑）
                     </span>
                   </el-form-item>
+                  <!-- @feature template-designer @rule AT70 -->
+                  <template v-if="currentBlock.tableType === 'DETAIL'">
+                    <el-form-item label="允许手动新增明细行">
+                      <el-switch v-model="currentBlock.queryConfig.allowManualAdd" :disabled="editingVer.readOnly" @change="markDirty" />
+                      <span class="hint" style="margin-left:8px">
+                        关闭后，填报页隐藏新增明细行按钮，保存时会拦截新增行。已有行仍可编辑和删除。
+                      </span>
+                    </el-form-item>
+                    <el-form-item label="允许 Excel 导入">
+                      <el-switch v-model="currentBlock.queryConfig.allowExcelImport" :disabled="editingVer.readOnly" @change="markDirty" />
+                      <span class="hint" style="margin-left:8px">关闭后，填报页将禁用该明细块的标准 Excel 回导。</span>
+                    </el-form-item>
+                  </template>
                   <template v-if="currentBlock.tableType === 'DIMENSION'">
                     <el-form-item label="是否为预置表（预置列）">
                       <el-switch
@@ -1866,6 +1879,10 @@ function normalizeBlockDefaults(ver: any) {
         fixedParams: []
       }
     }
+    if (b.tableType === 'DETAIL') {
+      b.queryConfig.allowManualAdd ??= true
+      b.queryConfig.allowExcelImport ??= true
+    }
     if (!Array.isArray(b.queryConfig.pageSizes) || !b.queryConfig.pageSizes.length) {
       b.queryConfig.pageSizes = [20, 50, 200, 500, 1000]
     }
@@ -1998,7 +2015,11 @@ function confirmAddBlock() {
     matchFields: rt.tableType === 'DIMENSION' ? ['itemCode'] : [],
     reportInfo: { title: newBlockForm.blockName.trim(), unitInfo: '单位：万元', instructions: '' },
     unitAggregation: { enabled: false, forbidden: false, fields: [] },
-    queryConfig: { allowMultiOrgSelect: false, pagination: rt.tableType !== 'DIMENSION', multiple: false, exportAll: true, pageSizes: [20, 50, 200, 500, 1000], defaultPageSize: 50, fixedParams: [] },
+    queryConfig: {
+      ...(rt.tableType === 'DETAIL' ? { allowManualAdd: true, allowExcelImport: true } : {}),
+      allowMultiOrgSelect: false, pagination: rt.tableType !== 'DIMENSION', multiple: false,
+      exportAll: true, pageSizes: [20, 50, 200, 500, 1000], defaultPageSize: 50, fixedParams: []
+    },
     queryInterface: { resourceCode: '', paramMappings: [], resultMappings: [] },
     fields: rt.tableType === 'DIMENSION'
       ? [

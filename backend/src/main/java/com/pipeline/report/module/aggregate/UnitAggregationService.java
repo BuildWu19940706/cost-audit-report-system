@@ -413,7 +413,7 @@ public class UnitAggregationService {
             }
         }
         if (!patchRows.isEmpty()) {
-            fillService.saveBlockData(targetCtx.getRelUnitGid(), bk, Map.of(
+            fillService.saveGeneratedBlockData(targetCtx.getRelUnitGid(), bk, Map.of(
                     "periodKey", periodKey,
                     "rows", patchRows
             ));
@@ -454,7 +454,7 @@ public class UnitAggregationService {
         }
 
         if (!deleteKeys.isEmpty() || !insertRows.isEmpty()) {
-            fillService.saveBlockData(targetCtx.getRelUnitGid(), bk, Map.of(
+            fillService.saveGeneratedBlockData(targetCtx.getRelUnitGid(), bk, Map.of(
                     "periodKey", periodKey,
                     "deleteRecordKeys", deleteKeys,
                     "rows", insertRows

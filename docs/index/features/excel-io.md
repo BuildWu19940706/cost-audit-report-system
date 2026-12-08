@@ -7,7 +7,8 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
-rules: [F07, AT69]
+  - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
+rules: [F07, E06, AT69, AT70, AT71]
 ---
 
 # 数据 Excel 导入导出
@@ -22,6 +23,12 @@ rules: [F07, AT69]
 
 - MultiOrgBlockViewAndExportTest 读取实际工作簿，对照列头、选中块行、其余块、隐藏元数据及回导预检。
 
+工作台顶部按主单位导出整表。在块工具栏导出时，传入 `singleBlock=true` 和 `blockKey`，只渲染该块。单单位标准文件的 `__RPT_META__` 标记 `singleBlockExport=true`、目标块及可回导状态；多单位单块文件沿用不可回导的 `__META__`。
+
+块工具栏预检携带 `targetBlockKey`，检查当前模板配置、文件来源标记及块范围。旧接口省略该参数时逐块检查导入开关。提交前复核权限与预检范围，三种明细导入模式均独立于手动新增开关。DetailBlockControlAndSingleExportTest 检查工作簿及预检、提交后的数据。
+
 ## 变更历史
+
+- [CR-002 明细块新增与导入控制、工作台分块操作](../../changes/CR-002-detail-add-import-control.md)
 
 - [CR-001 多单位筛选结果导出](../../changes/CR-001-block-multi-org-ux.md)

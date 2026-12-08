@@ -718,15 +718,7 @@ public class TemplateService {
                     }
                     b.put("unitAggregation", aggMap);
                     b.put("reportInfo", reportInfoMap);
-                    b.put("queryConfig", blkCfg.getOrDefault("queryConfig", Map.of(
-                            "allowMultiOrgSelect", false,
-                            "pagination", !"DIMENSION".equals(tableType),
-                            "multiple", false,
-                            "exportAll", true,
-                            "pageSizes", List.of(20, 50, 200, 500, 1000),
-                            "defaultPageSize", 50,
-                            "fixedParams", List.of()
-                    )));
+                    b.put("queryConfig", blkCfg.getOrDefault("queryConfig", defaultQueryConfig(tableType)));
                     b.put("queryInterface", blkCfg.getOrDefault("queryInterface", Map.of(
                             "resourceCode", "",
                             "paramMappings", List.of(),
@@ -1760,6 +1752,13 @@ public class TemplateService {
         return converted;
     }
 
+    // @feature template-designer @rule AT70
+    private Map<String, Object> defaultQueryConfig(String tableType) {
+        return Map.of("allowMultiOrgSelect", false, "pagination", !"DIMENSION".equals(tableType),
+                "multiple", false, "exportAll", true, "pageSizes", List.of(20, 50, 200, 500, 1000),
+                "defaultPageSize", 50, "fixedParams", List.of());
+    }
+
     private void initBlocks(Long verGid, List<Map<String, Object>> blocks, String user) {
         Timestamp now = Timestamp.from(Instant.now());
         int sortNo = 1;
@@ -1774,10 +1773,18 @@ public class TemplateService {
                     ? Long.parseLong(b.get("resourceGid").toString()) : null;
 
             List<String> defaultMatch = "DIMENSION".equals(tableType) ? List.of("itemCode") : List.of();
-            Map<String, Object> blkCfg = Map.of(
-                    "matchFields", defaultMatch,
-                    "reportInfo", Map.of("title", blockName, "unitInfo", "单位：万元", "instructions", "")
-            );
+            Map<String, Object> blkCfg = new LinkedHashMap<>();
+            blkCfg.put("matchFields", defaultMatch);
+            blkCfg.put("reportInfo", Map.of("title", blockName, "unitInfo", "单位：万元", "instructions", ""));
+            if ("DETAIL".equals(tableType)) {
+                Map<String, Object> config = new LinkedHashMap<>(defaultQueryConfig(tableType));
+                if (b.get("queryConfig") instanceof Map<?, ?> supplied) {
+                    supplied.forEach((key, value) -> config.put(key.toString(), value));
+                }
+                config.put("allowManualAdd", !Boolean.FALSE.equals(config.get("allowManualAdd")));
+                config.put("allowExcelImport", !Boolean.FALSE.equals(config.get("allowExcelImport")));
+                blkCfg.put("queryConfig", config);
+            }
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_TMPL_BLOCK (TMPL_BLOCK_GID, TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, " +
                     "TABLE_TYPE, STORAGE_MODE, BUSINESS_TYPE, RESOURCE_GID, SORT_NO, BLOCK_CONFIG_JSON, " +

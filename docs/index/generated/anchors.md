@@ -8,8 +8,21 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `checkExcelImportAllowed` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT69 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT71 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `previewImport` | AT71 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `requireFillBlock` | AT71 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `validateImportBlocks` | AT71 |
+| `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `commitRechecksImportSwitchBeforeWriting` | AT70 |
+| `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `importAddsRowsToOnlyTheSelectedBlockWhenManualAddIsDisabled` | AT71 |
+| `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `importSwitchAppliesToTargetedAndLegacyPreviews` | AT70 |
+| `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `mergedBlockExportKeepsTemplateFirstColumnAndRejectsReimport` | AT71 |
+| `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `standardExportAndPreviewRequireAnExistingTargetBlock` | AT71 |
+| `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `strictPreviewRejectsWholeReportAndOtherBlockEvenWithSameFields` | AT71 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `exportFilteredRowsWithOriginalColumns` | AT69 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `exportExcel` | AT71 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onFileSelect` | AT71 |
 
 ## fill-workspace
 
@@ -17,6 +30,20 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveBlockData` | AT70 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `validateExistingDetailRows` | AT70 |
+| `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `filterAndPageAcrossUnits` | AT68 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `computed` | AT70 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onSelectBlockChange` | AT71 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onWorkspaceOrgMultiChange` | AT68 |
+
+## template-designer
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `defaultQueryConfig` | AT70 |
+| `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
+| `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT70 |
 

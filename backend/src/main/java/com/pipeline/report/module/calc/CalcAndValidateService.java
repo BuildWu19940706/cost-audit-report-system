@@ -149,7 +149,7 @@ public class CalcAndValidateService {
                 Map<String, Object> saveReq = new LinkedHashMap<>();
                 saveReq.put("periodKey", effPeriod);
                 saveReq.put("rows", new ArrayList<>(mergedPatchByRow.values()));
-                fillService.saveBlockData(relUnitGid, bk, saveReq);
+                fillService.saveGeneratedBlockData(relUnitGid, bk, saveReq);
                 cache.invalidate(relUnitGid, bk);
                 anyChanged = true;
             }

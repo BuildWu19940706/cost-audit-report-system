@@ -492,9 +492,21 @@ public class MaterialFillService {
      * 分块保存业务数据（F03～F06 / F09 / AT09 / AT22 / AT37 / AT64 / AT67）。
      * 规范值实际变化才递增 DATA_REV；任一受审块实际改数使整表原资格失效并通知上级待更新。
      */
+    // @feature fill-workspace @rule AT70
     @Transactional
-    @SuppressWarnings("unchecked")
     public Map<String, Object> saveBlockData(Long relUnitGid, String blockKey, Map<String, Object> req) {
+        return saveBlockData(relUnitGid, blockKey, req, true);
+    }
+
+    /** 取数、汇总、计算及已校验的 Excel 回导共用正常的写入守卫和修订流程。 */
+    // @feature fill-workspace @rule AT70
+    @Transactional
+    public Map<String, Object> saveGeneratedBlockData(Long relUnitGid, String blockKey, Map<String, Object> req) {
+        return saveBlockData(relUnitGid, blockKey, req, false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> saveBlockData(Long relUnitGid, String blockKey, Map<String, Object> req, boolean manualSave) {
         Integer expectedDataRev = req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
         Integer expectedBindingRev = req.get("expectedBindingRev") != null ? Integer.parseInt(req.get("expectedBindingRev").toString()) : null;
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, expectedBindingRev);
@@ -528,6 +540,11 @@ public class MaterialFillService {
 
         List<Map<String, Object>> rows = (List<Map<String, Object>>) req.getOrDefault("rows", List.of());
         List<String> deleteRecordKeys = (List<String>) req.getOrDefault("deleteRecordKeys", List.of());
+
+        if (manualSave && "DETAIL".equals(tableType) && block.get("queryConfig") instanceof Map<?, ?> config
+                && Boolean.FALSE.equals(config.get("allowManualAdd"))) {
+            deleteRecordKeys = validateExistingDetailRows(relUnitGid, block, periodKey, rows, deleteRecordKeys);
+        }
 
         // 字段类型与物理长度/精度校验（AT37）
         Map<String, Map<String, Object>> itemsByKey = itemsByKey(block);
@@ -720,6 +737,34 @@ public class MaterialFillService {
                 "deletedCount", deletedCount,
                 "dataRev", newDataRev
         );
+    }
+
+    /** 锁定本次修改的已有记录，防止校验后并发删除将更新变成新增。 */
+    // @feature fill-workspace @rule AT70
+    private List<String> validateExistingDetailRows(Long relUnitGid, Map<String, Object> block, String periodKey,
+                                                    List<Map<String, Object>> rows, List<String> deleteKeys) {
+        Set<String> editKeys = new HashSet<>();
+        for (Map<String, Object> row : rows) {
+            Object key = row.get("recordKey");
+            if (key == null || key.toString().isBlank()) {
+                throw new BizException("VALIDATION_ERROR", "模板已禁止该明细块手动新增明细行");
+            }
+            editKeys.add(key.toString());
+        }
+        Set<String> requestedKeys = new TreeSet<>(editKeys);
+        deleteKeys.stream().filter(Objects::nonNull).forEach(requestedKeys::add);
+        String table = "ENTITY".equals(block.get("storageMode")) ? resolveEntityTable(block) : "OOS_PC_RPT_DTL_DATA";
+        Set<String> existing = new HashSet<>();
+        BatchQuery.forEach(jdbcTemplate, "SELECT RECORD_KEY FROM " + table +
+                        " WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND PERIOD_KEY = :period" +
+                        " AND RECORD_KEY IN (:ids) ORDER BY RECORD_KEY FOR UPDATE",
+                requestedKeys, Map.of("rel", relUnitGid, "block", block.get("blockKey"), "period", periodKey),
+                rs -> existing.add(rs.getString("RECORD_KEY")));
+        // 保存流程先删后写。同一主键既删除又更新，会导致重新插入。
+        if (!existing.containsAll(editKeys) || !Collections.disjoint(editKeys, deleteKeys)) {
+            throw new BizException("VALIDATION_ERROR", "模板已禁止该明细块手动新增明细行");
+        }
+        return deleteKeys.stream().filter(existing::contains).toList();
     }
 
     private void insertDetailRows(List<Object[]> inserts) {

@@ -34,6 +34,8 @@ public class ExcelService {
     private static final String META_SHEET = "__RPT_META__";
     private static final String MULTI_ORG_META_SHEET = "__META__";
     private static final int MAX_MERGED_SHEETS = 50;
+    private static final String SINGLE_BLOCK_IMPORT_MESSAGE =
+            "当前数据块仅支持回导由本块导出的单块标准 Excel，请先在本块导出标准 Excel 后再回导";
 
     private final JdbcTemplate jdbcTemplate;
     private final SnowflakeIdGenerator idGenerator;
@@ -171,22 +173,35 @@ public class ExcelService {
     // @feature excel-io @rule AT69
     public byte[] exportMaterial(Long relUnitGid, String periodKey, String exportMode, String blockKey,
                                  List<String> compIds, Map<String, Object> filters) {
+        return exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters, false);
+    }
+
+    // @feature excel-io @rule AT71
+    public byte[] exportMaterial(Long relUnitGid, String periodKey, String exportMode, String blockKey,
+                                 List<String> compIds, Map<String, Object> filters, boolean singleBlock) {
         boolean multiOrg = compIds != null && compIds.size() > 1;
         boolean presentation = "PRESENTATION".equals(exportMode);
         if (!presentation && !"STANDARD".equals(exportMode)) {
             throw new BizException("VALIDATION_ERROR", "不支持的导出模式：" + exportMode);
         }
         WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        if (singleBlock && (presentation || blockKey == null || blockKey.isBlank())) {
+            throw new BizException("VALIDATION_ERROR", "单块导出需要选择数据块并使用标准 Excel 模式");
+        }
         if (ctx.isQueryOnly()) {
             if (multiOrg) throw new BizException("VALIDATION_ERROR", "填报页合并导出仅支持填报类资料");
             if (presentation) throw new BizException("VALIDATION_ERROR", "正式展示版导出仅支持填报类资料");
+            if (blockKey != null) throw new BizException("VALIDATION_ERROR", "查询块不支持单块标准 Excel");
             return exportQueryReport(relUnitGid, null, null, Map.of(), 1, 500);
         }
         String period = effectivePeriod(periodKey);
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        Map<String, Map<String, Object>> blockByKey = templateBlocksByKey(tmplDef);
+        Map<String, Object> targetBlock = !presentation && blockKey != null ? requireFillBlock(blockByKey, blockKey) : null;
+        Collection<Map<String, Object>> exportBlocks = singleBlock ? List.of(targetBlock) : blockByKey.values();
         Map<String, List<Map<String, Object>>> mergedRows = new HashMap<>();
         if (multiOrg) {
-            for (var block : (List<Map<String, Object>>) tmplDef.get("blocks")) {
+            for (var block : exportBlocks) {
                 String key = String.valueOf(block.get("blockKey"));
                 if (blockKey != null && !key.equals(blockKey)) continue;
                 if (block.get("queryConfig") instanceof Map<?, ?> config && Boolean.TRUE.equals(config.get("allowMultiOrgSelect"))) {
@@ -199,11 +214,15 @@ public class ExcelService {
             String title = sanitizeSheetName(String.valueOf(tmplDef.getOrDefault("tmplName", "报表导出")));
             if (multiOrg && MULTI_ORG_META_SHEET.equalsIgnoreCase(title)) title += "_2";
             Sheet sheet = wb.createSheet(uniqueSheetName(wb, title));
-            List<Map<String, Object>> blocks = renderMaterialSheet(sheet, ctx, tmplDef, period, presentation, mergedRows);
+            List<Map<String, Object>> blocks = renderMaterialSheet(sheet, ctx, tmplDef, exportBlocks, period, presentation, mergedRows);
             Map<String, Object> meta = new LinkedHashMap<>();
             meta.put("format", presentation ? "PIPELINE_PRESENTATION_EXCEL_V1" : "PIPELINE_STANDARD_EXCEL_V1");
             meta.put("exportMode", exportMode);
             meta.put("reimportable", !presentation && !multiOrg);
+            if (singleBlock) {
+                meta.put("singleBlockExport", true);
+                meta.put("targetBlockKey", blockKey);
+            }
             if (multiOrg) meta.put("multiOrgExport", true);
             meta.put("taskGid", String.valueOf(ctx.getTaskGid()));
             meta.put("relUnitGid", String.valueOf(ctx.getRelUnitGid()));
@@ -243,7 +262,7 @@ public class ExcelService {
                         String.class, ctx.getSourceIndexGid());
                 Sheet sheet = wb.createSheet(uniqueSheetName(wb, materialName));
                 Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
-                renderMaterialSheet(sheet, ctx, tmplDef, period, true, Map.of());
+                renderMaterialSheet(sheet, ctx, tmplDef, templateBlocksByKey(tmplDef).values(), period, true, Map.of());
             }
             writeMetadata(wb, Map.of("format", "PIPELINE_PRESENTATION_EXCEL_V1", "exportMode", "PRESENTATION",
                     "merged", true, "reimportable", false));
@@ -271,6 +290,53 @@ public class ExcelService {
 
     private static String effectivePeriod(String periodKey) {
         return periodKey == null || periodKey.isBlank() ? "TASK_PERIOD" : periodKey;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Map<String, Object>> templateBlocksByKey(Map<String, Object> tmplDef) {
+        Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
+        for (Map<String, Object> block : (List<Map<String, Object>>) tmplDef.get("blocks")) {
+            byKey.put(String.valueOf(block.get("blockKey")), block);
+        }
+        return byKey;
+    }
+
+    // @feature excel-io @rule AT71
+    private static Map<String, Object> requireFillBlock(Map<String, Map<String, Object>> blockByKey, String blockKey) {
+        Map<String, Object> block = blockByKey.get(blockKey);
+        if (block == null || "QUERY".equals(block.get("tableType"))) {
+            throw new BizException("VALIDATION_ERROR", "请选择当前模板中的填报数据块：" + blockKey);
+        }
+        return block;
+    }
+
+    // @feature excel-io @rule AT71
+    private static void checkExcelImportAllowed(Map<String, Object> block, boolean targeted) {
+        if ("DETAIL".equals(block.get("tableType")) && block.get("queryConfig") instanceof Map<?, ?> config
+                && Boolean.FALSE.equals(config.get("allowExcelImport"))) {
+            String message = targeted ? "模板已禁止该明细块 Excel 导入" : "模板已禁止明细块「" + block.get("blockName") + "」Excel 导入";
+            throw new BizException("VALIDATION_ERROR", message);
+        }
+    }
+
+    // @feature excel-io @rule AT71
+    private static Set<String> validateImportBlocks(Map<String, Map<String, Object>> blockByKey,
+                                                     List<Map<String, Object>> blocks, String targetBlockKey) {
+        if (targetBlockKey != null && (blocks == null || blocks.size() != 1
+                || !targetBlockKey.equals(blocks.get(0).get("blockKey")))) {
+            throw new BizException("VALIDATION_ERROR", SINGLE_BLOCK_IMPORT_MESSAGE);
+        }
+        if (blocks == null) throw new BizException("VALIDATION_ERROR", "标准 Excel 缺少数据块元数据");
+        Set<String> keys = new LinkedHashSet<>();
+        for (Map<String, Object> entry : blocks) {
+            String key = String.valueOf(entry.get("blockKey"));
+            Map<String, Object> block = blockByKey.get(key);
+            if (block == null || !Objects.equals(block.get("tableType"), entry.get("tableType")) || !keys.add(key)) {
+                throw new BizException("VALIDATION_ERROR", "Excel 数据块与当前模板不符：" + key);
+            }
+            checkExcelImportAllowed(block, targetBlockKey != null);
+        }
+        return keys;
     }
 
     private void verifyExportRevision(WriteGuardService.InstanceContext start) {
@@ -301,11 +367,11 @@ public class ExcelService {
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> renderMaterialSheet(Sheet sheet, WriteGuardService.InstanceContext ctx,
-                                                           Map<String, Object> tmplDef, String effPeriod, boolean presentation,
+                                                           Map<String, Object> tmplDef, Collection<Map<String, Object>> blocks,
+                                                           String effPeriod, boolean presentation,
                                                            Map<String, List<Map<String, Object>>> mergedRows) {
         Workbook wb = sheet.getWorkbook();
         Long relUnitGid = ctx.getRelUnitGid();
-        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
         Map<String, Object> manifest = (Map<String, Object>) tmplDef.getOrDefault("manifest", Map.of());
         CellStyle titleStyle = createTitleStyle(wb);
         CellStyle headerStyle = createHeaderStyle(wb);
@@ -448,14 +514,25 @@ public class ExcelService {
      * 维度表默认按匹配键覆盖已导出映射字段（不删未导入列原值）；明细表支持 SYNC_KEYS / REPLACE_PERIOD / APPEND 三选一。
      */
     @Transactional
-    @SuppressWarnings("unchecked")
     public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode, List<String> keyFields) {
+        return previewImport(relUnitGid, excelBytes, detailImportMode, keyFields, null);
+    }
+
+    // @feature excel-io @rule AT71
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode,
+                                             List<String> keyFields, String targetBlockKey) {
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null);
         String effDetailMode = (detailImportMode != null && !detailImportMode.isBlank()) ? detailImportMode : "REPLACE_PERIOD";
         if (!Set.of("SYNC_KEYS", "REPLACE_PERIOD", "APPEND").contains(effDetailMode)) {
             throw new BizException("VALIDATION_ERROR", "不支持的明细标准导入模式: " + effDetailMode);
         }
 
+        Map<String, Map<String, Object>> tmplBlockByKey = templateBlocksByKey(templateService.getVersionDetail(ctx.getTmplVersionGid()));
+        if (targetBlockKey != null) {
+            checkExcelImportAllowed(requireFillBlock(tmplBlockByKey, targetBlockKey), true);
+        }
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(excelBytes))) {
             Sheet metaSheet = wb.getSheet(META_SHEET);
             if (metaSheet == null && wb.getSheet(MULTI_ORG_META_SHEET) != null) {
@@ -470,6 +547,11 @@ public class ExcelService {
                 if (c != null) sb.append(c.getStringCellValue());
             }
             Map<String, Object> meta = JsonUtils.parseMap(sb.toString());
+            if (targetBlockKey != null && (!Boolean.TRUE.equals(meta.get("singleBlockExport"))
+                    || !targetBlockKey.equals(meta.get("targetBlockKey")) || !Boolean.TRUE.equals(meta.get("reimportable"))
+                    || !"PIPELINE_STANDARD_EXCEL_V1".equals(meta.get("format")) || !"STANDARD".equals(meta.get("exportMode")))) {
+                throw new BizException("VALIDATION_ERROR", SINGLE_BLOCK_IMPORT_MESSAGE);
+            }
             if (Boolean.FALSE.equals(meta.get("reimportable")) || "PRESENTATION".equals(meta.get("exportMode"))
                     || "PIPELINE_PRESENTATION_EXCEL_V1".equals(meta.get("format"))) {
                 throw new BizException("VALIDATION_ERROR",
@@ -490,6 +572,7 @@ public class ExcelService {
             String periodKey = String.valueOf(meta.getOrDefault("periodKey", "TASK_PERIOD"));
             Sheet dataSheet = wb.getSheetAt(0);
             List<Map<String, Object>> metaBlocks = (List<Map<String, Object>>) meta.get("blocks");
+            validateImportBlocks(tmplBlockByKey, metaBlocks, targetBlockKey);
 
             long execGid = idGenerator.nextId();
             String user = UserContext.require().getUsername();
@@ -497,16 +580,6 @@ public class ExcelService {
             Timestamp expiresAt = Timestamp.from(Instant.now().plusSeconds(1800));
             List<String> cleanKeyFields = keyFields == null ? List.of()
                     : keyFields.stream().filter(Objects::nonNull).map(String::trim).filter(s -> !s.isBlank()).toList();
-
-            Map<String, Object> tmpl = templateService.getVersionDetail(ctx.getTmplVersionGid());
-            List<Map<String, Object>> tmplBlocks = (List<Map<String, Object>>) tmpl.get("blocks");
-            Map<String, Map<String, Object>> tmplBlockByKey = new LinkedHashMap<>();
-            Map<String, Map<String, Map<String, Object>>> itemsByBlock = new HashMap<>();
-            for (Map<String, Object> block : tmplBlocks) {
-                String bKey = String.valueOf(block.get("blockKey"));
-                tmplBlockByKey.put(bKey, block);
-                itemsByBlock.put(bKey, MaterialFillService.itemsByKey(block));
-            }
 
             List<Map<String, Object>> blockSummaries = new ArrayList<>();
             List<Object[]> stageBatchArgs = new ArrayList<>();
@@ -520,6 +593,8 @@ public class ExcelService {
             for (int mbIdx = 0; mbIdx < metaBlocks.size(); mbIdx++) {
                 Map<String, Object> mb = metaBlocks.get(mbIdx);
                 String bk = String.valueOf(mb.get("blockKey"));
+                Map<String, Object> tmplBlock = tmplBlockByKey.get(bk);
+                Map<String, Map<String, Object>> itemsByKey = MaterialFillService.itemsByKey(tmplBlock);
                 String tableType = String.valueOf(mb.get("tableType"));
                 List<Map<String, Object>> cols = (List<Map<String, Object>>) mb.get("fields");
                 List<Map<String, Object>> rowMetas = (List<Map<String, Object>>) mb.get("rows");
@@ -550,7 +625,7 @@ public class ExcelService {
                     }
                     Map<String, Object> rm = metaByRowNum.get(rNum);
                     Map<String, Object> values = new LinkedHashMap<>();
-                    Map<String, Object> item = rm == null ? null : itemsByBlock.getOrDefault(bk, Collections.emptyMap()).get(rm.get("itemKey"));
+                    Map<String, Object> item = rm == null ? null : itemsByKey.get(rm.get("itemKey"));
                     boolean anyCellNonEmpty = false;
                     for (int c = 0; c < cols.size(); c++) {
                         Map<String, Object> col = cols.get(c);
@@ -594,10 +669,8 @@ public class ExcelService {
                         blkUpd++;
                     }
                 } else if ("DETAIL".equals(tableType)) {
-                    Map<String, Object> tmplBlock = tmplBlockByKey.get(bk);
-                    List<Map<String, Object>> curRows = tmplBlock != null
-                            ? (List<Map<String, Object>>) fillService.loadBlockRows(relUnitGid, tmplBlock, periodKey, 1, 100000).getOrDefault("rows", List.of())
-                            : List.of();
+                    List<Map<String, Object>> curRows = (List<Map<String, Object>>) fillService
+                            .loadBlockRows(relUnitGid, tmplBlock, periodKey, 1, 100000).getOrDefault("rows", List.of());
                     if ("REPLACE_PERIOD".equals(effDetailMode)) {
                         for (Map<String, Object> cr : curRows) {
                             String delKey = String.valueOf(cr.get("recordKey"));
@@ -761,6 +834,7 @@ public class ExcelService {
             ctxPayload.put("expectedBindingRev", ctx.getBindingRev());
             ctxPayload.put("totalRows", totalRows);
             ctxPayload.put("blocks", blockSummaries);
+            if (targetBlockKey != null) ctxPayload.put("targetBlockKey", targetBlockKey);
 
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_EXECUTION (EXEC_GID, TASK_GID, REL_UNIT_GID, EXEC_KIND, REQUEST_ID, REQUEST_HASH, " +
@@ -844,6 +918,8 @@ public class ExcelService {
         String detailMode = String.valueOf(payload.get("detailImportMode"));
 
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expDataRev, expBindingRev);
+        Set<String> importBlocks = validateImportBlocks(templateBlocksByKey(templateService.getVersionDetail(ctx.getTmplVersionGid())),
+                (List<Map<String, Object>>) payload.get("blocks"), (String) payload.get("targetBlockKey"));
 
         // 读取暂存行并复核 STAGE_HASH 完整性
         List<Map<String, Object>> stageRows = jdbcTemplate.queryForList(
@@ -870,6 +946,9 @@ public class ExcelService {
         Map<String, List<String>> deleteByBlock = new LinkedHashMap<>();
         for (Map<String, Object> sr : stageRows) {
             String bk = String.valueOf(sr.get("BLOCK_KEY"));
+            if (!importBlocks.contains(bk)) {
+                throw new BizException("STAGE_CORRUPTED", "导入暂存数据超出预检范围，请重新上传预检");
+            }
             String op = String.valueOf(sr.get("OPERATION"));
             Map<String, Object> pMap = JsonUtils.parseMap(sr.get("PAYLOAD_JSON"));
             if ("DELETE".equals(op)) {
@@ -893,7 +972,7 @@ public class ExcelService {
             List<Map<String, Object>> rows = upsertByBlock.getOrDefault(bk, List.of());
             List<String> deleteKeys = deleteByBlock.getOrDefault(bk, List.of());
             if (!rows.isEmpty() || !deleteKeys.isEmpty()) {
-                Map<String, Object> res = fillService.saveBlockData(relUnitGid, bk, Map.of(
+                Map<String, Object> res = fillService.saveGeneratedBlockData(relUnitGid, bk, Map.of(
                         "periodKey", periodKey,
                         "rows", rows,
                         "deleteRecordKeys", deleteKeys

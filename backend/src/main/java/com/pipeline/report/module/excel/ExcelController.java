@@ -28,9 +28,11 @@ public class ExcelController {
             @RequestParam(defaultValue = "STANDARD") String exportMode,
             @RequestParam(required = false) String blockKey,
             @RequestParam(required = false) List<String> compIds,
-            @RequestParam(required = false) String filtersJson) {
+            @RequestParam(required = false) String filtersJson,
+            @RequestParam(defaultValue = "false") boolean singleBlock) {
         var filters = compIds != null && compIds.size() > 1 ? JsonUtils.parseFilters(filtersJson) : Map.<String, Object>of();
-        return workbookResponse(excelService.exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters), "report_" + relUnitGid + ".xlsx");
+        return workbookResponse(excelService.exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters, singleBlock),
+                "report_" + relUnitGid + ".xlsx");
     }
 
     public record MergedExportRequest(List<Long> relUnitGids, String periodKey) {}
@@ -71,8 +73,9 @@ public class ExcelController {
             @PathVariable Long relUnitGid,
             @RequestPart("file") MultipartFile file,
             @RequestParam(defaultValue = "REPLACE_PERIOD") String detailImportMode,
-            @RequestParam(required = false) List<String> keyFields) throws Exception {
-        return ApiResponse.ok(excelService.previewImport(relUnitGid, file.getBytes(), detailImportMode, keyFields));
+            @RequestParam(required = false) List<String> keyFields,
+            @RequestParam(required = false) String targetBlockKey) throws Exception {
+        return ApiResponse.ok(excelService.previewImport(relUnitGid, file.getBytes(), detailImportMode, keyFields, targetBlockKey));
     }
 
     @PostMapping("/import-executions/{execGid}/commit")

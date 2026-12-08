@@ -237,8 +237,8 @@
 | `previewAggregate` | public | OOS_PC_AUDIT_TASK_SCOPE | `approvalService.evaluateQualifications`, `orgAdapter.detectAncestorDescendantConflicts`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `loadSourceContexts` | private | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `executeAggregate` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `calcService.executeCalculate`, `templateService.getVersionDetail` |
-| `aggregateDimensionBlock` | private | — | `fillService.loadBlockRows`, `fillService.saveBlockData` |
-| `aggregateDetailBlock` | private | — | `fillService.loadBlockRows`, `fillService.saveBlockData` |
+| `aggregateDimensionBlock` | private | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData` |
+| `aggregateDetailBlock` | private | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData` |
 
 ## com.pipeline.report.module.approval
 
@@ -273,7 +273,7 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `executeCalculate` | public | — | — |
-| `executeCalculate (重载2)` | public | — | `fillService.loadBlockRows`, `fillService.saveBlockData`, `templateService.getVersionDetail` |
+| `executeCalculate (重载2)` | public | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData`, `templateService.getVersionDetail` |
 | `InBlockDep` | private | — | — |
 | `topoOrderRulesInBlock` | private | — | — |
 | `extractInBlockDeps` | private | — | — |
@@ -339,7 +339,7 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 24 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 30 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -347,17 +347,23 @@
 | `exportOriginalLayout` | public | — | — |
 | `exportPresentationLayout` | public | — | — |
 | `exportMaterial` | public | — | — |
-| `exportMaterial (重载2)` | public | — | `fillService.loadMultiOrgFilteredRows`, `templateService.getVersionDetail` |
+| `exportMaterial (重载2)` | public | — | — |
+| `exportMaterial (重载3)` | public | — | `fillService.loadMultiOrgFilteredRows`, `templateService.getVersionDetail` |
 | `exportMergedPresentation` | public | OOS_PC_SOURCE_INDEX | `templateService.getVersionDetail` |
 | `writeExport` | private | — | — |
 | `effectivePeriod` | private | — | — |
+| `templateBlocksByKey` | private | — | — |
+| `requireFillBlock` | private | — | — |
+| `checkExcelImportAllowed` | private | — | — |
+| `validateImportBlocks` | private | — | — |
 | `verifyExportRevision` | private | — | — |
 | `uniqueSheetName` | private | — | — |
 | `writeMetadata` | private | — | — |
 | `renderMaterialSheet` | private | — | `fillService.loadBlockRows` |
-| `previewImport` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fillService.loadBlockRows`, `templateService.getVersionDetail` |
+| `previewImport` | public | — | — |
+| `previewImport (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `templateService.getVersionDetail` |
 | `buildCompositeBizKey` | private | — | — |
-| `commitImport` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveBlockData` |
+| `commitImport` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData`, `templateService.getVersionDetail` |
 | `writeTypedCell` | private | — | — |
 | `resolveDisplayScale` | private | — | — |
 | `resolveNumericStyle` | private | — | — |
@@ -377,7 +383,7 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `previewFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fillService.loadBlockRows`, `orgAdapter.getOrg`, `templateService.getVersionDetail` |
-| `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveBlockData` |
+| `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData` |
 | `applyMappings` | private | — | — |
 | `resolveDimFieldRole` | private | — | — |
 | `buildTargetNormalizedKey` | private | — | — |
@@ -419,7 +425,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 42 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 45 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -437,7 +443,10 @@
 | `matchesFilters` | private | — | — |
 | `getAllBlocksPreview` | public | — | — |
 | `reviewCopiedAggregation` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
-| `saveBlockData` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail` |
+| `saveBlockData` | public | — | — |
+| `saveGeneratedBlockData` | public | — | — |
+| `saveBlockData (重载2)` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail` |
+| `validateExistingDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `insertDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `setBusinessState` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `setSingleFreeze` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
@@ -675,7 +684,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 65 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 66 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -711,6 +720,7 @@
 | `buildBlocksFromT1` | private | — | — |
 | `convertSingleT1Block` | private | — | — |
 | `convertT1ExpressionRules` | private | — | — |
+| `defaultQueryConfig` | private | — | — |
 | `initBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
 | `loadEntityCatalogFields` | private | OOS_PC_RPT_RESOURCE | — |
 | `saveBlockFields` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
