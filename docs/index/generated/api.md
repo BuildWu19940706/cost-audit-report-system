@@ -1,0 +1,128 @@
+<!-- 自动生成，请勿手改。重新生成：python3 tools/index/gen_index.py -->
+
+# API 端点清单
+
+共 78 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+
+「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
+
+## ExcelController
+
+文件：`backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| POST | `/api/v1/import-executions/{execGid}/commit` | `ExcelController#commitImport` | `excelService.commitImport` | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitImport` |
+| POST | `/api/v1/materials/export-merged` | `ExcelController#exportMerged` | `excelService.exportMergedPresentation` | `frontend/src/views/fill/DataCompileView.vue#exportMerged` |
+| POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | `excelService.exportMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportExcel` |
+| POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | `excelService.previewImport` | `frontend/src/views/fill/MaterialWorkspaceView.vue#onFileSelect` |
+| POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` | `excelService.exportQueryReport` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportExcel` |
+
+## JobAndAuditController
+
+文件：`backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/audit-logs` | `JobAndAuditController#listAuditLogs` | `auditLogService.queryLogs`<br>`authAdapter.requireMenu` | `frontend/src/views/audit/AuditLogView.vue#loadLogs` |
+| GET | `/api/v1/jobs` | `JobAndAuditController#listJobs` | `asyncJobService.listJobs` | `frontend/src/views/audit/AuditLogView.vue#loadJobs` |
+| GET | `/api/v1/jobs/{jobGid}` | `JobAndAuditController#getJob` | `asyncJobService.getJob` | — |
+| POST | `/api/v1/query-reports/execute-template` | `JobAndAuditController#executeQueryTemplate` | `queryReportService.executeTemplateQuery` | — |
+| POST | `/api/v1/query-reports/search` | `JobAndAuditController#searchQueryReport` | `authAdapter.requireMenu`<br>`fetchAdapter.fetchPage` | — |
+
+## MaterialController
+
+文件：`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| POST | `/api/v1/executions/{execGid}/commit` | `MaterialController#commitFetch` | `fetchService.commitFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitFetch` |
+| GET | `/api/v1/materials` | `MaterialController#listMaterials` | `fillService.listMaterials` | `frontend/src/views/approval/ApprovalCenterView.vue#loadList`<br>`frontend/src/views/fill/DataCompileView.vue#loadMaterials` |
+| POST | `/api/v1/materials/batch-fetch` | `MaterialController#batchFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
+| POST | `/api/v1/materials/batch-review` | `MaterialController#batchReview` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#batchPass` |
+| POST | `/api/v1/materials/batch-submit` | `MaterialController#batchSubmit` | `approvalService.submit`<br>`fillService.hasAnyBusinessData` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchSubmit` |
+| GET | `/api/v1/materials/{relUnitGid}` | `MaterialController#getMaterial` | `fillService.getMaterialDetail` | `frontend/src/views/fill/MaterialWorkspaceView.vue#fetchDetail`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#matchesRow` |
+| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `MaterialController#listAggregateCandidates` | `aggregationService.listAggregationCandidates` | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `MaterialController#executeAggregate` | `aggregationService.executeAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `MaterialController#previewAggregate` | `aggregationService.previewAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggPreview` |
+| GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` | `fillService.getAllBlocksPreview` | `frontend/src/views/approval/ApprovalCenterView.vue#openInlineReview`<br>`frontend/src/views/fill/DataCompileView.vue#openGroupPreview` |
+| GET | `/api/v1/materials/{relUnitGid}/approval-history` | `MaterialController#approvalHistory` | `approvalService.listApprovalHistory` | `frontend/src/views/approval/ApprovalCenterView.vue#openHistory`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#openHistory` |
+| PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}` | `MaterialController#saveBlock` | `fillService.saveBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#persistCurrentBlock` |
+| POST | `/api/v1/materials/{relUnitGid}/business-state` | `MaterialController#setBusinessState` | `fillService.setBusinessState` | `frontend/src/views/fill/MaterialWorkspaceView.vue#toggleNoBusiness` |
+| POST | `/api/v1/materials/{relUnitGid}/calculate` | `MaterialController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
+| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` | `fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
+| POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialController#freeze` | `fillService.setSingleFreeze` | `frontend/src/views/fill/DataCompileView.vue#freezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
+| GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `MaterialController#getMultiOrgData` | `fillService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#onWorkspaceOrgMultiChange` |
+| POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
+| POST | `/api/v1/materials/{relUnitGid}/reopen` | `MaterialController#reopen` | `fillService.reopenCompleted` | `frontend/src/views/fill/DataCompileView.vue#reopenCompletedSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#reopenCompletedMaterial` |
+| POST | `/api/v1/materials/{relUnitGid}/review` | `MaterialController#review` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
+| POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialController#reviewCopiedAggregation` | `fillService.reviewCopiedAggregation` | `frontend/src/views/fill/MaterialWorkspaceView.vue#reviewCopiedAgg` |
+| POST | `/api/v1/materials/{relUnitGid}/submit` | `MaterialController#submit` | `approvalService.submit`<br>`fillService.hasAnyBusinessData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
+| POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialController#unfreeze` | `fillService.setSingleFreeze` | `frontend/src/views/fill/DataCompileView.vue#unfreezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
+| POST | `/api/v1/materials/{relUnitGid}/validate` | `MaterialController#validate` | `calcService.validateMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
+| POST | `/api/v1/materials/{relUnitGid}/withdraw` | `MaterialController#withdraw` | `approvalService.withdraw` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doWithdraw` |
+
+## SystemMetaController
+
+文件：`backend/src/main/java/com/pipeline/report/common/SystemMetaController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/auth/me` | `SystemMetaController#me` | `authAdapter.listAllUsers`<br>`orgAdapter.getOrg`<br>`orgAdapter.listSelfAndDescendants` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
+| GET | `/api/v1/meta/enums` | `SystemMetaController#listEnums` | — | `frontend/src/stores/session.ts#loadSession` |
+| GET | `/api/v1/meta/system-fields` | `SystemMetaController#listSystemFields` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+| GET | `/api/v1/orgs/manageable` | `SystemMetaController#manageableOrgs` | `orgAdapter.listSelfAndDescendants` | — |
+| GET | `/api/v1/orgs/tree` | `SystemMetaController#orgTree` | `orgAdapter.listAllActiveOrgs` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
+| GET | `/api/v1/resources` | `SystemMetaController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+
+## TaskController
+
+文件：`backend/src/main/java/com/pipeline/report/module/task/TaskController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | `taskBindingService.updateBindingConfig` | `frontend/src/views/task/BindingSettingView.vue#saveScopeEdit`<br>`frontend/src/views/task/BindingSettingView.vue#toggleValidation` |
+| POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | `taskBindingService.adoptMigration` | `frontend/src/views/task/BindingSettingView.vue#confirmAdopt` |
+| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | `taskBindingService.updateDisplayOrder` | `frontend/src/views/fill/MaterialWorkspaceView.vue#moveActiveTab` |
+| POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | `taskBindingService.previewRebind` | `frontend/src/views/task/BindingSettingView.vue#runPreview` |
+| POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
+| POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
+| GET | `/api/v1/tasks` | `TaskController#listTasks` | `taskAndVersionService.listTasks` | `frontend/src/stores/session.ts#loadSession` |
+| GET | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#listBindings` | `taskBindingService.listTaskBindings` | `frontend/src/views/task/BindingSettingView.vue#loadData` |
+| POST | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#createBinding` | `taskBindingService.createInitialBinding` | `frontend/src/views/task/BindingSettingView.vue#submitInitialBind` |
+| GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | `taskAndVersionService.listDataVersions` | `frontend/src/stores/session.ts#loadDataVersions` |
+| POST | `/api/v1/tasks/{taskGid}/data-versions/copy` | `TaskController#copyDataVersion` | `taskAndVersionService.copyDataVersion` | `frontend/src/views/task/DataVersionView.vue#doCopy` |
+| POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` | `taskBindingService.registerNewMaterial` | `frontend/src/views/task/BindingSettingView.vue#submitNewMaterial` |
+| GET | `/api/v1/tasks/{taskGid}/org-transfers` | `TaskController#listOrgTransfers` | `taskAndVersionService.listOrgTransfers` | `frontend/src/views/task/TaskOrgView.vue#loadAll` |
+| POST | `/api/v1/tasks/{taskGid}/org-transfers` | `TaskController#recordOrgTransfer` | `taskAndVersionService.recordOrgTransfer` | `frontend/src/views/task/TaskOrgView.vue#submitTransfer` |
+| GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` | `taskAndVersionService.listTaskScopes` | `frontend/src/views/task/BindingSettingView.vue#loadData`<br>`frontend/src/views/task/TaskOrgView.vue#loadAll` |
+| PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` | `taskAndVersionService.updateTaskScope` | `frontend/src/views/task/TaskOrgView.vue#toggleScope` |
+
+## TemplateController
+
+文件：`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/templates` | `TemplateController#list` | `templateService.listTemplates` | `frontend/src/views/task/BindingSettingView.vue#loadData`<br>`frontend/src/views/template/TemplateCenterView.vue#loadTemplates`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#loadVersion` |
+| POST | `/api/v1/templates` | `TemplateController#create` | `templateService.createTemplate` | `frontend/src/views/template/TemplateCenterView.vue#submitCreate` |
+| POST | `/api/v1/templates/config-bundle/export` | `TemplateController#exportConfigBundle` | `templateService.exportConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#onExportBundle` |
+| POST | `/api/v1/templates/config-bundle/import` | `TemplateController#importConfigBundle` | `templateService.importConfigBundleToDraft` | `frontend/src/views/template/TemplateCenterView.vue#confirmImportBundle` |
+| POST | `/api/v1/templates/config-bundle/preview` | `TemplateController#previewConfigBundle` | `templateService.previewConfigBundleImport` | `frontend/src/views/template/TemplateCenterView.vue#onBundleFileSelect` |
+| GET | `/api/v1/templates/config-bundle/sample` | `TemplateController#getSampleConfigBundle` | `templateService.getSampleConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#downloadSampleBundle` |
+| GET | `/api/v1/templates/count` | `TemplateController#count` | `templateService.countTemplates` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshTemplateCount` |
+| POST | `/api/v1/templates/import-excel/create` | `TemplateController#createFromExcelPreview` | `excelImportService.createTemplatesFromPreview` | `frontend/src/views/template/TemplateCenterView.vue#confirmCreateFromExcel` |
+| POST | `/api/v1/templates/import-excel/preview` | `TemplateController#previewImportExcel` | `excelImportService.previewExcel` | `frontend/src/views/template/TemplateCenterView.vue#onExcelFileSelect` |
+| GET | `/api/v1/templates/import-excel/standard-template` | `TemplateController#downloadStandardImportTemplate` | `excelImportService.generateStandardTemplateWorkbook` | `frontend/src/views/template/TemplateCenterView.vue#downloadStandardExcelTemplate` |
+| POST | `/api/v1/templates/import-t1` | `TemplateController#importT1` | `templateService.importT1Templates` | `frontend/src/views/template/TemplateCenterView.vue#onImportT1` |
+| GET | `/api/v1/templates/publish-overview` | `TemplateController#publishOverview` | `templateService.getPublishOverview` | `frontend/src/views/template/PublishCenterView.vue#loadOverview` |
+| GET | `/api/v1/templates/types` | `TemplateController#listTypes` | `templateService.listCustomTypes` | `frontend/src/views/template/TemplateCenterView.vue#loadReportTypes` |
+| POST | `/api/v1/templates/types` | `TemplateController#createType` | `templateService.createCustomType` | `frontend/src/views/template/TemplateCenterView.vue#addReportType` |
+| DELETE | `/api/v1/templates/types/{typeGid}` | `TemplateController#deleteType` | `templateService.deleteCustomType` | `frontend/src/views/template/TemplateCenterView.vue#delReportType` |
+| GET | `/api/v1/templates/versions/{tmplVersionGid}` | `TemplateController#versionDetail` | `templateService.getVersionDetail` | `frontend/src/views/template/TemplateDesignerDialog.vue#ensureExternalTmplLoaded`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#loadVersion` |
+| POST | `/api/v1/templates/versions/{tmplVersionGid}/check` | `TemplateController#check` | `templateService.checkDraft` | `frontend/src/views/template/TemplateDesignerDialog.vue#checkDraft`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
+| PUT | `/api/v1/templates/versions/{tmplVersionGid}/draft` | `TemplateController#saveDraft` | `templateService.saveDraft` | `frontend/src/views/template/TemplateDesignerDialog.vue#saveDraft` |
+| POST | `/api/v1/templates/versions/{tmplVersionGid}/publish` | `TemplateController#publish` | `templateService.publishDraft` | `frontend/src/views/template/PublishCenterView.vue#confirmPublish`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
+| POST | `/api/v1/templates/{tmplGid}/new-draft` | `TemplateController#newDraft` | `templateService.createDraftFromPublished` | `frontend/src/views/template/TemplateCenterView.vue#createNewDraft`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#createAdjustmentDraft` |
+| GET | `/api/v1/templates/{tmplGid}/versions` | `TemplateController#versions` | `templateService.listVersions` | `frontend/src/views/template/TemplateCenterView.vue#openVersions`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#loadVersion`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
+

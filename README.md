@@ -8,6 +8,11 @@
 - **设计文档**：
   - [系统架构与详细设计方案](docs/01_系统架构与详细设计方案.md)
   - [高斯数据库 DDL 说明与变更对照](docs/02_高斯数据库DDL说明与变更对照.md)
+- **维护入口**：
+  - 开发者：[开发者手册](docs/开发者手册.md)（文档地图、索引体系、常见改动配方）
+  - AI 编码助手：[AGENTS.md](AGENTS.md)
+  - 需求与交接资料：[docs/requirements/](docs/requirements/)
+  - 新克隆仓库后执行 `git config core.hooksPath .githooks` 启用索引自动校验
 
 ## 快速启动
 

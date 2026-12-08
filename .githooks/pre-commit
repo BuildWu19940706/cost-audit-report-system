@@ -1,0 +1,17 @@
+#!/bin/sh
+# 项目索引 pre-commit：重新生成机械层并校验功能卡片
+# 启用方式：git config core.hooksPath .githooks
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd "$ROOT" || exit 1
+command -v python3 >/dev/null 2>&1 || { echo "[index] 未找到 python3，跳过索引检查"; exit 0; }
+
+python3 tools/index/gen_index.py || { echo "[index] 机械层生成失败"; exit 1; }
+git add docs/index/generated
+
+python3 tools/index/check_index.py --staged
+status=$?
+if [ $status -ne 0 ]; then
+  echo "[index] 卡片校验存在错误，提交已阻止。修复后重试；紧急情况可用 git commit --no-verify 跳过。"
+  exit $status
+fi
+exit 0
