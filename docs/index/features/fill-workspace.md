@@ -8,7 +8,7 @@ files:
   - backend/src/main/java/com/pipeline/report/common/JsonUtils.java
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
-rules: [F01, F04, F05, F06, AT68, AT70, AT71]
+rules: [F01, F04, F05, F06, AT68, AT70, AT71, AT72]
 ---
 
 # 填报工作台
@@ -30,6 +30,8 @@ rules: [F01, F04, F05, F06, AT68, AT70, AT71]
 关闭手动新增时，手动保存只允许更新或删除当前实例、本块、本期的已有记录，含新增行的整批请求被拒绝。JSON 和 ENTITY 均执行此检查；取数、汇总、计算及允许的 Excel 导入沿用各自的写入规则。DetailManualAddControlTest 覆盖两种存储。
 
 ## 变更历史
+
+- [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)
 
 - [CR-002 明细块新增与导入控制、工作台分块操作](../../changes/CR-002-detail-add-import-control.md)
 

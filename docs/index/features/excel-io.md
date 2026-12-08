@@ -8,7 +8,8 @@ files:
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
-rules: [F07, E06, AT69, AT70, AT71]
+  - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
+rules: [F07, E06, AT69, AT70, AT71, AT72]
 ---
 
 # 数据 Excel 导入导出
@@ -28,6 +29,8 @@ rules: [F07, E06, AT69, AT70, AT71]
 块工具栏预检携带 `targetBlockKey`，检查当前模板配置、文件来源标记及块范围。旧接口省略该参数时逐块检查导入开关。提交前复核权限与预检范围，三种明细导入模式均独立于手动新增开关。DetailBlockControlAndSingleExportTest 检查工作簿及预检、提交后的数据。
 
 ## 变更历史
+
+- [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)
 
 - [CR-002 明细块新增与导入控制、工作台分块操作](../../changes/CR-002-detail-add-import-control.md)
 

@@ -4,6 +4,6 @@
 
 | id | 名称 | 关联文件数 | 规则 |
 |---|---|---|---|
-| [excel-io](../features/excel-io.md) | 数据 Excel 导入导出 | 6 | F07, E06, AT69, AT70, AT71 |
-| [fill-workspace](../features/fill-workspace.md) | 填报工作台 | 6 | F01, F04, F05, F06, AT68, AT70, AT71 |
-| [template-designer](../features/template-designer.md) | 模板设计器 | 3 | M03, M16, AT68, AT70 |
+| [excel-io](../features/excel-io.md) | 数据 Excel 导入导出 | 7 | F07, E06, AT69, AT70, AT71, AT72 |
+| [fill-workspace](../features/fill-workspace.md) | 填报工作台 | 6 | F01, F04, F05, F06, AT68, AT70, AT71, AT72 |
+| [template-designer](../features/template-designer.md) | 模板设计器 | 3 | M03, M16, AT68, AT70, AT72 |

@@ -135,7 +135,7 @@
                       按数据块独立生效：开启后该块在填报页展示单位多选控件，中间层级单位进入时默认全选本级及全部下级（多选只读合并查看，单选可编辑）
                     </span>
                   </el-form-item>
-                  <!-- @feature template-designer @rule AT70 -->
+                  <!-- @feature template-designer @rule AT70 @rule AT72 -->
                   <template v-if="currentBlock.tableType === 'DETAIL'">
                     <el-form-item label="允许手动新增明细行">
                       <el-switch v-model="currentBlock.queryConfig.allowManualAdd" :disabled="editingVer.readOnly" @change="markDirty" />
@@ -143,9 +143,19 @@
                         关闭后，填报页隐藏新增明细行按钮，保存时会拦截新增行。已有行仍可编辑和删除。
                       </span>
                     </el-form-item>
-                    <el-form-item label="允许 Excel 导入">
-                      <el-switch v-model="currentBlock.queryConfig.allowExcelImport" :disabled="editingVer.readOnly" @change="markDirty" />
-                      <span class="hint" style="margin-left:8px">关闭后，填报页将禁用该明细块的标准 Excel 回导。</span>
+                    <el-form-item label="Excel 导入策略">
+                      <el-radio-group
+                        v-model="currentBlock.queryConfig.excelImportPolicy"
+                        :disabled="editingVer.readOnly"
+                        @change="onExcelImportPolicyChange"
+                      >
+                        <el-radio value="FULL">允许完整导入</el-radio>
+                        <el-radio value="UPDATE_ONLY">仅覆盖更新已有行</el-radio>
+                        <el-radio value="DISABLED">禁止导入</el-radio>
+                      </el-radio-group>
+                      <div class="hint" style="line-height:1.5;margin-top:4px">
+                        完整导入支持下载空白模板及新增/覆盖/追加；仅覆盖更新按隐藏主键匹配已有行（禁新增、不删未出现行、仅改可编辑列）；禁止导入将隐藏回导入口。
+                      </div>
                     </el-form-item>
                   </template>
                   <template v-if="currentBlock.tableType === 'DIMENSION'">
@@ -1881,7 +1891,11 @@ function normalizeBlockDefaults(ver: any) {
     }
     if (b.tableType === 'DETAIL') {
       b.queryConfig.allowManualAdd ??= true
-      b.queryConfig.allowExcelImport ??= true
+      const rawPolicy = b.queryConfig.excelImportPolicy
+      b.queryConfig.excelImportPolicy = ['FULL', 'UPDATE_ONLY', 'DISABLED'].includes(rawPolicy)
+        ? rawPolicy
+        : (b.queryConfig.allowExcelImport === false ? 'DISABLED' : 'FULL')
+      b.queryConfig.allowExcelImport = b.queryConfig.excelImportPolicy !== 'DISABLED'
     }
     if (!Array.isArray(b.queryConfig.pageSizes) || !b.queryConfig.pageSizes.length) {
       b.queryConfig.pageSizes = [20, 50, 200, 500, 1000]
@@ -2016,7 +2030,7 @@ function confirmAddBlock() {
     reportInfo: { title: newBlockForm.blockName.trim(), unitInfo: '单位：万元', instructions: '' },
     unitAggregation: { enabled: false, forbidden: false, fields: [] },
     queryConfig: {
-      ...(rt.tableType === 'DETAIL' ? { allowManualAdd: true, allowExcelImport: true } : {}),
+      ...(rt.tableType === 'DETAIL' ? { allowManualAdd: true, allowExcelImport: true, excelImportPolicy: 'FULL' } : {}),
       allowMultiOrgSelect: false, pagination: rt.tableType !== 'DIMENSION', multiple: false,
       exportAll: true, pageSizes: [20, 50, 200, 500, 1000], defaultPageSize: 50, fixedParams: []
     },
@@ -2377,6 +2391,13 @@ async function removeItem(idx: number, row: any) {
 }
 
 // 6. 单元格配置与批量配置 (D-09 + 方案1范围多选局部覆写 + 方案2行列格式刷)
+function onExcelImportPolicyChange(policy: string) {
+  if (currentBlock.value?.queryConfig) {
+    currentBlock.value.queryConfig.allowExcelImport = policy !== 'DISABLED'
+  }
+  markDirty()
+}
+
 function onTogglePresetTable(val: any) {
   const isPreset = !!val
   currentBlock.value.unitAggregation.forbidden = isPreset

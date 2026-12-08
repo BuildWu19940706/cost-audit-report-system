@@ -5,7 +5,7 @@ files:
   - frontend/src/views/template/TemplateDesignerDialog.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
-rules: [M03, M16, AT68, AT70]
+rules: [M03, M16, AT68, AT70, AT72]
 ---
 
 # 模板设计器
@@ -17,6 +17,8 @@ rules: [M03, M16, AT68, AT70]
 明细块可独立配置“允许手动新增明细行”和“允许 Excel 导入”。新块和历史模板中缺失或为 null 的开关均按开启处理。关闭手动新增后仍可编辑、删除已有行。
 
 ## 变更历史
+
+- [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)
 
 - [CR-002 明细块新增与导入控制、工作台分块操作](../../changes/CR-002-detail-add-import-control.md)
 

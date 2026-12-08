@@ -127,8 +127,9 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item v-if="canShowBlockExport && !isQueryBlock" @click="exportExcel('STANDARD', true)">导出本块标准Excel</el-dropdown-item>
+                <el-dropdown-item v-if="canShowBlankTemplate" @click="exportExcel('STANDARD', true, true)">下载空白导入模板</el-dropdown-item>
                 <el-dropdown-item v-if="canShowBlockExport" @click="exportCsv">{{ csvExportLabel }}</el-dropdown-item>
-                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canEdit" @click="importVisible = true">标准Excel回导</el-dropdown-item>
+                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canEdit" @click="openImportDialog">标准Excel回导</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -412,17 +413,23 @@
 
     <!-- 标准 Excel 回导弹窗 -->
     <el-dialog v-model="importVisible" :title="`标准 Excel 回导 — ${activeBlock?.blockName || ''}`" width="560px" @closed="resetImportDialog">
-      <el-alert type="info" :closable="false" style="margin-bottom:12px"
-        title="请先在本数据块点击“导出本块标准Excel”，离线编辑后回导至本块（不支持上传整表多块文件或其他块文件）。" />
+      <el-alert v-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" :closable="false" style="margin-bottom:12px"
+        title="当前明细块仅允许覆盖更新已有行（禁止导入新增）：请先导出本块标准Excel，仅修改已有行后回导；新增行将被拦截，未出现的已有行保持不变。" />
+      <el-alert v-else type="info" :closable="false" style="margin-bottom:12px"
+        title="请先在本数据块点击“导出本块标准Excel”或“下载空白导入模板”，离线编辑后回导至本块（不支持上传整表多块文件或其他块文件）。" />
       <el-form label-width="120px" size="small">
         <el-form-item v-if="activeBlock?.tableType === 'DETAIL'" label="明细导入模式">
-          <el-radio-group v-model="detailImportMode" @change="resetImportDialog">
+          <el-tag v-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" effect="plain">
+            仅覆盖更新已有行（按隐藏主键匹配，禁止新增）
+          </el-tag>
+          <el-radio-group v-else v-model="detailImportMode" @change="resetImportDialog">
+            <el-radio value="UPDATE_ONLY">覆盖更新已有行</el-radio>
             <el-radio value="SYNC_KEYS">按主键同步增删改</el-radio>
             <el-radio value="REPLACE_PERIOD">清空当期覆盖</el-radio>
             <el-radio value="APPEND">追加</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item v-if="detailImportMode === 'SYNC_KEYS' && activeBlock?.tableType === 'DETAIL'" label="业务主键字段">
+        <el-form-item v-if="excelImportPolicy === 'FULL' && detailImportMode === 'SYNC_KEYS' && activeBlock?.tableType === 'DETAIL'" label="业务主键字段">
           <el-select v-model="importKeyFields" multiple clearable placeholder="留空按隐藏记录键同步；选择字段按组合业务键精准同步" style="width:100%" @change="resetImportDialog">
             <el-option v-for="f in activeBlock?.fields || []" :key="f.fieldCode" :label="`${f.fieldName} (${f.fieldCode})`" :value="f.fieldCode" />
           </el-select>
@@ -600,10 +607,19 @@ const csvExportLabel = computed(() => {
   if (activeBlock.value?.tableType === 'DIMENSION') return '导出CSV'
   return activeBlock.value?.queryConfig?.exportAll === false ? '导出CSV(当前页)' : '导出CSV(全量)'
 })
-// @feature fill-workspace @rule AT70
+// @feature fill-workspace @rule AT70 @rule AT72
 const allowManualAdd = computed(() => activeBlock.value?.queryConfig?.allowManualAdd !== false)
+const excelImportPolicy = computed<'FULL' | 'UPDATE_ONLY' | 'DISABLED'>(() => {
+  const b = activeBlock.value
+  if (!b || b.tableType !== 'DETAIL') return 'FULL'
+  const raw = b.queryConfig?.excelImportPolicy
+  if (raw === 'FULL' || raw === 'UPDATE_ONLY' || raw === 'DISABLED') return raw
+  return b.queryConfig?.allowExcelImport === false ? 'DISABLED' : 'FULL'
+})
 const canShowBlockImport = computed(() => !!activeBlock.value && !isQueryBlock.value
-  && (activeBlock.value.tableType !== 'DETAIL' || activeBlock.value.queryConfig?.allowExcelImport !== false))
+  && excelImportPolicy.value !== 'DISABLED')
+const canShowBlankTemplate = computed(() => activeBlock.value?.tableType === 'DETAIL'
+  && canShowBlockExport.value && excelImportPolicy.value === 'FULL' && !multiOrgReadOnly.value)
 const canShowNoBusiness = computed(() => !isPureQueryMaterial.value)
 const canShowFreeze = computed(() => !isPureQueryMaterial.value)
 const canShowSubmit = computed(() => !isPureQueryMaterial.value && !!detail.value?.writable)
@@ -639,9 +655,9 @@ function resetDetailFilters() {
   detailPageNum.value = 1
 }
 
-const filteredRows = computed(() => {
-  if (multiOrgReadOnly.value || activeBlock.value?.tableType !== 'DETAIL' || !queryableFields.value.length) return tableRows.value
-  return tableRows.value.filter((row) => {
+function filterDetailRows(rows: any[]) {
+  if (activeBlock.value?.tableType !== 'DETAIL' || !queryableFields.value.length) return rows
+  return rows.filter((row) => {
     for (const f of queryableFields.value) {
       const fc = f.fieldCode
       const mode = f.queryMode || 'EQ'
@@ -669,6 +685,11 @@ const filteredRows = computed(() => {
     }
     return true
   })
+}
+
+const filteredRows = computed(() => {
+  if (multiOrgReadOnly.value) return tableRows.value
+  return filterDetailRows(tableRows.value)
 })
 
 const pagedRows = computed(() => {
@@ -1193,15 +1214,18 @@ async function runAggExecute() {
 }
 
 // 导出 & 回导（校验 Blob 是否为错误 JSON，防止下载损坏文件）
-// @feature excel-io @rule AT71
-async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION', singleBlock = false) {
+// @feature excel-io @rule AT71 @rule AT72
+async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION', singleBlock = false, blankTemplate = false) {
   const { materialName, sourceCompName, periodKey } = detail.value
   const blockName = singleBlock ? activeBlock.value.blockName : ''
-  const merged = singleBlock && multiOrgReadOnly.value
+  const merged = singleBlock && !blankTemplate && multiOrgReadOnly.value
   const params = merged ? multiOrgParams() : new URLSearchParams({ periodKey })
   if (singleBlock) {
     params.set('singleBlock', 'true')
     params.set('blockKey', activeBlockKey.value)
+  }
+  if (blankTemplate) {
+    params.set('blankTemplate', 'true')
   }
   params.set('exportMode', exportMode)
   const resp = await api.post<Blob>(`/materials/${relUnitGid.value}/export`, null, {
@@ -1222,25 +1246,41 @@ async function exportExcel(exportMode: 'STANDARD' | 'PRESENTATION', singleBlock 
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${materialName}${blockName ? '_' + blockName : ''}_${merged ? '多单位合并' : sourceCompName}${exportMode === 'PRESENTATION' ? '_正式展示版' : ''}.xlsx`
+  const suffix = blankTemplate ? '_空白导入模板' : (exportMode === 'PRESENTATION' ? '_正式展示版' : '')
+  a.download = `${materialName}${blockName ? '_' + blockName : ''}_${merged ? '多单位合并' : sourceCompName}${suffix}.xlsx`
   a.click()
   URL.revokeObjectURL(url)
   if (exportMode === 'PRESENTATION') ElMessage.success('正式展示版 Excel 已导出')
+  else if (blankTemplate) ElMessage.success('空白导入模板已下载')
 }
 async function exportCsv() {
   const block = activeBlock.value
   const filename = `${detail.value.materialName}_${block.blockName}.csv`
   let rowsToExport = pagedRows.value
-  if (multiOrgReadOnly.value && block.queryConfig?.exportAll !== false) {
-    const params = multiOrgParams()
-    params.set('pageSize', '10000')
-    const url = `/materials/${relUnitGid.value}/multi-org-data`
-    rowsToExport = []
-    for (let page = 1; ; page++) {
-      params.set('pageNum', String(page))
-      const result: any = await api.get(url, { params })
-      rowsToExport.push(...result.rows)
-      if (!result.rows.length || rowsToExport.length >= result.total) break
+  if (block.queryConfig?.exportAll !== false) {
+    if (multiOrgReadOnly.value) {
+      const params = multiOrgParams()
+      params.set('pageSize', '10000')
+      const url = `/materials/${relUnitGid.value}/multi-org-data`
+      rowsToExport = []
+      for (let page = 1; ; page++) {
+        params.set('pageNum', String(page))
+        const result: any = await api.get(url, { params })
+        rowsToExport.push(...result.rows)
+        if (!result.rows.length || rowsToExport.length >= result.total) break
+      }
+    } else if (block.tableType === 'DETAIL' && detailServerTotal.value > tableRows.value.length) {
+      const allRows: any[] = []
+      for (let page = 1; ; page++) {
+        const res: any = await api.get(`/materials/${relUnitGid.value}`, {
+          params: { blockKey: activeBlockKey.value, pageNum: page, pageSize: 5000 }
+        })
+        const chunk = res.data?.rows || []
+        allRows.push(...chunk)
+        const total = Number(res.data?.total ?? allRows.length)
+        if (!chunk.length || allRows.length >= total) break
+      }
+      rowsToExport = filterDetailRows(allRows)
     }
   }
   exportRowsToCsv(filename, block.fields || [], rowsToExport, false)
@@ -1252,9 +1292,18 @@ const detailImportMode = ref('SYNC_KEYS')
 const importKeyFields = ref<string[]>([])
 const importFileInputRef = ref<HTMLInputElement | null>(null)
 const importPreview = ref<any>(null)
+function defaultDetailImportMode() {
+  return excelImportPolicy.value === 'UPDATE_ONLY' ? 'UPDATE_ONLY' : 'SYNC_KEYS'
+}
+function openImportDialog() {
+  detailImportMode.value = defaultDetailImportMode()
+  importKeyFields.value = []
+  resetImportDialog()
+  importVisible.value = true
+}
 watch(activeBlockKey, () => {
   importKeyFields.value = []
-  detailImportMode.value = 'SYNC_KEYS'
+  detailImportMode.value = defaultDetailImportMode()
   resetImportDialog()
 })
 function resetImportDialog() {

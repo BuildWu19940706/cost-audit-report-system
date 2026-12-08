@@ -29,9 +29,10 @@ public class ExcelController {
             @RequestParam(required = false) String blockKey,
             @RequestParam(required = false) List<String> compIds,
             @RequestParam(required = false) String filtersJson,
-            @RequestParam(defaultValue = "false") boolean singleBlock) {
+            @RequestParam(defaultValue = "false") boolean singleBlock,
+            @RequestParam(defaultValue = "false") boolean blankTemplate) {
         var filters = compIds != null && compIds.size() > 1 ? JsonUtils.parseFilters(filtersJson) : Map.<String, Object>of();
-        return workbookResponse(excelService.exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters, singleBlock),
+        return workbookResponse(excelService.exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters, singleBlock, blankTemplate),
                 "report_" + relUnitGid + ".xlsx");
     }
 

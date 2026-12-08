@@ -339,7 +339,7 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 30 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 33 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -348,14 +348,17 @@
 | `exportPresentationLayout` | public | — | — |
 | `exportMaterial` | public | — | — |
 | `exportMaterial (重载2)` | public | — | — |
-| `exportMaterial (重载3)` | public | — | `fillService.loadMultiOrgFilteredRows`, `templateService.getVersionDetail` |
+| `exportMaterial (重载3)` | public | — | — |
+| `exportMaterial (重载4)` | public | — | `fillService.loadMultiOrgFilteredRows`, `templateService.getVersionDetail` |
 | `exportMergedPresentation` | public | OOS_PC_SOURCE_INDEX | `templateService.getVersionDetail` |
 | `writeExport` | private | — | — |
 | `effectivePeriod` | private | — | — |
 | `templateBlocksByKey` | private | — | — |
 | `requireFillBlock` | private | — | — |
+| `resolveExcelImportPolicy` | private | — | — |
 | `checkExcelImportAllowed` | private | — | — |
 | `validateImportBlocks` | private | — | — |
+| `editableFieldCodes` | private | — | — |
 | `verifyExportRevision` | private | — | — |
 | `uniqueSheetName` | private | — | — |
 | `writeMetadata` | private | — | — |
@@ -684,7 +687,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 66 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 68 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -721,6 +724,8 @@
 | `convertSingleT1Block` | private | — | — |
 | `convertT1ExpressionRules` | private | — | — |
 | `defaultQueryConfig` | private | — | — |
+| `resolveExcelImportPolicy` | public | — | — |
+| `normalizeDetailQueryConfig` | private | — | — |
 | `initBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
 | `loadEntityCatalogFields` | private | OOS_PC_RPT_RESOURCE | — |
 | `saveBlockFields` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |

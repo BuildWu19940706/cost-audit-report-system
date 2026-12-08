@@ -718,7 +718,13 @@ public class TemplateService {
                     }
                     b.put("unitAggregation", aggMap);
                     b.put("reportInfo", reportInfoMap);
-                    b.put("queryConfig", blkCfg.getOrDefault("queryConfig", defaultQueryConfig(tableType)));
+                    Map<String, Object> loadedQueryCfg = blkCfg.get("queryConfig") instanceof Map<?, ?> rawQc
+                            ? new LinkedHashMap<>((Map<String, Object>) rawQc)
+                            : new LinkedHashMap<>(defaultQueryConfig(tableType));
+                    if ("DETAIL".equals(tableType)) {
+                        normalizeDetailQueryConfig(loadedQueryCfg);
+                    }
+                    b.put("queryConfig", loadedQueryCfg);
                     b.put("queryInterface", blkCfg.getOrDefault("queryInterface", Map.of(
                             "resourceCode", "",
                             "paramMappings", List.of(),
@@ -836,8 +842,17 @@ public class TemplateService {
                 Map<String, Object> blkCfg = new LinkedHashMap<>();
                 blkCfg.put("matchFields", matchFields);
                 blkCfg.put("reportInfo", b.getOrDefault("reportInfo", Map.of()));
-                if (b.get("queryConfig") != null) {
-                    blkCfg.put("queryConfig", b.get("queryConfig"));
+                if (b.get("queryConfig") instanceof Map<?, ?> qcMap) {
+                    Map<String, Object> qc = new LinkedHashMap<>();
+                    qcMap.forEach((k, v) -> qc.put(String.valueOf(k), v));
+                    if ("DETAIL".equals(tableType)) {
+                        normalizeDetailQueryConfig(qc);
+                    }
+                    blkCfg.put("queryConfig", qc);
+                } else if ("DETAIL".equals(tableType)) {
+                    Map<String, Object> qc = new LinkedHashMap<>(defaultQueryConfig(tableType));
+                    normalizeDetailQueryConfig(qc);
+                    blkCfg.put("queryConfig", qc);
                 }
                 if (b.get("queryInterface") != null) {
                     blkCfg.put("queryInterface", b.get("queryInterface"));
@@ -1759,6 +1774,30 @@ public class TemplateService {
                 "defaultPageSize", 50, "fixedParams", List.of());
     }
 
+    // @feature template-designer @rule AT72
+    public static String resolveExcelImportPolicy(Map<?, ?> queryConfig) {
+        if (queryConfig != null) {
+            Object raw = queryConfig.get("excelImportPolicy");
+            if (raw != null) {
+                String val = raw.toString().trim().toUpperCase(Locale.ROOT);
+                if ("FULL".equals(val) || "UPDATE_ONLY".equals(val) || "DISABLED".equals(val)) {
+                    return val;
+                }
+            }
+            if (Boolean.FALSE.equals(queryConfig.get("allowExcelImport"))) {
+                return "DISABLED";
+            }
+        }
+        return "FULL";
+    }
+
+    private static void normalizeDetailQueryConfig(Map<String, Object> config) {
+        config.put("allowManualAdd", !Boolean.FALSE.equals(config.get("allowManualAdd")));
+        String policy = resolveExcelImportPolicy(config);
+        config.put("excelImportPolicy", policy);
+        config.put("allowExcelImport", !"DISABLED".equals(policy));
+    }
+
     private void initBlocks(Long verGid, List<Map<String, Object>> blocks, String user) {
         Timestamp now = Timestamp.from(Instant.now());
         int sortNo = 1;
@@ -1781,8 +1820,7 @@ public class TemplateService {
                 if (b.get("queryConfig") instanceof Map<?, ?> supplied) {
                     supplied.forEach((key, value) -> config.put(key.toString(), value));
                 }
-                config.put("allowManualAdd", !Boolean.FALSE.equals(config.get("allowManualAdd")));
-                config.put("allowExcelImport", !Boolean.FALSE.equals(config.get("allowExcelImport")));
+                normalizeDetailQueryConfig(config);
                 blkCfg.put("queryConfig", config);
             }
             jdbcTemplate.update(
