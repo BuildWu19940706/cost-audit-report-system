@@ -126,10 +126,14 @@
             <el-button size="small">本块导入/导出 ▾</el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-if="canShowBlockExport && !isQueryBlock" @click="exportExcel('STANDARD', true)">导出本块标准Excel</el-dropdown-item>
+                <el-dropdown-item v-if="canShowBlockExport && !isQueryBlock" @click="exportExcel('STANDARD', true)">
+                  {{ blockExcelExportLabel }}
+                </el-dropdown-item>
                 <el-dropdown-item v-if="canShowBlankTemplate" @click="exportExcel('STANDARD', true, true)">下载空白导入模板</el-dropdown-item>
                 <el-dropdown-item v-if="canShowBlockExport" @click="exportCsv">{{ csvExportLabel }}</el-dropdown-item>
-                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canEdit" @click="openImportDialog">标准Excel回导</el-dropdown-item>
+                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canImportInCurrentView" @click="openImportDialog">
+                  {{ blockExcelImportLabel }}
+                </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -413,14 +417,16 @@
 
     <!-- 标准 Excel 回导弹窗 -->
     <el-dialog v-model="importVisible" :title="`标准 Excel 回导 — ${activeBlock?.blockName || ''}`" width="560px" @closed="resetImportDialog">
-      <el-alert v-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" :closable="false" style="margin-bottom:12px"
+      <el-alert v-if="excelImportPolicy === 'UPDATE_ONLY' && multiOrgReadOnly" type="warning" :closable="false" style="margin-bottom:12px"
+        title="当前为多单位覆盖更新模式：请先导出本块标准Excel（多单位可回导），仅修改需要更新的已有行后上传；未改动行自动跳过，若改动了已提报或已冻结单位的行将被拦截。" />
+      <el-alert v-else-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" :closable="false" style="margin-bottom:12px"
         title="当前明细块仅允许覆盖更新已有行（禁止导入新增）：请先导出本块标准Excel，仅修改已有行后回导；新增行将被拦截，未出现的已有行保持不变。" />
       <el-alert v-else type="info" :closable="false" style="margin-bottom:12px"
         title="请先在本数据块点击“导出本块标准Excel”或“下载空白导入模板”，离线编辑后回导至本块（不支持上传整表多块文件或其他块文件）。" />
       <el-form label-width="120px" size="small">
         <el-form-item v-if="activeBlock?.tableType === 'DETAIL'" label="明细导入模式">
           <el-tag v-if="excelImportPolicy === 'UPDATE_ONLY'" type="warning" effect="plain">
-            仅覆盖更新已有行（按隐藏主键匹配，禁止新增）
+            {{ multiOrgReadOnly ? '多单位覆盖更新已有行（按隐藏主键与行指纹匹配，禁止新增）' : '仅覆盖更新已有行（按隐藏主键匹配，禁止新增）' }}
           </el-tag>
           <el-radio-group v-else v-model="detailImportMode" @change="resetImportDialog">
             <el-radio value="UPDATE_ONLY">覆盖更新已有行</el-radio>
@@ -439,7 +445,7 @@
         </el-form-item>
       </el-form>
       <el-alert v-if="importPreview" type="success" :closable="false"
-        :title="`预检通过：共解析 ${importPreview.totalRows} 行（拟新增 ${importPreview.insertCount ?? 0} 条 / 更新 ${importPreview.updateCount ?? 0} 条 / 删除 ${importPreview.deleteCount ?? 0} 条），点击确认写入。`" />
+        :title="importPreviewSummary" />
       <template #footer>
         <el-button @click="importVisible = false">关闭</el-button>
         <el-button type="primary" :loading="committingImport" :disabled="!importPreview" @click="commitImport">确认回导写入</el-button>
@@ -618,6 +624,20 @@ const excelImportPolicy = computed<'FULL' | 'UPDATE_ONLY' | 'DISABLED'>(() => {
 })
 const canShowBlockImport = computed(() => !!activeBlock.value && !isQueryBlock.value
   && excelImportPolicy.value !== 'DISABLED')
+const canImportInCurrentView = computed(() => {
+  if (!canShowBlockImport.value) return false
+  if (multiOrgReadOnly.value) return excelImportPolicy.value === 'UPDATE_ONLY'
+  return !!detail.value?.writable
+})
+const blockExcelExportLabel = computed(() => {
+  if (!multiOrgReadOnly.value) return '导出本块标准Excel'
+  return excelImportPolicy.value === 'UPDATE_ONLY' ? '导出本块标准Excel(多单位可回导)' : '导出本块合并Excel(只读)'
+})
+const blockExcelImportLabel = computed(() => {
+  if (!multiOrgReadOnly.value) return '标准Excel回导'
+  if (excelImportPolicy.value === 'UPDATE_ONLY') return '标准Excel回导(多单位覆盖更新)'
+  return '标准Excel回导（多单位态不可用，请先点“仅本级”）'
+})
 const canShowBlankTemplate = computed(() => activeBlock.value?.tableType === 'DETAIL'
   && canShowBlockExport.value && excelImportPolicy.value === 'FULL' && !multiOrgReadOnly.value)
 const canShowNoBusiness = computed(() => !isPureQueryMaterial.value)
@@ -1292,10 +1312,19 @@ const detailImportMode = ref('SYNC_KEYS')
 const importKeyFields = ref<string[]>([])
 const importFileInputRef = ref<HTMLInputElement | null>(null)
 const importPreview = ref<any>(null)
+const importPreviewSummary = computed(() => {
+  const p = importPreview.value
+  if (!p) return ''
+  if (p.multiOrgUpdateOnly) {
+    return `预检通过：共解析 ${p.totalRows} 行（涉及 ${p.affectedUnitCount ?? 0} 家单位，拟更新 ${p.updateCount ?? 0} 条，未改动跳过 ${p.unchangedCount ?? 0} 条），点击确认写入。`
+  }
+  return `预检通过：共解析 ${p.totalRows} 行（拟新增 ${p.insertCount ?? 0} 条 / 更新 ${p.updateCount ?? 0} 条 / 删除 ${p.deleteCount ?? 0} 条），点击确认写入。`
+})
 function defaultDetailImportMode() {
   return excelImportPolicy.value === 'UPDATE_ONLY' ? 'UPDATE_ONLY' : 'SYNC_KEYS'
 }
 function openImportDialog() {
+  if (!canImportInCurrentView.value) return
   detailImportMode.value = defaultDetailImportMode()
   importKeyFields.value = []
   resetImportDialog()
@@ -1310,12 +1339,12 @@ function resetImportDialog() {
   importPreview.value = null
   if (importFileInputRef.value) importFileInputRef.value.value = ''
 }
-// @feature excel-io @rule AT71
+// @feature excel-io @rule AT71 @rule AT72
 async function onFileSelect(ev: Event) {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]
   importPreview.value = null
-  if (!file || !canShowBlockImport.value || !canEdit.value) return
+  if (!file || !canImportInCurrentView.value) return
   const fd = new FormData()
   fd.append('file', file)
   const qs = new URLSearchParams({ targetBlockKey: activeBlockKey.value })
@@ -1330,14 +1359,18 @@ async function onFileSelect(ev: Event) {
   if (importVisible.value && input === importFileInputRef.value && input.files?.[0] === file) importPreview.value = preview
 }
 async function commitImport() {
-  if (!canShowBlockImport.value || !canEdit.value || !importPreview.value) return
+  if (!canImportInCurrentView.value || !importPreview.value) return
   await runAction(committingImport, async (isCurrent) => {
     await api.post(`/import-executions/${importPreview.value.execGid}/commit`)
     if (!isCurrent()) return
     ElMessage.success('标准 Excel 回导提交成功')
     importVisible.value = false
     resetImportDialog()
-    await loadDetail(activeBlockKey.value, 1, detailPageSize.value)
+    if (multiOrgReadOnly.value) {
+      await loadMultiOrgData(detailPageNum.value, detailPageSize.value)
+    } else {
+      await loadDetail(activeBlockKey.value, 1, detailPageSize.value)
+    }
   })
 }
 

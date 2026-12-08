@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class DetailUpdateOnlyImportTest {
     private static final String EAST = "ORG_EAST";
+    private static final String NORTH = "ORG_NORTH";
 
     @Autowired MockMvc mvc;
     @Autowired MenuAuthAdapter users;
@@ -41,6 +42,7 @@ class DetailUpdateOnlyImportTest {
     @Autowired JdbcTemplate jdbc;
 
     private long relUnitGid;
+    private long northUnitGid;
     private String url;
 
     @BeforeEach
@@ -60,8 +62,14 @@ class DetailUpdateOnlyImportTest {
         for (var b : blocks) {
             String key = String.valueOf(b.get("blockKey"));
             b.put("queryConfig", Map.of(
+                    "allowMultiOrgSelect", true,
                     "allowManualAdd", false,
                     "excelImportPolicy", key.equals("U") ? "UPDATE_ONLY" : "FULL"
+            ));
+            b.put("reportInfo", Map.of(
+                    "title", b.get("blockName"),
+                    "unitInfo", "单位：万元",
+                    "instructions", "请严格按财务台账核对并填报本块明细数据，注意单位换算。"
             ));
             b.put("fields", List.of(
                     field(key, "code", "资产编号", false, true),
@@ -72,14 +80,17 @@ class DetailUpdateOnlyImportTest {
         long verGid = ((Number) template.get("tmplVersionGid")).longValue();
         var saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-UPD-ONLY");
-        var mat = bindings.registerNewMaterial(1001L, "UPD-MAT", "覆盖资料", "", verGid, List.of(EAST), false);
-        relUnitGid = jdbc.queryForObject(
-                "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
-                Long.class, mat.get("sourceIndexGid"), EAST);
+        var mat = bindings.registerNewMaterial(1001L, "UPD-MAT", "覆盖资料", "", verGid, List.of(EAST, NORTH), false);
+        String sql = "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?";
+        relUnitGid = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), EAST);
+        northUnitGid = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), NORTH);
         url = "/api/v1/materials/" + relUnitGid;
         fill.saveGeneratedBlockData(relUnitGid, "U", Map.of("rows", List.of(
                 Map.of("values", Map.of("code", "A-01", "remark", "旧备注1", "secret", "内部1")),
                 Map.of("values", Map.of("code", "A-02", "remark", "旧备注2", "secret", "内部2"))
+        )));
+        fill.saveGeneratedBlockData(northUnitGid, "U", Map.of("rows", List.of(
+                Map.of("values", Map.of("code", "N-01", "remark", "华北旧备注", "secret", "华北内部"))
         )));
         fill.saveGeneratedBlockData(relUnitGid, "F", Map.of("rows", List.of(
                 Map.of("values", Map.of("code", "F-01", "remark", "旧F1", "secret", "内部F1"))
@@ -283,6 +294,139 @@ class DetailUpdateOnlyImportTest {
         Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50);
         List<?> rows = (List<?>) ((Map<?, ?>) detail.get("data")).get("rows");
         assertEquals(2, rows.size());
+    }
+
+    // @feature excel-io @rule AT72
+    @Test
+    @SuppressWarnings("unchecked")
+    void multiOrgUpdateOnlyUsesRowFingerprintAndGuardsFrozenUnit() throws Exception {
+        // 1) 多单位 UPDATE_ONLY 单块导出：首行即为表头、无填报说明、末尾隐藏列为 relUnitGid::recordKey::32位指纹
+        byte[] exported = mvc.perform(post(url + "/export")
+                        .param("exportMode", "STANDARD")
+                        .param("singleBlock", "true")
+                        .param("blockKey", "U")
+                        .param("compIds", EAST, NORTH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(exported))) {
+            Map<String, Object> meta = readMeta(wb);
+            assertEquals(true, meta.get("reimportable"));
+            assertEquals(true, meta.get("multiOrgUpdateOnly"));
+            Map<String, Object> blkMeta = ((List<Map<String, Object>>) meta.get("blocks")).get(0);
+            int start = ((Number) blkMeta.get("dataStartRow")).intValue();
+            int hiddenCol = ((Number) blkMeta.get("hiddenKeyColIdx")).intValue();
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals(1, start);
+            assertEquals("资产编号", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals(2, sheet.getRow(0).getLastCellNum());
+            assertTrue(sheet.isColumnHidden(hiddenCol));
+            String token = sheet.getRow(start).getCell(hiddenCol).getStringCellValue();
+            String[] parts = token.split("::", -1);
+            assertEquals(3, parts.length);
+            assertEquals(32, parts[2].length());
+        }
+
+        // 2) 冻结华北单位：若仅修改华东行、未改动华北行 -> 指纹自动跳过华北，预检与提交成功且华北 dataRev 不变
+        mvc.perform(post("/api/v1/materials/" + northUnitGid + "/freeze"))
+                .andExpect(status().isOk());
+        int northRevBefore = jdbc.queryForObject(
+                "SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?", Integer.class, northUnitGid);
+
+        byte[] onlyEastChanged = mutateWorkbook(exported, (wb, start, hiddenCol) -> {
+            Sheet s = wb.getSheetAt(0);
+            s.getRow(start).getCell(1).setCellValue("华东新备注1");
+        });
+        String previewJson = mvc.perform(multipart(url + "/import/preview")
+                        .file(new MockMultipartFile("file", "mo.xlsx", "application/octet-stream", onlyEastChanged))
+                        .param("detailImportMode", "UPDATE_ONLY")
+                        .param("targetBlockKey", "U"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.multiOrgUpdateOnly").value(true))
+                .andExpect(jsonPath("$.data.updateCount").value(1))
+                .andExpect(jsonPath("$.data.unchangedCount").value(2))
+                .andExpect(jsonPath("$.data.affectedUnitCount").value(1))
+                .andReturn().getResponse().getContentAsString();
+        long execGid = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(previewJson).get("data")).get("execGid")));
+        mvc.perform(post("/api/v1/import-executions/" + execGid + "/commit"))
+                .andExpect(status().isOk());
+
+        int northRevAfter = jdbc.queryForObject(
+                "SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?", Integer.class, northUnitGid);
+        assertEquals(northRevBefore, northRevAfter);
+
+        // 3) 若改动了已冻结的华北行 -> 预检直接拦截并指出该单位不可写入
+        byte[] northChanged = mutateWorkbook(exported, (wb, start, hiddenCol) -> {
+            Sheet s = wb.getSheetAt(0);
+            s.getRow(start + 2).getCell(1).setCellValue("篡改冻结华北");
+        });
+        mvc.perform(multipart(url + "/import/preview")
+                        .file(new MockMultipartFile("file", "mo_frozen.xlsx", "application/octet-stream", northChanged))
+                        .param("detailImportMode", "UPDATE_ONLY")
+                        .param("targetBlockKey", "U"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(containsString("不可写入")));
+
+        // 4) 解冻华北后同时修改两家单位 -> 一次提交两家单位各自精确更新
+        mvc.perform(post("/api/v1/materials/" + northUnitGid + "/unfreeze"))
+                .andExpect(status().isOk());
+        byte[] bothChanged = mutateWorkbook(exported, (wb, start, hiddenCol) -> {
+            Sheet s = wb.getSheetAt(0);
+            s.getRow(start + 1).getCell(1).setCellValue("华东新备注2");
+            s.getRow(start + 2).getCell(1).setCellValue("华北新备注");
+        });
+        String previewBoth = mvc.perform(multipart(url + "/import/preview")
+                        .file(new MockMultipartFile("file", "mo_both.xlsx", "application/octet-stream", bothChanged))
+                        .param("detailImportMode", "UPDATE_ONLY")
+                        .param("targetBlockKey", "U"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updateCount").value(2))
+                .andExpect(jsonPath("$.data.unchangedCount").value(1))
+                .andExpect(jsonPath("$.data.affectedUnitCount").value(2))
+                .andReturn().getResponse().getContentAsString();
+        long execBoth = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(previewBoth).get("data")).get("execGid")));
+        mvc.perform(post("/api/v1/import-executions/" + execBoth + "/commit"))
+                .andExpect(status().isOk());
+
+        UserContext.set(users.loadUserByUsername("admin"));
+        List<Map<String, Object>> northRows = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(northUnitGid, "U", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        assertEquals("华北新备注", ((Map<?, ?>) northRows.get(0).get("values")).get("remark"));
+        assertEquals("华北内部", ((Map<?, ?>) northRows.get(0).get("values")).get("secret"));
+    }
+
+    // @feature excel-io @rule AT72
+    @Test
+    @SuppressWarnings("unchecked")
+    void wholeReportExportMergesTitleAndWrapsInstructionsWithoutHiddenKeyColumn() throws Exception {
+        byte[] whole = mvc.perform(post(url + "/export")
+                        .param("exportMode", "STANDARD"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(whole))) {
+            Map<String, Object> meta = readMeta(wb);
+            for (Map<String, Object> b : (List<Map<String, Object>>) meta.get("blocks")) {
+                assertFalse(b.containsKey("hiddenKeyColIdx"));
+            }
+            Sheet sheet = wb.getSheetAt(0);
+            // 总标题行（第 0 行）水平居中并合并 0..1 列
+            Cell titleCell = sheet.getRow(0).getCell(0);
+            assertEquals(HorizontalAlignment.CENTER, titleCell.getCellStyle().getAlignment());
+            assertTrue(sheet.getMergedRegions().stream().anyMatch(r -> r.getFirstRow() == 0 && r.getFirstColumn() == 0 && r.getLastColumn() == 1));
+            // 填报说明行自动换行并合并 0..1 列
+            boolean foundWrappedInstr = false;
+            for (int r = 1; r <= sheet.getLastRowNum(); r++) {
+                Row row = sheet.getRow(r);
+                if (row == null || row.getCell(0) == null) continue;
+                if (row.getCell(0).getStringCellValue().startsWith("填报说明：")) {
+                    assertTrue(row.getCell(0).getCellStyle().getWrapText());
+                    final int rowNum = r;
+                    assertTrue(sheet.getMergedRegions().stream().anyMatch(mr -> mr.getFirstRow() == rowNum && mr.getFirstColumn() == 0 && mr.getLastColumn() == 1));
+                    foundWrappedInstr = true;
+                }
+            }
+            assertTrue(foundWrappedInstr);
+        }
     }
 
     @FunctionalInterface

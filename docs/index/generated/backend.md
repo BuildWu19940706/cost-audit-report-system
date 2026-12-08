@@ -339,7 +339,7 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 33 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 36 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -362,9 +362,11 @@
 | `verifyExportRevision` | private | — | — |
 | `uniqueSheetName` | private | — | — |
 | `writeMetadata` | private | — | — |
+| `editableRowHash` | private | — | — |
+| `normalizeForHash` | private | — | — |
 | `renderMaterialSheet` | private | — | `fillService.loadBlockRows` |
 | `previewImport` | public | — | — |
-| `previewImport (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `templateService.getVersionDetail` |
+| `previewImport (重载2)` | public | OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `buildCompositeBizKey` | private | — | — |
 | `commitImport` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData`, `templateService.getVersionDetail` |
 | `writeTypedCell` | private | — | — |
@@ -373,6 +375,7 @@
 | `readTypedCell` | private | — | — |
 | `readCellAsString` | private | — | — |
 | `createTitleStyle` | private | — | — |
+| `createInstructionStyle` | private | — | — |
 | `createHeaderStyle` | private | — | — |
 | `createDataStyle` | private | — | — |
 | `sanitizeSheetName` | private | — | — |

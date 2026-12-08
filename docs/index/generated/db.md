@@ -22,7 +22,7 @@
 | [OOS_PC_RPT_DIM_DATA](#oos_pc_rpt_dim_data) | 公共维度业务行 | V3 | 16 | CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService |
 | [OOS_PC_RPT_DIM_FIELD](#oos_pc_rpt_dim_field) | 公共维度字段定义 | V3 | 14 | TemplateService |
 | [OOS_PC_RPT_DIM_ITEM](#oos_pc_rpt_dim_item) | 公共维度固定项目定义 | V3 | 12 | TemplateService |
-| [OOS_PC_RPT_DTL_DATA](#oos_pc_rpt_dtl_data) | 公共明细业务行 | V3 | 14 | CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService |
+| [OOS_PC_RPT_DTL_DATA](#oos_pc_rpt_dtl_data) | 公共明细业务行 | V3 | 14 | CalcAndValidateService, ExcelService, MaterialFillService, TaskAndVersionService, TaskBindingService |
 | [OOS_PC_RPT_DTL_FIELD](#oos_pc_rpt_dtl_field) | 公共明细字段定义 | V3 | 13 | TemplateService |
 | [OOS_PC_RPT_EXECUTION](#oos_pc_rpt_execution) | 统一执行记录 | V3 | 19 | ExcelService, FetchExecutionService, MaterialFillService, TaskAndVersionService, UnitAggregationService |
 | [OOS_PC_RPT_EXEC_SOURCE](#oos_pc_rpt_exec_source) | 执行来源及完整性 | V3 | 12 | MaterialFillService, UnitAggregationService |
