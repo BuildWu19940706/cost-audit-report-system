@@ -1,6 +1,7 @@
 package com.pipeline.report;
 
 import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.aggregate.UnitAggregationService;
 import com.pipeline.report.module.approval.ApprovalService;
@@ -45,61 +46,95 @@ class UnitAggregationSeamTest {
         UserContext.set(users.loadUserByUsername(username));
     }
 
-    // 覆盖规则：H04 / H08
+    // 覆盖规则：AT74 / H04 废止（明细块强制禁止跨单位物理归集落库）
     @Test
-    @SuppressWarnings("unchecked")
-    void detailBlockAggregationPreservesSameBusinessKeyAcrossUnitsAndRebuildsCleanlyOnRerun() {
+    void detailBlockPhysicalAggregationIsStrictlyForbidden() {
         Map<String, Object> dtlBlock = new LinkedHashMap<>();
         dtlBlock.put("blockKey", "BLK_DTL");
         dtlBlock.put("blockName", "合同明细");
         dtlBlock.put("tableType", "DETAIL");
         dtlBlock.put("storageMode", "DTL_JSON");
-        dtlBlock.put("unitAggregation", Map.of("enabled", true));
+        dtlBlock.put("unitAggregation", Map.of("enabled", false));
         dtlBlock.put("fields", List.of(
                 Map.of("fieldKey", "FK_CNO", "fieldCode", "contractNo", "fieldName", "合同号", "dataType", "TEXT", "visible", true, "editable", true),
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "amount", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true)
         ));
 
-        Map<String, Long> rels = createAndBind("AGG_H04", List.of(dtlBlock), List.of("ORG_HQ", "ORG_EAST", "ORG_NORTH"));
+        Map<String, Long> rels = createAndBind("AGG_AT74_NO_DTL", List.of(dtlBlock), List.of("ORG_HQ", "ORG_EAST"));
+        long hqRel = rels.get("ORG_HQ");
+
+        BizException ex = assertThrows(BizException.class, () -> aggregation.executeAggregate(
+                hqRel, "BLK_DTL", "TASK_PERIOD", List.of("ORG_EAST"), false, "AGG-DTL-FORBID"));
+        assertEquals("FORBIDDEN", ex.getCode());
+    }
+
+    // 覆盖规则：AT74 / BUG-01（fieldKey 映射）与 BUG-02（指定行 RECALCULATE 不误伤同列基础行）
+    @Test
+    @SuppressWarnings("unchecked")
+    void dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc() {
+        Map<String, Object> dimBlock = new LinkedHashMap<>();
+        dimBlock.put("blockKey", "BLK_DIM");
+        dimBlock.put("blockName", "成本汇总块");
+        dimBlock.put("tableType", "DIMENSION");
+        dimBlock.put("storageMode", "DIM_JSON");
+        // 模拟前端设计器存入 fieldKey（FK_AMT）而非 fieldCode（costAmt）
+        dimBlock.put("unitAggregation", Map.of("enabled", true, "fields", List.of("FK_AMT")));
+        dimBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_C", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_N", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "costAmt", "fieldName", "成本金额", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        dimBlock.put("items", List.of(
+                Map.of("itemKey", "IK_BASE", "itemCode", "01", "itemName", "运维成本"),
+                Map.of("itemKey", "IK_TOTAL", "itemCode", "99", "itemName", "成本合计")
+        ));
+        // 仅 IK_TOTAL 行配置 RECALCULATE 规则，同列 IK_BASE 基础行必须正常参与汇总求和
+        dimBlock.put("rules", List.of(Map.of(
+                "ruleKey", "R_TOT",
+                "ruleName", "合计重算",
+                "rulePurpose", "CALC",
+                "aggPhase", "RECALCULATE",
+                "target", Map.of("fieldKey", "FK_AMT", "fieldCode", "costAmt", "itemKey", "IK_TOTAL"),
+                "expression", Map.of(
+                        "type", "EXPR_TEXT",
+                        "text", "V1",
+                        "sources", List.of(Map.of(
+                                "alias", "V1", "sourceKind", "RECORD_SET", "fieldCode", "costAmt",
+                                "aggMode", "SUM", "itemKeys", List.of("IK_BASE")
+                        ))
+                ),
+                "config", Map.of("scale", 2)
+        )));
+
+        Map<String, Long> rels = createAndBind("AGG_AT74_KEY", List.of(dimBlock), List.of("ORG_HQ", "ORG_EAST", "ORG_NORTH"));
         long hqRel = rels.get("ORG_HQ");
         long eastRel = rels.get("ORG_EAST");
         long northRel = rels.get("ORG_NORTH");
 
-        // 华东与华北各自上报同一合同号 HT-01（不同金额），并走完管理复核取得取数资格
-        fill.saveBlockData(eastRel, "BLK_DTL", Map.of(
+        fill.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
-                "rows", List.of(Map.of("values", Map.of("contractNo", "HT-01", "amount", "100")))
+                "rows", List.of(Map.of("itemKey", "IK_BASE", "values", Map.of("costAmt", "120")))
         ));
-        qualifyByMgmtReview(eastRel, "east_filler", "east_reviewer", "H04-E");
+        qualifyByMgmtReview(eastRel, "east_filler", "east_reviewer", "AT74-E");
 
-        fill.saveBlockData(northRel, "BLK_DTL", Map.of(
+        fill.saveBlockData(northRel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
-                "rows", List.of(
-                        Map.of("values", Map.of("contractNo", "HT-01", "amount", "200")),
-                        Map.of("values", Map.of("contractNo", "HT-02", "amount", "50"))
-                )
+                "rows", List.of(Map.of("itemKey", "IK_BASE", "values", Map.of("costAmt", "80")))
         ));
-        qualifyByMgmtReview(northRel, "north_filler", "north_reviewer", "H04-N");
+        qualifyByMgmtReview(northRel, "north_filler", "north_reviewer", "AT74-N");
 
-        // 1. 总部归集明细：保留 3 条独立记录（两家单位的 HT-01 绝不跨单位去重覆盖）
         login("admin");
-        Map<String, Object> firstAgg = aggregation.executeAggregate(
-                hqRel, "BLK_DTL", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-H04-1");
-        assertEquals(true, firstAgg.get("complete"));
-        assertEquals(3, ((Number) firstAgg.get("writtenRows")).intValue());
+        Map<String, Object> agg = aggregation.executeAggregate(
+                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-AT74-1");
+        assertEquals(true, agg.get("complete"));
 
-        List<Map<String, Object>> rows1 = loadBlockRows(hqRel, "BLK_DTL");
-        assertEquals(3, rows1.size());
-        List<String> amounts1 = rows1.stream()
-                .map(r -> String.valueOf(((Map<String, Object>) r.get("values")).get("amount")))
-                .sorted().toList();
-        assertEquals(List.of("100", "200", "50"), amounts1);
-
-        // 2. 再次重汇总（范围重建）：记录数仍为 3，不产生重复叠加
-        Map<String, Object> secondAgg = aggregation.executeAggregate(
-                hqRel, "BLK_DTL", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-H04-2");
-        assertEquals(3, ((Number) secondAgg.get("writtenRows")).intValue());
-        assertEquals(3, loadBlockRows(hqRel, "BLK_DTL").size());
+        Map<String, String> byItem = new HashMap<>();
+        for (Map<String, Object> r : loadBlockRows(hqRel, "BLK_DIM")) {
+            Map<String, Object> vals = (Map<String, Object>) r.get("values");
+            byItem.put(String.valueOf(r.get("itemKey")), String.valueOf(vals.get("costAmt")));
+        }
+        assertEquals("200", byItem.get("IK_BASE"));
+        assertEquals("200", byItem.get("IK_TOTAL"));
     }
 
     // 覆盖规则：H06 / AT13 / DQ06
@@ -182,7 +217,7 @@ class UnitAggregationSeamTest {
         Map<String, Object> listed = fill.listMaterials(1001L, 2001L, compIds);
         Map<String, Long> relByComp = new LinkedHashMap<>();
         for (Map<String, Object> item : (List<Map<String, Object>>) listed.get("items")) {
-            if (code.equals(item.get("costMonitorId"))) {
+            if (code.equals(item.get("costMonitorId")) && !Boolean.TRUE.equals(item.get("virtualDrilldown"))) {
                 relByComp.put(String.valueOf(item.get("sourceCompId")), ((Number) item.get("relUnitGid")).longValue());
             }
         }

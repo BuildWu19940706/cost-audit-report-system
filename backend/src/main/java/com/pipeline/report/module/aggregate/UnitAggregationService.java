@@ -96,6 +96,13 @@ public class UnitAggregationService {
                 .orElseThrow(() -> new BizException("NOT_FOUND", "数据块不存在: " + blockKey));
 
         String tableType = String.valueOf(block.get("tableType"));
+        // @feature aggregate @rule AT74
+        if ("DETAIL".equals(tableType)) {
+            throw new BizException("FORBIDDEN", "明细数据块禁止跨单位物理归集落库，请使用多单位穿透查看或规则跨单位聚合");
+        }
+        if ("QUERY".equals(tableType)) {
+            throw new BizException("FORBIDDEN", "查询类数据块不支持跨单位汇总");
+        }
         if ("DIMENSION".equals(tableType)) {
             Map<String, Object> aggCfg = (Map<String, Object>) block.getOrDefault("unitAggregation", Map.of());
             Map<String, Object> reportInfo = (Map<String, Object>) block.getOrDefault("reportInfo", Map.of());
@@ -278,7 +285,7 @@ public class UnitAggregationService {
         if ("DIMENSION".equals(tableType)) {
             writtenRows = aggregateDimensionBlock(targetCtx, block, effPeriod, eligibleSources, user, now);
         } else {
-            writtenRows = aggregateDetailBlock(targetCtx, block, storageMode, effPeriod, eligibleSources, user, now);
+            throw new BizException("FORBIDDEN", "明细/查询数据块禁止跨单位物理归集落库，请使用多单位穿透查看或规则跨单位聚合");
         }
 
         // 登记执行记录与全部来源（含合格与缺失），供后续下级改数时触发 AT64 依赖待更新
@@ -325,9 +332,9 @@ public class UnitAggregationService {
                 "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
                 JsonUtils.toJson(bStates), now, user, targetRelUnitGid);
 
-        // 维度汇总完成后自动执行被标记为 RECALCULATE 的派生公式（H10 / AT46）
+        // 维度汇总完成后按依赖拓扑联动执行整表（含跨块）被标记为 RECALCULATE 的派生公式（H10 / AT46 / AT74）
         if ("DIMENSION".equals(tableType)) {
-            calcService.executeCalculate(targetRelUnitGid, blockKey, effPeriod, "RECALCULATE", true);
+            calcService.executeCalculate(targetRelUnitGid, null, effPeriod, "RECALCULATE", true);
         }
 
         auditLogService.record(targetCtx.getTaskGid(), targetRelUnitGid, execGid, "UNIT_AGGREGATE", String.valueOf(execGid),
@@ -352,28 +359,51 @@ public class UnitAggregationService {
                                         String periodKey, List<Map<String, Object>> eligibleSources, String user, Timestamp now) {
         String bk = String.valueOf(block.get("blockKey"));
         Map<String, Object> aggCfg = (Map<String, Object>) block.getOrDefault("unitAggregation", Map.of());
-        List<String> aggFields = aggCfg.get("fields") instanceof List<?> l && !l.isEmpty()
-                ? l.stream().map(Object::toString).toList()
-                : ((List<Map<String, Object>>) block.get("fields")).stream()
-                    .filter(f -> "NUMBER".equals(f.get("dataType")))
-                    .map(f -> String.valueOf(f.get("fieldCode"))).toList();
-
-        // 排除被标记为汇总后重算（RECALCULATE）的目标字段，避免把比率等直接求和
-        Set<String> recalcTargetCodes = new HashSet<>();
         Map<String, String> keyToCode = new HashMap<>();
+        Set<String> validFieldCodes = new HashSet<>();
         for (Map<String, Object> f : (List<Map<String, Object>>) block.get("fields")) {
-            keyToCode.put(String.valueOf(f.get("fieldKey")), String.valueOf(f.get("fieldCode")));
+            String fk = String.valueOf(f.get("fieldKey"));
+            String fc = String.valueOf(f.get("fieldCode"));
+            keyToCode.put(fk, fc);
+            validFieldCodes.add(fc);
         }
+        // @feature aggregate @rule AT74
+        // 统一将 unitAggregation.fields 中的 fieldKey（兼容历史 fieldCode）映射为 fieldCode；取消空列表全量数值列兜底
+        List<String> aggFields = new ArrayList<>();
+        if (aggCfg.get("fields") instanceof List<?> l) {
+            for (Object itemObj : l) {
+                if (itemObj == null) continue;
+                String raw = itemObj.toString().trim();
+                if (raw.isEmpty()) continue;
+                String mapped = keyToCode.getOrDefault(raw, raw);
+                if (validFieldCodes.contains(mapped) && !aggFields.contains(mapped)) {
+                    aggFields.add(mapped);
+                }
+            }
+        }
+        if (aggFields.isEmpty()) {
+            throw new BizException("VALIDATION_ERROR", "当前维度块未配置有效的参与汇总数值字段，请先在模板设计器中勾选参与汇总字段");
+        }
+
+        // 精确按单元格粒度排除被标记为汇总后重算（RECALCULATE）的目标，避免 SPECIFIED_ITEM 误伤整列基础行求和
+        Set<String> recalcWholeColCodes = new HashSet<>();
+        Map<String, Set<String>> recalcCellsByItem = new HashMap<>();
         for (Map<String, Object> r : (List<Map<String, Object>>) block.getOrDefault("rules", List.of())) {
             if ("CALC".equals(r.get("rulePurpose")) && "RECALCULATE".equals(r.get("aggPhase"))) {
                 Map<String, Object> t = (Map<String, Object>) r.get("target");
                 if (t != null) {
                     String fk = String.valueOf(t.get("fieldKey"));
-                    recalcTargetCodes.add(keyToCode.getOrDefault(fk, String.valueOf(t.getOrDefault("fieldCode", fk))));
+                    String targetCode = keyToCode.getOrDefault(fk, String.valueOf(t.getOrDefault("fieldCode", fk)));
+                    String targetItem = t.get("itemKey") != null ? t.get("itemKey").toString().trim() : "*";
+                    if (targetItem.isEmpty() || "*".equals(targetItem) || "CURRENT".equals(targetItem)) {
+                        recalcWholeColCodes.add(targetCode);
+                    } else {
+                        recalcCellsByItem.computeIfAbsent(targetItem, k -> new HashSet<>()).add(targetCode);
+                    }
                 }
             }
         }
-        List<String> sumFields = aggFields.stream().filter(fc -> !recalcTargetCodes.contains(fc)).toList();
+        List<String> sumFields = aggFields.stream().filter(fc -> !recalcWholeColCodes.contains(fc)).toList();
 
         // 汇总所有合格且有数据的下级来源值（NO_BUSINESS 空来源不补零，不影响有值之和）
         Map<String, Map<String, BigDecimal>> sums = new LinkedHashMap<>();
@@ -384,8 +414,10 @@ public class UnitAggregationService {
             Map<String, Object> loaded = fillService.loadBlockRows(srcRelId, block, periodKey, 1, 50000);
             for (Map<String, Object> row : (List<Map<String, Object>>) loaded.get("rows")) {
                 String ik = String.valueOf(row.get("itemKey"));
+                Set<String> rowSkipCodes = recalcCellsByItem.getOrDefault(ik, Set.of());
                 Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
                 for (String fc : sumFields) {
+                    if (rowSkipCodes.contains(fc)) continue;
                     BigDecimal v = DecimalUtils.parse(vals.get(fc));
                     if (v != null) {
                         sums.computeIfAbsent(ik, k -> new LinkedHashMap<>())
@@ -407,12 +439,14 @@ public class UnitAggregationService {
         List<Map<String, Object>> patchRows = new ArrayList<>();
         for (Map<String, Object> item : (List<Map<String, Object>>) block.getOrDefault("items", List.of())) {
             String ik = String.valueOf(item.get("itemKey"));
+            Set<String> rowSkipCodes = recalcCellsByItem.getOrDefault(ik, Set.of());
             Map<String, Object> oldRow = oldTargetByItem.getOrDefault(ik, Map.of());
             Map<String, Object> oldVals = (Map<String, Object>) oldRow.getOrDefault("values", Map.of());
             Map<String, Object> oldStates = (Map<String, Object>) oldRow.getOrDefault("valueStates", Map.of());
             Map<String, Object> patchVals = new LinkedHashMap<>();
             Map<String, Object> patchStates = new LinkedHashMap<>();
             for (String fc : sumFields) {
+                if (rowSkipCodes.contains(fc)) continue;
                 if (hasValue.getOrDefault(ik, Set.of()).contains(fc)) {
                     patchVals.put(fc, DecimalUtils.toCanonicalString(sums.get(ik).get(fc)));
                     patchStates.put(fc, "AGGREGATED");

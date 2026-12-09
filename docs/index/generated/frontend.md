@@ -12,6 +12,7 @@
 | `/tasks` | `frontend/src/views/task/TaskOrgView.vue` | 监审任务与组织 |
 | `/versions` | `frontend/src/views/task/DataVersionView.vue` | 数据版本管理 |
 | `/bindings` | `frontend/src/views/task/BindingSettingView.vue` | 报送数据设置 |
+| `/fetch-profiles` | `frontend/src/views/fetch/FetchProfileView.vue` | 取数方案路由 |
 | `/compile` | `frontend/src/views/fill/DataCompileView.vue` | 数据编制与填报 |
 | `/materials/:relUnitGid` | `frontend/src/views/fill/MaterialWorkspaceView.vue` | 资料工作台 |
 | `/approvals` | `frontend/src/views/approval/ApprovalCenterView.vue` | 整表审核中心 |
@@ -94,6 +95,20 @@
 | `loadLogs` | GET | `/audit-logs` | `JobAndAuditController#listAuditLogs` |
 | `loadJobs` | GET | `/jobs` | `JobAndAuditController#listJobs` |
 
+### frontend/src/views/fetch/FetchProfileView.vue
+
+- 函数：`loadAll`、`openEditor`、`addRouteRow`、`onPickBlock`、`candidateOptionsFor`、`saveProfile`、`removeProfile`
+- 计算属性：`filteredProfiles`
+
+| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
+|---|---|---|---|
+| `loadAll` | GET | `/fetch-profiles` | `FetchProfileController#listProfiles` |
+| `loadAll` | GET | `/fetch-profiles/template-blocks` | `FetchProfileController#listTemplateBlockCandidates` |
+| `openEditor` | GET | `/fetch-profiles/${row.profileGid}` | `FetchProfileController#getProfile` |
+| `saveProfile` | PUT | `/fetch-profiles/${editingGid.value}` | `FetchProfileController#updateProfile` |
+| `saveProfile` | POST | `/fetch-profiles` | `FetchProfileController#createProfile` |
+| `removeProfile` | DELETE | `/fetch-profiles/${row.profileGid}` | `FetchProfileController#deleteProfile` |
+
 ### frontend/src/views/fill/DataCompileView.vue
 
 - 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
@@ -114,8 +129,8 @@
 ### frontend/src/views/fill/MaterialWorkspaceView.vue
 
 - 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`、`QueryMaterialPanel ← ./QueryMaterialPanel.vue`
-- 函数：`nodeBadgeClass`、`runAction`、`onBulkPaste`、`formatTime`、`enumOptions`、`clearDetailFilters`、`resetDetailFilters`、`filterDetailRows`、`isBlockingIssue`、`loadDetail`、`isCurrent`、`retryDetail`、`fetchDetail`、`onDetailPageChange`、`onDetailPageSizeChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`multiOrgParams`、`loadMultiOrgData`、`clearMultiOrgDirtyTracking`、`fetchMergedPage`、`onSelectBlockChange`、`onCellChange`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`toggleNoBusiness`、`toggleFreeze`、`reopenCompletedMaterial`、`reviewCopiedAgg`、`doSubmit`、`doWithdraw`、`openFetchDialog`、`runFetchPreview`、`commitFetch`、`openAggDialog`、`onAggModeChange`、`toggleAggComp`、`runAggPreview`、`runAggExecute`、`exportExcel`、`exportCsv`、`defaultDetailImportMode`、`openImportDialog`、`resetImportDialog`、`onFileSelect`、`commitImport`、`openHistory`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
-- 计算属性：`relUnitGid`、`workspaceBusy`、`activeFilterCount`、`workspaceTableMaxHeight`、`multiOrgReadOnly`、`siblingCompIds`、`activeBlock`、`allowMultiOrg`、`canEdit`、`isQueryBlock`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`queryableFields`、`filteredRows`、`pagedRows`、`valBlockingCount`、`activeBlockIssueMap`、`importPreviewSummary`
+- 函数：`nodeBadgeClass`、`runAction`、`onBulkPaste`、`formatTime`、`enumOptions`、`clearDetailFilters`、`resetDetailFilters`、`filterDetailRows`、`isBlockingIssue`、`loadDetail`、`isCurrent`、`retryDetail`、`fetchDetail`、`onDetailPageChange`、`onDetailPageSizeChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`multiOrgParams`、`loadMultiOrgData`、`clearMultiOrgDirtyTracking`、`fetchMergedPage`、`onSelectBlockChange`、`onCellChange`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`orgScopeLabel`、`openSourcePreview`、`loadSourcePreviewPage`、`jumpToIssue`、`matchesRow`、`toggleNoBusiness`、`toggleFreeze`、`reopenCompletedMaterial`、`reviewCopiedAgg`、`doSubmit`、`doWithdraw`、`syncFetchCandidateSelection`、`openFetchDialog`、`runFetchPreview`、`commitFetch`、`openAggDialog`、`onAggModeChange`、`toggleAggComp`、`runAggPreview`、`runAggExecute`、`exportExcel`、`exportCsv`、`defaultDetailImportMode`、`openImportDialog`、`resetImportDialog`、`onFileSelect`、`commitImport`、`openHistory`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
+- 计算属性：`relUnitGid`、`workspaceBusy`、`activeFilterCount`、`workspaceTableMaxHeight`、`multiOrgReadOnly`、`siblingCompIds`、`activeBlock`、`allowMultiOrg`、`canEdit`、`isQueryBlock`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`queryableFields`、`filteredRows`、`pagedRows`、`valBlockingCount`、`activeBlockIssueMap`、`activeLockedFetchRoute`、`activeFetchCandidateOptions`、`importPreviewSummary`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -126,6 +141,7 @@
 | `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}` | `MaterialController#saveBlock` |
 | `runCalc` | POST | `/materials/${relUnitGid.value}/calculate` | `MaterialController#calculate` |
 | `runValidate` | POST | `/materials/${relUnitGid.value}/validate` | `MaterialController#validate` |
+| `loadSourcePreviewPage` | POST | `/materials/${relUnitGid.value}/validate/source-preview` | `MaterialController#previewValidationSource` |
 | `matchesRow` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
 | `toggleNoBusiness` | POST | `/materials/${relUnitGid.value}/business-state` | `MaterialController#setBusinessState` |
 | `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialController#freeze` |
@@ -174,11 +190,13 @@
 
 ### frontend/src/views/task/DataVersionView.vue
 
-- 函数：`resetFilters`、`focusCalVersionInput`、`resetCopyValidation`、`openCopy`、`loadList`、`setFreeze`、`doCopy`
+- 函数：`resetFilters`、`focusCalVersionInput`、`resetCopyValidation`、`openCopy`、`loadList`、`bindFetchProfile`、`setFreeze`、`doCopy`
 - 计算属性：`activeVersionCount`、`frozenVersionCount`、`totalInstanceCount`、`hasFilter`、`filteredVersions`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
+| `loadList` | GET | `/fetch-profiles` | `FetchProfileController#listProfiles` |
+| `bindFetchProfile` | PATCH | `/data-versions/${row.dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` |
 | `setFreeze` | POST | `/data-versions/${row.dataVersionGid}/${freeze ? 'freeze' : 'unfreeze'}` | `TaskController#freezeVersion` |
 | `setFreeze` | POST | `/data-versions/${row.dataVersionGid}/${freeze ? 'freeze' : 'unfreeze'}` | `TaskController#unfreezeVersion` |
 | `doCopy` | POST | `/tasks/${session.activeTaskGid}/data-versions/copy` | `TaskController#copyDataVersion` |
@@ -231,8 +249,8 @@
 ### frontend/src/views/template/TemplateDesignerDialog.vue
 
 - 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
-- 函数：`selectHeaderSource`、`isHeaderIdentifierItem`、`headerIdentifierHint`、`getFixedFieldCellValue`、`setFixedFieldCellValue`、`isFixedField`、`typeShort`、`markDirty`、`normalizeBlockDefaults`、`loadVersion`、`onSwitchVersion`、`createAdjustmentDraft`、`handleBeforeClose`、`confirmAddBlock`、`moveBlock`、`confirmRemoval`、`removeBlock`、`onPageSizesChange`、`addCustomPageSize`、`addFixedParam`、`cleanEnumName`、`enumDisplayLabel`、`resolveCanonicalEnumCode`、`enumDictOf`、`enumAliasesOf`、`mergedFieldType`、`applyMergedFieldType`、`onToggleReadonly`、`addField`、`removeField`、`moveField`、`openRenameCode`、`confirmRenameCode`、`computeDefaultReadonlyByPurpose`、`openFieldProps`、`onPropsPurposeChange`、`onPropsFormulaOverridableChange`、`saveFieldProps`、`setItemExtraAttr`、`addItem`、`copyItem`、`moveItem`、`removeItem`、`onExcelImportPolicyChange`、`onTogglePresetTable`、`initGridSelection`、`onGridModeChange`、`selectAllBatchItems`、`selectCurrentRowOnly`、`selectAllBatchFields`、`selectCurrentColOnly`、`setAllBatchMask`、`onGridKindChange`、`onGridAllowOverrideChange`、`loadGridCellForm`、`applyGridCellOverride`、`resetGridCellOverride`、`applyBatchCellOverrides`、`resetBatchCellOverrides`、`locateCellOverride`、`removeCellOverride`、`clearAllCellOverrides`、`openBrushDialog`、`selectAllBrushTargets`、`confirmBrushCopy`、`normalizeHeaderPathStr`、`nextExpandLabel`、`nextUniqueFieldCode`、`clonePresetColumn`、`clonePresetHeaderGroup`、`addQueryParamMapping`、`addQueryResultMapping`、`ensureExternalTmplLoaded`、`externalBlocksOf`、`resolveSourceBlockDef`、`sourceFieldsOf`、`sourceAllFieldsOf`、`sourceItemsOf`、`onRuleSourceKindChange`、`onExternalTmplChange`、`onSourceBlockChanged`、`syncRuleSourceFieldKey`、`openSourceFilterDialog`、`addSourceFilterCond`、`sourceFilterCount`、`appendExpressionToken`、`newRule`、`selectRule`、`addRuleSource`、`saveRuleForm`、`deleteRule`、`newFetchPlan`、`selectFetchPlan`、`onFetchApiChange`、`saveFetchPlanForm`、`deleteFetchPlan`、`locateCheckIssue`、`saveDraft`、`checkDraft`、`publishDraft`
-- 计算属性：`currentBlock`、`hasDraftVersion`、`dialogTitle`、`apiResources`、`catalogResources`、`dataFields`、`allFixedFields`、`hiddenFixedFieldsCount`、`displayedFixedFields`、`pageSizeChoices`、`storageMappingPreview`、`primaryEnums`、`batchCellCount`、`checkedBatchPropsCount`、`brushOptions`、`configuredCellOverrides`、`filteredCellOverrides`、`selectedPresetField`、`selectedHeaderGroupInfo`、`selectedFetchApiContractFields`、`otherNonQueryBlocks`、`externalTemplateOptions`、`expressionTokens`、`previewSampleRows`
+- 函数：`selectHeaderSource`、`isHeaderIdentifierItem`、`headerIdentifierHint`、`getFixedFieldCellValue`、`setFixedFieldCellValue`、`isFixedField`、`typeShort`、`markDirty`、`normalizeBlockDefaults`、`loadVersion`、`onSwitchVersion`、`createAdjustmentDraft`、`handleBeforeClose`、`confirmAddBlock`、`moveBlock`、`confirmRemoval`、`removeBlock`、`onPageSizesChange`、`addCustomPageSize`、`addFixedParam`、`cleanEnumName`、`enumDisplayLabel`、`resolveCanonicalEnumCode`、`enumDictOf`、`enumAliasesOf`、`mergedFieldType`、`applyMergedFieldType`、`onToggleReadonly`、`addField`、`removeField`、`moveField`、`openRenameCode`、`confirmRenameCode`、`computeDefaultReadonlyByPurpose`、`openFieldProps`、`onPropsPurposeChange`、`onPropsFormulaOverridableChange`、`saveFieldProps`、`setItemExtraAttr`、`addItem`、`copyItem`、`moveItem`、`removeItem`、`onExcelImportPolicyChange`、`onTogglePresetTable`、`initGridSelection`、`onGridModeChange`、`selectAllBatchItems`、`selectCurrentRowOnly`、`selectAllBatchFields`、`selectCurrentColOnly`、`setAllBatchMask`、`onGridKindChange`、`onGridAllowOverrideChange`、`loadGridCellForm`、`applyGridCellOverride`、`resetGridCellOverride`、`applyBatchCellOverrides`、`resetBatchCellOverrides`、`locateCellOverride`、`removeCellOverride`、`clearAllCellOverrides`、`openBrushDialog`、`selectAllBrushTargets`、`confirmBrushCopy`、`normalizeHeaderPathStr`、`nextExpandLabel`、`nextUniqueFieldCode`、`clonePresetColumn`、`clonePresetHeaderGroup`、`addQueryParamMapping`、`addQueryResultMapping`、`ensureExternalTmplLoaded`、`externalBlocksOf`、`resolveSourceBlockDef`、`sourceFieldsOf`、`sourceAllFieldsOf`、`sourceItemsOf`、`onRuleSourceKindChange`、`onExternalTmplChange`、`onSourceBlockChanged`、`syncRuleSourceFieldKey`、`openSourceFilterDialog`、`addSourceFilterCond`、`sourceFilterCount`、`appendExpressionToken`、`newRule`、`selectRule`、`onRuleSourceOrgScopeChange`、`isWholeColRecalcField`、`addRuleSource`、`saveRuleForm`、`deleteRule`、`newFetchPlan`、`selectFetchPlan`、`onFetchApiChange`、`saveFetchPlanForm`、`deleteFetchPlan`、`locateCheckIssue`、`saveDraft`、`checkDraft`、`publishDraft`
+- 计算属性：`currentBlock`、`hasDraftVersion`、`dialogTitle`、`apiResources`、`catalogResources`、`dataFields`、`allFixedFields`、`hiddenFixedFieldsCount`、`displayedFixedFields`、`pageSizeChoices`、`storageMappingPreview`、`primaryEnums`、`batchCellCount`、`checkedBatchPropsCount`、`brushOptions`、`configuredCellOverrides`、`filteredCellOverrides`、`selectedPresetField`、`selectedHeaderGroupInfo`、`selectedFetchApiContractFields`、`otherNonQueryBlocks`、`externalTemplateOptions`、`expressionTokens`、`hasCrossOrgSource`、`previewSampleRows`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|

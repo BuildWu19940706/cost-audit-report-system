@@ -339,8 +339,8 @@
       </div>
     </el-card>
 
-    <!-- 校验问题弹窗（支持一键定位数据块 F-05） -->
-    <el-dialog v-model="valVisible" title="整表校验结果（不改写企业原值）" width="740px" close-on-press-escape>
+    <!-- 校验问题弹窗（支持一键定位数据块 F-05 与涉及数据溯源预览 AT78） -->
+    <el-dialog v-model="valVisible" title="整表校验结果（不改写企业原值）" width="900px" close-on-press-escape>
       <el-alert
         :type="!valResult?.passed ? 'error' : ((valResult?.issueCount || 0) > 0 ? 'warning' : 'success')"
         :closable="false"
@@ -351,22 +351,39 @@
             ? `整表校验通过（含 ${valResult?.issueCount} 项警告提示，允许提报）`
             : '整表校验全部通过！')"
       />
+      <el-alert
+        v-if="(valResult?.unverifiedChildCount || 0) > 0"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="dialog-alert"
+        :title="`实时穿透提示：本次跨单位校验引用了 ${valResult.unverifiedChildCount} 家尚未审核通过的下级单位最新保存数据（${(valResult.unverifiedChildren || []).map((c: any) => c.compName || c.compId).join('、')}）。`"
+      />
       <el-table v-if="valResult?.issues?.length" :data="valResult.issues" border size="small" max-height="420">
-        <el-table-column label="等级" width="105" align="center">
+        <el-table-column label="等级" width="96" align="center">
           <template #default="{ row }">
             <span class="rpt-badge" :class="isBlockingIssue(row.severity) ? 'rpt-badge--exceed' : 'rpt-badge--warning'">
               {{ isBlockingIssue(row.severity) ? '错误(阻断)' : '警告' }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="blockKey" label="数据块" width="110" show-overflow-tooltip>
+        <el-table-column prop="blockKey" label="数据块" width="105" show-overflow-tooltip>
           <template #default="{ row }"><span class="rpt-code">{{ row.blockKey }}</span></template>
         </el-table-column>
-        <el-table-column label="项目/记录" width="115" show-overflow-tooltip>
+        <el-table-column label="项目/记录" width="105" show-overflow-tooltip>
           <template #default="{ row }"><span class="rpt-code">{{ row.itemKey || row.recordKey }}</span></template>
         </el-table-column>
-        <el-table-column prop="message" label="问题描述" min-width="240" />
-        <el-table-column label="定位" width="90" align="center" fixed="right">
+        <el-table-column prop="message" label="问题描述" min-width="220" />
+        <el-table-column label="核对拆解" width="185" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span v-if="row.actualValue != null || row.expectedValue != null" class="rpt-code">
+              {{ row.actualValue ?? '空' }} {{ row.operator || '=' }} {{ row.expectedValue ?? '空' }}
+              <template v-if="row.diffValue != null"> (差 {{ row.diffValue }})</template>
+            </span>
+            <span v-else class="rpt-muted">-</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="165" align="center" fixed="right">
           <template #default="{ row }">
             <el-button
               v-if="row.blockKey && row.fieldKey && (row.itemKey || row.recordKey)"
@@ -378,10 +395,93 @@
             >
               定位单元格
             </el-button>
+            <el-button
+              v-if="row.sources?.length"
+              link
+              type="warning"
+              size="small"
+              @click="openSourcePreview(row)"
+            >
+              查看涉及数据
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
     </el-dialog>
+
+    <!-- 校验涉及数据溯源预览抽屉 (CR-004 / AT78) -->
+    <el-drawer v-model="sourcePreviewVisible" title="校验规则涉及报表数据预览" size="65%" destroy-on-close>
+      <div v-if="activeIssue" style="display:flex;flex-direction:column;gap:12px">
+        <el-descriptions :column="3" border size="small">
+          <el-descriptions-item label="规则名称">{{ activeIssue.ruleName || activeIssue.ruleKey || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="目标位置">
+            <span class="rpt-code">{{ activeIssue.blockKey }} / {{ activeIssue.itemKey || activeIssue.recordKey }} / {{ activeIssue.fieldKey }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="容差">{{ activeIssue.tolerance ?? '0.01' }}</el-descriptions-item>
+          <el-descriptions-item label="实际值"><strong class="rpt-num-inline">{{ activeIssue.actualValue ?? '空' }}</strong></el-descriptions-item>
+          <el-descriptions-item label="核对关系与核对值">
+            <strong class="rpt-num-inline">{{ activeIssue.operator || '=' }} {{ activeIssue.expectedValue ?? '空' }}</strong>
+          </el-descriptions-item>
+          <el-descriptions-item label="差额"><strong class="rpt-num-inline">{{ activeIssue.diffValue ?? '-' }}</strong></el-descriptions-item>
+          <el-descriptions-item label="规则公式" :span="3">
+            <span class="rpt-code">{{ activeIssue.expressionText || '-' }}</span>
+          </el-descriptions-item>
+        </el-descriptions>
+
+        <el-tabs v-model="activeSourceAlias" @tab-change="loadSourcePreviewPage(1)">
+          <el-tab-pane
+            v-for="s in activeIssue.sources || []"
+            :key="s.alias"
+            :name="s.alias"
+            :label="`${s.alias}: ${s.sourceLabel || s.sourceKind} (${orgScopeLabel(s.orgScope)}) = ${s.evaluatedValue ?? '空'}`"
+          />
+        </el-tabs>
+
+        <el-alert
+          v-if="sourcePreviewData?.emptyReason"
+          type="info"
+          :closable="false"
+          :title="sourcePreviewData.emptyReason"
+        />
+        <el-alert
+          v-else-if="sourcePreviewData?.truncated"
+          type="warning"
+          :closable="false"
+          title="涉及数据量较大，当前预览仅展示前 2,000 条匹配记录。"
+        />
+
+        <el-table
+          v-loading="sourcePreviewLoading"
+          :data="sourcePreviewData?.rows || []"
+          border
+          stripe
+          size="small"
+          max-height="420"
+        >
+          <el-table-column prop="_compName" label="所属单位" width="150" show-overflow-tooltip />
+          <el-table-column
+            v-for="col in sourcePreviewData?.columns || []"
+            :key="col.fieldCode"
+            :label="col.fieldName || col.fieldCode"
+            min-width="120"
+            show-overflow-tooltip
+          >
+            <template #default="{ row }">{{ row[col.fieldCode] ?? '-' }}</template>
+          </el-table-column>
+        </el-table>
+
+        <div v-if="(sourcePreviewData?.total || 0) > sourcePreviewPageSize" style="display:flex;justify-content:flex-end">
+          <el-pagination
+            small
+            layout="total, prev, pager, next"
+            :total="sourcePreviewData.total"
+            :page-size="sourcePreviewPageSize"
+            :current-page="sourcePreviewPageNum"
+            @current-change="loadSourcePreviewPage"
+          />
+        </div>
+      </div>
+    </el-drawer>
 
     <!-- 整表提报弹窗 -->
     <el-dialog v-model="submitVisible" title="整表提报审批" width="460px" close-on-press-escape>
@@ -404,11 +504,33 @@
 
     <!-- 接口取数预览弹窗（含样例数据表 F-10） -->
     <el-dialog v-model="fetchVisible" title="预置接口取数（拉取暂存 → 样例预检 → 原子提交）" width="780px" close-on-press-escape>
+      <el-alert
+        v-if="activeLockedFetchRoute"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="dialog-alert"
+        :title="`当前监审数据版本已绑定取数方案「${activeLockedFetchRoute.profileName}」，本数据块强制锁定接口「${activeLockedFetchRoute.resourceName} (${activeLockedFetchRoute.resourceCode})」，禁止手动切换。`"
+      />
       <el-form label-width="110px" size="small">
         <el-form-item label="选择取数方案">
-          <el-select v-model="selectedPlanKey" style="width:100%">
+          <el-select v-model="selectedPlanKey" style="width:100%" @change="syncFetchCandidateSelection">
             <el-option v-for="p in activeBlock?.fetchPlans || []" :key="p.planKey"
               :label="`${p.planName} [${writeStrategyLabel(p.writeStrategy)} / 空集:${emptyPolicyLabel(p.emptyPolicy)}]`" :value="p.planKey" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="activeLockedFetchRoute || activeFetchCandidateOptions.length > 1" label="执行取数接口">
+          <el-select
+            v-model="selectedResourceCode"
+            style="width:100%"
+            :disabled="Boolean(activeLockedFetchRoute)"
+          >
+            <el-option
+              v-for="opt in activeFetchCandidateOptions"
+              :key="opt.resourceCode"
+              :label="`${opt.label}`"
+              :value="opt.resourceCode"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="模拟接口场景">
@@ -715,8 +837,7 @@ const canShowFetch = computed(() => {
 })
 const canShowAggregate = computed(() => {
   const b = activeBlock.value
-  if (!b || b.tableType === 'QUERY') return false
-  if (b.tableType === 'DETAIL') return true
+  if (!b || b.tableType !== 'DIMENSION') return false
   return !!b.unitAggregation?.enabled && !b.unitAggregation?.forbidden && !b.reportInfo?.presetTable
 })
 const canShowMaterialExport = computed(() => (detail.value?.template?.blocks || [])
@@ -1185,7 +1306,12 @@ async function runCalc() {
         expectedDataRev: detail.value.dataRev
       })
       if (!isCurrent()) return
-      ElMessage.success(`计算完成：执行 ${res.evaluatedRules} 条规则，更新 ${res.updatedCells} 个单元格`)
+      if ((res.unverifiedChildCount || 0) > 0) {
+        const names = (res.unverifiedChildren || []).map((c: any) => c.compName || c.compId).join('、')
+        ElMessage.warning(`计算完成（更新 ${res.updatedCells} 格），注意：引用了 ${res.unverifiedChildCount} 家未审核下级最新数据（${names}）`)
+      } else {
+        ElMessage.success(`计算完成：执行 ${res.evaluatedRules} 条规则，更新 ${res.updatedCells} 个单元格`)
+      }
       valResult.value = null
     } finally {
       // 计算失败时也要取回已保存的行键与修订号。
@@ -1206,6 +1332,53 @@ async function runValidate() {
     if (result.persisted) detail.value.blockStates = result.blockStates
     valVisible.value = true
   })
+}
+
+const sourcePreviewVisible = ref(false)
+const sourcePreviewLoading = ref(false)
+const activeIssue = ref<any>(null)
+const activeSourceAlias = ref('')
+const sourcePreviewData = ref<any>(null)
+const sourcePreviewPageNum = ref(1)
+const sourcePreviewPageSize = 20
+
+function orgScopeLabel(scope?: string) {
+  const map: Record<string, string> = {
+    SELF: '本单位',
+    SELF_AND_DESCENDANTS: '本单位及全部下级',
+    DIRECT_CHILDREN: '直属下一级',
+    LEAF_DESCENDANTS: '底层叶子单位'
+  }
+  return map[scope || 'SELF'] || scope || '本单位'
+}
+
+async function openSourcePreview(issue: any) {
+  activeIssue.value = issue
+  activeSourceAlias.value = issue.sources?.[0]?.alias || ''
+  sourcePreviewData.value = null
+  sourcePreviewVisible.value = true
+  if (activeSourceAlias.value) {
+    await loadSourcePreviewPage(1)
+  }
+}
+
+async function loadSourcePreviewPage(pageNum = 1) {
+  if (!activeIssue.value || !activeSourceAlias.value) return
+  const srcObj = (activeIssue.value.sources || []).find((s: any) => s.alias === activeSourceAlias.value)
+  if (!srcObj) return
+  sourcePreviewPageNum.value = pageNum
+  sourcePreviewLoading.value = true
+  try {
+    sourcePreviewData.value = await api.post(`/materials/${relUnitGid.value}/validate/source-preview`, {
+      periodKey: detail.value?.periodKey || 'TASK_PERIOD',
+      blockKey: activeIssue.value.blockKey,
+      source: srcObj,
+      pageNum,
+      pageSize: sourcePreviewPageSize
+    })
+  } finally {
+    sourcePreviewLoading.value = false
+  }
 }
 
 async function jumpToIssue(issue: { blockKey: string, itemKey?: string, recordKey?: string, fieldKey: string }) {
@@ -1363,11 +1536,44 @@ async function doWithdraw() {
 // 接口取数 (F-10)
 const fetchVisible = ref(false)
 const selectedPlanKey = ref('')
+const selectedResourceCode = ref('')
 const fetchMockScenario = ref('NORMAL')
 const fetchPreview = ref<any>(null)
+const activeLockedFetchRoute = computed(() => activeBlock.value?.lockedFetchRoute || null)
+const activeFetchCandidateOptions = computed(() => {
+  const locked = activeLockedFetchRoute.value
+  if (locked) {
+    return [{
+      resourceCode: locked.resourceCode,
+      label: `${locked.resourceName || locked.resourceCode} (${locked.resourceCode}) [版本方案已锁定]`
+    }]
+  }
+  const plan = (activeBlock.value?.fetchPlans || []).find((p: any) => p.planKey === selectedPlanKey.value)
+  if (!plan) return []
+  const opts: { resourceCode: string; label: string }[] = []
+  if (plan.resourceCode) {
+    opts.push({ resourceCode: plan.resourceCode, label: `${plan.resourceName || plan.resourceCode} (${plan.resourceCode}) [默认]` })
+  }
+  for (const c of plan.candidateResources || []) {
+    const code = typeof c === 'string' ? c : c?.resourceCode
+    if (code && !opts.some((o) => o.resourceCode === code)) {
+      opts.push({ resourceCode: code, label: `${code} [候选]` })
+    }
+  }
+  return opts
+})
+function syncFetchCandidateSelection() {
+  if (activeLockedFetchRoute.value) {
+    selectedResourceCode.value = activeLockedFetchRoute.value.resourceCode
+    return
+  }
+  const plan = (activeBlock.value?.fetchPlans || []).find((p: any) => p.planKey === selectedPlanKey.value)
+  selectedResourceCode.value = plan?.resourceCode || ''
+}
 function openFetchDialog() {
   fetchPreview.value = null
   selectedPlanKey.value = activeBlock.value?.fetchPlans?.[0]?.planKey || ''
+  syncFetchCandidateSelection()
   fetchVisible.value = true
 }
 async function runFetchPreview() {
@@ -1375,6 +1581,7 @@ async function runFetchPreview() {
     blockKey: activeBlockKey.value,
     planKey: selectedPlanKey.value,
     periodKey: detail.value.periodKey,
+    resourceCode: selectedResourceCode.value || undefined,
     params: { mockScenario: fetchMockScenario.value }
   })) as any
 }
@@ -1620,10 +1827,15 @@ watch(relUnitGid, (gid) => {
   clearDetailFilters()
   loadDetail(target?.blockKey)
 })
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload)
   window.addEventListener('keydown', handleSaveShortcut)
-  loadDetail()
+  await loadDetail()
+  if (route.query.drilldown === '1' && detail.value?.siblingInstances?.length > 1 && activeBlockKey.value) {
+    const allChildIds = detail.value.siblingInstances.map((s: any) => s.compId)
+    blockOrgSelections.value[activeBlockKey.value] = allChildIds
+    await loadMultiOrgData(1)
+  }
 })
 onBeforeUnmount(() => {
   disposed = true

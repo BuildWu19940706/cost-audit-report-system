@@ -271,7 +271,7 @@
 
 ### CalcAndValidateService
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 21 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 31 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -284,30 +284,80 @@
 | `isBlockingSeverity` | private | — | — |
 | `BlockRowsKey` | private | — | — |
 | `ExternalSource` | private | — | — |
+| `ExternalBinding` | private | — | — |
+| `ScopedInstance` | private | — | — |
+| `AggResult` | private | — | — |
+| `normalizeCompareOp` | private | — | — |
+| `matchesCompareOperator` | private | — | — |
 | `evalAst` | private | — | — |
 | `evalAst (重载2)` | private | — | — |
+| `evalAst (重载3)` | private | — | — |
 | `topoOrderBlocks` | private | — | — |
 | `collectCrossBlockDeps` | private | — | — |
 | `visitBlockTopo` | private | — | — |
-| `aggregateSourceRows` | private | — | — |
+| `buildSourceTrace` | private | — | — |
+| `resolveFieldName` | private | — | — |
+| `resolveEffectiveFieldCode` | private | — | — |
+| `aggregateAcrossInstances` | private | — | — |
+| `aggregateScopedDetailSql` | private | OOS_PC_RPT_DTL_DATA | `fillService.loadBlockRows`, `fillService.resolveEntityTable` |
+| `previewValidationSource` | public | — | `fillService.loadBlockRows`, `templateService.getVersionDetail` |
+| `validateDeclaredValidationSource` | private | — | — |
+| `safeParseInt` | private | — | — |
+| `safeParseLong` | private | — | — |
+| `aggregateSourceRowsWithCount` | private | — | — |
 | `matchesFieldFilters` | private | — | — |
-| `evalSimpleExpr` | private | — | — |
-| `parseAddSub` | private | — | — |
-| `parseMulDiv` | private | — | — |
-| `parsePrimary` | private | — | — |
-| `skipWs` | private | — | — |
 
 ### CalcAndValidateService.CalcContextCache
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · 5 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · 10 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `unverifiedChildrenList` | package | — | — |
+| `subtree` | package | — | `orgAdapter.listSelfAndDescendants` |
+| `resolveTargetCompIds` | package | — | — |
+| `loadExternalBinding` | package | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `templateService.getVersionDetail` |
+| `resolveScopedInstances` | package | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualifications` |
 | `rows` | package | — | `fillService.loadBlockRows` |
 | `invalidate` | package | — | — |
 | `loadExternalSource` | package | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.getVersionDetail` |
 | `loadSourceInstance` | package | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `loadSavedRows` | package | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
+
+### FormulaExpressionEngine
+
+`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `FormulaExpressionEngine` | private | — | — |
+| `validateSyntax` | public | — | — |
+| `evaluateNumeric` | public | — | — |
+| `toNumber` | private | — | — |
+| `toBoolean` | private | — | — |
+
+### FormulaExpressionEngine.Parser
+
+`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 16 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `Parser` | package | — | — |
+| `checkDepth` | private | — | — |
+| `skipWs` | private | — | — |
+| `match` | private | — | — |
+| `parseOr` | private | — | — |
+| `parseAnd` | private | — | — |
+| `parseCompare` | private | — | — |
+| `evalCompare` | private | — | — |
+| `valuesEqual` | private | — | — |
+| `parseAddSub` | private | — | — |
+| `parseMulDiv` | private | — | — |
+| `parseUnary` | private | — | — |
+| `parsePrimary` | private | — | — |
+| `parseStringLiteral` | private | — | — |
+| `parseFunctionCall` | private | — | — |
+| `evalFunction` | private | — | — |
 
 ## com.pipeline.report.module.excel
 
@@ -390,22 +440,56 @@
 
 ### FetchExecutionService
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 6 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 7 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `previewFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fillService.loadBlockRows`, `orgAdapter.getOrg`, `templateService.getVersionDetail` |
+| `previewFetch` | public | — | — |
+| `previewFetch (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fetchProfileService.resolveLockedRoute`, `fillService.loadBlockRows`, `orgAdapter.getOrg`, `templateService.getVersionDetail` |
 | `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData` |
 | `applyMappings` | private | — | — |
 | `resolveDimFieldRole` | private | — | — |
 | `buildTargetNormalizedKey` | private | — | — |
 | `buildSourceNormalizedKey` | private | — | — |
 
+### FetchProfileController
+
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java` · class · @RestController · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listProfiles` | public | — | `fetchProfileService.listProfiles` |
+| `listTemplateBlockCandidates` | public | — | `fetchProfileService.listTemplateBlockCandidates` |
+| `getProfile` | public | — | `fetchProfileService.getProfileDetail` |
+| `createProfile` | public | — | `fetchProfileService.createProfile` |
+| `updateProfile` | public | — | `fetchProfileService.updateProfile` |
+| `deleteProfile` | public | — | `fetchProfileService.deleteProfile` |
+
+### FetchProfileService
+
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 13 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `LockedRoute` | public | — | — |
+| `listProfiles` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
+| `getProfileDetail` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
+| `listTemplateBlockCandidates` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
+| `createProfile` | public | OOS_PC_RPT_FETCH_PROFILE | `auditLogService.record`, `authAdapter.requireMenu` |
+| `updateProfile` | public | OOS_PC_RPT_FETCH_PROFILE | `auditLogService.record`, `authAdapter.requireMenu` |
+| `deleteProfile` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
+| `replaceProfileItems` | private | OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE | — |
+| `resolveLockedRoute` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_VERSION_EXT | — |
+| `listLockedRoutesForTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_VERSION_EXT | — |
+| `validateProfileLengths` | private | — | — |
+| `loadAllowedResourcesForTemplateBlock` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TMPL_VERSION | — |
+| `reqString` | private | — | — |
+
 ## com.pipeline.report.module.fill
 
 ### MaterialController
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 26 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 27 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -424,6 +508,7 @@
 | `reopen` | public | — | `fillService.reopenCompleted` |
 | `calculate` | public | — | `calcService.executeCalculate` |
 | `validate` | public | — | `calcService.validateMaterial` |
+| `previewValidationSource` | public | — | `calcService.previewValidationSource` |
 | `previewFetch` | public | — | `fetchService.previewFetch` |
 | `commitFetch` | public | — | `fetchService.commitFetch` |
 | `previewAggregate` | public | — | `aggregationService.previewAggregate` |
@@ -447,7 +532,7 @@
 | `MaterialBlocks` | private | — | — |
 | `loadMaterialBlocks` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TMPL_BLOCK | — |
 | `latestReject` | private | OOS_PC_RPT_APPROVAL_ACTION | — |
-| `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `fetchProfileService.listLockedRoutesForTemplate`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `getMultiOrgBlockData` | public | — | — |
 | `getMultiOrgBlockData (重载2)` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `saveMultiOrgBlockData` | public | — | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
@@ -567,18 +652,20 @@
 
 ### TaskAndVersionService
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` · class · @Service · 9 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` · class · @Service · 11 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listTasks` | public | OOS_PC_AUDIT_TASKS | — |
 | `listTaskScopes` | public | OOS_PC_AUDIT_TASK_SCOPE, SYS_MOCK_ORG | `authAdapter.requireMenu` |
 | `updateTaskScope` | public | OOS_PC_AUDIT_TASK_SCOPE | `authAdapter.requireMenu` |
-| `listDataVersions` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `listDataVersions` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `listOrgTransfers` | public | SYS_MOCK_ORG, SYS_MOCK_ORG_TRANSFER | `authAdapter.requireMenu` |
 | `recordOrgTransfer` | public | SYS_MOCK_ORG, SYS_MOCK_ORG_TRANSFER | `auditLogService.record`, `authAdapter.requireMenu` |
 | `setVersionFreeze` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `copyDataVersion` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | `auditLogService.record`, `authAdapter.requireMenu` |
+| `bindFetchProfile` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
+| `copyDataVersion` | public | — | — |
+| `copyDataVersion (重载2)` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | `auditLogService.record`, `authAdapter.requireMenu` |
 | `copyEntityTable` | private | — | — |
 
 ### TaskBindingService
@@ -606,7 +693,7 @@
 
 ### TaskController
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskController.java` · class · @RestController · 16 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskController.java` · class · @RestController · 17 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -615,6 +702,7 @@
 | `updateScope` | public | — | `taskAndVersionService.updateTaskScope` |
 | `listDataVersions` | public | — | `taskAndVersionService.listDataVersions` |
 | `copyDataVersion` | public | — | `taskAndVersionService.copyDataVersion` |
+| `bindFetchProfile` | public | — | `taskAndVersionService.bindFetchProfile` |
 | `freezeVersion` | public | — | `taskAndVersionService.setVersionFreeze` |
 | `unfreezeVersion` | public | — | `taskAndVersionService.setVersionFreeze` |
 | `listOrgTransfers` | public | — | `taskAndVersionService.listOrgTransfers` |

@@ -6,6 +6,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+import java.util.Map;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -21,4 +24,15 @@ public class ValidationIssue {
     private String fieldKey;
     private String compId;
     private String message;
+
+    // CR-004 / AT78：校验规则溯源元数据（供前端公式拆解与来源报表数据联查预览）
+    private String ruleKey;
+    private String ruleName;
+    private String expressionText;
+    private String operator;
+    private String actualValue;
+    private String expectedValue;
+    private String diffValue;
+    private String tolerance;
+    private List<Map<String, Object>> sources;
 }

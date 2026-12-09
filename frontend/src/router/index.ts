@@ -31,6 +31,11 @@ const router = createRouter({
       meta: { group: '任务与报送配置', title: '报送数据设置' }
     },
     {
+      path: '/fetch-profiles',
+      component: () => import('../views/fetch/FetchProfileView.vue'),
+      meta: { group: '任务与报送配置', title: '取数方案路由', hideVersionBar: true }
+    },
+    {
       path: '/compile',
       component: () => import('../views/fill/DataCompileView.vue'),
       meta: { group: '数据编审工作台', title: '数据编制与填报' }

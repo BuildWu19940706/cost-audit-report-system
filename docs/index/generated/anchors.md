@@ -4,6 +4,28 @@
 
 由代码中的 `@feature <卡片id> [@rule 编号...]` 注释生成。用于从功能卡片反查具体实现位置。
 
+## aggregate
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `BizException` | AT74 |
+| `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `toString` | AT74 |
+
+## calc-validate
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `matchesCompareOperator` | AT77 |
+| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewValidationSource` | AT78 |
+
+## data-version
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` | `bindFetchProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/task/TaskController.java` | `bindFetchProfile` | AT79 |
+
 ## excel-io
 
 | 文件 | 符号 | 规则 |
@@ -26,6 +48,20 @@
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `updateOnlyRejectsInsertedRowsDuplicateKeysUnknownKeysAndDisallowedModes` | AT72 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `wholeReportExportMergesTitleAndWrapsInstructionsWithoutHiddenKeyColumn` | AT72 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `exportFilteredRowsWithOriginalColumns` | AT69 |
+
+## fetch
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `previewFetch` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `createProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `deleteProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `getProfileDetail` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listLockedRoutesForTemplate` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listProfiles` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listTemplateBlockCandidates` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `resolveLockedRoute` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `updateProfile` | AT79 |
 
 ## fill-workspace
 

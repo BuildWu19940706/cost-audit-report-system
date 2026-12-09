@@ -35,6 +35,7 @@ public class FetchExecutionService {
     private final ExternalFetchAdapter fetchAdapter;
     private final OrgAdapter orgAdapter;
     private final AuditLogService auditLogService;
+    private final FetchProfileService fetchProfileService;
 
     private static final int MAX_FETCH_PAGES = 200;
     private static final int MAX_FETCH_ROWS = 100_000;
@@ -60,6 +61,20 @@ public class FetchExecutionService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewFetch(Long relUnitGid, String blockKey, String planKey,
                                             String periodKey, Map<String, Object> runtimeParams) {
+        return previewFetch(relUnitGid, blockKey, planKey, periodKey, runtimeParams, null);
+    }
+
+    /**
+     * 预检并暂存外部接口取数结果（支持数据版本取数方案强制锁定与非锁定候选接口切换，AT79）。
+     * <p>
+     * 若当前监审数据版本已绑定取数方案且命中 {@code (tmplGid, blockKey)}，强制锁定使用方案指定接口并拦截任何手动覆盖请求；
+     * 方案附加参数在合入时严格跳过系统保留上下文键（{@code taskGid/dataVersionGid/compId/compCode}），防止参数注入越权。
+     */
+    // @feature fetch @rule AT79
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> previewFetch(Long relUnitGid, String blockKey, String planKey,
+                                            String periodKey, Map<String, Object> runtimeParams,
+                                            String requestedResourceCode) {
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", null, null);
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
@@ -111,8 +126,56 @@ public class FetchExecutionService {
         callParams.put("compId", ctx.getSourceCompId());
         callParams.put("compCode", org.getCompCode());
 
+        // CR-004 / AT79：按数据版本绑定的取数方案强制锁定接口（若版本绑定方案且命中本模板块，禁止任何覆盖或切换）
+        Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
+        Optional<FetchProfileService.LockedRoute> lockedOpt =
+                fetchProfileService.resolveLockedRoute(ctx.getDataVersionGid(), tmplGid, blockKey);
+        String defaultResourceCode = String.valueOf(plan.get("resourceCode"));
+        String resourceCode = defaultResourceCode;
+        boolean lockedByProfile = false;
+        String fetchProfileName = null;
+        if (lockedOpt.isPresent()) {
+            FetchProfileService.LockedRoute locked = lockedOpt.get();
+            lockedByProfile = true;
+            fetchProfileName = locked.profileName();
+            if (requestedResourceCode != null && !requestedResourceCode.isBlank()
+                    && !requestedResourceCode.trim().equals(locked.resourceCode())) {
+                throw new BizException("FORBIDDEN",
+                        "当前监审数据版本已绑定取数方案 [" + locked.profileName() + "]，强制锁定使用接口 ["
+                                + locked.resourceCode() + "]，禁止手动切换为 [" + requestedResourceCode + "]");
+            }
+            resourceCode = locked.resourceCode();
+            if (locked.extraParams() != null && !locked.extraParams().isEmpty()) {
+                Map<String, Object> merged = new LinkedHashMap<>(callParams);
+                locked.extraParams().forEach((k, v) -> {
+                    if (!Set.of("taskGid", "dataVersionGid", "compId", "compCode").contains(k)) {
+                        merged.put(k, v);
+                    }
+                });
+                callParams.clear();
+                callParams.putAll(merged);
+            }
+        } else if (requestedResourceCode != null && !requestedResourceCode.isBlank()
+                && !requestedResourceCode.trim().equals(defaultResourceCode)) {
+            Set<String> allowed = new LinkedHashSet<>();
+            allowed.add(defaultResourceCode);
+            if (plan.get("candidateResources") instanceof List<?> cands) {
+                for (Object co : cands) {
+                    if (co instanceof Map<?, ?> cm && cm.get("resourceCode") != null) {
+                        allowed.add(cm.get("resourceCode").toString().trim());
+                    } else if (co != null) {
+                        allowed.add(co.toString().trim());
+                    }
+                }
+            }
+            if (!allowed.contains(requestedResourceCode.trim())) {
+                throw new BizException("VALIDATION_ERROR",
+                        "所选取数接口 [" + requestedResourceCode + "] 不在当前数据块配置的候选接口清单中");
+            }
+            resourceCode = requestedResourceCode.trim();
+        }
+
         // 1. 完整分页拉取接口数据（校验失败/分页中断/缺少应有字段，绝不把错误当成功空集 AT54 / AT59）
-        String resourceCode = String.valueOf(plan.get("resourceCode"));
         List<Map<String, Object>> sourceRows = new ArrayList<>();
         String sourceBatch = null;
         // 用 Math.max 追踪各页响应声明的最大总页数与总条数，防止外部接口中途误返回 hasMore=false 造成截断数据覆盖原表
@@ -315,6 +378,10 @@ public class FetchExecutionService {
         Map<String, Object> previewContext = new LinkedHashMap<>();
         previewContext.put("planKey", planKey);
         previewContext.put("resourceCode", resourceCode);
+        previewContext.put("lockedByProfile", lockedByProfile);
+        if (fetchProfileName != null) {
+            previewContext.put("fetchProfileName", fetchProfileName);
+        }
         previewContext.put("sourceBatch", sourceBatch);
         previewContext.put("writeStrategy", writeStrategy);
         previewContext.put("emptyPolicy", emptyPolicy);

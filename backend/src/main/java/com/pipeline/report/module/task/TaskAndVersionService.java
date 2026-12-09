@@ -88,11 +88,13 @@ public class TaskAndVersionService {
         return jdbcTemplate.query(
                 "SELECT v.DATA_VERSION_GID, v.TASK_GID, v.CAL_VERSION, v.SETTLE_VERSION_NAME, v.DETAIL_DESC, v.IS_DEFAULT, " +
                 "COALESCE(e.IS_FROZEN, 0) AS IS_FROZEN, COALESCE(e.COPY_STATE, 'READY') AS COPY_STATE, " +
-                "e.COPIED_FROM_VERSION_GID, COALESCE(e.VERSION_REV, 1) AS VERSION_REV, v.CRE_TIME, " +
+                "e.COPIED_FROM_VERSION_GID, COALESCE(e.VERSION_REV, 1) AS VERSION_REV, e.FETCH_PROFILE_GID, " +
+                "fp.PROFILE_CODE AS FETCH_PROFILE_CODE, fp.PROFILE_NAME AS FETCH_PROFILE_NAME, v.CRE_TIME, " +
                 "(SELECT pv.SETTLE_VERSION_NAME FROM OOS_PC_AUDIT_DATA_VERSION pv WHERE pv.DATA_VERSION_GID = e.COPIED_FROM_VERSION_GID) AS COPIED_FROM_NAME, " +
                 "(SELECT COUNT(1) FROM OOS_PC_SOURCE_IND_REL_UNIT u WHERE u.DATA_VERSION_GID = v.DATA_VERSION_GID) AS INSTANCE_COUNT " +
                 "FROM OOS_PC_AUDIT_DATA_VERSION v " +
                 "LEFT JOIN OOS_PC_RPT_VERSION_EXT e ON v.DATA_VERSION_GID = e.DATA_VERSION_GID " +
+                "LEFT JOIN OOS_PC_RPT_FETCH_PROFILE fp ON e.FETCH_PROFILE_GID = fp.PROFILE_GID " +
                 "WHERE v.TASK_GID = ? ORDER BY v.DATA_VERSION_GID",
                 (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -108,6 +110,9 @@ public class TaskAndVersionService {
                     m.put("copiedFromVersionName", rs.getString("COPIED_FROM_NAME"));
                     m.put("instanceCount", rs.getInt("INSTANCE_COUNT"));
                     m.put("versionRev", rs.getInt("VERSION_REV"));
+                    m.put("fetchProfileGid", rs.getObject("FETCH_PROFILE_GID") != null ? rs.getLong("FETCH_PROFILE_GID") : null);
+                    m.put("fetchProfileCode", rs.getString("FETCH_PROFILE_CODE"));
+                    m.put("fetchProfileName", rs.getString("FETCH_PROFILE_NAME"));
                     m.put("creTime", rs.getTimestamp("CRE_TIME") != null ? rs.getTimestamp("CRE_TIME").toInstant() : null);
                     return m;
                 },
@@ -241,8 +246,12 @@ public class TaskAndVersionService {
                     "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET FREEZE_OVERRIDE = 0 WHERE DATA_VERSION_GID = ?",
                     dataVersionGid);
         }
-        Long taskGid = jdbcTemplate.queryForObject(
+        List<Long> taskGids = jdbcTemplate.queryForList(
                 "SELECT TASK_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE DATA_VERSION_GID = ?", Long.class, dataVersionGid);
+        if (taskGids.isEmpty()) {
+            throw new BizException("NOT_FOUND", "监审数据版本不存在: " + dataVersionGid);
+        }
+        Long taskGid = taskGids.get(0);
         auditLogService.record(taskGid, null, null, "DATA_VERSION_FREEZE", String.valueOf(dataVersionGid),
                 null, null, null, Map.of("frozen", freeze), freeze ? "冻结监审数据版本" : "解冻监审数据版本");
         return Map.of("dataVersionGid", dataVersionGid, "frozen", freeze);
@@ -253,8 +262,64 @@ public class TaskAndVersionService {
      * 复制当前已保存值（含维度、明细、三类实体及汇总值/人工调整），不隐式重算；
      * 新版本内所有实例恢复草稿、解除冻结、新建轮次且不继承原审批凭据与取数资格。
      */
+    /**
+     * 绑定或解除监审数据版本的取数方案（CR-004 / AT79）。
+     */
+    // @feature data-version @rule AT79
+    @Transactional
+    public Map<String, Object> bindFetchProfile(Long dataVersionGid, Long fetchProfileGid) {
+        authAdapter.requireMenu("VERSION_MANAGE");
+        String profileName = null;
+        if (fetchProfileGid != null) {
+            List<Map<String, Object>> prof = jdbcTemplate.queryForList(
+                    "SELECT PROFILE_NAME, IS_ENABLED FROM OOS_PC_RPT_FETCH_PROFILE WHERE PROFILE_GID = ?", fetchProfileGid);
+            if (prof.isEmpty()) {
+                throw new BizException("NOT_FOUND", "取数方案不存在: " + fetchProfileGid);
+            }
+            if (((Number) prof.get(0).get("IS_ENABLED")).intValue() != 1) {
+                throw new BizException("VALIDATION_ERROR", "取数方案已停用，无法绑定至数据版本");
+            }
+            profileName = String.valueOf(prof.get(0).get("PROFILE_NAME"));
+        }
+        String user = UserContext.require().getUsername();
+        Timestamp now = Timestamp.from(Instant.now());
+        Integer cnt = jdbcTemplate.queryForObject(
+                "SELECT COUNT(1) FROM OOS_PC_RPT_VERSION_EXT WHERE DATA_VERSION_GID = ?",
+                Integer.class, dataVersionGid);
+        if (cnt == null || cnt == 0) {
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_VERSION_EXT (DATA_VERSION_GID, IS_FROZEN, COPY_STATE, VERSION_REV, FETCH_PROFILE_GID, " +
+                    "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, 0, 'READY', 1, ?, ?, ?, ?, ?)",
+                    dataVersionGid, fetchProfileGid, now, user, now, user);
+        } else {
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_RPT_VERSION_EXT SET FETCH_PROFILE_GID = ?, VERSION_REV = VERSION_REV + 1, " +
+                    "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DATA_VERSION_GID = ?",
+                    fetchProfileGid, now, user, dataVersionGid);
+        }
+        List<Long> taskGids = jdbcTemplate.queryForList(
+                "SELECT TASK_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE DATA_VERSION_GID = ?", Long.class, dataVersionGid);
+        if (taskGids.isEmpty()) {
+            throw new BizException("NOT_FOUND", "监审数据版本不存在: " + dataVersionGid);
+        }
+        Long taskGid = taskGids.get(0);
+        auditLogService.record(taskGid, null, null, "DATA_VERSION_FETCH_PROFILE", String.valueOf(dataVersionGid),
+                null, null, null, Map.of("fetchProfileGid", fetchProfileGid != null ? fetchProfileGid : ""),
+                fetchProfileGid != null ? ("绑定取数方案：" + profileName) : "解除取数方案绑定（恢复模板默认）");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("dataVersionGid", dataVersionGid);
+        out.put("fetchProfileGid", fetchProfileGid);
+        out.put("fetchProfileName", profileName);
+        return out;
+    }
+
     @Transactional
     public Map<String, Object> copyDataVersion(Long taskGid, Long fromVersionGid, String newCode, String newName, String desc, String requestId) {
+        return copyDataVersion(taskGid, fromVersionGid, newCode, newName, desc, requestId, null);
+    }
+
+    @Transactional
+    public Map<String, Object> copyDataVersion(Long taskGid, Long fromVersionGid, String newCode, String newName, String desc, String requestId, Long fetchProfileGid) {
         authAdapter.requireMenu("VERSION_MANAGE");
         String user = UserContext.require().getUsername();
         String reqId = (requestId != null && !requestId.isBlank()) ? requestId : ("COPY_VER-" + UUID.randomUUID());
@@ -299,11 +364,19 @@ public class TaskAndVersionService {
                 newVerGid, fromVersionGid, taskGid, desc != null ? desc : ("复制自版本 " + fromVersionGid),
                 newCode, newName, UserContext.require().getCompId(), now, user, user, now
         );
+        if (fetchProfileGid != null) {
+            Integer profCnt = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_RPT_FETCH_PROFILE WHERE PROFILE_GID = ? AND IS_ENABLED = 1",
+                    Integer.class, fetchProfileGid);
+            if (profCnt == null || profCnt == 0) {
+                throw new BizException("NOT_FOUND", "指定的取数方案不存在或已停用: " + fetchProfileGid);
+            }
+        }
         jdbcTemplate.update(
                 "INSERT INTO OOS_PC_RPT_VERSION_EXT (DATA_VERSION_GID, IS_FROZEN, COPY_STATE, COPIED_FROM_VERSION_GID, " +
-                "VERSION_REV, COPY_EXEC_GID, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                "VALUES (?, 0, 'PREPARING', ?, 1, ?, ?, ?, ?, ?)",
-                newVerGid, fromVersionGid, execGid, now, user, now, user
+                "VERSION_REV, COPY_EXEC_GID, FETCH_PROFILE_GID, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                "VALUES (?, 0, 'PREPARING', ?, 1, ?, ?, ?, ?, ?, ?)",
+                newVerGid, fromVersionGid, execGid, fetchProfileGid, now, user, now, user
         );
 
         // 复制全部来源实例及其业务行（维度、公共明细、三类实体）

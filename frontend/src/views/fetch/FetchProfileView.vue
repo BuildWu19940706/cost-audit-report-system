@@ -1,0 +1,352 @@
+<template>
+  <div class="fetch-profile-page">
+    <el-alert
+      type="info"
+      show-icon
+      :closable="false"
+      title="取数方案用于按监审数据版本统一路由各模板数据块的取数接口。版本绑定取数方案后，运行时将强制锁定对应接口，禁止填报员手动切换。"
+    />
+
+    <el-card shadow="never" class="profile-card">
+      <div class="rpt-toolbar">
+        <div class="rpt-toolbar-group">
+          <span class="rpt-section-title">取数方案台账</span>
+          <el-input
+            v-model="keyword"
+            placeholder="搜索方案编码或名称"
+            clearable
+            size="small"
+            style="width: 220px"
+          />
+        </div>
+        <div class="rpt-toolbar-group">
+          <el-button size="small" :loading="loading" @click="loadAll">刷新</el-button>
+          <el-button type="primary" size="small" @click="openEditor(null)">+ 新建取数方案</el-button>
+        </div>
+      </div>
+
+      <el-table
+        v-loading="loading"
+        :data="filteredProfiles"
+        border
+        stripe
+        size="small"
+        class="rpt-table--compact"
+      >
+        <el-table-column prop="profileCode" label="方案编码" width="150">
+          <template #default="{ row }"><span class="rpt-code">{{ row.profileCode }}</span></template>
+        </el-table-column>
+        <el-table-column prop="profileName" label="取数方案名称" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="description" label="方案说明" min-width="220" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span v-if="row.description">{{ row.description }}</span>
+            <span v-else class="rpt-muted">-</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="itemCount" label="路由块数" width="96" align="right">
+          <template #default="{ row }"><span class="rpt-num">{{ row.itemCount }}</span></template>
+        </el-table-column>
+        <el-table-column prop="boundVersionCount" label="已绑版本数" width="105" align="right">
+          <template #default="{ row }"><span class="rpt-num">{{ row.boundVersionCount }}</span></template>
+        </el-table-column>
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="{ row }">
+            <span class="rpt-badge" :class="row.enabled ? 'rpt-badge--normal' : 'rpt-badge--exceed'">
+              {{ row.enabled ? '启用' : '停用' }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="145" align="center" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openEditor(row)">配置路由</el-button>
+            <el-button link type="danger" size="small" @click="removeProfile(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-dialog
+      v-model="editorVisible"
+      :title="editingGid ? '编辑取数方案与模板路由' : '新建取数方案'"
+      width="880px"
+      destroy-on-close
+    >
+      <el-form :model="form" label-width="100px" size="small">
+        <el-row :gutter="12">
+          <el-col :span="10">
+            <el-form-item label="方案编码" required>
+              <el-input v-model="form.profileCode" :disabled="Boolean(editingGid)" placeholder="例如 PROF_FORMAL_2025" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="10">
+            <el-form-item label="方案名称" required>
+              <el-input v-model="form.profileName" placeholder="例如 正式版接口取数方案" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="4">
+            <el-form-item label="启用">
+              <el-switch v-model="form.enabled" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item label="说明">
+          <el-input v-model="form.description" placeholder="说明该方案适用的监审数据版本口径与数据源切换意图" />
+        </el-form-item>
+      </el-form>
+
+      <div class="route-header">
+        <span class="rpt-section-title">模板数据块接口路由映射（仅需配置需指定/切换接口的模板块，未配置项沿用模板默认）</span>
+        <el-button size="small" type="primary" plain @click="addRouteRow">+ 新增路由项</el-button>
+      </div>
+
+      <el-table :data="form.items" border size="small" max-height="360">
+        <el-table-column label="模板 · 数据块" min-width="250">
+          <template #default="{ row }">
+            <el-select
+              v-model="row._targetKey"
+              filterable
+              size="small"
+              style="width: 100%"
+              placeholder="选择模板与数据块"
+              @change="(val: string) => onPickBlock(row, val)"
+            >
+              <el-option
+                v-for="tb in templateBlocks"
+                :key="`${tb.tmplGid}#${tb.blockKey}`"
+                :label="`${tb.tmplName} · ${tb.blockName} (${tb.blockKey})`"
+                :value="`${tb.tmplGid}#${tb.blockKey}`"
+              />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="强制锁定取数接口" min-width="250">
+          <template #default="{ row }">
+            <el-select
+              v-model="row.resourceCode"
+              filterable
+              size="small"
+              style="width: 100%"
+              :disabled="!row._targetKey"
+              :placeholder="row._targetKey ? '仅限选择模板取数规则已配置接口' : '请先选择模板与数据块'"
+            >
+              <el-option
+                v-for="res in candidateOptionsFor(row)"
+                :key="res.resourceCode"
+                :label="`${res.resourceName} (${res.resourceCode})${res.isDefault ? ' [模板默认]' : ''}`"
+                :value="res.resourceCode"
+              />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="附加参数 JSON（可选）" width="210">
+          <template #default="{ row }">
+            <el-input v-model="row._extraParamsText" size="small" placeholder='例如 {"caliber":"FORMAL"}' />
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="70" align="center">
+          <template #default="{ $index }">
+            <el-button link type="danger" size="small" @click="form.items.splice($index, 1)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <template #footer>
+        <el-button @click="editorVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveProfile">保存取数方案</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { api } from '../../api/client'
+import { confirmAction } from '../../utils/confirmAction'
+
+const loading = ref(false)
+const saving = ref(false)
+const keyword = ref('')
+const profiles = ref<any[]>([])
+const templateBlocks = ref<any[]>([])
+
+const editorVisible = ref(false)
+const editingGid = ref<number | null>(null)
+const form = reactive<{
+  profileCode: string
+  profileName: string
+  description: string
+  enabled: boolean
+  items: any[]
+}>({
+  profileCode: '',
+  profileName: '',
+  description: '',
+  enabled: true,
+  items: []
+})
+
+const filteredProfiles = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return profiles.value
+  return profiles.value.filter(
+    (p) =>
+      String(p.profileCode || '').toLowerCase().includes(kw) ||
+      String(p.profileName || '').toLowerCase().includes(kw) ||
+      String(p.description || '').toLowerCase().includes(kw)
+  )
+})
+
+async function loadAll() {
+  loading.value = true
+  try {
+    const [pList, tbList]: any = await Promise.all([
+      api.get('/fetch-profiles'),
+      api.get('/fetch-profiles/template-blocks')
+    ])
+    profiles.value = pList || []
+    templateBlocks.value = tbList || []
+  } finally {
+    loading.value = false
+  }
+}
+
+async function openEditor(row: any | null) {
+  if (!row) {
+    editingGid.value = null
+    form.profileCode = ''
+    form.profileName = ''
+    form.description = ''
+    form.enabled = true
+    form.items = []
+    editorVisible.value = true
+    return
+  }
+  const detail: any = await api.get(`/fetch-profiles/${row.profileGid}`)
+  editingGid.value = detail.profileGid
+  form.profileCode = detail.profileCode || ''
+  form.profileName = detail.profileName || ''
+  form.description = detail.description || ''
+  form.enabled = detail.enabled !== false
+  form.items = (detail.items || []).map((it: any) => ({
+    tmplGid: it.tmplGid,
+    blockKey: it.blockKey,
+    planKey: it.planKey || '',
+    resourceCode: it.resourceCode || '',
+    _targetKey: `${it.tmplGid}#${it.blockKey}`,
+    _extraParamsText: it.extraParams && Object.keys(it.extraParams).length ? JSON.stringify(it.extraParams) : ''
+  }))
+  editorVisible.value = true
+}
+
+function addRouteRow() {
+  form.items.push({
+    tmplGid: null,
+    blockKey: '',
+    planKey: '',
+    resourceCode: '',
+    _targetKey: '',
+    _extraParamsText: ''
+  })
+}
+
+function onPickBlock(row: any, key: string) {
+  const tb = templateBlocks.value.find((x) => `${x.tmplGid}#${x.blockKey}` === key)
+  if (!tb) return
+  row.tmplGid = tb.tmplGid
+  row.blockKey = tb.blockKey
+  row.planKey = tb.defaultPlanKey || ''
+  const allowed = new Set((tb.candidateResources || []).map((c: any) => c.resourceCode))
+  if (!row.resourceCode || !allowed.has(row.resourceCode)) {
+    row.resourceCode = tb.defaultResourceCode || tb.candidateResources?.[0]?.resourceCode || ''
+  }
+}
+
+function candidateOptionsFor(row: any) {
+  const tb = templateBlocks.value.find((x) => `${x.tmplGid}#${x.blockKey}` === row._targetKey)
+  if (!tb?.candidateResources?.length) return []
+  return tb.candidateResources
+}
+
+async function saveProfile() {
+  if (!form.profileCode.trim() || !form.profileName.trim()) {
+    ElMessage.warning('请填写方案编码和方案名称')
+    return
+  }
+  const items: any[] = []
+  for (const row of form.items) {
+    if (!row.tmplGid || !row.blockKey || !row.resourceCode) {
+      ElMessage.warning('请补全所有路由项的模板数据块与取数接口')
+      return
+    }
+    let extraParams: Record<string, any> = {}
+    if (row._extraParamsText && row._extraParamsText.trim()) {
+      try {
+        extraParams = JSON.parse(row._extraParamsText)
+      } catch {
+        ElMessage.error(`路由项 [${row.blockKey}] 的附加参数不是合法 JSON`)
+        return
+      }
+    }
+    items.push({
+      tmplGid: row.tmplGid,
+      blockKey: row.blockKey,
+      planKey: row.planKey || null,
+      resourceCode: row.resourceCode,
+      extraParams
+    })
+  }
+  saving.value = true
+  try {
+    const payload = {
+      profileCode: form.profileCode.trim(),
+      profileName: form.profileName.trim(),
+      description: form.description,
+      enabled: form.enabled,
+      items
+    }
+    if (editingGid.value) {
+      await api.put(`/fetch-profiles/${editingGid.value}`, payload)
+      ElMessage.success('取数方案已更新')
+    } else {
+      await api.post('/fetch-profiles', payload)
+      ElMessage.success('取数方案已创建')
+    }
+    editorVisible.value = false
+    await loadAll()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeProfile(row: any) {
+  const ok = await confirmAction(
+    `确定删除取数方案「${row.profileName}」吗？（若已绑定数据版本，需先在数据版本管理中解绑）`,
+    `删除取数方案`,
+    { type: 'warning', confirmText: '删除', cancelText: '取消', danger: true }
+  )
+  if (!ok) return
+  await api.delete(`/fetch-profiles/${row.profileGid}`)
+  ElMessage.success('已删除取数方案')
+  await loadAll()
+}
+
+onMounted(loadAll)
+</script>
+
+<style scoped>
+.fetch-profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rpt-space-3);
+}
+.profile-card :deep(.el-card__body) {
+  padding: var(--rpt-space-4);
+}
+.route-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: var(--rpt-space-3) 0 var(--rpt-space-2);
+}
+</style>
