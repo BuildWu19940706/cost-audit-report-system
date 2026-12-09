@@ -1366,8 +1366,18 @@ async function loadSourcePreviewPage(pageNum = 1) {
     sourcePreviewData.value = await api.post(`/materials/${relUnitGid.value}/validate/source-preview`, {
       periodKey: detail.value?.periodKey || 'TASK_PERIOD',
       blockKey: activeIssue.value.blockKey,
-      source: srcObj,
-      pageNum,
+      itemKey: activeIssue.value.itemKey,
+      recordKey: activeIssue.value.recordKey,
+      sourceKind: srcObj.sourceKind,
+      orgScope: srcObj.orgScope,
+      sourceTmplGid: srcObj.sourceTmplGid,
+      sourceTmplName: srcObj.sourceTmplName,
+      sourceBlockKey: srcObj.sourceBlockKey,
+      fieldKey: srcObj.fieldKey,
+      fieldCode: srcObj.fieldCode,
+      itemKeys: srcObj.itemKeys,
+      fieldFilters: srcObj.fieldFilters,
+      page: pageNum,
       pageSize: sourcePreviewPageSize
     })
   } finally {

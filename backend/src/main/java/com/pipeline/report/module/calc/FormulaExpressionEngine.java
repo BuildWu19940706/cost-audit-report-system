@@ -37,10 +37,11 @@ public final class FormulaExpressionEngine {
     /**
      * 模板发布前语法预检：不依赖真实业务数据，校验括号匹配、非法字符、函数名与参数个数。
      */
+    // @feature calc-validate @rule AT76
     public static void validateSyntax(String expr) {
         if (expr == null || expr.isBlank()) return;
         Parser parser = new Parser(expr, Map.of(), Map.of(), Map.of(), true);
-        parser.parseOr(0);
+        parser.parseOr(0, true);
         parser.skipWs();
         if (parser.pos < expr.length()) {
             throw new BizException("VALIDATION_ERROR", "公式表达式包含无法识别的尾部字符: " + expr.substring(parser.pos));
@@ -50,6 +51,7 @@ public final class FormulaExpressionEngine {
     /**
      * 对表达式求值并返回数值结果（兼容历史纯四则运算与新 IF/函数表达式）。
      */
+    // @feature calc-validate @rule AT76
     public static BigDecimal evaluateNumeric(String expr,
                                              Map<String, BigDecimal> numEnv,
                                              Map<String, Object> rawEnv,
@@ -60,7 +62,7 @@ public final class FormulaExpressionEngine {
                 rawEnv != null ? rawEnv : Map.of(),
                 nullStrategy != null ? nullStrategy : Map.of(),
                 false);
-        Object val = parser.parseOr(0);
+        Object val = parser.parseOr(0, false);
         parser.skipWs();
         if (parser.pos < expr.length()) {
             throw new BizException("VALIDATION_ERROR", "公式表达式包含无法识别的字符: " + expr.substring(parser.pos));
@@ -125,33 +127,35 @@ public final class FormulaExpressionEngine {
             return false;
         }
 
-        private Object parseOr(int depth) {
+        private Object parseOr(int depth, boolean skipEval) {
             checkDepth(depth);
-            Object left = parseAnd(depth);
+            Object left = parseAnd(depth, skipEval);
             while (match("||")) {
-                Object right = parseAnd(depth);
-                if (!syntaxOnly) {
-                    left = toBoolean(left) || toBoolean(right);
+                boolean leftTrue = !skipEval && toBoolean(left);
+                Object right = parseAnd(depth, skipEval || leftTrue);
+                if (!skipEval) {
+                    left = leftTrue || toBoolean(right);
                 }
             }
             return left;
         }
 
-        private Object parseAnd(int depth) {
+        private Object parseAnd(int depth, boolean skipEval) {
             checkDepth(depth);
-            Object left = parseCompare(depth);
+            Object left = parseCompare(depth, skipEval);
             while (match("&&")) {
-                Object right = parseCompare(depth);
-                if (!syntaxOnly) {
-                    left = toBoolean(left) && toBoolean(right);
+                boolean leftTrue = !skipEval && toBoolean(left);
+                Object right = parseCompare(depth, skipEval || !leftTrue);
+                if (!skipEval) {
+                    left = leftTrue && toBoolean(right);
                 }
             }
             return left;
         }
 
-        private Object parseCompare(int depth) {
+        private Object parseCompare(int depth, boolean skipEval) {
             checkDepth(depth);
-            Object left = parseAddSub(depth);
+            Object left = parseAddSub(depth, skipEval);
             skipWs();
             String op = null;
             if (s.startsWith("==", pos)) { op = "=="; pos += 2; }
@@ -164,8 +168,8 @@ public final class FormulaExpressionEngine {
                 pos++;
             }
             if (op == null) return left;
-            Object right = parseAddSub(depth);
-            if (syntaxOnly) return Boolean.TRUE;
+            Object right = parseAddSub(depth, skipEval);
+            if (skipEval) return Boolean.TRUE;
             return evalCompare(left, right, op);
         }
 
@@ -194,6 +198,12 @@ public final class FormulaExpressionEngine {
         private boolean valuesEqual(Object left, Object right) {
             if (left == null && right == null) return true;
             if (left == null || right == null) return false;
+            if (left instanceof String ls && right instanceof String rs) {
+                return ls.trim().equals(rs.trim());
+            }
+            if (left instanceof Boolean lb && right instanceof Boolean rb) {
+                return lb.equals(rb);
+            }
             BigDecimal ln = toNumber(left);
             BigDecimal rn = toNumber(right);
             if (ln != null && rn != null) {
@@ -202,17 +212,17 @@ public final class FormulaExpressionEngine {
             return left.toString().trim().equals(right.toString().trim());
         }
 
-        private Object parseAddSub(int depth) {
+        private Object parseAddSub(int depth, boolean skipEval) {
             checkDepth(depth);
-            Object left = parseMulDiv(depth);
+            Object left = parseMulDiv(depth, skipEval);
             while (true) {
                 skipWs();
                 if (pos >= s.length()) break;
                 char c = s.charAt(pos);
                 if (c != '+' && c != '-') break;
                 pos++;
-                Object right = parseMulDiv(depth);
-                if (syntaxOnly) continue;
+                Object right = parseMulDiv(depth, skipEval);
+                if (skipEval) continue;
                 BigDecimal l = toNumber(left);
                 BigDecimal r = toNumber(right);
                 if (l == null && r == null) left = null;
@@ -222,17 +232,17 @@ public final class FormulaExpressionEngine {
             return left;
         }
 
-        private Object parseMulDiv(int depth) {
+        private Object parseMulDiv(int depth, boolean skipEval) {
             checkDepth(depth);
-            Object left = parseUnary(depth);
+            Object left = parseUnary(depth, skipEval);
             while (true) {
                 skipWs();
                 if (pos >= s.length()) break;
                 char c = s.charAt(pos);
                 if (c != '*' && c != '/') break;
                 pos++;
-                Object right = parseUnary(depth);
-                if (syntaxOnly) continue;
+                Object right = parseUnary(depth, skipEval);
+                if (skipEval) continue;
                 BigDecimal l = toNumber(left);
                 BigDecimal r = toNumber(right);
                 if (c == '*') {
@@ -250,27 +260,29 @@ public final class FormulaExpressionEngine {
             return left;
         }
 
-        private Object parseUnary(int depth) {
+        private Object parseUnary(int depth, boolean skipEval) {
             checkDepth(depth);
             skipWs();
-            if (pos >= s.length()) return null;
+            if (pos >= s.length()) {
+                throw new BizException("VALIDATION_ERROR", "公式表达式不完整，缺少操作数");
+            }
             char c = s.charAt(pos);
             if (c == '!') {
                 pos++;
-                Object v = parseUnary(depth + 1);
-                return syntaxOnly ? Boolean.TRUE : !toBoolean(v);
+                Object v = parseUnary(depth + 1, skipEval);
+                return skipEval ? Boolean.TRUE : !toBoolean(v);
             }
             if (c == '-' || c == '+') {
                 pos++;
-                Object v = parseUnary(depth + 1);
-                if (syntaxOnly) return BigDecimal.ZERO;
+                Object v = parseUnary(depth + 1, skipEval);
+                if (skipEval) return BigDecimal.ZERO;
                 BigDecimal n = toNumber(v);
                 return (n != null && c == '-') ? n.negate() : n;
             }
-            return parsePrimary(depth);
+            return parsePrimary(depth, skipEval);
         }
 
-        private Object parsePrimary(int depth) {
+        private Object parsePrimary(int depth, boolean skipEval) {
             checkDepth(depth);
             skipWs();
             if (pos >= s.length()) {
@@ -279,7 +291,7 @@ public final class FormulaExpressionEngine {
             char c = s.charAt(pos);
             if (c == '(') {
                 pos++;
-                Object v = parseOr(depth + 1);
+                Object v = parseOr(depth + 1, skipEval);
                 skipWs();
                 if (pos < s.length() && s.charAt(pos) == ')') {
                     pos++;
@@ -309,20 +321,22 @@ public final class FormulaExpressionEngine {
             String ident = s.substring(start, pos);
             skipWs();
             if (pos < s.length() && s.charAt(pos) == '(') {
-                return parseFunctionCall(ident, depth + 1);
+                return parseFunctionCall(ident, depth + 1, skipEval);
             }
             if ("true".equalsIgnoreCase(ident)) return Boolean.TRUE;
             if ("false".equalsIgnoreCase(ident)) return Boolean.FALSE;
             if ("null".equalsIgnoreCase(ident)) return null;
-            if (syntaxOnly) return BigDecimal.ONE;
-            if (numEnv.containsKey(ident)) {
-                return numEnv.get(ident);
+            if (skipEval) return BigDecimal.ONE;
+            BigDecimal numVal = numEnv.get(ident);
+            if (numVal != null) {
+                return numVal;
             }
             if (rawEnv.containsKey(ident)) {
                 Object raw = rawEnv.get(ident);
                 if (raw == null || raw.toString().isBlank()) return null;
-                BigDecimal n = toNumber(raw);
-                return n != null ? n : raw.toString();
+                if (raw instanceof BigDecimal bd) return bd;
+                if (raw instanceof Number n) return DecimalUtils.parse(n);
+                return raw.toString();
             }
             return null;
         }
@@ -343,7 +357,7 @@ public final class FormulaExpressionEngine {
             throw new BizException("VALIDATION_ERROR", "公式字符串字面量缺少结束引号 " + quote);
         }
 
-        private Object parseFunctionCall(String name, int depth) {
+        private Object parseFunctionCall(String name, int depth, boolean skipEval) {
             checkDepth(depth);
             String fn = name.toUpperCase(Locale.ROOT);
             if (!SUPPORTED_FUNCTIONS.contains(fn)) {
@@ -355,8 +369,18 @@ public final class FormulaExpressionEngine {
             if (pos < s.length() && s.charAt(pos) == ')') {
                 pos++;
             } else {
+                boolean ifCond = false;
                 while (true) {
-                    args.add(parseOr(depth + 1));
+                    boolean argSkip = skipEval;
+                    if ("IF".equals(fn) && !skipEval) {
+                        if (args.size() == 1) argSkip = !ifCond;
+                        else if (args.size() == 2) argSkip = ifCond;
+                    }
+                    Object argVal = parseOr(depth + 1, argSkip);
+                    if ("IF".equals(fn) && args.isEmpty() && !skipEval) {
+                        ifCond = toBoolean(argVal);
+                    }
+                    args.add(argVal);
                     skipWs();
                     if (pos < s.length() && s.charAt(pos) == ',') {
                         pos++;
@@ -368,42 +392,42 @@ public final class FormulaExpressionEngine {
                     }
                 }
             }
-            return evalFunction(fn, args);
+            return evalFunction(fn, args, skipEval);
         }
 
-        private Object evalFunction(String fn, List<Object> args) {
+        private Object evalFunction(String fn, List<Object> args, boolean skipEval) {
             switch (fn) {
                 case "IF" -> {
                     if (args.size() != 3) {
                         throw new BizException("VALIDATION_ERROR", "IF 函数需要 3 个参数: IF(条件, 真值, 假值)");
                     }
-                    if (syntaxOnly) return BigDecimal.ZERO;
+                    if (skipEval) return BigDecimal.ZERO;
                     return toBoolean(args.get(0)) ? args.get(1) : args.get(2);
                 }
                 case "AND" -> {
                     if (args.isEmpty()) throw new BizException("VALIDATION_ERROR", "AND 函数至少需要 1 个参数");
-                    if (syntaxOnly) return Boolean.TRUE;
+                    if (skipEval) return Boolean.TRUE;
                     return args.stream().allMatch(FormulaExpressionEngine::toBoolean);
                 }
                 case "OR" -> {
                     if (args.isEmpty()) throw new BizException("VALIDATION_ERROR", "OR 函数至少需要 1 个参数");
-                    if (syntaxOnly) return Boolean.TRUE;
+                    if (skipEval) return Boolean.TRUE;
                     return args.stream().anyMatch(FormulaExpressionEngine::toBoolean);
                 }
                 case "NOT" -> {
                     if (args.size() != 1) throw new BizException("VALIDATION_ERROR", "NOT 函数需要 1 个参数");
-                    if (syntaxOnly) return Boolean.TRUE;
+                    if (skipEval) return Boolean.TRUE;
                     return !toBoolean(args.get(0));
                 }
                 case "ISNULL", "ISBLANK" -> {
                     if (args.size() != 1) throw new BizException("VALIDATION_ERROR", fn + " 函数需要 1 个参数");
-                    if (syntaxOnly) return Boolean.TRUE;
+                    if (skipEval) return Boolean.TRUE;
                     Object v = args.get(0);
                     return v == null || v.toString().isBlank();
                 }
                 case "NVL", "COALESCE" -> {
                     if (args.size() < 2) throw new BizException("VALIDATION_ERROR", fn + " 函数至少需要 2 个参数");
-                    if (syntaxOnly) return BigDecimal.ZERO;
+                    if (skipEval) return BigDecimal.ZERO;
                     for (Object a : args) {
                         if (a != null && !a.toString().isBlank()) return a;
                     }
@@ -411,16 +435,27 @@ public final class FormulaExpressionEngine {
                 }
                 case "ABS" -> {
                     if (args.size() != 1) throw new BizException("VALIDATION_ERROR", "ABS 函数需要 1 个参数");
-                    if (syntaxOnly) return BigDecimal.ZERO;
+                    if (skipEval) return BigDecimal.ZERO;
                     BigDecimal v = toNumber(args.get(0));
                     return v == null ? null : v.abs();
                 }
                 case "ROUND" -> {
                     if (args.size() < 1 || args.size() > 2) throw new BizException("VALIDATION_ERROR", "ROUND 函数需要 1 或 2 个参数");
-                    if (syntaxOnly) return BigDecimal.ZERO;
+                    if (skipEval) return BigDecimal.ZERO;
                     BigDecimal v = toNumber(args.get(0));
                     if (v == null) return null;
-                    int sc = args.size() == 2 && toNumber(args.get(1)) != null ? toNumber(args.get(1)).intValue() : 2;
+                    int sc = 2;
+                    if (args.size() == 2) {
+                        BigDecimal scNum = toNumber(args.get(1));
+                        if (scNum == null) {
+                            throw new BizException("VALIDATION_ERROR", "ROUND 小数位参数必须为整数");
+                        }
+                        try {
+                            sc = scNum.intValueExact();
+                        } catch (ArithmeticException ex) {
+                            throw new BizException("VALIDATION_ERROR", "ROUND 小数位参数必须为合法整数: " + scNum);
+                        }
+                    }
                     if (sc < 0 || sc > MAX_ROUND_SCALE) {
                         throw new BizException("VALIDATION_ERROR", "ROUND 小数位超出允许范围 [0, " + MAX_ROUND_SCALE + "]: " + sc);
                     }
@@ -428,13 +463,13 @@ public final class FormulaExpressionEngine {
                 }
                 case "MAX" -> {
                     if (args.isEmpty()) throw new BizException("VALIDATION_ERROR", "MAX 函数至少需要 1 个参数");
-                    if (syntaxOnly) return BigDecimal.ZERO;
+                    if (skipEval) return BigDecimal.ZERO;
                     return args.stream().map(FormulaExpressionEngine::toNumber).filter(Objects::nonNull)
                             .max(BigDecimal::compareTo).orElse(null);
                 }
                 case "MIN" -> {
                     if (args.isEmpty()) throw new BizException("VALIDATION_ERROR", "MIN 函数至少需要 1 个参数");
-                    if (syntaxOnly) return BigDecimal.ZERO;
+                    if (skipEval) return BigDecimal.ZERO;
                     return args.stream().map(FormulaExpressionEngine::toNumber).filter(Objects::nonNull)
                             .min(BigDecimal::compareTo).orElse(null);
                 }

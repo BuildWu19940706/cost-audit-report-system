@@ -328,7 +328,8 @@ public class MaterialController {
                 continue;
             }
             try {
-                Map<String, Object> preview = fetchService.previewFetch(relUnitGid, blockKey, planKey, null, Map.of());
+                String resourceCode = it.get("resourceCode") != null ? it.get("resourceCode").toString() : null;
+                Map<String, Object> preview = fetchService.previewFetch(relUnitGid, blockKey, planKey, null, Map.of(), resourceCode);
                 Long execGid = ((Number) preview.get("execGid")).longValue();
                 fetchService.commitFetch(execGid, null);
                 results.add(Map.of("relUnitGid", relUnitGid, "materialName", materialName, "blockName", blockName, "success", true,

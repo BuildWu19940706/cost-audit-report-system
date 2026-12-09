@@ -6,7 +6,7 @@
 | 提出人 / 拍板人 | 业务需求方 |
 | 状态 | 已拍板（实施中） |
 | 影响规则编号 | M13、M14、H04（废止物理归集）、H10、AT46（更新）；AT74～AT79（新增） |
-| 影响卡片 | [template-designer](../index/features/template-designer.md)、[fill-workspace](../index/features/fill-workspace.md) |
+| 影响卡片 | [template-designer](../index/features/template-designer.md)、[fill-workspace](../index/features/fill-workspace.md)、[aggregate](../index/features/aggregate.md)、[calc-validate](../index/features/calc-validate.md)、[data-version](../index/features/data-version.md)、[fetch](../index/features/fetch.md) |
 
 ## 背景
 1. 维度汇总配置与规则引擎存在 `fieldKey`/`fieldCode` 错配、`SPECIFIED_ITEM` 重算误伤整列求和、校验规则暴露「单位汇总处理」、发布前缺少联动校验等缺陷。

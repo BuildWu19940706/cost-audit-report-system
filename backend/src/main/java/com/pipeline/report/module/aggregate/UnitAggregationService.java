@@ -19,7 +19,7 @@ import java.time.Instant;
 import java.util.*;
 
 /**
- * 跨单位维度汇总与 H04 明细归集引擎（H01～H10 / AT12 / AT13 / AT45～AT47 / AT62～AT64）。
+ * 跨单位维度汇总引擎（H01～H10 / AT12 / AT45～AT47 / AT62～AT64 / AT74；明细块物理归集已废止）。
  */
 @Service
 @RequiredArgsConstructor
@@ -213,7 +213,7 @@ public class UnitAggregationService {
     }
 
     /**
-     * 执行跨单位汇总并原子写入（支持维度汇总 + H04 明细归集）。
+     * 执行跨单位维度汇总并原子写入（明细/查询块强制拦截，AT74）。
      */
     @Transactional
     @SuppressWarnings("unchecked")
@@ -466,47 +466,5 @@ public class UnitAggregationService {
             ));
         }
         return patchRows.size();
-    }
-
-    /**
-     * H04 明细表跨单位归集：按来源实例归集生成独立记录，保留直接来源，不跨单位按资产号/凭证号去重，重汇总按范围重建。
-     */
-    @SuppressWarnings("unchecked")
-    private int aggregateDetailBlock(WriteGuardService.InstanceContext targetCtx, Map<String, Object> block,
-                                     String storageMode, String periodKey, List<Map<String, Object>> eligibleSources,
-                                     String user, Timestamp now) {
-        String bk = String.valueOf(block.get("blockKey"));
-        // 清理目标范围内既有归集明细并重建（AT13 / H08）
-        Map<String, Object> existing = fillService.loadBlockRows(targetCtx.getRelUnitGid(), block, periodKey, 1, 100000);
-        List<String> deleteKeys = ((List<Map<String, Object>>) existing.get("rows")).stream()
-                .map(r -> String.valueOf(r.get("recordKey"))).toList();
-
-        List<Map<String, Object>> insertRows = new ArrayList<>();
-        for (Map<String, Object> es : eligibleSources) {
-            if ("NO_BUSINESS".equals(es.get("businessState"))) continue;
-            long srcRelId = ((Number) es.get("relUnitGid")).longValue();
-            String srcCompId = String.valueOf(es.get("compId"));
-            Map<String, Object> srcLoaded = fillService.loadBlockRows(srcRelId, block, periodKey, 1, 100000);
-            for (Map<String, Object> sr : (List<Map<String, Object>>) srcLoaded.get("rows")) {
-                // 不按资产号/凭证号去重，使用 来源单位+源记录身份 生成唯一目标记录身份（超 64 字符时确定性哈希防 VARCHAR(64) 截断）
-                String rawRecKey = "AGG_" + srcCompId + "_" + sr.get("recordKey");
-                String newRecKey = rawRecKey.length() <= 64
-                        ? rawRecKey
-                        : ("AGG_" + JsonUtils.sha256(rawRecKey).substring(0, 32));
-                insertRows.add(Map.of(
-                        "recordKey", newRecKey,
-                        "values", sr.getOrDefault("values", Map.of())
-                ));
-            }
-        }
-
-        if (!deleteKeys.isEmpty() || !insertRows.isEmpty()) {
-            fillService.saveGeneratedBlockData(targetCtx.getRelUnitGid(), bk, Map.of(
-                    "periodKey", periodKey,
-                    "deleteRecordKeys", deleteKeys,
-                    "rows", insertRows
-            ));
-        }
-        return insertRows.size();
     }
 }

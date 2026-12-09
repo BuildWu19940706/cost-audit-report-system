@@ -2,6 +2,8 @@ package com.pipeline.report.module.calc;
 
 import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
+import com.pipeline.report.module.approval.ApprovalService;
+import com.pipeline.report.module.approval.ApprovalService.QualificationContext;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ public class CalcAndValidateService {
     private final WriteGuardService writeGuard;
     private final TemplateService templateService;
     private final MaterialFillService fillService;
+    private final ApprovalService approvalService;
     private final OrgAdapter orgAdapter;
 
     /**
@@ -436,6 +439,7 @@ public class CalcAndValidateService {
                 BigDecimal tolerance = config.get("tolerance") != null && !config.get("tolerance").toString().isBlank()
                         ? DecimalUtils.parse(config.get("tolerance")) : new BigDecimal("0.01");
                 if (tolerance == null) tolerance = new BigDecimal("0.01");
+                tolerance = tolerance.abs();
 
                 Map<String, Object> nullStrategy = config.get("nullStrategy") instanceof Map<?, ?> m
                         ? (Map<String, Object>) m : Map.of();
@@ -696,28 +700,35 @@ public class CalcAndValidateService {
             args.add(ctx.getDataVersionGid());
             args.add(sourceIndexGid);
             args.addAll(targetComps);
-            List<ScopedInstance> result = new ArrayList<>();
+            List<QualificationContext> qualContexts = new ArrayList<>();
+            Map<Long, String> compByRel = new HashMap<>();
             jdbcTemplate.query(
-                    "SELECT u.REL_UNIT_GID, u.SOURCE_COMP_ID, u.TMPL_VERSION_GID, " +
-                    "COALESCE(u.BUSINESS_STATE, 'HAS_DATA') AS BUSINESS_STATE, " +
-                    "COALESCE(r.PROCESS_NODE, 'MGMT_FILL') AS PROCESS_NODE " +
+                    "SELECT u.REL_UNIT_GID, u.SOURCE_COMP_ID, u.CURRENT_ROUND_GID, u.TMPL_VERSION_GID, " +
+                    "u.BINDING_REV, u.DATA_REV, COALESCE(u.BUSINESS_STATE, 'HAS_DATA') AS BUSINESS_STATE, " +
+                    "u.BLOCK_STATE_JSON, r.ROUND_STATE, COALESCE(r.PROCESS_NODE, 'DRAFT') AS PROCESS_NODE " +
                     "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
                     "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
                     "WHERE u.TASK_GID = ? AND u.DATA_VERSION_GID = ? AND u.SOURCE_INDEX_GID = ? " +
                     "AND u.SOURCE_COMP_ID IN (" + inPh + ") ORDER BY u.SOURCE_COMP_ID",
                     rs -> {
-                        long relId = rs.getLong("REL_UNIT_GID");
-                        String cid = rs.getString("SOURCE_COMP_ID");
-                        String cname = nameMap.getOrDefault(cid, cid);
-                        long verGid = rs.getLong("TMPL_VERSION_GID");
-                        boolean noBiz = "NO_BUSINESS".equals(rs.getString("BUSINESS_STATE"));
-                        String node = rs.getString("PROCESS_NODE");
-                        boolean qualified = "COMPLETED".equals(node) || "LEGAL_AUDIT".equals(node) || "LEGAL_REVIEW".equals(node);
-                        if (!cid.equals(ctx.getSourceCompId()) && !noBiz && !qualified) {
-                            unverifiedChildren.put(cid, cname);
-                        }
-                        result.add(new ScopedInstance(relId, cid, cname, verGid, noBiz, qualified));
+                        QualificationContext qc = QualificationContext.read(rs);
+                        qualContexts.add(qc);
+                        compByRel.put(qc.relUnitGid(), rs.getString("SOURCE_COMP_ID"));
                     }, args.toArray());
+            if (qualContexts.isEmpty()) return List.of();
+            Map<Long, ApprovalService.QualificationResult> qualResults = approvalService.evaluateQualifications(qualContexts);
+            List<ScopedInstance> result = new ArrayList<>(qualContexts.size());
+            for (QualificationContext qc : qualContexts) {
+                String cid = compByRel.get(qc.relUnitGid());
+                String cname = nameMap.getOrDefault(cid, cid);
+                boolean noBiz = "NO_BUSINESS".equals(qc.businessState());
+                ApprovalService.QualificationResult qr = qualResults.get(qc.relUnitGid());
+                boolean qualified = qr != null && qr.isQualified();
+                if (!cid.equals(ctx.getSourceCompId()) && !noBiz && !qualified) {
+                    unverifiedChildren.put(cid, cname);
+                }
+                result.add(new ScopedInstance(qc.relUnitGid(), cid, cname, qc.tmplVersionGid(), noBiz, qualified));
+            }
             return result;
         }
 
@@ -871,7 +882,11 @@ public class CalcAndValidateService {
                                 rawEnv.put(alias, rawVal);
                                 BigDecimal numVal = null;
                                 try { numVal = DecimalUtils.parse(rawVal); } catch (Exception ignored) {}
-                                env.put(alias, numVal);
+                                if (numVal != null) {
+                                    env.put(alias, numVal);
+                                } else {
+                                    env.remove(alias);
+                                }
                                 if (sourceTraces != null) {
                                     sourceTraces.add(buildSourceTrace(alias, srcKind, "SELF", null, null,
                                             String.valueOf(curBlock.get("blockKey")), String.valueOf(curBlock.get("blockName")),
@@ -1259,11 +1274,14 @@ public class CalcAndValidateService {
         if ("ENTITY".equals(storageMode)) {
             String table = fillService.resolveEntityTable(blockDef);
             Map<String, String> codeToCol = new HashMap<>();
+            Map<String, String> codeToDataType = new HashMap<>();
             for (Map<String, Object> f : (List<Map<String, Object>>) blockDef.getOrDefault("fields", List.of())) {
                 String fc = String.valueOf(f.get("fieldCode"));
                 String sp = f.get("storagePath") != null ? f.get("storagePath").toString().trim().toUpperCase(Locale.ROOT) : fc.toUpperCase(Locale.ROOT);
                 if (sp.matches("[A-Z0-9_]+")) {
                     codeToCol.put(fc, sp);
+                    String dt = f.get("dataType") != null ? f.get("dataType").toString().trim().toUpperCase(Locale.ROOT) : "TEXT";
+                    codeToDataType.put(fc, dt);
                 }
             }
             String targetCol = codeToCol.get(effCode);
@@ -1273,15 +1291,38 @@ public class CalcAndValidateService {
             List<Object> extraArgs = new ArrayList<>();
             if (canPureSql && fieldFilters != null) {
                 for (Map<String, Object> f : fieldFilters) {
-                    String fCol = codeToCol.get(f.get("fieldCode") != null ? f.get("fieldCode").toString() : "");
+                    String fCode = f.get("fieldCode") != null ? f.get("fieldCode").toString() : "";
+                    String fCol = codeToCol.get(fCode);
                     if (fCol == null) { canPureSql = false; break; }
+                    String dt = codeToDataType.getOrDefault(fCode, "TEXT");
+                    boolean numericCol = Set.of("NUMBER", "DECIMAL", "INTEGER", "INT", "BIGINT", "NUMERIC", "MONEY", "PERCENT").contains(dt);
                     String op = f.get("op") != null ? f.get("op").toString().toUpperCase(Locale.ROOT) : "EQ";
                     Object exp = f.get("value");
                     switch (op) {
                         case "IS_EMPTY" -> whereParts.add("(" + fCol + " IS NULL OR TRIM(CAST(" + fCol + " AS VARCHAR)) = '')");
                         case "NOT_EMPTY" -> whereParts.add("(" + fCol + " IS NOT NULL AND TRIM(CAST(" + fCol + " AS VARCHAR)) <> '')");
-                        case "EQ" -> { whereParts.add(fCol + " = ?"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
-                        case "NEQ" -> { whereParts.add("(" + fCol + " IS NULL OR " + fCol + " <> ?)"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
+                        case "EQ" -> {
+                            if (numericCol) {
+                                BigDecimal numExp = DecimalUtils.parse(exp);
+                                if (numExp == null) { canPureSql = false; break; }
+                                whereParts.add(fCol + " = ?");
+                                extraArgs.add(numExp);
+                            } else {
+                                whereParts.add("TRIM(CAST(" + fCol + " AS VARCHAR)) = ?");
+                                extraArgs.add(exp != null ? exp.toString().trim() : "");
+                            }
+                        }
+                        case "NEQ" -> {
+                            if (numericCol) {
+                                BigDecimal numExp = DecimalUtils.parse(exp);
+                                if (numExp == null) { canPureSql = false; break; }
+                                whereParts.add("(" + fCol + " IS NULL OR " + fCol + " <> ?)");
+                                extraArgs.add(numExp);
+                            } else {
+                                whereParts.add("(" + fCol + " IS NULL OR TRIM(CAST(" + fCol + " AS VARCHAR)) <> ?)");
+                                extraArgs.add(exp != null ? exp.toString().trim() : "");
+                            }
+                        }
                         default -> canPureSql = false;
                     }
                     if (!canPureSql) break;
@@ -1396,27 +1437,33 @@ public class CalcAndValidateService {
     /**
      * 校验不通过规则来源数据联查分页预览（AT78）。
      */
+    // @feature calc-validate @rule AT78
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewValidationSource(Long relUnitGid, Map<String, Object> req) {
-        WriteGuardService.InstanceContext ctx = writeGuard.loadContext(relUnitGid);
-        CurrentUser user = UserContext.require();
-        boolean allowed = orgAdapter.listSelfAndDescendants(user.getCompId()).stream()
-                .anyMatch(o -> o.getCompId().equals(ctx.getSourceCompId()));
-        if (!allowed) {
-            throw new BizException("FORBIDDEN", "无权查看该单位的校验溯源数据");
-        }
-        String effPeriod = req.get("periodKey") != null && !req.get("periodKey").toString().isBlank()
-                ? req.get("periodKey").toString() : "TASK_PERIOD";
-        String sourceKind = req.get("sourceKind") != null ? req.get("sourceKind").toString() : "RECORD_SET";
-        String orgScope = req.get("orgScope") != null && !req.get("orgScope").toString().isBlank()
-                ? req.get("orgScope").toString().trim().toUpperCase(Locale.ROOT) : "SELF";
-        String sourceBlockKey = req.get("sourceBlockKey") != null ? req.get("sourceBlockKey").toString() : "";
-        String fieldKey = req.get("fieldKey") != null ? req.get("fieldKey").toString() : "";
-        String fieldCode = req.get("fieldCode") != null ? req.get("fieldCode").toString() : "";
-        List<String> itemKeys = req.get("itemKeys") instanceof List<?> l ? l.stream().map(Object::toString).toList() : List.of();
-        List<Map<String, Object>> fieldFilters = req.get("fieldFilters") instanceof List<?> l ? (List<Map<String, Object>>) l : List.of();
-        int page = req.get("page") != null ? Math.max(1, Integer.parseInt(req.get("page").toString())) : 1;
-        int pageSize = req.get("pageSize") != null ? Math.min(200, Math.max(1, Integer.parseInt(req.get("pageSize").toString()))) : 50;
+        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        Map<String, Object> body = req != null ? req : Map.of();
+        Map<String, Object> src = body.get("source") instanceof Map<?, ?> m
+                ? (Map<String, Object>) m : body;
+
+        String effPeriod = body.get("periodKey") != null && !body.get("periodKey").toString().isBlank()
+                ? body.get("periodKey").toString() : "TASK_PERIOD";
+        String sourceKind = src.get("sourceKind") != null ? src.get("sourceKind").toString() : "RECORD_SET";
+        String orgScope = src.get("orgScope") != null && !src.get("orgScope").toString().isBlank()
+                ? src.get("orgScope").toString().trim().toUpperCase(Locale.ROOT) : "SELF";
+        String sourceBlockKey = src.get("sourceBlockKey") != null ? src.get("sourceBlockKey").toString()
+                : (body.get("blockKey") != null ? body.get("blockKey").toString() : "");
+        String fieldKey = src.get("fieldKey") != null ? src.get("fieldKey").toString() : "";
+        String fieldCode = src.get("fieldCode") != null ? src.get("fieldCode").toString() : "";
+        List<String> itemKeys = src.get("itemKeys") instanceof List<?> l ? l.stream().map(Object::toString).toList() : List.of();
+        List<Map<String, Object>> fieldFilters = src.get("fieldFilters") instanceof List<?> l ? (List<Map<String, Object>>) l : List.of();
+        String currentItemKey = body.get("itemKey") != null && !body.get("itemKey").toString().isBlank()
+                ? body.get("itemKey").toString() : null;
+        String currentRecordKey = body.get("recordKey") != null && !body.get("recordKey").toString().isBlank()
+                ? body.get("recordKey").toString() : null;
+
+        Object rawPage = body.containsKey("page") ? body.get("page") : body.get("pageNum");
+        int page = Math.max(1, parsePositiveInt(rawPage, 1, "page"));
+        int pageSize = Math.min(200, Math.max(1, parsePositiveInt(body.get("pageSize"), 50, "pageSize")));
 
         CalcContextCache cache = new CalcContextCache(ctx, effPeriod);
         Map<String, Object> targetBlock;
@@ -1424,11 +1471,11 @@ public class CalcAndValidateService {
         List<ScopedInstance> instances;
 
         if ("EXTERNAL_TEMPLATE".equals(sourceKind)) {
-            if (req.get("sourceTmplGid") == null || req.get("sourceTmplGid").toString().isBlank()) {
+            if (src.get("sourceTmplGid") == null || src.get("sourceTmplGid").toString().isBlank()) {
                 throw new BizException("VALIDATION_ERROR", "缺少外部来源模板参数 sourceTmplGid");
             }
-            long extTmplGid = Long.parseLong(req.get("sourceTmplGid").toString());
-            String extName = req.get("sourceTmplName") != null ? req.get("sourceTmplName").toString() : String.valueOf(extTmplGid);
+            long extTmplGid = parseRequiredLong(src.get("sourceTmplGid"), "sourceTmplGid");
+            String extName = src.get("sourceTmplName") != null ? src.get("sourceTmplName").toString() : String.valueOf(extTmplGid);
             ExternalBinding binding = cache.loadExternalBinding(extTmplGid, extName);
             tmplName = binding.prjName();
             List<Map<String, Object>> extBlocks = (List<Map<String, Object>>) binding.definition().getOrDefault("blocks", List.of());
@@ -1449,36 +1496,53 @@ public class CalcAndValidateService {
         }
 
         String effCode = resolveEffectiveFieldCode(targetBlock, fieldKey, fieldCode);
-        List<Map<String, Object>> matchedRows = new ArrayList<>();
+        long offset = (long) (page - 1) * pageSize;
+        long pageEnd = offset + pageSize;
+        long total = 0L;
+        List<Map<String, Object>> pageRows = new ArrayList<>(pageSize);
         BigDecimal summarySum = BigDecimal.ZERO;
         boolean hasAnyNum = false;
         for (ScopedInstance inst : instances) {
             if (inst.noBusiness()) continue;
-            Map<String, Object> loaded = fillService.loadBlockRows(inst.relGid(), targetBlock, effPeriod, 1, 50000);
-            for (Map<String, Object> row : (List<Map<String, Object>>) loaded.getOrDefault("rows", List.of())) {
-                if (!itemKeys.isEmpty()) {
-                    String ik = row.get("itemKey") != null ? row.get("itemKey").toString() : "";
-                    if (!itemKeys.contains(ik)) continue;
+            int chunkPage = 1;
+            final int chunkSize = 2000;
+            while (true) {
+                Map<String, Object> loaded = fillService.loadBlockRows(inst.relGid(), targetBlock, effPeriod, chunkPage, chunkSize);
+                List<Map<String, Object>> batchRows = (List<Map<String, Object>>) loaded.getOrDefault("rows", List.of());
+                if (batchRows.isEmpty()) break;
+                for (Map<String, Object> row : batchRows) {
+                    if ("CURRENT_RECORD".equals(sourceKind)) {
+                        if (currentItemKey != null && !currentItemKey.equals(row.get("itemKey") != null ? row.get("itemKey").toString() : "")) {
+                            continue;
+                        }
+                        if (currentRecordKey != null && !currentRecordKey.equals(row.get("recordKey") != null ? row.get("recordKey").toString() : "")) {
+                            continue;
+                        }
+                    }
+                    if (!itemKeys.isEmpty()) {
+                        String ik = row.get("itemKey") != null ? row.get("itemKey").toString() : "";
+                        if (!itemKeys.contains(ik)) continue;
+                    }
+                    Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
+                    if (!fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) continue;
+                    BigDecimal v = DecimalUtils.parse(vals.get(effCode));
+                    if (v != null) {
+                        summarySum = summarySum.add(v);
+                        hasAnyNum = true;
+                    }
+                    if (total >= offset && total < pageEnd) {
+                        Map<String, Object> copy = new LinkedHashMap<>(row);
+                        copy.put("_compId", inst.compId());
+                        copy.put("_compName", inst.compName());
+                        copy.put("_qualified", inst.qualified());
+                        pageRows.add(copy);
+                    }
+                    total++;
                 }
-                Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
-                if (!fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) continue;
-                BigDecimal v = DecimalUtils.parse(vals.get(effCode));
-                if (v != null) {
-                    summarySum = summarySum.add(v);
-                    hasAnyNum = true;
-                }
-                Map<String, Object> copy = new LinkedHashMap<>(row);
-                copy.put("_compId", inst.compId());
-                copy.put("_compName", inst.compName());
-                copy.put("_qualified", inst.qualified());
-                matchedRows.add(copy);
+                if (batchRows.size() < chunkSize) break;
+                chunkPage++;
             }
         }
-
-        int total = matchedRows.size();
-        int from = Math.min((page - 1) * pageSize, total);
-        int to = Math.min(from + pageSize, total);
-        List<Map<String, Object>> pageRows = matchedRows.subList(from, to);
 
         List<Map<String, Object>> cols = new ArrayList<>();
         for (Map<String, Object> f : (List<Map<String, Object>>) targetBlock.getOrDefault("fields", List.of())) {
@@ -1508,6 +1572,23 @@ public class CalcAndValidateService {
         ret.put("columns", cols);
         ret.put("rows", pageRows);
         return ret;
+    }
+
+    private int parsePositiveInt(Object raw, int defaultVal, String paramName) {
+        if (raw == null || raw.toString().isBlank()) return defaultVal;
+        try {
+            return Integer.parseInt(raw.toString().trim());
+        } catch (NumberFormatException ex) {
+            throw new BizException("VALIDATION_ERROR", "参数 [" + paramName + "] 必须为合法整数: " + raw);
+        }
+    }
+
+    private long parseRequiredLong(Object raw, String paramName) {
+        try {
+            return Long.parseLong(raw.toString().trim());
+        } catch (NumberFormatException ex) {
+            throw new BizException("VALIDATION_ERROR", "参数 [" + paramName + "] 必须为合法数字ID: " + raw);
+        }
     }
 
     private AggResult aggregateSourceRowsWithCount(Collection<Map<String, Object>> rows, Map<String, Object> blockDef,
@@ -1546,50 +1627,6 @@ public class CalcAndValidateService {
         BigDecimal sum = BigDecimal.ZERO;
         for (BigDecimal b : nonNulls) sum = sum.add(b);
         return new AggResult(sum, matchedRowCount);
-    }
-
-    private BigDecimal aggregateSourceRows(Collection<Map<String, Object>> rows, Map<String, Object> blockDef,
-                                           String fieldKey, String fieldCode, List<String> itemKeys,
-                                           List<Map<String, Object>> fieldFilters, String aggMode,
-                                           Map<String, Object> nullStrategy, String alias) {
-        String effCode = fieldCode;
-        if (fieldKey != null && !fieldKey.isBlank() && blockDef != null) {
-            for (Map<String, Object> f : (List<Map<String, Object>>) blockDef.getOrDefault("fields", List.of())) {
-                if (fieldKey.equals(String.valueOf(f.get("fieldKey")))) {
-                    effCode = String.valueOf(f.get("fieldCode"));
-                    break;
-                }
-            }
-        }
-        List<BigDecimal> matchedValues = new ArrayList<>();
-        int matchedRowCount = 0;
-        for (Map<String, Object> row : rows) {
-            if (itemKeys != null && !itemKeys.isEmpty()) {
-                String ik = row.get("itemKey") != null ? row.get("itemKey").toString() : "";
-                if (!itemKeys.contains(ik)) continue;
-            }
-            Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
-            if (fieldFilters != null && !fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) continue;
-            matchedRowCount++;
-            matchedValues.add(DecimalUtils.parse(vals.get(effCode)));
-        }
-        String mode = aggMode != null ? aggMode.toUpperCase() : "SUM";
-        if ("COUNT".equals(mode)) {
-            return BigDecimal.valueOf(matchedRowCount);
-        }
-        if ("SINGLE".equals(mode)) {
-            if (matchedRowCount > 1) {
-                throw new BizException("DUPLICATE_KEY", "来源变量 [" + alias + "] 单值取值匹配到 " + matchedRowCount + " 条记录，请补充筛选条件或改用求和(SUM)");
-            }
-            return matchedValues.isEmpty() ? null : matchedValues.get(0);
-        }
-        List<BigDecimal> nonNulls = matchedValues.stream().filter(Objects::nonNull).toList();
-        if (nonNulls.isEmpty()) {
-            return "ZERO".equalsIgnoreCase(String.valueOf(nullStrategy.getOrDefault("sumEmpty", "NULL"))) ? BigDecimal.ZERO : null;
-        }
-        BigDecimal sum = BigDecimal.ZERO;
-        for (BigDecimal b : nonNulls) sum = sum.add(b);
-        return sum;
     }
 
     private boolean matchesFieldFilters(Map<String, Object> row, List<Map<String, Object>> filters) {
@@ -1634,102 +1671,5 @@ public class CalcAndValidateService {
             }
         }
         return true;
-    }
-
-    /**
-     * 递归下降解析四则受限表达式（支持变量、数字、括号与 + - * /，严格遵循规则空值策略，限制最大嵌套深度并拦截非法尾部字符）。
-     */
-    private BigDecimal evalSimpleExpr(String expr, Map<String, BigDecimal> env, Map<String, Object> nullStrategy) {
-        int[] pos = {0};
-        BigDecimal result = parseAddSub(expr, pos, env, nullStrategy, 0);
-        skipWs(expr, pos);
-        if (pos[0] < expr.length()) {
-            throw new BizException("VALIDATION_ERROR", "公式表达式包含无法识别的字符: " + expr.substring(pos[0]));
-        }
-        return result;
-    }
-
-    private BigDecimal parseAddSub(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns, int depth) {
-        if (depth > MAX_EXPR_DEPTH) {
-            throw new BizException("VALIDATION_ERROR", "公式表达式嵌套深度超过上限(" + MAX_EXPR_DEPTH + ")");
-        }
-        BigDecimal left = parseMulDiv(s, pos, env, ns, depth);
-        while (true) {
-            skipWs(s, pos);
-            if (pos[0] >= s.length()) break;
-            char c = s.charAt(pos[0]);
-            if (c != '+' && c != '-') break;
-            pos[0]++;
-            BigDecimal right = parseMulDiv(s, pos, env, ns, depth);
-            if (left == null && right == null) left = null;
-            else if (c == '+') left = (left == null ? BigDecimal.ZERO : left).add(right == null ? BigDecimal.ZERO : right);
-            else left = (left == null ? BigDecimal.ZERO : left).subtract(right == null ? BigDecimal.ZERO : right);
-        }
-        return left;
-    }
-
-    private BigDecimal parseMulDiv(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns, int depth) {
-        BigDecimal left = parsePrimary(s, pos, env, ns, depth);
-        while (true) {
-            skipWs(s, pos);
-            if (pos[0] >= s.length()) break;
-            char c = s.charAt(pos[0]);
-            if (c != '*' && c != '/') break;
-            pos[0]++;
-            BigDecimal right = parsePrimary(s, pos, env, ns, depth);
-            if (c == '*') {
-                if (left == null || right == null) {
-                    left = "ZERO".equalsIgnoreCase(String.valueOf(ns.getOrDefault("mulNull", "NULL")))
-                            ? (left == null ? BigDecimal.ZERO : left).multiply(right == null ? BigDecimal.ZERO : right) : null;
-                } else {
-                    left = left.multiply(right);
-                }
-            } else {
-                if (left == null || right == null || right.compareTo(BigDecimal.ZERO) == 0) left = null;
-                else left = left.divide(right, MC);
-            }
-        }
-        return left;
-    }
-
-    private BigDecimal parsePrimary(String s, int[] pos, Map<String, BigDecimal> env, Map<String, Object> ns, int depth) {
-        if (depth > MAX_EXPR_DEPTH) {
-            throw new BizException("VALIDATION_ERROR", "公式表达式嵌套深度超过上限(" + MAX_EXPR_DEPTH + ")");
-        }
-        skipWs(s, pos);
-        if (pos[0] >= s.length()) return null;
-        char c = s.charAt(pos[0]);
-        if (c == '(') {
-            pos[0]++;
-            BigDecimal v = parseAddSub(s, pos, env, ns, depth + 1);
-            skipWs(s, pos);
-            if (pos[0] < s.length() && s.charAt(pos[0]) == ')') {
-                pos[0]++;
-            } else {
-                throw new BizException("VALIDATION_ERROR", "公式表达式缺少匹配的右括号 ')'");
-            }
-            return v;
-        }
-        if (c == '-' || c == '+') {
-            pos[0]++;
-            BigDecimal v = parsePrimary(s, pos, env, ns, depth + 1);
-            return (v != null && c == '-') ? v.negate() : v;
-        }
-        if (Character.isDigit(c) || c == '.') {
-            int start = pos[0];
-            while (pos[0] < s.length() && (Character.isDigit(s.charAt(pos[0])) || s.charAt(pos[0]) == '.')) pos[0]++;
-            return DecimalUtils.parse(s.substring(start, pos[0]));
-        }
-        int start = pos[0];
-        while (pos[0] < s.length() && (Character.isLetterOrDigit(s.charAt(pos[0])) || s.charAt(pos[0]) == '_')) pos[0]++;
-        if (pos[0] == start) {
-            throw new BizException("VALIDATION_ERROR", "公式表达式包含非法字符: '" + c + "'");
-        }
-        String ident = s.substring(start, pos[0]);
-        return env.get(ident);
-    }
-
-    private void skipWs(String s, int[] pos) {
-        while (pos[0] < s.length() && Character.isWhitespace(s.charAt(pos[0]))) pos[0]++;
     }
 }

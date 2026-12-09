@@ -192,6 +192,64 @@ class UnitAggregationSeamTest {
         assertEquals("总部核对说明", vals2.get("remark"));
     }
 
+    // 覆盖规则：AT74 / AT76（发布前阻断：维度汇总空字段、SOURCE_SUM 未勾选进汇总字段、明细块启用汇总、非法公式语法）
+    @Test
+    @SuppressWarnings("unchecked")
+    void checkDraftBlocksEmptyAggFieldsDetailAggSourceSumMismatchAndInvalidFormula() {
+        Map<String, Object> badDimBlock = new LinkedHashMap<>();
+        badDimBlock.put("blockKey", "BLK_BAD_DIM");
+        badDimBlock.put("blockName", "非法维度块");
+        badDimBlock.put("tableType", "DIMENSION");
+        badDimBlock.put("storageMode", "DIM_JSON");
+        badDimBlock.put("unitAggregation", Map.of("enabled", true, "fields", List.of()));
+        badDimBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_C", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_N", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_A", "fieldCode", "amtA", "fieldName", "金额A", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        badDimBlock.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "项目1")));
+        badDimBlock.put("rules", List.of(
+                Map.of(
+                        "ruleKey", "R_BAD_SUM",
+                        "ruleName", "漏勾汇总字段规则",
+                        "rulePurpose", "CALC",
+                        "aggPhase", "SOURCE_SUM",
+                        "target", Map.of("fieldKey", "FK_A", "fieldCode", "amtA", "itemKey", "*"),
+                        "expression", Map.of("type", "EXPR_TEXT", "text", "amtA +", "sources", List.of()),
+                        "config", Map.of("scale", 2)
+                )
+        ));
+
+        Map<String, Object> badDetailBlock = new LinkedHashMap<>();
+        badDetailBlock.put("blockKey", "BLK_BAD_DTL");
+        badDetailBlock.put("blockName", "非法明细块");
+        badDetailBlock.put("tableType", "DETAIL");
+        badDetailBlock.put("storageMode", "DTL_JSON");
+        badDetailBlock.put("unitAggregation", Map.of("enabled", true, "fields", List.of("FK_DAMT")));
+        badDetailBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_DAMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+
+        Map<String, Object> created = templates.createTemplate(Map.of(
+                "tmplCode", "TMPL_AT74_CHECK", "tmplName", "发布前阻断校验测试", "scopeType", "COMMON"
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        templates.saveDraft(verGid, Map.of(
+                "expectedDraftRev", created.get("draftRev"),
+                "blocks", List.of(badDimBlock, badDetailBlock)
+        ));
+
+        List<com.pipeline.report.common.ValidationIssue> issues = templates.checkDraft(verGid);
+        Set<String> codes = new HashSet<>();
+        for (com.pipeline.report.common.ValidationIssue i : issues) {
+            codes.add(i.getCode());
+        }
+        assertTrue(codes.contains("MISSING_AGG_FIELDS"), "启用维度汇总但未选字段应阻断");
+        assertTrue(codes.contains("SOURCE_SUM_NOT_IN_AGG_FIELDS"), "SOURCE_SUM 目标字段未入汇总字段应阻断");
+        assertTrue(codes.contains("INVALID_FORMULA_SYNTAX"), "末尾缺操作数公式 'amtA +' 应阻断");
+        assertTrue(codes.contains("DETAIL_AGG_FORBIDDEN"), "明细块开启跨单位汇总应阻断");
+    }
+
     private void qualifyByMgmtReview(long relUnitGid, String filler, String reviewer, String reqPrefix) {
         login(filler);
         approval.submit(relUnitGid, "MANAGEMENT", null, fill.hasAnyBusinessData(relUnitGid), reqPrefix + "-SUB");

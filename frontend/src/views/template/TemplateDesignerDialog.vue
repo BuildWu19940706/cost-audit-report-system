@@ -1954,7 +1954,24 @@ function normalizeBlockDefaults(ver: any) {
     if (!b.unitAggregation) b.unitAggregation = { enabled: false, forbidden: false, fields: [] }
     b.unitAggregation.forbidden = !!b.reportInfo.presetTable
     if (b.unitAggregation.forbidden) b.unitAggregation.enabled = false
+    if (!Array.isArray(b.fields)) b.fields = []
     if (!Array.isArray(b.unitAggregation.fields)) b.unitAggregation.fields = []
+    if (b.tableType === 'DETAIL') {
+      b.unitAggregation.enabled = false
+      b.unitAggregation.fields = []
+    } else if (b.unitAggregation.fields.length) {
+      const keySet = new Set(b.fields.map((f: any) => f.fieldKey).filter(Boolean))
+      const codeToKey = new Map(b.fields.map((f: any) => [f.fieldCode, f.fieldKey]))
+      b.unitAggregation.fields = Array.from(new Set(
+        b.unitAggregation.fields
+          .map((raw: any) => {
+            const s = String(raw || '').trim()
+            if (!s) return ''
+            return keySet.has(s) ? s : (codeToKey.get(s) || s)
+          })
+          .filter(Boolean)
+      ))
+    }
     if (!b.queryConfig) {
       b.queryConfig = {
         allowMultiOrgSelect: false,

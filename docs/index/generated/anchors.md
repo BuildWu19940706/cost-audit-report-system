@@ -16,7 +16,10 @@
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `matchesCompareOperator` | AT77 |
+| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `previewValidationSource` | AT78 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `evaluateNumeric` | AT76 |
+| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `validateSyntax` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewValidationSource` | AT78 |
 
 ## data-version

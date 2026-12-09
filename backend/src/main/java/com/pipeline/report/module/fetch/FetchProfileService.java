@@ -56,6 +56,7 @@ public class FetchProfileService {
 
     // @feature fetch @rule AT79
     public List<Map<String, Object>> listProfiles() {
+        authAdapter.requireMenu("VERSION_MANAGE");
         return jdbcTemplate.query(
                 "SELECT p.PROFILE_GID, p.PROFILE_CODE, p.PROFILE_NAME, p.DESCRIPTION, p.IS_ENABLED, " +
                 "p.CRE_TIME, p.FOUNDER, p.LAST_UP_TIME, p.LS_MODIFIER, " +
@@ -81,6 +82,7 @@ public class FetchProfileService {
 
     // @feature fetch @rule AT79
     public Map<String, Object> getProfileDetail(Long profileGid) {
+        authAdapter.requireMenu("VERSION_MANAGE");
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT PROFILE_GID, PROFILE_CODE, PROFILE_NAME, DESCRIPTION, IS_ENABLED, CRE_TIME, FOUNDER, LAST_UP_TIME " +
                 "FROM OOS_PC_RPT_FETCH_PROFILE WHERE PROFILE_GID = ?", profileGid);
@@ -127,13 +129,14 @@ public class FetchProfileService {
      */
     // @feature fetch @rule AT79
     public List<Map<String, Object>> listTemplateBlockCandidates() {
+        authAdapter.requireMenu("VERSION_MANAGE");
         List<Map<String, Object>> templates = jdbcTemplate.queryForList(
                 "SELECT t.TMPL_GID, t.TMPL_CODE, t.TMPL_NAME, " +
-                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATUS = 'PUBLISHED') AS PUB_VER_GID, " +
+                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'PUBLISHED') AS PUB_VER_GID, " +
                 "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID) AS LATEST_VER_GID " +
                 "FROM OOS_PC_RPT_TEMPLATE t ORDER BY t.TMPL_CODE");
         List<Map<String, Object>> allResources = jdbcTemplate.queryForList(
-                "SELECT RESOURCE_GID, RESOURCE_CODE, RESOURCE_NAME, SOURCE_TYPE FROM OOS_PC_RPT_RESOURCE ORDER BY RESOURCE_CODE");
+                "SELECT RESOURCE_GID, RESOURCE_CODE, RESOURCE_NAME, RESOURCE_KIND FROM OOS_PC_RPT_RESOURCE ORDER BY RESOURCE_CODE");
         Map<String, String> resNameMap = new LinkedHashMap<>();
         for (Map<String, Object> r : allResources) {
             resNameMap.put(String.valueOf(r.get("RESOURCE_CODE")), String.valueOf(r.get("RESOURCE_NAME")));
@@ -297,7 +300,12 @@ public class FetchProfileService {
             if (it.get("tmplGid") == null || it.get("blockKey") == null || it.get("resourceCode") == null) {
                 throw new BizException("VALIDATION_ERROR", "取数方案路由项必须包含模板(tmplGid)、数据块(blockKey)和取数接口(resourceCode)");
             }
-            long tmplGid = Long.parseLong(it.get("tmplGid").toString());
+            long tmplGid;
+            try {
+                tmplGid = Long.parseLong(it.get("tmplGid").toString().trim());
+            } catch (NumberFormatException ex) {
+                throw new BizException("VALIDATION_ERROR", "模板ID(tmplGid)格式非法: " + it.get("tmplGid"));
+            }
             String blockKey = it.get("blockKey").toString().trim();
             String resourceCode = it.get("resourceCode").toString().trim();
             if (blockKey.isBlank() || resourceCode.isBlank()) {
@@ -312,6 +320,7 @@ public class FetchProfileService {
             if (resExists == null || resExists == 0) {
                 throw new BizException("NOT_FOUND", "取数接口资源未注册: " + resourceCode);
             }
+            validateBlockCandidateResource(tmplGid, blockKey, resourceCode);
             String planKey = it.get("planKey") != null && !it.get("planKey").toString().isBlank()
                     ? it.get("planKey").toString().trim() : null;
             Object extra = it.get("extraParams") instanceof Map<?, ?> ? it.get("extraParams") : Map.of();
@@ -391,6 +400,46 @@ public class FetchProfileService {
             out.put(route.blockKey(), route.toMap());
         }
         return out;
+    }
+
+    private void validateBlockCandidateResource(long tmplGid, String blockKey, String resourceCode) {
+        List<Map<String, Object>> vers = jdbcTemplate.queryForList(
+                "SELECT (SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'PUBLISHED') AS PUB_VER_GID, " +
+                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID) AS LATEST_VER_GID " +
+                "FROM OOS_PC_RPT_TEMPLATE t WHERE t.TMPL_GID = ?",
+                tmplGid);
+        if (vers.isEmpty()) return;
+        Object verObj = vers.get(0).get("PUB_VER_GID") != null ? vers.get(0).get("PUB_VER_GID") : vers.get(0).get("LATEST_VER_GID");
+        if (verObj == null) return;
+        long verGid = ((Number) verObj).longValue();
+        List<Map<String, Object>> plans = jdbcTemplate.queryForList(
+                "SELECT r.RESOURCE_CODE, p.PLAN_CONFIG_JSON FROM OOS_PC_RPT_FETCH_PLAN p " +
+                "LEFT JOIN OOS_PC_RPT_RESOURCE r ON p.RESOURCE_GID = r.RESOURCE_GID " +
+                "WHERE p.TMPL_VERSION_GID = ? AND p.BLOCK_KEY = ?",
+                verGid, blockKey);
+        if (plans.isEmpty()) return;
+        Set<String> allowed = new LinkedHashSet<>();
+        for (Map<String, Object> p : plans) {
+            if (p.get("RESOURCE_CODE") != null && !p.get("RESOURCE_CODE").toString().isBlank()) {
+                allowed.add(p.get("RESOURCE_CODE").toString().trim());
+            }
+            Map<String, Object> cfg = JsonUtils.parseMap(p.get("PLAN_CONFIG_JSON"));
+            if (cfg.get("candidateResources") instanceof List<?> cands) {
+                for (Object co : cands) {
+                    if (co instanceof Map<?, ?> cm && cm.get("resourceCode") != null) {
+                        String cc = cm.get("resourceCode").toString().trim();
+                        if (!cc.isBlank()) allowed.add(cc);
+                    } else if (co != null && !co.toString().isBlank()) {
+                        allowed.add(co.toString().trim());
+                    }
+                }
+            }
+        }
+        if (!allowed.isEmpty() && !allowed.contains(resourceCode)) {
+            throw new BizException("VALIDATION_ERROR",
+                    "接口 [" + resourceCode + "] 不在模板(" + tmplGid + ")数据块 [" + blockKey + "] 允许的默认/候选接口范围内（允许: "
+                            + String.join(", ", allowed) + "）");
+        }
     }
 
     private String reqString(Map<String, Object> map, String key, String errMsg) {

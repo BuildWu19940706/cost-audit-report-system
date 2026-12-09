@@ -265,6 +265,13 @@ public class TaskAndVersionService {
     @Transactional
     public Map<String, Object> bindFetchProfile(Long dataVersionGid, Long fetchProfileGid) {
         authAdapter.requireMenu("VERSION_MANAGE");
+        List<Long> verTasks = jdbcTemplate.queryForList(
+                "SELECT TASK_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE DATA_VERSION_GID = ?",
+                Long.class, dataVersionGid);
+        if (verTasks.isEmpty()) {
+            throw new BizException("NOT_FOUND", "监审数据版本不存在: " + dataVersionGid);
+        }
+        Long taskGid = verTasks.get(0);
         String profileName = null;
         if (fetchProfileGid != null) {
             List<Map<String, Object>> prof = jdbcTemplate.queryForList(
@@ -293,8 +300,6 @@ public class TaskAndVersionService {
                     "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DATA_VERSION_GID = ?",
                     fetchProfileGid, now, user, dataVersionGid);
         }
-        Long taskGid = jdbcTemplate.queryForObject(
-                "SELECT TASK_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE DATA_VERSION_GID = ?", Long.class, dataVersionGid);
         auditLogService.record(taskGid, null, null, "DATA_VERSION_FETCH_PROFILE", String.valueOf(dataVersionGid),
                 null, null, null, Map.of("fetchProfileGid", fetchProfileGid != null ? fetchProfileGid : ""),
                 fetchProfileGid != null ? ("绑定取数方案：" + profileName) : "解除取数方案绑定（恢复模板默认）");

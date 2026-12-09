@@ -5,6 +5,7 @@ import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fetch.FetchExecutionService;
 import com.pipeline.report.module.fetch.FetchProfileService;
+import com.pipeline.report.module.fill.MaterialController;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.task.TaskAndVersionService;
 import com.pipeline.report.module.task.TaskBindingService;
@@ -36,6 +37,7 @@ class FetchProfileRoutingTest {
     @Autowired private TemplateService templateService;
     @Autowired private TaskBindingService bindingService;
     @Autowired private MaterialFillService fillService;
+    @Autowired private MaterialController materialController;
 
     @BeforeEach
     void loginAdmin() {
@@ -88,6 +90,10 @@ class FetchProfileRoutingTest {
                 .mapToLong(it -> ((Number) it.get("relUnitGid")).longValue())
                 .findFirst().orElseThrow();
 
+        // 校验模板块候选接口目录查询（验证 VERSION_STATE 列名正确且返回该模板块）
+        List<Map<String, Object>> blockCandidates = fetchProfileService.listTemplateBlockCandidates();
+        assertTrue(blockCandidates.stream().anyMatch(b -> "BLK_FP".equals(b.get("blockKey"))));
+
         // 创建取数方案并绑定到数据版本 2001L
         Map<String, Object> profile = fetchProfileService.createProfile(Map.of(
                 "profileCode", "PROF_AT79",
@@ -105,6 +111,40 @@ class FetchProfileRoutingTest {
         BizException ex = assertThrows(BizException.class, () ->
                 fetchExecutionService.previewFetch(relUnitGid, "BLK_FP", "FP_MAIN", "TASK_PERIOD", Map.of(), "IF_OTHER_API"));
         assertEquals("FORBIDDEN", ex.getCode());
+
+        // 批量取数接口传入非锁定接口编码同样被拦截（AT79）
+        Map<String, Object> batchResp = materialController.batchFetch(Map.of(
+                "items", List.of(Map.of(
+                        "relUnitGid", relUnitGid,
+                        "blockKey", "BLK_FP",
+                        "planKey", "FP_MAIN",
+                        "resourceCode", "IF_OTHER_API"
+                ))
+        )).getData();
+        assertEquals(0, ((Number) batchResp.get("successCount")).intValue());
+        List<Map<String, Object>> batchResults = (List<Map<String, Object>>) batchResp.get("results");
+        assertEquals(false, batchResults.get(0).get("success"));
+        assertTrue(String.valueOf(batchResults.get(0).get("message")).contains("强制锁定"));
+
+        // 删除已绑定数据版本的取数方案必须被 IN_USE 拦截；解绑后允许删除
+        BizException delEx = assertThrows(BizException.class, () -> fetchProfileService.deleteProfile(profileGid));
+        assertEquals("IN_USE", delEx.getCode());
+
+        // 创建方案时绑定不在该块候选接口范围内的已注册资源应被拒绝
+        BizException invalidCandEx = assertThrows(BizException.class, () -> fetchProfileService.createProfile(Map.of(
+                "profileCode", "PROF_AT79_BAD",
+                "profileName", "非法候选接口方案",
+                "items", List.of(Map.of(
+                        "tmplGid", tmplGid,
+                        "blockKey", "BLK_FP",
+                        "resourceCode", "ENTITY_ACCOUNT_SUBJECT"
+                ))
+        )));
+        assertEquals("VALIDATION_ERROR", invalidCandEx.getCode());
+
+        taskAndVersionService.bindFetchProfile(2001L, null);
+        Map<String, Object> delOk = fetchProfileService.deleteProfile(profileGid);
+        assertEquals(true, delOk.get("deleted"));
 
         // 总部（ORG_HQ）未在该资料报送范围内，但下级 ORG_EAST 在范围内 -> 列表应返回虚拟穿透行（AT75）
         Map<String, Object> hqListed = fillService.listMaterials(1001L, 2001L, List.of("ORG_HQ"));
