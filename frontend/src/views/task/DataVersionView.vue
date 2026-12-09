@@ -109,6 +109,27 @@
             </span>
           </template>
         </el-table-column>
+        <el-table-column label="绑定取数方案（强制锁定）" min-width="205">
+          <template #default="{ row }">
+            <el-select
+              :model-value="row.fetchProfileGid ? String(row.fetchProfileGid) : ''"
+              size="small"
+              clearable
+              placeholder="沿用模板默认接口"
+              style="width: 100%"
+              :loading="bindingProfileId === String(row.dataVersionGid)"
+              @change="(val: string) => bindFetchProfile(row, val)"
+            >
+              <el-option
+                v-for="fp in fetchProfiles"
+                :key="fp.profileGid"
+                :label="`${fp.profileName} (${fp.profileCode})`"
+                :value="String(fp.profileGid)"
+                :disabled="!fp.enabled"
+              />
+            </el-select>
+          </template>
+        </el-table-column>
         <el-table-column label="冻结状态" width="115" align="center">
           <template #default="{ row }">
             <span class="rpt-badge" :class="row.frozen ? 'rpt-badge--exceed' : 'rpt-badge--normal'">
@@ -203,6 +224,17 @@
         <el-form-item label="新版本名称" prop="versionName">
           <el-input v-model="copyForm.versionName" placeholder="例如 D2-正式上报版" />
         </el-form-item>
+        <el-form-item label="绑定取数方案">
+          <el-select v-model="copyForm.fetchProfileGid" clearable style="width:100%" placeholder="可选：留空沿用模板默认取数接口">
+            <el-option
+              v-for="fp in fetchProfiles"
+              :key="fp.profileGid"
+              :label="`${fp.profileName} (${fp.profileCode})`"
+              :value="String(fp.profileGid)"
+              :disabled="!fp.enabled"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="版本说明">
           <el-input v-model="copyForm.detailDesc" placeholder="可选：记录本次复制背景或调整口径" />
         </el-form-item>
@@ -230,7 +262,9 @@ const copying = ref(false)
 const togglingId = ref('')
 const copyFormRef = ref<FormInstance>()
 const calVersionInputRef = ref<{ focus: () => void } | null>(null)
-const copyForm = reactive({ fromVersionGid: '', calVersion: '', versionName: '', detailDesc: '' })
+const fetchProfiles = ref<any[]>([])
+const bindingProfileId = ref('')
+const copyForm = reactive({ fromVersionGid: '', calVersion: '', versionName: '', detailDesc: '', fetchProfileGid: '' })
 
 const copyRules: FormRules = {
   fromVersionGid: [{ required: true, message: '请选择复制来源版本', trigger: 'change' }],
@@ -277,6 +311,7 @@ function openCopy() {
   copyForm.calVersion = `D${n}`
   copyForm.versionName = `D${n}-调整版本`
   copyForm.detailDesc = ''
+  copyForm.fetchProfileGid = ''
   copyVisible.value = true
 }
 
@@ -284,9 +319,26 @@ const loadingList = ref(false)
 async function loadList() {
   loadingList.value = true
   try {
-    await session.loadDataVersions()
+    const [, fpList]: any = await Promise.all([
+      session.loadDataVersions(),
+      api.get('/fetch-profiles').catch(() => [])
+    ])
+    fetchProfiles.value = fpList || []
   } finally {
     loadingList.value = false
+  }
+}
+
+async function bindFetchProfile(row: any, profileGidStr: string) {
+  bindingProfileId.value = String(row.dataVersionGid)
+  try {
+    await api.patch(`/data-versions/${row.dataVersionGid}/fetch-profile`, {
+      fetchProfileGid: profileGidStr ? Number(profileGidStr) : null
+    })
+    ElMessage.success(profileGidStr ? '已绑定取数方案并生效接口强制锁定' : '已解除取数方案绑定（恢复模板默认）')
+    await loadList()
+  } finally {
+    bindingProfileId.value = ''
   }
 }
 

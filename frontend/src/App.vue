@@ -43,6 +43,10 @@
             <el-icon><Connection /></el-icon>
             <span>报送数据设置</span>
           </el-menu-item>
+          <el-menu-item index="/fetch-profiles">
+            <el-icon><Guide /></el-icon>
+            <span>取数方案路由</span>
+          </el-menu-item>
         </el-menu-item-group>
 
         <el-menu-item-group title="数据编审工作台">

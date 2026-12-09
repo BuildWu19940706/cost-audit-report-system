@@ -2,7 +2,7 @@
 
 # 数据库表索引
 
-来源：`backend/src/main/resources/db/gaussdb` 下 Flyway 脚本按版本叠加后的最终状态（H2 脚本为镜像）。共 35 张表。
+来源：`backend/src/main/resources/db/gaussdb` 下 Flyway 脚本按版本叠加后的最终状态（H2 脚本为镜像）。共 37 张表。
 
 ## 总览
 
@@ -14,7 +14,7 @@
 | [OOS_PC_AUDIT_TASKS](#oos_pc_audit_tasks) | 监审任务 | V1 | 17 | TaskAndVersionService, TaskBindingService, WriteGuardService |
 | [OOS_PC_AUDIT_TASK_SCOPE](#oos_pc_audit_task_scope) | 监审任务范围 | V1 | 13 | TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_RPT_APPROVAL_ACTION](#oos_pc_rpt_approval_action) | 审批动作事实 | V3 | 13 | ApprovalService, MaterialFillService |
-| [OOS_PC_RPT_APPROVAL_ROUND](#oos_pc_rpt_approval_round) | 资料统一审批轮次 | V3 | 13 | ApprovalService, MaterialFillService, TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
+| [OOS_PC_RPT_APPROVAL_ROUND](#oos_pc_rpt_approval_round) | 资料统一审批轮次 | V3 | 13 | ApprovalService, CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_RPT_ASYNC_JOB](#oos_pc_rpt_async_job) | 大明细异步作业表（导入/导出/取数/汇总进度追踪与结果回查） | V3 | 18 | AsyncJobService |
 | [OOS_PC_RPT_BOUND_FIELD](#oos_pc_rpt_bound_field) | 实体及查询字段快照 | V3 | 15 | TemplateService |
 | [OOS_PC_RPT_CHANGE_LOG](#oos_pc_rpt_change_log) | 业务及配置变更审计 | V3 | 14 | AuditLogService |
@@ -27,16 +27,18 @@
 | [OOS_PC_RPT_EXECUTION](#oos_pc_rpt_execution) | 统一执行记录 | V3 | 19 | ExcelService, FetchExecutionService, MaterialFillService, TaskAndVersionService, UnitAggregationService |
 | [OOS_PC_RPT_EXEC_SOURCE](#oos_pc_rpt_exec_source) | 执行来源及完整性 | V3 | 12 | MaterialFillService, UnitAggregationService |
 | [OOS_PC_RPT_EXEC_STAGE](#oos_pc_rpt_exec_stage) | 执行暂存行 | V3 | 14 | ExcelService, FetchExecutionService |
-| [OOS_PC_RPT_FETCH_PLAN](#oos_pc_rpt_fetch_plan) | 接口取数方案 | V3 | 17 | MaterialFillService, TemplateService |
+| [OOS_PC_RPT_FETCH_PLAN](#oos_pc_rpt_fetch_plan) | 接口取数方案 | V3 | 17 | FetchProfileService, MaterialFillService, TemplateService |
+| [OOS_PC_RPT_FETCH_PROFILE](#oos_pc_rpt_fetch_profile) | 取数方案主档（供监审数据版本绑定并统一路由各模板取数接口） | V9 | 9 | FetchProfileService, TaskAndVersionService |
+| [OOS_PC_RPT_FETCH_PROFILE_ITEM](#oos_pc_rpt_fetch_profile_item) | 取数方案路由明细（按模板主档+数据块指定该方案强制使用的取数接口） | V9 | 11 | FetchProfileService |
 | [OOS_PC_RPT_MATERIAL_SCOPE](#oos_pc_rpt_material_scope) | 资料编报单位范围 | V3 | 10 | TaskBindingService, WriteGuardService |
 | [OOS_PC_RPT_MIGRATION](#oos_pc_rpt_migration) | 任务资料采用迁移作业 | V3 | 13 | TaskBindingService |
-| [OOS_PC_RPT_RESOURCE](#oos_pc_rpt_resource) | 开发登记资源目录 | V3 | 13 | MaterialFillService, SystemMetaController, TemplateExcelImportService, TemplateService |
+| [OOS_PC_RPT_RESOURCE](#oos_pc_rpt_resource) | 开发登记资源目录 | V3 | 13 | FetchProfileService, MaterialFillService, SystemMetaController, TemplateExcelImportService, TemplateService |
 | [OOS_PC_RPT_RULE](#oos_pc_rpt_rule) | 计算与校验规则 | V3 | 16 | TemplateService |
 | [OOS_PC_RPT_TASK_BINDING](#oos_pc_rpt_task_binding) | 任务资料模板绑定 | V3 | 12 | CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
-| [OOS_PC_RPT_TEMPLATE](#oos_pc_rpt_template) | 报表模板主档 | V3 | 12 | MaterialFillService, TaskBindingService, TemplateExcelImportService, TemplateService |
-| [OOS_PC_RPT_TMPL_BLOCK](#oos_pc_rpt_tmpl_block) | 模板数据块定义 | V3 | 16 | ApprovalService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
-| [OOS_PC_RPT_TMPL_VERSION](#oos_pc_rpt_tmpl_version) | 模板完整版本 | V3 | 16 | CalcAndValidateService, MaterialFillService, TaskBindingService, TemplateService |
-| [OOS_PC_RPT_VERSION_EXT](#oos_pc_rpt_version_ext) | 监审数据版本扩展 | V3 | 10 | MaterialFillService, TaskAndVersionService, TaskBindingService, WriteGuardService |
+| [OOS_PC_RPT_TEMPLATE](#oos_pc_rpt_template) | 报表模板主档 | V3 | 12 | FetchProfileService, MaterialFillService, TaskBindingService, TemplateExcelImportService, TemplateService |
+| [OOS_PC_RPT_TMPL_BLOCK](#oos_pc_rpt_tmpl_block) | 模板数据块定义 | V3 | 16 | ApprovalService, FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
+| [OOS_PC_RPT_TMPL_VERSION](#oos_pc_rpt_tmpl_version) | 模板完整版本 | V3 | 16 | CalcAndValidateService, FetchProfileService, MaterialFillService, TaskBindingService, TemplateService |
+| [OOS_PC_RPT_VERSION_EXT](#oos_pc_rpt_version_ext) | 监审数据版本扩展 | V3 | 11 | FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, WriteGuardService |
 | [OOS_PC_SOURCE_INDEX](#oos_pc_source_index) | 监审成本调查表目录设置表 | V1 | 24 | CalcAndValidateService, ExcelService, MaterialFillService, QueryReportService, TaskBindingService |
 | [OOS_PC_SOURCE_IND_REL_UNIT](#oos_pc_source_ind_rel_unit) | 监审成本调查表上报状态记录表 | V1 | 27 | ApprovalService, AsyncJobService, AuditLogService, CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TaskAndVersionService |
@@ -640,6 +642,43 @@
 | `LAST_UP_TIME` | TIMESTAMPTZ | V3 | 最近修改时间 用于运维排查 不代替业务修订 |
 | `LS_MODIFIER` | VARCHAR(50) | V3 | 最近修改账号 与逐次操作日志配合 |
 
+### OOS_PC_RPT_FETCH_PROFILE
+
+取数方案主档（供监审数据版本绑定并统一路由各模板取数接口）
+
+
+| 列 | 类型 | 引入 | 说明 |
+|---|---|---|---|
+| `PROFILE_GID` | NUMERIC(19) | V9 |  |
+| `PROFILE_CODE` | VARCHAR(64) | V9 |  |
+| `PROFILE_NAME` | VARCHAR(200) | V9 |  |
+| `DESCRIPTION` | VARCHAR(1000) | V9 |  |
+| `IS_ENABLED` | NUMERIC(2) | V9 |  |
+| `CRE_TIME` | TIMESTAMPTZ | V9 |  |
+| `FOUNDER` | VARCHAR(50) | V9 |  |
+| `LAST_UP_TIME` | TIMESTAMPTZ | V9 |  |
+| `LS_MODIFIER` | VARCHAR(50) | V9 |  |
+
+### OOS_PC_RPT_FETCH_PROFILE_ITEM
+
+取数方案路由明细（按模板主档+数据块指定该方案强制使用的取数接口）
+
+- 索引：`IDX_RPT_FETCH_PROFILE_ITEM_PROF(PROFILE_GID)`
+
+| 列 | 类型 | 引入 | 说明 |
+|---|---|---|---|
+| `PROFILE_ITEM_GID` | NUMERIC(19) | V9 |  |
+| `PROFILE_GID` | NUMERIC(19) | V9 |  |
+| `TMPL_GID` | NUMERIC(19) | V9 |  |
+| `BLOCK_KEY` | VARCHAR(64) | V9 |  |
+| `PLAN_KEY` | VARCHAR(64) | V9 |  |
+| `RESOURCE_CODE` | VARCHAR(128) | V9 |  |
+| `EXTRA_PARAMS_JSON` | JSONB | V9 |  |
+| `CRE_TIME` | TIMESTAMPTZ | V9 |  |
+| `FOUNDER` | VARCHAR(50) | V9 |  |
+| `LAST_UP_TIME` | TIMESTAMPTZ | V9 |  |
+| `LS_MODIFIER` | VARCHAR(50) | V9 |  |
+
 ### OOS_PC_RPT_MATERIAL_SCOPE
 
 资料编报单位范围 - 区分任务单位范围与每份资料适用单位 防止所有单位自动填所有资料
@@ -846,6 +885,7 @@
 | `FOUNDER` | VARCHAR(50) | V3 | 创建人账号 不混用现有NUMERIC办理人字段 |
 | `LAST_UP_TIME` | TIMESTAMPTZ | V3 | 最近修改时间 用于运维排查 不代替业务修订 |
 | `LS_MODIFIER` | VARCHAR(50) | V3 | 最近修改账号 与逐次操作日志配合 |
+| `FETCH_PROFILE_GID` | NUMERIC(19) | V9 | 监审数据版本绑定的取数方案主键（为空时沿用模板默认取数接口） |
 
 ### OOS_PC_SOURCE_INDEX
 

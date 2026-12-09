@@ -3,6 +3,7 @@ package com.pipeline.report.module.template;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.*;
+import com.pipeline.report.module.calc.FormulaExpressionEngine;
 import com.pipeline.report.module.job.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -955,12 +956,16 @@ public class TemplateService {
                         .message("数据块编码重复: " + bk).build());
             }
 
-            // 动态按“是否为预置表/预置列”控制跨单位维度汇总禁用
+            // 动态按“是否为预置表/预置列”及块类型控制跨单位汇总（AT74）
             Map<String, Object> agg = (Map<String, Object>) b.get("unitAggregation");
             Map<String, Object> rInfo = (Map<String, Object>) b.getOrDefault("reportInfo", Map.of());
             boolean isPreset = Boolean.TRUE.equals(rInfo.get("presetTable"));
-            if (agg != null && Boolean.TRUE.equals(agg.get("enabled"))) {
-                if (isPreset || Boolean.TRUE.equals(agg.get("forbidden"))) {
+            boolean aggEnabled = agg != null && Boolean.TRUE.equals(agg.get("enabled"));
+            if (aggEnabled) {
+                if (!"DIMENSION".equals(tableType)) {
+                    issues.add(ValidationIssue.builder().severity("BLOCKING").code("DETAIL_AGG_FORBIDDEN").blockKey(bk)
+                            .message("明细或查询数据块禁止开启跨单位物理归集汇总，请使用多单位穿透查看或规则跨单位聚合").build());
+                } else if (isPreset || Boolean.TRUE.equals(agg.get("forbidden"))) {
                     issues.add(ValidationIssue.builder().severity("BLOCKING").code("AGG_FORBIDDEN").blockKey(bk)
                             .message("当前数据块已开启预置表/预置列模式，不能同时开启跨单位维度汇总开关").build());
                 }
@@ -1065,6 +1070,35 @@ public class TemplateService {
                 }
             }
 
+            Set<String> resolvedAggFieldKeys = new HashSet<>();
+            if (aggEnabled && "DIMENSION".equals(tableType) && !isPreset) {
+                Map<String, String> codeToKey = new HashMap<>();
+                Set<String> numberFieldKeys = new HashSet<>();
+                for (Map<String, Object> f : fields) {
+                    String fk = String.valueOf(f.get("fieldKey"));
+                    String fc = String.valueOf(f.get("fieldCode"));
+                    codeToKey.put(fc, fk);
+                    if ("NUMBER".equals(f.get("dataType"))) {
+                        numberFieldKeys.add(fk);
+                    }
+                }
+                if (agg.get("fields") instanceof List<?> aggFList) {
+                    for (Object af : aggFList) {
+                        if (af == null) continue;
+                        String raw = af.toString().trim();
+                        if (raw.isEmpty()) continue;
+                        String fk = numberFieldKeys.contains(raw) ? raw : codeToKey.get(raw);
+                        if (fk != null && numberFieldKeys.contains(fk)) {
+                            resolvedAggFieldKeys.add(fk);
+                        }
+                    }
+                }
+                if (resolvedAggFieldKeys.isEmpty()) {
+                    issues.add(ValidationIssue.builder().severity("BLOCKING").code("MISSING_AGG_FIELDS").blockKey(bk)
+                            .message("已启用跨单位维度汇总，但尚未选择任何有效的参与汇总数值字段").build());
+                }
+            }
+
             if ("DIMENSION".equals(tableType) && items != null && !items.isEmpty()) {
                 if (!hasItemCodeRole) {
                     issues.add(ValidationIssue.builder().severity("BLOCKING").code("MISSING_ITEM_CODE_FIELD").blockKey(bk)
@@ -1093,6 +1127,14 @@ public class TemplateService {
                 for (Map<String, Object> r : rules) {
                     String rName = String.valueOf(r.getOrDefault("ruleName", r.get("ruleKey")));
                     Map<String, Object> expr = (Map<String, Object>) r.get("expression");
+                    if (expr != null && "EXPR_TEXT".equals(expr.get("type")) && expr.get("text") != null && !expr.get("text").toString().isBlank()) {
+                        try {
+                            FormulaExpressionEngine.validateSyntax(expr.get("text").toString());
+                        } catch (BizException ex) {
+                            issues.add(ValidationIssue.builder().severity("BLOCKING").code("INVALID_FORMULA_SYNTAX").blockKey(bk)
+                                    .message("规则 [" + rName + "] 公式语法错误：" + ex.getMessage()).build());
+                        }
+                    }
                     // 校验 EXPR_TEXT 的来源变量（本表其他块 / 外部已发布模板）
                     if (expr != null && expr.get("sources") instanceof List<?> srcs) {
                         for (Object sObj : srcs) {
@@ -1197,6 +1239,14 @@ public class TemplateService {
                     if (!"CALC".equals(r.get("rulePurpose"))) continue;
                     Map<String, Object> target = (Map<String, Object>) r.get("target");
                     if (target == null) continue;
+                    if (aggEnabled && "DIMENSION".equals(tableType) && "SOURCE_SUM".equals(r.get("aggPhase"))) {
+                        String tfk = target.get("fieldKey") != null ? target.get("fieldKey").toString() : "";
+                        if (!tfk.isEmpty() && !resolvedAggFieldKeys.contains(tfk)) {
+                            issues.add(ValidationIssue.builder().severity("BLOCKING").code("SOURCE_SUM_NOT_IN_AGG_FIELDS")
+                                    .blockKey(bk).fieldKey(tfk)
+                                    .message("计算规则 [" + rName + "] 设置为「直接汇总来源值」，但其目标字段未勾选进「参与汇总字段」，跨单位汇总将漏算").build());
+                        }
+                    }
                     String tgtItemRaw = target.get("itemKey") != null ? target.get("itemKey").toString().trim() : "*";
                     String tgtItemNorm = (tgtItemRaw.isEmpty() || "CURRENT".equals(tgtItemRaw)) ? "*" : tgtItemRaw;
                     String tNode = bk + ":" + tgtItemNorm + ":" + target.get("fieldKey");
@@ -2012,6 +2062,7 @@ public class TemplateService {
             planCfg.put("sourceType", p.getOrDefault("sourceType", "MID_API"));
             planCfg.put("pageSize", p.getOrDefault("pageSize", 500));
             planCfg.put("paramMappings", p.getOrDefault("paramMappings", List.of()));
+            planCfg.put("candidateResources", p.getOrDefault("candidateResources", List.of()));
             Map<String, Object> scopeObj = new LinkedHashMap<>();
             scopeObj.put("scopeMode", p.getOrDefault("scopeMode", "ALL"));
             scopeObj.put("scopeFilters", p.getOrDefault("scopeFilters", List.of()));
@@ -2127,6 +2178,7 @@ public class TemplateService {
                     m.put("sourceType", planCfg.getOrDefault("sourceType", "MID_API"));
                     m.put("pageSize", planCfg.getOrDefault("pageSize", 500));
                     m.put("paramMappings", planCfg.getOrDefault("paramMappings", List.of()));
+                    m.put("candidateResources", planCfg.getOrDefault("candidateResources", List.of()));
                     m.put("scopeMode", scopeObj.getOrDefault("scopeMode", "ALL"));
                     m.put("scopeFilters", scopeObj.getOrDefault("scopeFilters", List.of()));
                     m.put("params", JsonUtils.parseMap(rs.getString("PARAMS_JSON")));

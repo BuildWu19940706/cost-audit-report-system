@@ -331,6 +331,9 @@ public class TemplateExcelImportService {
                 if ("QUERY".equals(normType.tableType) && enableAgg) {
                     warnings.add("《模板与数据块》第 " + rowNo + " 行：查询表不支持填报汇总，已自动忽略「启用单位汇总」");
                     enableAgg = false;
+                } else if ("DETAIL".equals(normType.tableType) && enableAgg) {
+                    warnings.add("《模板与数据块》第 " + rowNo + " 行：明细表禁止跨单位物理归集落库，已自动忽略「启用单位汇总」");
+                    enableAgg = false;
                 }
 
                 Map<String, Object> block = new LinkedHashMap<>();

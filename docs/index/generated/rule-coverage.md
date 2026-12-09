@@ -2,7 +2,7 @@
 
 # 规则覆盖矩阵
 
-规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 200 条。
+规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 206 条。
 
 - 卡片：在卡片 frontmatter `rules` 或代码锚点 `@rule` 中认领该编号的功能卡片
 - 代码出现：主代码中直接出现该编号的文件数（单字母前缀编号可能含误报，仅供参考）
@@ -10,8 +10,8 @@
 
 ## 缺口概览
 
-- 未被任何卡片认领：183 条
-- 无测试引用：158 条
+- 未被任何卡片认领：178 条
+- 无测试引用：162 条
 
 ## 明细
 
@@ -96,7 +96,7 @@
 | H01 | 来源单位选择 | ❌ | 1 | ❌ |
 | H02 | 来源资格校验 | ❌ | 0 | ❌ |
 | H03 | 维度表字段汇总 | ❌ | 0 | ❌ |
-| H04 | 明细表归集 | ❌ | 1 | UnitAggregationSeamTest#detailBlockAggregationPreservesSameBusinessKeyAcrossUnitsAndRebuildsCleanlyOnRerun |
+| H04 | 明细表归集 | ❌ | 1 | ❌ |
 | H05 | 不完整汇总 | ❌ | 1 | ❌ |
 | H06 | 补齐与无业务来源 | ❌ | 0 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
 | H07 | 汇总后二次修改 | ❌ | 0 | ❌ |
@@ -163,12 +163,12 @@
 | AT10 | 中台返回两条同名“其他” | ❌ | 0 | ❌ |
 | AT11 | 取数预览后另一人保存或任务换版 | ❌ | 1 | FetchExecutionSeamTest#compositeBusinessKeySyncsIndependentlyAndCommitRejectsConcurrentModification |
 | AT12 | 下级甲合格、乙未审核，先生成汇总 | ❌ | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT13 | 汇总后二次修改，再执行汇总 | ❌ | 1 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
+| AT13 | 汇总后二次修改，再执行汇总 | aggregate | 1 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
 | AT14 | 管理复核通过进入法人填报，随后改数 | ❌ | 1 | ApprovalSeamTest#managementToLegalFlowInvalidatesQualificationOnEditRequiresReturnReasonAndRecoversAfterReAudit |
 | AT15 | A填写完成、B必填未完成，分别关闭／开启提报校验 | ❌ | 2 | ApprovalSeamTest#multiBlockSubmitHonorsValidationSwitchAndBlocksStaleValidationAfterEdit |
-| AT16 | 从旧版复制新监审数据版本 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT16 | 从旧版复制新监审数据版本 | data-version | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT17 | 任务改用最新模板 | ❌ | 1 | ❌ |
-| AT18 | 冻结或审核中，从导入／批量取数入口尝试改数 | ❌ | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
+| AT18 | 冻结或审核中，从导入／批量取数入口尝试改数 | data-version | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
 | AT19 | A扩行、B保留不同结构后导出 | ❌ | 1 | ❌ |
 | AT20 | 某字段不导出，导出后原样回导 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT21 | 新建多块模板，A选维度表、B选明细表 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
@@ -198,13 +198,13 @@
 | AT45 | 表4-3、4-16、4-9进入填报 | ❌ | 2 | ❌ |
 | AT46 | 已启用汇总的维度表选定字段 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT47 | 来源备注和目标未参与字段并存 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT48 | 方案选择预置接口 | ❌ | 1 | ❌ |
+| AT48 | 方案选择预置接口 | fetch | 1 | ❌ |
 | AT49 | 字段更新，返回A且目标已有A、B | ❌ | 1 | ❌ |
 | AT50 | 清空结果字段后写入，旧A、B，新A、C | ❌ | 0 | FetchExecutionSeamTest#clearFieldsWriteUpdatesMatchedClearsUnmatchedMappedFieldsKeepsRemarkAndInsertsNewKeys |
 | AT51 | 清空数据后写入，旧A、B，新A、C | ❌ | 0 | ❌ |
 | AT52 | 主键同步，旧A、B，新A、C | ❌ | 1 | ❌ |
 | AT53 | 明细接口成功零条分别选择3种空集策略 | ❌ | 1 | FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
-| AT54 | 接口失败、分页不全或预检后目标变化 | ❌ | 1 | FetchExecutionSeamTest#fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse |
+| AT54 | 接口失败、分页不全或预检后目标变化 | fetch | 1 | FetchExecutionSeamTest#fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse |
 | AT55 | 来源变量选择项目和业务条件 | ❌ | 0 | ❌ |
 | AT56 | 字段或项目改码后查看规则 | ❌ | 0 | ❌ |
 | AT57 | 限定任务／版本／单位／期间／资料及数据块后清空或删除 | ❌ | 0 | FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
@@ -217,3 +217,9 @@
 | AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 2 | ❌ |
 | AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 4 | ❌ |
 | AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 3 | ❌ |
+| AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 2 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
+| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate | 2 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
+| AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 1 | ❌ |
+| AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | ❌ |
+| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 4 | ❌ |
+| AT79 | 模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定 | data-version, fetch | 6 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |

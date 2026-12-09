@@ -169,7 +169,7 @@
         :max-height="tableMaxHeight"
         @selection-change="onSelectionChange"
       >
-        <el-table-column type="selection" width="42" :selectable="(row: any) => !row.queryOnly" />
+        <el-table-column type="selection" width="42" :selectable="(row: any) => !row.queryOnly && !row.virtualDrilldown" />
         <el-table-column prop="labelName" label="目录" width="110" show-overflow-tooltip />
         <el-table-column prop="costMonitorId" label="表号" width="84" show-overflow-tooltip>
           <template #default="{ row }"><span class="rpt-code">{{ row.costMonitorId }}</span></template>
@@ -180,7 +180,8 @@
               {{ row.materialName }}
             </el-button>
             <el-tag v-if="row.queryOnly" size="small" type="success" effect="plain" class="inline-tag">查询表</el-tag>
-            <el-tag v-if="row.delegatedFill" size="small" type="info" effect="plain" class="inline-tag">
+            <el-tag v-if="row.virtualDrilldown" size="small" type="warning" effect="plain" class="inline-tag">下级填报 · 穿透查看</el-tag>
+            <el-tag v-if="row.delegatedFill && !row.virtualDrilldown" size="small" type="info" effect="plain" class="inline-tag">
               {{ row.queryOnly ? '下级单位' : '代填下级' }}
             </el-tag>
           </template>
@@ -198,6 +199,7 @@
         <el-table-column label="办理状态" width="150">
           <template #default="{ row }">
             <span v-if="row.queryOnly" class="rpt-badge rpt-badge--normal">只读查询</span>
+            <span v-else-if="row.virtualDrilldown" class="rpt-badge rpt-badge--warning">下级汇总穿透</span>
             <div v-else class="status-cell-group">
               <span class="rpt-badge" :class="nodeBadgeClass(row.processNode)">{{ nodeLabel(row.processNode) }}</span>
               <el-tag v-if="row.businessState === 'NO_BUSINESS'" type="info" effect="plain" size="small">无业务</el-tag>
@@ -207,6 +209,11 @@
         <el-table-column label="取数资格 / 状态提醒" min-width="220">
           <template #default="{ row }">
             <span v-if="row.queryOnly" class="rpt-muted">-</span>
+            <div v-else-if="row.virtualDrilldown" class="status-cell-group">
+              <span class="rpt-badge" :class="row.qualified ? 'rpt-badge--normal' : 'rpt-badge--warning'">
+                {{ row.qualificationReason || `下级已审核 ${row.childQualifiedCount || 0}/${row.childTotalCount || 0} 家` }}
+              </span>
+            </div>
             <div v-else class="status-cell-group">
               <span class="rpt-badge" :class="row.qualified ? 'rpt-badge--normal' : 'badge-neutral'">
                 {{ row.qualified ? '具备取数资格' : '未获资格' }}
@@ -227,6 +234,9 @@
           <template #default="{ row }">
             <template v-if="row.queryOnly">
               <el-button link type="success" size="small" @click="openWorkspace(row)">进入查询</el-button>
+            </template>
+            <template v-else-if="row.virtualDrilldown">
+              <el-button link type="warning" size="small" @click="openWorkspace(row)">穿透查看</el-button>
             </template>
             <template v-else>
               <el-button link type="primary" size="small" @click="openWorkspace(row)">打开填报</el-button>
@@ -513,6 +523,13 @@ async function exportMerged() {
 }
 
 function openWorkspace(row: any) {
+  if (row.virtualDrilldown) {
+    router.push({
+      path: `/materials/${row.relUnitGid}`,
+      query: { drilldown: '1', parentCompId: row.drilldownParentCompId || selectedCompId.value }
+    })
+    return
+  }
   router.push(`/materials/${row.relUnitGid}`)
 }
 

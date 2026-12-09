@@ -50,7 +50,19 @@ public class TaskController {
         String newName = req.get("versionName").toString();
         String desc = req.get("detailDesc") != null ? req.get("detailDesc").toString() : null;
         String requestId = req.get("requestId") != null ? req.get("requestId").toString() : null;
-        return ApiResponse.ok(taskAndVersionService.copyDataVersion(taskGid, fromVersionGid, newCode, newName, desc, requestId));
+        Long fetchProfileGid = req.get("fetchProfileGid") != null && !req.get("fetchProfileGid").toString().isBlank()
+                ? Long.parseLong(req.get("fetchProfileGid").toString()) : null;
+        return ApiResponse.ok(taskAndVersionService.copyDataVersion(taskGid, fromVersionGid, newCode, newName, desc, requestId, fetchProfileGid));
+    }
+
+    // @feature data-version @rule AT79
+    @PatchMapping("/data-versions/{dataVersionGid}/fetch-profile")
+    public ApiResponse<Map<String, Object>> bindFetchProfile(
+            @PathVariable Long dataVersionGid,
+            @RequestBody Map<String, Object> req) {
+        Long fetchProfileGid = req.get("fetchProfileGid") != null && !req.get("fetchProfileGid").toString().isBlank()
+                ? Long.parseLong(req.get("fetchProfileGid").toString()) : null;
+        return ApiResponse.ok(taskAndVersionService.bindFetchProfile(dataVersionGid, fetchProfileGid));
     }
 
     @PostMapping("/data-versions/{dataVersionGid}/freeze")

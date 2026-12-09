@@ -5,6 +5,7 @@ import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.approval.ApprovalService.QualificationContext;
+import com.pipeline.report.module.fetch.FetchProfileService;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -31,6 +32,7 @@ public class MaterialFillService {
     private final MenuAuthAdapter authAdapter;
     private final AuditLogService auditLogService;
     private final TaskBindingService taskBindingService;
+    private final FetchProfileService fetchProfileService;
 
     /**
      * 数据编制列表（F01 / Q14：支持选择本单位及下级单位，多单位筛选时返回 multiCompReadOnly=true）。
@@ -155,7 +157,136 @@ public class MaterialFillService {
             m.put("qualificationReason", queryOnly ? "只读查询" : qual.getReason());
             m.put("dependencyStale", !queryOnly && hasDependencyStale(ctx.blockState()));
             m.put("incomplete", !queryOnly && hasIncompleteBlock(ctx.blockState()));
+            m.put("virtualDrilldown", false);
             rows.add(m);
+        }
+
+        // CR-004 / AT75：单选上级单位时，为「本级无实例但下级有实例」的非查询类资料（如仅底层填报的明细表）生成虚拟穿透行
+        if (targetComps.size() == 1) {
+            String selectedComp = targetComps.get(0);
+            List<String> strictDescendants = orgAdapter.listSelfAndDescendants(selectedComp).stream()
+                    .map(OrgAdapter.OrgNode::getCompId)
+                    .filter(cid -> !cid.equals(selectedComp) && allowedIds.contains(cid))
+                    .toList();
+            if (!strictDescendants.isEmpty()) {
+                Set<Long> ownSourceIndices = new HashSet<>();
+                for (Map<String, Object> r : rows) {
+                    if (r.get("sourceIndexGid") instanceof Number n) {
+                        ownSourceIndices.add(n.longValue());
+                    }
+                }
+                String descPlaceholders = String.join(",", Collections.nCopies(strictDescendants.size(), "?"));
+                List<Object> descArgs = new ArrayList<>();
+                descArgs.add(taskGid);
+                descArgs.add(dataVersionGid);
+                descArgs.addAll(strictDescendants);
+
+                List<MaterialRow> childMaterials = jdbcTemplate.query(
+                        "SELECT u.REL_UNIT_GID, u.TASK_GID, u.DATA_VERSION_GID, u.SOURCE_INDEX_GID, u.SOURCE_COMP_ID, " +
+                        "u.TMPL_VERSION_GID, u.BINDING_REV, u.DATA_REV, u.UPLOAD_NUM, u.REPO_TIME, u.AUDIT_TIME, u.RETURN_REASON, " +
+                        "u.IS_FROZEN AS INST_FROZEN, COALESCE(u.FREEZE_OVERRIDE, 0) AS FREEZE_OVERRIDE, " +
+                        "COALESCE(u.BUSINESS_STATE, 'HAS_DATA') AS BUSINESS_STATE, u.BLOCK_STATE_JSON, " +
+                        "idx.COST_MONITOR_ID, idx.PRJ_NAME, idx.LABEL_NAME, idx.CLOSE_DATE, " +
+                        "u.CURRENT_ROUND_GID, r.PROCESS_NODE, r.REPORT_BASIS, r.ROUND_NO, r.ROUND_STATE, " +
+                        "COALESCE(ve.IS_FROZEN, 0) AS VER_FROZEN, " +
+                        "v.VERSION_NO, t.TMPL_NAME " +
+                        "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
+                        "JOIN OOS_PC_SOURCE_INDEX idx ON u.SOURCE_INDEX_GID = idx.SOURCE_INDEX_GID " +
+                        "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
+                        "LEFT JOIN OOS_PC_RPT_VERSION_EXT ve ON u.DATA_VERSION_GID = ve.DATA_VERSION_GID " +
+                        "LEFT JOIN OOS_PC_RPT_TMPL_VERSION v ON u.TMPL_VERSION_GID = v.TMPL_VERSION_GID " +
+                        "LEFT JOIN OOS_PC_RPT_TEMPLATE t ON v.TMPL_GID = t.TMPL_GID " +
+                        "WHERE u.TASK_GID = ? AND u.DATA_VERSION_GID = ? AND u.SOURCE_COMP_ID IN (" + descPlaceholders + ") " +
+                        "ORDER BY idx.SOURCE_INDEX_GID, u.SOURCE_COMP_ID",
+                        (rs, i) -> {
+                            QualificationContext ctx = QualificationContext.read(rs);
+                            Map<String, Object> cm = new LinkedHashMap<>();
+                            cm.put("relUnitGid", ctx.relUnitGid());
+                            cm.put("sourceIndexGid", rs.getLong("SOURCE_INDEX_GID"));
+                            cm.put("costMonitorId", rs.getString("COST_MONITOR_ID"));
+                            cm.put("materialName", rs.getString("PRJ_NAME"));
+                            cm.put("labelName", rs.getString("LABEL_NAME"));
+                            cm.put("sourceCompId", rs.getString("SOURCE_COMP_ID"));
+                            cm.put("tmplVersionGid", ctx.tmplVersionGid());
+                            cm.put("tmplName", rs.getString("TMPL_NAME"));
+                            cm.put("versionNo", rs.getInt("VERSION_NO"));
+                            return new MaterialRow(cm, ctx);
+                        }, descArgs.toArray());
+
+                Map<Long, List<MaterialRow>> groupedByIndex = new LinkedHashMap<>();
+                for (MaterialRow cr : childMaterials) {
+                    long sIdx = ((Number) cr.item().get("sourceIndexGid")).longValue();
+                    if (!ownSourceIndices.contains(sIdx)) {
+                        groupedByIndex.computeIfAbsent(sIdx, k -> new ArrayList<>()).add(cr);
+                    }
+                }
+                if (!groupedByIndex.isEmpty()) {
+                    List<Long> childVerIds = groupedByIndex.values().stream()
+                            .flatMap(Collection::stream)
+                            .map(cr -> cr.context().tmplVersionGid())
+                            .distinct().toList();
+                    Map<Long, MaterialBlocks> childByVersion = loadMaterialBlocks(childVerIds);
+                    Map<Long, ApprovalService.QualificationResult> childQuals = approvalService.evaluateQualifications(
+                            groupedByIndex.values().stream()
+                                    .flatMap(Collection::stream)
+                                    .map(MaterialRow::context)
+                                    .filter(ctx -> !childByVersion.getOrDefault(ctx.tmplVersionGid(), MaterialBlocks.EMPTY).queryOnly())
+                                    .toList());
+
+                    for (Map.Entry<Long, List<MaterialRow>> ge : groupedByIndex.entrySet()) {
+                        List<MaterialRow> group = ge.getValue();
+                        MaterialRow first = group.get(0);
+                        MaterialBlocks mb = childByVersion.getOrDefault(first.context().tmplVersionGid(), MaterialBlocks.EMPTY);
+                        if (mb.queryOnly()) continue;
+                        int childTotal = group.size();
+                        int childQualified = 0;
+                        List<String> childCompIds = new ArrayList<>();
+                        for (MaterialRow cr : group) {
+                            childCompIds.add(String.valueOf(cr.item().get("sourceCompId")));
+                            ApprovalService.QualificationResult qr = childQuals.get(cr.context().relUnitGid());
+                            if (qr != null && qr.isQualified()) childQualified++;
+                        }
+                        Map<String, Object> vm = new LinkedHashMap<>();
+                        vm.put("relUnitGid", first.context().relUnitGid());
+                        vm.put("taskGid", taskGid);
+                        vm.put("dataVersionGid", dataVersionGid);
+                        vm.put("sourceIndexGid", ge.getKey());
+                        vm.put("costMonitorId", first.item().get("costMonitorId"));
+                        vm.put("materialName", first.item().get("materialName"));
+                        Object lbl = first.item().get("labelName");
+                        vm.put("labelName", (lbl == null || lbl.toString().isBlank()) ? "101 调查表" : lbl);
+                        vm.put("sourceCompId", selectedComp);
+                        vm.put("sourceCompName", compNameMap.getOrDefault(selectedComp, selectedComp));
+                        vm.put("tmplVersionGid", first.context().tmplVersionGid());
+                        vm.put("tmplName", first.item().get("tmplName"));
+                        vm.put("versionNo", first.item().get("versionNo"));
+                        vm.put("dataRev", 0);
+                        vm.put("bindingRev", first.context().bindingRev());
+                        vm.put("processNode", "VIRTUAL_DRILLDOWN");
+                        vm.put("reportBasis", null);
+                        vm.put("roundNo", 0);
+                        vm.put("businessState", "HAS_DATA");
+                        vm.put("uploadNum", 0);
+                        vm.put("effectiveFrozen", false);
+                        vm.put("freezeOverride", false);
+                        vm.put("delegatedFill", false);
+                        vm.put("queryOnly", false);
+                        vm.put("virtualDrilldown", true);
+                        vm.put("drilldownParentCompId", selectedComp);
+                        vm.put("childTotalCount", childTotal);
+                        vm.put("childQualifiedCount", childQualified);
+                        vm.put("childCompIds", childCompIds);
+                        vm.put("blockCount", mb.blocks().size());
+                        vm.put("blocks", mb.blocks());
+                        vm.put("hasFetchPlan", false);
+                        vm.put("qualified", childTotal > 0 && childQualified == childTotal);
+                        vm.put("qualificationReason", "下级填报（已审核 " + childQualified + "/" + childTotal + " 家）");
+                        vm.put("dependencyStale", false);
+                        vm.put("incomplete", false);
+                        rows.add(vm);
+                    }
+                }
+            }
         }
 
         return Map.of(
@@ -294,6 +425,17 @@ public class MaterialFillService {
         res.put("qualified", qual.isQualified());
         res.put("qualificationReason", qual.getReason());
         res.put("writable", !queryOnly && !ctx.isEffectiveFrozen() && WriteGuardService.WRITABLE_NODES.contains(ctx.getProcessNode()));
+        // CR-004 / AT79：附带当前监审数据版本在各数据块上的强制锁定取数路由
+        Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
+        Map<String, Map<String, Object>> lockedFetchRoutes =
+                fetchProfileService.listLockedRoutesForTemplate(ctx.getDataVersionGid(), tmplGid);
+        for (Map<String, Object> b : blocks) {
+            String bk = String.valueOf(b.get("blockKey"));
+            if (lockedFetchRoutes.containsKey(bk)) {
+                b.put("lockedFetchRoute", lockedFetchRoutes.get(bk));
+            }
+        }
+        res.put("lockedFetchRoutes", lockedFetchRoutes);
         res.put("blockStates", ctx.getBlockState());
         res.put("template", tmplDef);
         res.put("activeBlockKey", activeBlockKey);

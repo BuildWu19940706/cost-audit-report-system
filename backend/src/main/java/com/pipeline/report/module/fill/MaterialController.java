@@ -167,6 +167,14 @@ public class MaterialController {
         return ApiResponse.ok(calcService.validateMaterial(relUnitGid, periodKey));
     }
 
+    // @feature calc-validate @rule AT78
+    @PostMapping("/materials/{relUnitGid}/validate/source-preview")
+    public ApiResponse<Map<String, Object>> previewValidationSource(
+            @PathVariable Long relUnitGid,
+            @RequestBody Map<String, Object> req) {
+        return ApiResponse.ok(calcService.previewValidationSource(relUnitGid, req));
+    }
+
     @PostMapping("/materials/{relUnitGid}/fetch/preview")
     @SuppressWarnings("unchecked")
     public ApiResponse<Map<String, Object>> previewFetch(
@@ -176,7 +184,8 @@ public class MaterialController {
         String planKey = req.get("planKey").toString();
         String periodKey = req.get("periodKey") != null ? req.get("periodKey").toString() : null;
         Map<String, Object> params = (Map<String, Object>) req.getOrDefault("params", Map.of());
-        return ApiResponse.ok(fetchService.previewFetch(relUnitGid, blockKey, planKey, periodKey, params));
+        String resourceCode = req.get("resourceCode") != null ? req.get("resourceCode").toString() : null;
+        return ApiResponse.ok(fetchService.previewFetch(relUnitGid, blockKey, planKey, periodKey, params, resourceCode));
     }
 
     @PostMapping("/executions/{execGid}/commit")

@@ -570,10 +570,13 @@
                   <el-option
                     v-for="f in dataFields.filter((x: any) => x.dataType === 'NUMBER')"
                     :key="f.fieldKey"
-                    :label="`${f.fieldName} (${f.fieldCode})`"
+                    :label="`${f.fieldName} (${f.fieldCode})${isWholeColRecalcField(f.fieldKey) ? ' [整列汇总后重算]' : ''}`"
                     :value="f.fieldKey"
                   />
                 </el-select>
+                <el-tag v-if="!currentBlock.unitAggregation.fields?.length" type="warning" size="small">
+                  发布前须至少选择 1 个参与汇总字段
+                </el-tag>
               </template>
               <el-divider direction="vertical" />
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1113,12 +1116,26 @@
                       </button>
                     </div>
                   </el-form-item>
+                  <el-form-item v-if="!editingVer.readOnly" label="快捷函数与逻辑">
+                    <div class="expression-tokens">
+                      <button
+                        v-for="fn in FORMULA_SNIPPETS"
+                        :key="fn.code"
+                        type="button"
+                        :title="fn.tip"
+                        class="expression-token"
+                        @click="appendExpressionToken(fn.code)"
+                      >
+                        <el-tag size="small" effect="plain" type="warning">{{ fn.label }}</el-tag>
+                      </button>
+                    </div>
+                  </el-form-item>
                   <el-form-item label="受限表达式">
                     <el-input
                       v-model="ruleForm.expressionText"
                       type="textarea"
                       :rows="2"
-                      placeholder="例如：val2025 - val2024 或 A / B（支持字段编码或下方定义的来源变量，+ - * / 与括号）"
+                      placeholder="例如：IF(B > 0, A / B, 0) 或 IF(assetType == '管道', val2025 * 0.05, 0)（支持 IF/AND/OR/NOT/ISNULL/NVL/ABS/ROUND/MAX/MIN 及比较符）"
                     />
                   </el-form-item>
 
@@ -1140,10 +1157,14 @@
                         </el-select>
                       </el-form-item>
                     </el-col>
-                    <el-col :span="8">
+                    <el-col v-if="ruleForm.rulePurpose === 'CALC' && currentBlock.tableType === 'DIMENSION'" :span="8">
                       <el-form-item label="单位汇总处理">
-                        <el-select v-model="ruleForm.aggPhase" style="width:100%">
-                          <el-option value="RECALCULATE" label="汇总后重算(比率)" />
+                        <el-select
+                          v-model="ruleForm.aggPhase"
+                          style="width:100%"
+                          :disabled="hasCrossOrgSource"
+                        >
+                          <el-option value="RECALCULATE" label="汇总后重算(比率/派生)" />
                           <el-option value="SOURCE_SUM" label="直接汇总来源值" />
                         </el-select>
                       </el-form-item>
@@ -1158,7 +1179,24 @@
                     </el-col>
                   </el-row>
                   <el-row v-else :gutter="10">
-                    <el-col :span="8">
+                    <el-col :span="6">
+                      <el-form-item label="比较关系">
+                        <el-select v-model="ruleForm.operator" style="width:100%">
+                          <el-option value="=" label="等于 (=)" />
+                          <el-option value="!=" label="不等于 (!=)" />
+                          <el-option value=">" label="大于 (>)" />
+                          <el-option value=">=" label="大于等于 (>=)" />
+                          <el-option value="<" label="小于 (<)" />
+                          <el-option value="<=" label="小于等于 (<=)" />
+                        </el-select>
+                      </el-form-item>
+                    </el-col>
+                    <el-col :span="6">
+                      <el-form-item label="允许容差">
+                        <el-input-number v-model="ruleForm.tolerance" :min="0" :step="0.01" :precision="4" style="width:100%" />
+                      </el-form-item>
+                    </el-col>
+                    <el-col :span="6">
                       <el-form-item label="校验级别">
                         <el-select v-model="ruleForm.severity" style="width:100%">
                           <el-option value="ERROR" label="错误 (阻断提报)" />
@@ -1166,9 +1204,9 @@
                         </el-select>
                       </el-form-item>
                     </el-col>
-                    <el-col :span="16">
+                    <el-col :span="6">
                       <el-form-item label="错误提示信息">
-                        <el-input v-model="ruleForm.message" placeholder="例如：资产总计必须等于流动资产加非流动资产" />
+                        <el-input v-model="ruleForm.message" placeholder="例如：资产总计须等于下级明细之和" />
                       </el-form-item>
                     </el-col>
                   </el-row>
@@ -1253,6 +1291,23 @@
                         </el-select>
                       </template>
                     </el-table-column>
+                    <el-table-column label="取值单位范围" width="136">
+                      <template #default="{ row }">
+                        <el-select
+                          v-if="row.sourceKind !== 'CURRENT_RECORD'"
+                          v-model="row.orgScope"
+                          size="small"
+                          style="width:100%"
+                          @change="onRuleSourceOrgScopeChange(row)"
+                        >
+                          <el-option value="SELF" label="本单位" />
+                          <el-option value="SELF_AND_DESCENDANTS" label="本单位及全部下级" />
+                          <el-option value="DIRECT_CHILDREN" label="直属下一级(不跳级)" />
+                          <el-option value="LEAF_DESCENDANTS" label="仅底层叶子单位" />
+                        </el-select>
+                        <span v-else class="hint">本单位</span>
+                      </template>
+                    </el-table-column>
                     <el-table-column label="聚合" width="78">
                       <template #default="{ row }">
                         <el-select v-if="row.sourceKind !== 'CURRENT_RECORD'" v-model="row.aggMode" size="small" style="width:100%">
@@ -1323,7 +1378,7 @@
                   </el-row>
                   <el-row :gutter="10">
                     <el-col :span="12">
-                      <el-form-item label="已登记接口">
+                      <el-form-item label="默认取数接口">
                         <el-select v-model="fetchForm.resourceGid" style="width:100%" @change="onFetchApiChange">
                           <el-option v-for="r in apiResources" :key="r.resourceGid" :label="`${r.resourceName} (${r.resourceCode})`" :value="r.resourceGid" />
                         </el-select>
@@ -1338,6 +1393,22 @@
                       </el-form-item>
                     </el-col>
                   </el-row>
+                  <el-form-item label="候选切换接口">
+                    <el-select
+                      v-model="fetchForm.candidateResources"
+                      multiple
+                      filterable
+                      style="width:100%"
+                      placeholder="可选：勾选返回字段结构相同的其他接口，供「取数方案路由」按监审数据版本绑定锁定"
+                    >
+                      <el-option
+                        v-for="r in apiResources"
+                        :key="r.resourceCode"
+                        :label="`${r.resourceName} (${r.resourceCode})`"
+                        :value="r.resourceCode"
+                      />
+                    </el-select>
+                  </el-form-item>
                   <el-row :gutter="10">
                     <el-col :span="12">
                       <el-form-item label="写入策略">
@@ -2289,9 +2360,7 @@ function confirmRenameCode() {
       }
     }
   }
-  if (currentBlock.value.unitAggregation?.fields && Array.isArray(currentBlock.value.unitAggregation.fields)) {
-    currentBlock.value.unitAggregation.fields = currentBlock.value.unitAggregation.fields.map((k: string) => (k === oldCode ? code : k))
-  }
+  // CR-004 / BUG-01: unitAggregation.fields 统一存稳定 fieldKey，修改 fieldCode 时无需替换
   renameVisible.value = false
   markDirty()
   ElMessage.success(`已改码 ${oldCode} → ${code}，并同步更新关联规则、固定属性、接口映射与汇总配置`)
@@ -3050,6 +3119,8 @@ function newRule(purpose: 'CALC' | 'VALIDATE') {
     sumEmpty: 'NULL',
     aggPhase: 'RECALCULATE',
     scale: 2,
+    operator: '=',
+    tolerance: 0.01,
     severity: 'ERROR',
     message: '',
     sources: []
@@ -3060,6 +3131,7 @@ async function selectRule(row: any) {
   const ns = row.config?.nullStrategy || {}
   const srcs = JSON.parse(JSON.stringify(row.expression?.sources || [])).map((s: any) => ({
     aggMode: s.sourceKind === 'CURRENT_RECORD' ? 'SINGLE' : 'SUM',
+    orgScope: s.orgScope || 'SELF',
     itemKeys: [],
     fieldFilters: [],
     ...s,
@@ -3077,6 +3149,8 @@ async function selectRule(row: any) {
     sumEmpty: ns.sumEmpty || 'NULL',
     aggPhase: row.aggPhase || 'RECALCULATE',
     scale: row.config?.scale ?? 2,
+    operator: row.config?.operator || '=',
+    tolerance: row.config?.tolerance ?? 0.01,
     severity: row.config?.severity || 'ERROR',
     message: row.config?.message || '',
     sources: srcs
@@ -3086,6 +3160,33 @@ async function selectRule(row: any) {
       await ensureExternalTmplLoaded(s.sourceTmplGid)
     }
   }
+}
+const FORMULA_SNIPPETS = [
+  { label: 'IF(条件, 真, 假)', code: 'IF(A > 0, A, 0)', tip: '条件分支判断（支持嵌套与文本比较）' },
+  { label: 'AND()', code: 'AND(A > 0, B > 0)', tip: '逻辑与' },
+  { label: 'OR()', code: 'OR(A > 0, B > 0)', tip: '逻辑或' },
+  { label: 'ISNULL()', code: 'ISNULL(A)', tip: '判断是否为空' },
+  { label: 'NVL()', code: 'NVL(A, 0)', tip: '为空时返回默认值' },
+  { label: 'ABS()', code: 'ABS(A)', tip: '绝对值' },
+  { label: 'ROUND()', code: 'ROUND(A, 2)', tip: '四舍五入保留小数' },
+  { label: 'MAX()', code: 'MAX(A, B)', tip: '取最大值' },
+  { label: 'MIN()', code: 'MIN(A, B)', tip: '取最小值' }
+]
+const hasCrossOrgSource = computed(() =>
+  (ruleForm.value?.sources || []).some((s: any) => s.orgScope && s.orgScope !== 'SELF')
+)
+function onRuleSourceOrgScopeChange(row: any) {
+  if (row.orgScope && row.orgScope !== 'SELF' && ruleForm.value) {
+    ruleForm.value.aggPhase = 'RECALCULATE'
+  }
+}
+function isWholeColRecalcField(fieldKey: string) {
+  return (currentBlock.value?.rules || []).some((r: any) =>
+    (r.rulePurpose || 'CALC') === 'CALC'
+    && (r.aggPhase || 'RECALCULATE') === 'RECALCULATE'
+    && r.target?.fieldKey === fieldKey
+    && (!r.target?.itemKey || r.target.itemKey === '*')
+  )
 }
 function addRuleSource() {
   const f0 = dataFields.value[0]
@@ -3097,6 +3198,7 @@ function addRuleSource() {
     sourceBlockKey: '',
     fieldKey: f0?.fieldKey || '',
     fieldCode: f0?.fieldCode || '',
+    orgScope: 'SELF',
     aggMode: 'SUM',
     itemKeys: [],
     fieldFilters: []
@@ -3105,11 +3207,14 @@ function addRuleSource() {
 function saveRuleForm() {
   const f = ruleForm.value
   const targetField = currentBlock.value.fields.find((x: any) => x.fieldKey === f.targetFieldKey)
+  const effectiveAggPhase = f.rulePurpose === 'CALC' && currentBlock.value?.tableType === 'DIMENSION'
+    ? (hasCrossOrgSource.value ? 'RECALCULATE' : f.aggPhase)
+    : 'RECALCULATE'
   const payload = {
     ruleKey: f.ruleKey,
     ruleName: f.ruleName,
     rulePurpose: f.rulePurpose,
-    aggPhase: f.aggPhase,
+    aggPhase: effectiveAggPhase,
     target: {
       fieldKey: f.targetFieldKey,
       fieldCode: targetField?.fieldCode || f.targetFieldKey,
@@ -3122,6 +3227,8 @@ function saveRuleForm() {
     },
     config: {
       scale: f.scale,
+      operator: f.rulePurpose === 'VALIDATE' ? (f.operator || '=') : undefined,
+      tolerance: f.rulePurpose === 'VALIDATE' ? (f.tolerance ?? 0.01) : undefined,
       severity: f.severity,
       message: f.message,
       nullStrategy: { mulNull: f.mulNull, sumEmpty: f.sumEmpty }
@@ -3163,6 +3270,7 @@ function newFetchPlan() {
     writeStrategy: 'FIELD_UPDATE',
     emptyPolicy: 'KEEP',
     periodMode: 'TASK_WIDE',
+    candidateResources: [],
     keyFields: currentBlock.value.tableType === 'DIMENSION' ? ['itemCode'] : [],
     mappings: [],
     params: {}
@@ -3170,8 +3278,12 @@ function newFetchPlan() {
 }
 function selectFetchPlan(row: any) {
   fetchIdx.value = (currentBlock.value.fetchPlans || []).indexOf(row)
+  const normCandidates = (row.candidateResources || []).map((c: any) =>
+    typeof c === 'string' ? c : c?.resourceCode
+  ).filter(Boolean)
   fetchForm.value = JSON.parse(JSON.stringify({
     ...row,
+    candidateResources: normCandidates,
     keyFields: row.keyFields || [],
     mappings: row.mappings || [],
     sourceType: row.sourceType || 'MID_API'

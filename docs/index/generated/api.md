@@ -2,7 +2,7 @@
 
 # API 端点清单
 
-共 79 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 87 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
@@ -17,6 +17,19 @@
 | POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | `excelService.exportMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportExcel` |
 | POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | `excelService.previewImport` | `frontend/src/views/fill/MaterialWorkspaceView.vue#onFileSelect` |
 | POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` | `excelService.exportQueryReport` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportExcel` |
+
+## FetchProfileController
+
+文件：`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/fetch-profiles` | `FetchProfileController#listProfiles` | `fetchProfileService.listProfiles` | `frontend/src/views/fetch/FetchProfileView.vue#loadAll`<br>`frontend/src/views/task/DataVersionView.vue#loadList` |
+| POST | `/api/v1/fetch-profiles` | `FetchProfileController#createProfile` | `fetchProfileService.createProfile` | `frontend/src/views/fetch/FetchProfileView.vue#saveProfile` |
+| GET | `/api/v1/fetch-profiles/template-blocks` | `FetchProfileController#listTemplateBlockCandidates` | `fetchProfileService.listTemplateBlockCandidates` | `frontend/src/views/fetch/FetchProfileView.vue#loadAll` |
+| DELETE | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#deleteProfile` | `fetchProfileService.deleteProfile` | `frontend/src/views/fetch/FetchProfileView.vue#removeProfile` |
+| GET | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#getProfile` | `fetchProfileService.getProfileDetail` | `frontend/src/views/fetch/FetchProfileView.vue#openEditor` |
+| PUT | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#updateProfile` | `fetchProfileService.updateProfile` | `frontend/src/views/fetch/FetchProfileView.vue#saveProfile` |
 
 ## JobAndAuditController
 
@@ -61,6 +74,7 @@
 | POST | `/api/v1/materials/{relUnitGid}/submit` | `MaterialController#submit` | `approvalService.submit`<br>`fillService.hasAnyBusinessData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
 | POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialController#unfreeze` | `fillService.setSingleFreeze` | `frontend/src/views/fill/DataCompileView.vue#unfreezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
 | POST | `/api/v1/materials/{relUnitGid}/validate` | `MaterialController#validate` | `calcService.validateMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
+| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` | `calcService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
 | POST | `/api/v1/materials/{relUnitGid}/withdraw` | `MaterialController#withdraw` | `approvalService.withdraw` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doWithdraw` |
 
 ## SystemMetaController
@@ -74,7 +88,7 @@
 | GET | `/api/v1/meta/system-fields` | `SystemMetaController#listSystemFields` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
 | GET | `/api/v1/orgs/manageable` | `SystemMetaController#manageableOrgs` | `orgAdapter.listSelfAndDescendants` | — |
 | GET | `/api/v1/orgs/tree` | `SystemMetaController#orgTree` | `orgAdapter.listAllActiveOrgs` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
-| GET | `/api/v1/resources` | `SystemMetaController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+| GET | `/api/v1/resources` | `SystemMetaController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded`<br>`frontend/src/views/fetch/FetchProfileView.vue#loadAll` |
 
 ## TaskController
 
@@ -86,6 +100,7 @@
 | POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | `taskBindingService.adoptMigration` | `frontend/src/views/task/BindingSettingView.vue#confirmAdopt` |
 | PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | `taskBindingService.updateDisplayOrder` | — |
 | POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | `taskBindingService.previewRebind` | `frontend/src/views/task/BindingSettingView.vue#runPreview` |
+| PATCH | `/api/v1/data-versions/{dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` | `taskAndVersionService.bindFetchProfile` | `frontend/src/views/task/DataVersionView.vue#bindFetchProfile` |
 | POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
 | POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
 | GET | `/api/v1/tasks` | `TaskController#listTasks` | `taskAndVersionService.listTasks` | `frontend/src/stores/session.ts#loadSession` |
