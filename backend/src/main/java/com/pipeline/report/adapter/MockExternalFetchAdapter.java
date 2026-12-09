@@ -79,7 +79,7 @@ public class MockExternalFetchAdapter implements ExternalFetchAdapter {
 
     private List<String> expectedFieldsFor(String resourceCode) {
         return switch (resourceCode) {
-            case "IF_MID_BASIC_INDICATORS" -> List.of("itemCode", "itemName", "val2023", "val2024", "val2025", "remark");
+            case "IF_MID_BASIC_INDICATORS", "IF_MID_BASIC_INDICATORS_AUDIT" -> List.of("itemCode", "itemName", "val2023", "val2024", "val2025", "remark");
             case "IF_MID_TRUST_REVENUE" -> List.of("contractNo", "customerName", "serviceType", "revenueAmt", "taxRate", "remark");
             case "IF_MID_RENTAL_ASSETS" -> List.of("assetCode", "assetName", "assetType", "originalValue", "netValue", "depreciationYear");
             case "IF_INNER_COST_SUMMARY" -> List.of("itemCode", "totalAmount");
@@ -99,6 +99,7 @@ public class MockExternalFetchAdapter implements ExternalFetchAdapter {
                 }
                 yield buildBasicInfoTableRows(factor, year);
             }
+            case "IF_MID_BASIC_INDICATORS_AUDIT" -> buildBasicInfoTableRows(factor * 1.05, year + "-审定口径");
             case "IF_MID_TRUST_REVENUE" -> List.of(
                     row("contractNo", "HT-" + year + "-001", "customerName", "华东燃气集团", "serviceType", "管线代维", "revenueAmt", fmt(120.50 * factor), "taxRate", "0.06", "remark", "中台同步"),
                     row("contractNo", "HT-" + year + "-002", "customerName", "江苏能源公司", "serviceType", "站场巡检", "revenueAmt", fmt(85.00 * factor), "taxRate", "0.06", "remark", null),
