@@ -60,10 +60,11 @@ public class MockMenuAuthAdapter implements MenuAuthAdapter {
     /**
      * 三岗互斥检查：
      * 1. 审核节点（MGMT_AUDIT / LEGAL_AUDIT）须具备 AUDITOR / ADMIN 岗位，禁止纯填报员或复核员越岗代审；
-     * 2. 复核节点（MGMT_REVIEW / LEGAL_REVIEW）须具备 REVIEWER / ADMIN 岗位，且不能与本轮提报人/审核人相同。
+     *    需求口径：填报与审核可兼任，审核节点不比对提报人。
+     * 2. 复核节点（MGMT_REVIEW / LEGAL_REVIEW）须具备 REVIEWER / ADMIN 岗位，且不能是本轮任何提报人或审核人。
      */
     @Override
-    public void checkReviewerExclusion(String actionNode, String submitterUsername, String auditorUsername) {
+    public void checkReviewerExclusion(String actionNode, Set<String> excludedActors) {
         CurrentUser current = UserContext.require();
         if ("MGMT_AUDIT".equals(actionNode) || "LEGAL_AUDIT".equals(actionNode)) {
             if (!current.hasRole("AUDITOR") && !current.hasRole("ADMIN")) {
@@ -73,8 +74,8 @@ public class MockMenuAuthAdapter implements MenuAuthAdapter {
             if (!current.hasRole("REVIEWER") && !current.hasRole("ADMIN")) {
                 throw new BizException("FORBIDDEN", "当前岗位无复核权限");
             }
-            if (current.getUsername().equals(submitterUsername) || current.getUsername().equals(auditorUsername)) {
-                throw new BizException("FORBIDDEN", "复核岗位与填报/审核人员互斥，不能复核本人提报或审核的资料");
+            if (excludedActors != null && excludedActors.contains(current.getUsername())) {
+                throw new BizException("FORBIDDEN", "复核岗位与填报/审核人员互斥，不能复核本轮本人提报或审核的资料");
             }
         }
     }

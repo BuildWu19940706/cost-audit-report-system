@@ -254,6 +254,39 @@ class ApprovalSeamTest {
         assertEquals("MGMT_REVIEW", fill.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
     }
 
+    // 覆盖规则：三岗互斥 —— 复核节点比对本轮全部提报人与审核人，而非只比最近一条
+    @Test
+    void legalReviewRejectsAnyoneWhoAuditedAnySegmentOfSameRound() {
+        long rel = createSingleBlockMaterial("APPR_EXCL", false, List.of("ORG_EAST"));
+
+        // X=admin 审管理段 -> D=east_filler 提法人口径 -> Y=east_reviewer 审法人段
+        login("east_filler");
+        fill.saveBlockData(rel, "BLK_A", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amt", "100")))
+        ));
+        approval.submit(rel, "MANAGEMENT", null, true, "EXCL-S1");
+        login("admin");
+        approval.review(rel, "PASS", "管理初审通过", "MGMT_AUDIT", "EXCL-P1");
+        login("east_reviewer");
+        approval.review(rel, "PASS", "管理复核通过", "MGMT_REVIEW", "EXCL-P2");
+        login("east_filler");
+        approval.submit(rel, "LEGAL", null, true, "EXCL-S2");
+        // 需求口径：审核节点不比对提报人（填报与审核可兼任），本人提报后可直接审核
+        approval.review(rel, "PASS", "法人审核通过", "LEGAL_AUDIT", "EXCL-P3");
+
+        // X 再复核法人段：本轮已有其管理段审核记录，必须拒绝（旧实现只比最近一条 PASS，会误放行）
+        login("admin");
+        BizException excluded = assertThrows(BizException.class,
+                () -> approval.review(rel, "PASS", "法人复核办结", "LEGAL_REVIEW", "EXCL-P4"));
+        assertEquals("FORBIDDEN", excluded.getCode());
+        assertTrue(excluded.getMessage().contains("互斥"), excluded.getMessage());
+
+        // 未参与本轮任何提报/审核的人可以正常完成复核
+        login("hq_reviewer");
+        assertEquals("COMPLETED", approval.review(rel, "PASS", "法人复核办结", "LEGAL_REVIEW", "EXCL-P5").get("processNode"));
+    }
+
     private Map<String, Object> dimBlock(String blockKey, String blockName, String amtFieldCode) {
         Map<String, Object> block = new LinkedHashMap<>();
         block.put("blockKey", blockKey);

@@ -247,7 +247,7 @@
 
 ### ApprovalService
 
-`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · @Service · 11 个方法
+`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · @Service · 10 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -260,7 +260,6 @@
 | `review` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.checkReviewerExclusion`, `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
 | `withdraw` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
 | `listApprovalHistory` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND | — |
-| `queryLastActor` | private | OOS_PC_RPT_APPROVAL_ACTION | — |
 | `buildAuditSnapshot` | private | — | — |
 
 ### ApprovalService.QualificationResult

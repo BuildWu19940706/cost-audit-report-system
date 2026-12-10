@@ -288,10 +288,12 @@ public class ApprovalService {
             throw new BizException("NODE_READONLY", "当前节点 [" + fromNode + "] 不处于待审核/复核状态");
         }
 
-        // 三岗互斥校验（审核岗位校验 + 复核人与本轮提报人/审核人互斥）
-        String lastSubmitter = queryLastActor(ctx.getCurrentRoundGid(), "SUBMIT");
-        String lastAuditor = queryLastActor(ctx.getCurrentRoundGid(), "PASS");
-        authAdapter.checkReviewerExclusion(fromNode, lastSubmitter, lastAuditor);
+        // 三岗互斥校验：复核节点比对本轮全部提报人与审核人（一轮可能有两段提报与两段审核）
+        Set<String> roundParticipants = new HashSet<>(jdbcTemplate.queryForList(
+                "SELECT DISTINCT ACTOR FROM OOS_PC_RPT_APPROVAL_ACTION " +
+                "WHERE ROUND_GID = ? AND ACTION_TYPE IN ('SUBMIT', 'PASS')",
+                String.class, ctx.getCurrentRoundGid()));
+        authAdapter.checkReviewerExclusion(fromNode, roundParticipants);
 
         Timestamp now = Timestamp.from(Instant.now());
         Map<String, Object> snap = buildAuditSnapshot(ctx);
@@ -483,13 +485,6 @@ public class ApprovalService {
                 },
                 relUnitGid
         );
-    }
-
-    private String queryLastActor(Long roundGid, String actionType) {
-        List<String> list = jdbcTemplate.queryForList(
-                "SELECT ACTOR FROM OOS_PC_RPT_APPROVAL_ACTION WHERE ROUND_GID = ? AND ACTION_TYPE = ? ORDER BY ACTION_GID DESC LIMIT 1",
-                String.class, roundGid, actionType);
-        return list.isEmpty() ? null : list.get(0);
     }
 
     private Map<String, Object> buildAuditSnapshot(WriteGuardService.InstanceContext ctx) {
