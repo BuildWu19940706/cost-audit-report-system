@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-10 |
 | 提出人 / 拍板人 | 需求方（逐项拍板，见第 4 节） |
-| 状态 | **已拍板，待实现** |
+| 状态 | **已实现**（2026-12-10 收口，6 批提交见第 12 节） |
 | 基线提交 | `46ba44f fix(review): 修复全量走查确认的 12 处逻辑缺陷`（本地领先 `origin/main` 1 个提交，未推送） |
 | 影响规则编号 | AT25～AT28（修改）、AT44（修改）、AT49～AT52（修改）、AT63（**部分满足**）、AT66（修改）、AT77 / AT78（**红线，期望值不得变**） |
 | 影响卡片 | [fill-workspace](../index/features/fill-workspace.md)、[fetch](../index/features/fetch.md)、[aggregate](../index/features/aggregate.md)、[calc-validate](../index/features/calc-validate.md)、[template-designer](../index/features/template-designer.md)、[excel-io](../index/features/excel-io.md)、[data-version](../index/features/data-version.md)（`approval`、`task-scope` 卡片不存在，见第 8 节） |
@@ -367,3 +367,28 @@ python3 tools/index/check_index.py
 | 4 | 4.7 的"已报/未报统计查询"不存在 | 确认**不存在**（`MATERIAL_SCOPE` 只出现在 `WriteGuardService` 与 `TaskBindingService`，无计数统计），该子条删除 | 4.7 第 6 条 |
 | 5 | 4.10 期间校验基准 | 用 `TASK_PERIOD` 严格比较；**不采用**"两侧都是显式期间才比较"（服务端侧永远不显式，等于不校验） | 4.10 第 2 条 |
 | 6 | 4.12 是否顺带修 `UK_RPT_TMPL_COMMON_CODE` | **不修**。它与另两条同类，但业务口径允许"公共模板与任务私有模板同码"，h2 无部分索引，改成全局唯一会拒绝合法组合。只补生产正确性依赖的两条，此条登记 | 第 6 节、第 8 节 |
+
+## 12. 实施记录（2026-12-10）
+
+实际开工 HEAD 为 `a228eb9 docs(cr-006): 记录六项反问确认结论与卡片收敛口径`（非第 0 节所述 `46ba44f`，代码无漂移），六批提交如下：
+
+| 批次 | 内容 | 提交 |
+|---|---|---|
+| 1 | 4.2 纵向合计、4.4 NO_BUSINESS 互斥、4.5 单元格写保护、4.14 取数主键、4.15 CLEAR_FIELDS 空行 | `2e5919e` |
+| 2 | 4.7 移除编报单位、4.8 删除组织调动登记 | `ca1960d` |
+| 3 | 4.1 草稿限定补数据、4.9 配置包依赖、4.11 表头分隔符、4.12 复制与发布幂等、4.13 未声明标识符、`V11` | `6f045d2` |
+| 4 | 4.10 Excel 回导收口 | `ae07c4b` |
+| 5 | 4.6 三岗互斥比对范围 | `a0a8fdd` |
+| 6 | 4.3 登记（不改代码）与本文件收口 | 本提交 |
+
+### 4.3 异步作业未接线（只登记，不修）
+
+核实结论：`AsyncJobService#createJob` / `#runAsync` 在 `backend/src/main/java` 内**没有任何调用方**（仅测试直接调用以验证任务状态流转），`report.async-threshold-rows` 配置项也未被任何 Java 代码读取；导入、取数、计算、汇总全部走同步路径。按拍板本次保持现状，接入异步调度需单独立项（涉及进度回写、失败重试、事务边界与前端轮询）。
+
+### 4.11 核对 SQL 结果
+
+开工前实跑第 4.11 节核对 SQL，结果为空集（`CHECK_RESULT_SIZE=0`），未转换任何存量 `>` / `|` 数据。
+
+### 4.13 实现细化（不改变拍板口径）
+
+运行时 `EXPR_TEXT` 求值会把**当前行全部字段编码**预注入表达式环境，因此发布检查的"已声明"集合为 `sources[].alias` **并集** 本块 `fieldCode`；否则 `amt * 2` 这类既有合法写法会被误拦。未声明变量判定与阻断行为不变。
