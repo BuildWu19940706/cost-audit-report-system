@@ -39,13 +39,23 @@ public final class FormulaExpressionEngine {
      */
     // @feature calc-validate @rule AT76
     public static void validateSyntax(String expr) {
-        if (expr == null || expr.isBlank()) return;
+        collectIdentifiers(expr);
+    }
+
+    /**
+     * 语法预检并返回公式中引用的变量标识符（排除函数名与 {@code true/false/null}）。
+     * 仅语法模式采集，字符串字面量内容不会被当作标识符。
+     */
+    // @feature calc-validate @rule AT76
+    public static Set<String> collectIdentifiers(String expr) {
+        if (expr == null || expr.isBlank()) return Set.of();
         Parser parser = new Parser(expr, Map.of(), Map.of(), Map.of(), true);
         parser.parseOr(0, true);
         parser.skipWs();
         if (parser.pos < expr.length()) {
             throw new BizException("VALIDATION_ERROR", "公式表达式包含无法识别的尾部字符: " + expr.substring(parser.pos));
         }
+        return Collections.unmodifiableSet(new LinkedHashSet<>(parser.identifiers));
     }
 
     /**
@@ -97,6 +107,7 @@ public final class FormulaExpressionEngine {
         private final Map<String, Object> rawEnv;
         private final Map<String, Object> ns;
         private final boolean syntaxOnly;
+        private final Set<String> identifiers = new LinkedHashSet<>();
         private int pos = 0;
 
         Parser(String s, Map<String, BigDecimal> numEnv, Map<String, Object> rawEnv,
@@ -326,7 +337,10 @@ public final class FormulaExpressionEngine {
             if ("true".equalsIgnoreCase(ident)) return Boolean.TRUE;
             if ("false".equalsIgnoreCase(ident)) return Boolean.FALSE;
             if ("null".equalsIgnoreCase(ident)) return null;
-            if (skipEval) return BigDecimal.ONE;
+            if (skipEval) {
+                if (syntaxOnly) identifiers.add(ident);
+                return BigDecimal.ONE;
+            }
             BigDecimal numVal = numEnv.get(ident);
             if (numVal != null) {
                 return numVal;

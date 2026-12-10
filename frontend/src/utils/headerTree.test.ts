@@ -15,6 +15,9 @@ test('splitHeaderPath and buildHeaderTree handle escaped slashes and never merge
   assert.deepEqual(splitHeaderPath([' 管输业务 ', '', ' 2024年 ']), ['管输业务', '2024年'])
   assert.deepEqual(splitHeaderPath(''), [])
   assert.deepEqual(splitHeaderPath(null), [])
+  // CR-006 4.11：只认 / 为分隔符，> 与 | 视为普通字符，保持单层
+  assert.deepEqual(splitHeaderPath('A>B'), ['A>B'])
+  assert.deepEqual(splitHeaderPath('A|B'), ['A|B'])
 
   const fields = [
     { fieldKey: 'F1', fieldCode: 'rev1', fieldName: '收入', headerPath: '2023年/管输' },

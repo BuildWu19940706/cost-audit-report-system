@@ -280,7 +280,7 @@ public class TemplateService {
         return !types.isEmpty() && types.stream().allMatch("QUERY"::equals);
     }
 
-    /** 为历史版本补齐表 4-3、表 4-9 的预置配置，保留管理员已保存的替换规则。 */
+    /** 为历史草稿版本补齐表 4-3、表 4-9 的预置配置；已发布版本一律不动（版本不可变），保留管理员已保存的替换规则。 */
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void ensureTable49PresetStructure() {
@@ -300,13 +300,18 @@ public class TemplateService {
                 "b.BLOCK_CONFIG_JSON, b.AGG_CONFIG_JSON FROM OOS_PC_RPT_TMPL_BLOCK b " +
                 "WHERE b.TABLE_TYPE = 'DIMENSION' AND EXISTS (SELECT 1 FROM OOS_PC_RPT_TMPL_VERSION v " +
                 "JOIN OOS_PC_RPT_TEMPLATE t ON t.TMPL_GID = v.TMPL_GID " +
-                "WHERE v.TMPL_VERSION_GID = b.TMPL_VERSION_GID AND (" + templateFilter + ")) " +
+                "WHERE v.TMPL_VERSION_GID = b.TMPL_VERSION_GID AND v.VERSION_STATE = 'DRAFT' AND (" + templateFilter + ")) " +
                 "ORDER BY b.TMPL_BLOCK_GID FOR UPDATE",
                 (rs, i) -> new PresetBlock(rs.getLong("TMPL_BLOCK_GID"), rs.getLong("TMPL_VERSION_GID"),
                         rs.getString("BLOCK_KEY"), rs.getString("STORAGE_MODE"),
                         rs.getString("BLOCK_CONFIG_JSON"), rs.getString("AGG_CONFIG_JSON")));
         Timestamp now = Timestamp.from(Instant.now());
         for (PresetBlock block : blocks) {
+            // 复查版本状态：查询与写入之间若被并发发布，不得再改已发布版本（否则 DEFINITION_HASH 与快照不一致）
+            List<String> states = jdbcTemplate.queryForList(
+                    "SELECT VERSION_STATE FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?",
+                    String.class, block.versionGid());
+            if (states.isEmpty() || !"DRAFT".equals(states.get(0))) continue;
             String sourceCode = table49 ? "PLACE_NAME" : "ASSET_NAME";
             List<Map<String, Object>> sourceItems = jdbcTemplate.query(
                     "SELECT ITEM_KEY, ITEM_CODE FROM OOS_PC_RPT_DIM_ITEM " +
@@ -551,6 +556,8 @@ public class TemplateService {
             if (!"PUBLISHED".equals(state)) {
                 throw new BizException("VALIDATION_ERROR", "只能从已发布的模板版本复制");
             }
+            // 复制前置校验：作用域与 checkDraft 同口径，外部模板引用必须可达，避免保存成功却在发布时报错
+            validateCopySource(copiedFromVerGid, scopeType, ownerTaskGid);
         }
 
         long tmplGid = idGenerator.nextId();
@@ -603,6 +610,57 @@ public class TemplateService {
         auditLogService.record(ownerTaskGid, null, null, "TEMPLATE", String.valueOf(tmplGid), null, null,
                 null, Map.of("tmplCode", tmplCode, "tmplName", tmplName, "versionGid", verGid), "创建模板草稿");
         return getVersionDetail(verGid);
+    }
+
+    /**
+     * 复制草稿前置校验（CR-006 4.12）：来源模板作用域必须满足目标作用域规则，且来源版本引用的外部模板在当前环境可达。
+     * <p>作用域规则与 {@code checkDraft} 的 {@code EXT_SCOPE_FORBIDDEN} 完全一致：
+     * 公共模板只能从公共模板复制；任务专用模板可以从公共模板或同任务专用模板复制。
+     */
+    @SuppressWarnings("unchecked")
+    private void validateCopySource(Long sourceVerGid, String targetScopeType, Long targetOwnerTaskGid) {
+        List<Map<String, Object>> srcRows = jdbcTemplate.queryForList(
+                "SELECT t.TMPL_GID, t.TMPL_NAME, t.SCOPE_TYPE, t.OWNER_TASK_GID " +
+                "FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t ON t.TMPL_GID = v.TMPL_GID " +
+                "WHERE v.TMPL_VERSION_GID = ?", sourceVerGid);
+        if (srcRows.isEmpty()) {
+            throw new BizException("NOT_FOUND", "来源模板版本不存在: " + sourceVerGid);
+        }
+        Map<String, Object> src = srcRows.get(0);
+        String srcScope = String.valueOf(src.get("SCOPE_TYPE"));
+        Long srcOwner = src.get("OWNER_TASK_GID") != null ? ((Number) src.get("OWNER_TASK_GID")).longValue() : null;
+        String srcName = String.valueOf(src.get("TMPL_NAME"));
+        if ("COMMON".equals(targetScopeType) && !"COMMON".equals(srcScope)) {
+            throw new BizException("EXT_SCOPE_FORBIDDEN", "公共模板不能从任务专用模板 [" + srcName + "] 复制");
+        }
+        if ("TASK".equals(targetScopeType) && "TASK".equals(srcScope) && !Objects.equals(targetOwnerTaskGid, srcOwner)) {
+            throw new BizException("EXT_SCOPE_FORBIDDEN", "任务专用模板不能跨任务复制其他任务的私有模板 [" + srcName + "]");
+        }
+
+        Map<String, Object> sourceDef = getVersionDetail(sourceVerGid);
+        Set<Long> externalTmplGids = new LinkedHashSet<>();
+        for (Map<String, Object> block : (List<Map<String, Object>>) sourceDef.getOrDefault("blocks", List.of())) {
+            for (Map<String, Object> rule : (List<Map<String, Object>>) block.getOrDefault("rules", List.of())) {
+                if (!(rule.get("expression") instanceof Map<?, ?> expr)) continue;
+                if (!(expr.get("sources") instanceof List<?> sources)) continue;
+                for (Object sObj : sources) {
+                    if (!(sObj instanceof Map<?, ?> sm) || !"EXTERNAL_TEMPLATE".equals(sm.get("sourceKind"))) continue;
+                    if (sm.get("sourceTmplGid") == null) continue;
+                    externalTmplGids.add(((Number) sm.get("sourceTmplGid")).longValue());
+                }
+            }
+        }
+        for (Long extGid : externalTmplGids) {
+            List<Map<String, Object>> extRows = jdbcTemplate.queryForList(
+                    "SELECT TMPL_NAME, LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_GID = ?", extGid);
+            if (extRows.isEmpty()) {
+                throw new BizException("MISSING_EXT_TMPL", "来源模板引用的外部模板不存在: " + extGid);
+            }
+            if (extRows.get(0).get("LATEST_VERSION_GID") == null) {
+                throw new BizException("MISSING_EXT_TMPL",
+                        "来源模板引用的外部模板 [" + extRows.get(0).get("TMPL_NAME") + "] 尚未发布");
+            }
+        }
     }
 
     /**
@@ -1136,7 +1194,30 @@ public class TemplateService {
                     Map<String, Object> expr = (Map<String, Object>) r.get("expression");
                     if (expr != null && "EXPR_TEXT".equals(expr.get("type")) && expr.get("text") != null && !expr.get("text").toString().isBlank()) {
                         try {
-                            FormulaExpressionEngine.validateSyntax(expr.get("text").toString());
+                            Set<String> usedIdentifiers = FormulaExpressionEngine.collectIdentifiers(expr.get("text").toString());
+                            // 未声明标识符阻断发布：运行时未知变量会按空值策略静默变 0，必须在此拦截
+                            Set<String> declaredAliases = new HashSet<>();
+                            if (expr.get("sources") instanceof List<?> declSrcs) {
+                                for (Object ds : declSrcs) {
+                                    if (ds instanceof Map<?, ?> dsm && dsm.get("alias") != null
+                                            && !dsm.get("alias").toString().isBlank()) {
+                                        declaredAliases.add(dsm.get("alias").toString().trim());
+                                    }
+                                }
+                            }
+                            Set<String> undeclared = new LinkedHashSet<>(usedIdentifiers);
+                            // 运行时表达式环境默认注入当前行全部字段编码，故块内 fieldCode 视为已声明
+                            for (Map<String, Object> fd : fields) {
+                                if (fd.get("fieldCode") != null && !fd.get("fieldCode").toString().isBlank()) {
+                                    declaredAliases.add(fd.get("fieldCode").toString().trim());
+                                }
+                            }
+                            undeclared.removeAll(declaredAliases);
+                            if (!undeclared.isEmpty()) {
+                                issues.add(ValidationIssue.builder().severity("BLOCKING").code("UNDECLARED_IDENTIFIER").blockKey(bk)
+                                        .message("规则 [" + rName + "] 公式包含未声明的变量: " + String.join(", ", undeclared)
+                                                + "（已声明: " + (declaredAliases.isEmpty() ? "无" : String.join(", ", declaredAliases)) + "）").build());
+                            }
                         } catch (BizException ex) {
                             issues.add(ValidationIssue.builder().severity("BLOCKING").code("INVALID_FORMULA_SYNTAX").blockKey(bk)
                                     .message("规则 [" + rName + "] 公式语法错误：" + ex.getMessage()).build());
@@ -1392,6 +1473,18 @@ public class TemplateService {
                 defHash, reqId, reqHash, now, user, now, user, tmplVersionGid, curRev
         );
         if (pubUpdated == 0) {
+            // 并发同 reqId 发布：另一事务已按同一请求 ID 发布成功，重查后按幂等返回；否则才是修订冲突
+            List<Map<String, Object>> concurrent = jdbcTemplate.queryForList(
+                    "SELECT TMPL_VERSION_GID, PUBLISH_REQUEST_HASH FROM OOS_PC_RPT_TMPL_VERSION " +
+                    "WHERE TMPL_GID = ? AND PUBLISH_REQUEST_ID = ? AND VERSION_STATE = 'PUBLISHED'",
+                    tmplGid, reqId);
+            if (!concurrent.isEmpty()) {
+                String prevHash = String.valueOf(concurrent.get(0).get("PUBLISH_REQUEST_HASH"));
+                if (!reqHash.equals(prevHash)) {
+                    throw new BizException("DUPLICATE_KEY", "相同的发布请求ID携带了不同参数，已拒绝");
+                }
+                return getVersionDetail(((Number) concurrent.get(0).get("TMPL_VERSION_GID")).longValue());
+            }
             throw new BizException("REV_CONFLICT", "模板草稿已被并发修改或已发布，请刷新重试", null, true);
         }
         jdbcTemplate.update(
@@ -2565,6 +2658,8 @@ public class TemplateService {
         if (incomingTemplates.isEmpty()) {
             throw new BizException("VALIDATION_ERROR", "配置包中未包含任何有效模板定义");
         }
+        // 包内模板可能互相引用（A 的规则引用 B），先按 sourceTmplCode 依赖排序，被引用者优先导入
+        incomingTemplates = sortTemplatesByDependency(incomingTemplates);
 
         Map<String, Long> resourceGidByCode = loadResourceGidByCodeMap();
         Map<Long, String> resourceCodeByGid = loadResourceCodeMap();
@@ -2577,7 +2672,10 @@ public class TemplateService {
         int createdDraftCount = 0;
         int updatedDraftCount = 0;
         int skippedNoChangeCount = 0;
+        int dependencyBlockedCount = 0;
         int errorCount = 0;
+        // 已确定在导入后存在的模板编码（目标环境已有或本包已成功处理），用于判断包内前向引用是否可达
+        Set<String> satisfiedTmplCodes = new HashSet<>();
 
         for (Map<String, Object> rawTmpl : incomingTemplates) {
             String tmplCode = rawTmpl.get("tmplCode") != null ? rawTmpl.get("tmplCode").toString().trim() : "";
@@ -2586,6 +2684,7 @@ public class TemplateService {
             Long effOwnerTask = "TASK".equals(scopeType) ? ownerTaskGid : null;
 
             List<String> itemIssues = new ArrayList<>();
+            List<String> dependencyIssues = new ArrayList<>();
             if ("TASK".equals(scopeType) && effOwnerTask == null) {
                 itemIssues.add("该模板作用域为任务专用(TASK)，导入前请先在页面顶部选定所属监审任务，禁止静默降级为公共模板");
             }
@@ -2645,6 +2744,10 @@ public class TemplateService {
                                     String srcTmplCode = sMap.get("sourceTmplCode") != null ? sMap.get("sourceTmplCode").toString().trim() : "";
                                     if (!srcTmplCode.isBlank() && tmplGidByCode.containsKey(srcTmplCode)) {
                                         sMap.put("sourceTmplGid", tmplGidByCode.get(srcTmplCode));
+                                    } else if (!srcTmplCode.isBlank() && !satisfiedTmplCodes.contains(srcTmplCode)) {
+                                        String ruleName = String.valueOf(r.getOrDefault("ruleName", r.getOrDefault("ruleKey", "")));
+                                        dependencyIssues.add("MISSING_DEPENDENCY: 模板 [" + tmplCode + "] 的规则 [" + ruleName
+                                                + "] 引用的模板 [" + srcTmplCode + "] 在目标环境与本配置包中均不存在");
                                     }
                                 }
                             }
@@ -2656,14 +2759,21 @@ public class TemplateService {
                 resolvedBlocks.add(cb);
             }
 
-            if (!itemIssues.isEmpty()) {
-                errorCount++;
+            if (!itemIssues.isEmpty() || !dependencyIssues.isEmpty()) {
+                boolean onlyDependency = itemIssues.isEmpty();
+                if (onlyDependency) {
+                    dependencyBlockedCount++;
+                } else {
+                    errorCount++;
+                }
+                List<String> allIssues = new ArrayList<>(itemIssues);
+                allIssues.addAll(dependencyIssues);
                 Map<String, Object> errItem = new LinkedHashMap<>();
                 errItem.put("tmplCode", tmplCode);
                 errItem.put("tmplName", tmplName);
-                errItem.put("action", "ERROR");
-                errItem.put("summary", String.join("；", itemIssues));
-                errItem.put("issues", itemIssues);
+                errItem.put("action", onlyDependency ? "BLOCKED_MISSING_DEPENDENCY" : "ERROR");
+                errItem.put("summary", String.join("；", allIssues));
+                errItem.put("issues", allIssues);
                 itemResults.add(errItem);
                 continue;
             }
@@ -2773,6 +2883,7 @@ public class TemplateService {
                 }
             }
 
+            satisfiedTmplCodes.add(tmplCode);
             Map<String, Object> resItem = new LinkedHashMap<>();
             resItem.put("tmplGid", existingTmplGid);
             resItem.put("tmplCode", tmplCode);
@@ -2797,7 +2908,8 @@ public class TemplateService {
                             "createdTemplateCount", createdTemplateCount,
                             "createdDraftCount", createdDraftCount,
                             "updatedDraftCount", updatedDraftCount,
-                            "skippedNoChangeCount", skippedNoChangeCount),
+                            "skippedNoChangeCount", skippedNoChangeCount,
+                            "dependencyBlockedCount", dependencyBlockedCount),
                     "跨环境导入模板配置包并应用至草稿");
         }
 
@@ -2808,10 +2920,73 @@ public class TemplateService {
         resp.put("createdDraftCount", createdDraftCount);
         resp.put("updatedDraftCount", updatedDraftCount);
         resp.put("skippedNoChangeCount", skippedNoChangeCount);
+        resp.put("dependencyBlockedCount", dependencyBlockedCount);
         resp.put("errorCount", errorCount);
         resp.put("canImport", errorCount == 0);
         resp.put("items", itemResults);
         return resp;
+    }
+
+    /**
+     * 按包内 {@code sourceTmplCode} 依赖关系对模板做拓扑排序，保证被引用模板先导入。
+     * <p>仅包内编码参与排序；引用目标环境已有模板不构成包内依赖。存在环时抛 {@code CIRCULAR_DEPENDENCY}。
+     */
+    private List<Map<String, Object>> sortTemplatesByDependency(List<Map<String, Object>> templates) {
+        Map<String, Integer> orderByCode = new LinkedHashMap<>();
+        for (int i = 0; i < templates.size(); i++) {
+            String code = Objects.toString(templates.get(i).get("tmplCode"), "").trim();
+            if (!code.isBlank()) orderByCode.putIfAbsent(code, i);
+        }
+        if (orderByCode.size() <= 1) return templates;
+
+        List<Map<String, Object>> remaining = new ArrayList<>(templates);
+        List<Map<String, Object>> ordered = new ArrayList<>(templates.size());
+        Set<String> emittedCodes = new HashSet<>();
+        while (!remaining.isEmpty()) {
+            boolean progressed = false;
+            for (int i = 0; i < remaining.size(); i++) {
+                Map<String, Object> tmpl = remaining.get(i);
+                Set<String> deps = collectPackageDependencies(tmpl, orderByCode.keySet());
+                deps.removeAll(emittedCodes);
+                if (deps.isEmpty()) {
+                    ordered.add(tmpl);
+                    String code = Objects.toString(tmpl.get("tmplCode"), "").trim();
+                    if (!code.isBlank()) emittedCodes.add(code);
+                    remaining.remove(i);
+                    progressed = true;
+                    i--;
+                }
+            }
+            if (!progressed) {
+                List<String> cycleCodes = remaining.stream()
+                        .map(t -> Objects.toString(t.get("tmplCode"), "")).toList();
+                throw new BizException("CIRCULAR_DEPENDENCY",
+                        "配置包模板存在循环依赖，无法确定导入顺序: " + String.join(" -> ", cycleCodes));
+            }
+        }
+        return ordered;
+    }
+
+    /** 收集单个模板对包内其他模板编码的直接依赖（仅 EXTERNAL_TEMPLATE 来源且编码属于本包）。 */
+    private Set<String> collectPackageDependencies(Map<String, Object> tmpl, Set<String> packageCodes) {
+        Set<String> deps = new LinkedHashSet<>();
+        if (!(tmpl.get("blocks") instanceof List<?> blocks)) return deps;
+        for (Object bObj : blocks) {
+            if (!(bObj instanceof Map<?, ?> block)) continue;
+            if (!(block.get("rules") instanceof List<?> rules)) continue;
+            for (Object rObj : rules) {
+                if (!(rObj instanceof Map<?, ?> rule)) continue;
+                if (!(rule.get("expression") instanceof Map<?, ?> expr)) continue;
+                if (!(expr.get("sources") instanceof List<?> sources)) continue;
+                for (Object sObj : sources) {
+                    if (!(sObj instanceof Map<?, ?> source)) continue;
+                    if (!"EXTERNAL_TEMPLATE".equals(source.get("sourceKind"))) continue;
+                    String code = Objects.toString(source.get("sourceTmplCode"), "").trim();
+                    if (!code.isBlank() && packageCodes.contains(code)) deps.add(code);
+                }
+            }
+        }
+        return deps;
     }
 
     private Long resolveExportVersionGid(Long tmplGid, String sourceMode) {

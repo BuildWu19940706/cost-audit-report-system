@@ -6,6 +6,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
+  - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
 rules: [M03, M16, AT08, AT68, AT70, AT72]
 ---
 
@@ -24,7 +25,21 @@ rules: [M03, M16, AT08, AT68, AT70, AT72]
 - 单条计算规则同样进入自环检测（`CalcAndValidateService#topoOrderRulesInBlock`），目标字段作为自身来源时报 `CIRCULAR_DEPENDENCY`，不再因规则数量少被跳过。
 - `TemplateService#createDraftFromPublished` 校验草稿起点版本属于本模板且状态为 `PUBLISHED`（M18 / AT24），阻止跨模板定义灌入当前模板。
 
+## 启动补数据与配置包导入（CR-006）
+
+- `TemplateService#ensureDynamicHeaderPreset` 的启动补数据只作用于 `VERSION_STATE='DRAFT'`，写库前逐块复查版本状态，已发布版本的 `DIM_ITEM`、`BLOCK_CONFIG_JSON` 与 `DEFINITION_HASH` 一律不动（版本不可变）。
+- `TemplateService#evaluateOrApplyBundle` 导入前按包内 `sourceTmplCode` 依赖做拓扑排序，被引用模板优先导入，与包内先后顺序无关；包内成环抛 `CIRCULAR_DEPENDENCY`。
+- 解析不到的 `sourceTmplCode` 记 `MISSING_DEPENDENCY` 并只阻塞该模板（`action=BLOCKED_MISSING_DEPENDENCY`），其余模板照常导入，不回滚整包。
+- 易错点：预览模式没有真实 gid，判断依赖是否可达要看 `satisfiedTmplCodes`（目标环境已有或本包已成功处理的编码），不能只查 `tmplGidByCode`。
+
+## 复制与发布（CR-006）
+
+- `TemplateService#createTemplate` 复制分支前置校验来源作用域（公共只能从公共复制，任务专用可从公共或同任务复制），并扫描来源版本的 `EXTERNAL_TEMPLATE` 引用，缺失/未发布抛 `MISSING_EXT_TMPL`，不等发布时才报。
+- `TemplateService#publishDraft` 撞并发时先按 `TMPL_GID + reqId` 重查已发布记录：请求哈希一致返回同一版本，未命中才抛 `REV_CONFLICT`。该幂等依赖 `V11__align_unique_indexes.sql` 在 h2 上把 `(TMPL_GID, PUBLISH_REQUEST_ID)`、`(OWNER_TASK_GID, TMPL_CODE)` 升级为唯一索引。
+
 ## 变更历史
+
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：补数据限定草稿、配置包依赖闭环、复制前置校验、发布幂等、未声明公式变量阻断
 
 - [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)
 

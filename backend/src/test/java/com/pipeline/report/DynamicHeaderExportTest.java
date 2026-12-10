@@ -71,12 +71,19 @@ class DynamicHeaderExportTest {
 
     @Test
     void listPathsAndEscapedSlashesProduceLiteralCaptions() {
+        // CR-006 4.11：分隔符统一为 /，> 与 | 视为普通字符（与前端 headerTree 一致），不再切分层级
         var header = HeaderAssembler.assemble(List.of(
                 Map.of("headerPath", List.of("2023年")),
                 Map.of("headerPath", "资产\\/设备>金额")), true);
+        assertEquals(1, header.getGroupLevels().size());
         assertEquals("2023年", header.getGroupLevels().get(0).get(0).getCaption());
-        assertEquals("资产/设备", header.getGroupLevels().get(0).get(1).getCaption());
-        assertEquals("金额", header.getGroupLevels().get(1).get(0).getCaption());
+        assertEquals("资产/设备>金额", header.getGroupLevels().get(0).get(1).getCaption());
+
+        // 正斜杠仍按层级切分，导出时合并为两层表头
+        var nested = HeaderAssembler.assemble(List.of(Map.of("headerPath", "2023年/管输")), true);
+        assertEquals(2, nested.getGroupLevels().size());
+        assertEquals("2023年", nested.getGroupLevels().get(0).get(0).getCaption());
+        assertEquals("管输", nested.getGroupLevels().get(1).get(0).getCaption());
     }
 
     @Test

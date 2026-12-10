@@ -26,9 +26,14 @@ rules: [AT75, AT76, AT77, AT78]
 | POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` |
 
 ## 后端核心符号
-- `FormulaExpressionEngine#evaluateNumeric` / `validateSyntax`：递归下降受限公式求值与发布前语法预检。
+- `FormulaExpressionEngine#evaluateNumeric` / `validateSyntax` / `collectIdentifiers`：递归下降受限公式求值、发布前语法预检与标识符采集。
 - `CalcAndValidateService#executeCalculate` / `validateMaterial`：按 `orgScope`（`SELF` / `SELF_AND_DESCENDANTS` / `DIRECT_CHILDREN` / `LEAF_DESCENDANTS`）解析跨单位与跨表来源，大明细 `SUM`/`COUNT` 下推数据库 SQL 或流式聚合。
 - `CalcAndValidateService#previewValidationSource`：按 `ValidationIssue.sources` 分页预览涉及报表与下级明细行。
+
+## 未声明标识符检查（CR-006）
+- `collectIdentifiers` 在语法模式下采集变量名，排除函数名与 `true/false/null`，字符串字面量内容不参与（不用正则）。
+- `TemplateService#checkDraft` 新增 `UNDECLARED_IDENTIFIER`（BLOCKING）：公式引用的名字必须来自规则 `sources[].alias` 或本块 `fieldCode`（运行时默认注入当前行字段），否则阻断发布并列出未声明变量与已声明清单。
+- **运行时不改**：未知标识符仍按空值策略处理，避免存量模板批量计算失败。
 
 ## 纵向合计口径（CR-006）
 - `orgScope=SELF` 的纵向汇总按规则用途区分：`CALC` 规则**排除当前行**（维度块按 `itemKey`、明细块按 `recordKey`，由 `evalAst` 的 `excludeCurrentRow` 参数控制），避免本行被重复计入合计。
@@ -39,8 +44,9 @@ rules: [AT75, AT76, AT77, AT78]
 - `CalcFormulaAndOrgScopeTest`
 - `CalcAndValidateSeamTest`
 - `Cr006DataIntegrityTest#calcSelfScopeExcludesCurrentRowWhenCalculatingVerticalSum`
+- `Cr006TemplateGovernanceTest#undeclaredFormulaIdentifierBlocksPublish`
 
 ## 变更历史
-- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：CALC 纵向汇总排除本行、VALIDATE 保持含本行
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：CALC 纵向汇总排除本行、VALIDATE 保持含本行、公式未声明标识符阻断发布
 
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：升级公式引擎、跨单位 `orgScope`、比较符容差及校验数据预览

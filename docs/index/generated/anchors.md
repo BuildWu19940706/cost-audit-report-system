@@ -18,6 +18,7 @@
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `isCurrentRow` | C11 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `matchesCompareOperator` | AT77 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `collectIdentifiers` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `evaluateNumeric` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `validateSyntax` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewValidationSource` | AT78 |

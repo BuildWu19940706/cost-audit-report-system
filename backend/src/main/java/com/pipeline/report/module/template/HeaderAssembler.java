@@ -41,8 +41,8 @@ public final class HeaderAssembler {
 
     /**
      * 将字段的 {@code headerPath} 解析为多级表头路径段列表。
-     * 支持列表与字符串两种输入；字符串支持 {@code /}、{@code >}、{@code |} 作为层级分隔符，
-     * 并通过 {@code \/} 转义保留表头标题中字面意义的斜杠。
+     * 支持列表与字符串两种输入；字符串**仅**支持 {@code /} 作为层级分隔符（与前端 {@code utils/headerTree.ts} 一致），
+     * 并通过 {@code \/} 转义保留表头标题中字面意义的斜杠。{@code >} 与 {@code |} 视为普通字符，不再切分层级。
      */
     public static List<String> parseHeaderPath(Object rawPath) {
         if (rawPath == null) return List.of();
@@ -58,7 +58,7 @@ public final class HeaderAssembler {
             if (c == '\\' && i + 1 < path.length() && path.charAt(i + 1) == '/') {
                 segment.append('/');
                 i++;
-            } else if (c == '/' || c == '>' || c == '|') {
+            } else if (c == '/') {
                 if (!segment.toString().isBlank()) segments.add(segment.toString().trim());
                 segment.setLength(0);
             } else {

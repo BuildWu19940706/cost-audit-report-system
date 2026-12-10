@@ -326,12 +326,13 @@
 
 ### FormulaExpressionEngine
 
-`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 5 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 6 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `FormulaExpressionEngine` | private | — | — |
 | `validateSyntax` | public | — | — |
+| `collectIdentifiers` | public | — | — |
 | `evaluateNumeric` | public | — | — |
 | `toNumber` | private | — | — |
 | `toBoolean` | private | — | — |
@@ -800,7 +801,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 69 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 72 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -825,6 +826,7 @@
 | `ensureDefaultQueryTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
 | `listVersions` | public | OOS_PC_RPT_TMPL_VERSION | — |
 | `createTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
+| `validateCopySource` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
 | `createDraftFromPublished` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
 | `getVersionDetail` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
 | `saveDraft` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
@@ -860,6 +862,8 @@
 | `previewConfigBundleImport` | public | — | `authAdapter.requireMenu` |
 | `importConfigBundleToDraft` | public | — | `authAdapter.requireMenu` |
 | `evaluateOrApplyBundle` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record` |
+| `sortTemplatesByDependency` | private | — | — |
+| `collectPackageDependencies` | private | — | — |
 | `resolveExportVersionGid` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
 | `loadResourceCodeMap` | private | OOS_PC_RPT_RESOURCE | — |
 | `loadResourceGidByCodeMap` | private | OOS_PC_RPT_RESOURCE | — |

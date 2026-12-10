@@ -201,7 +201,7 @@ AT72,明细块三态Excel导入策略与隐藏主键覆盖更新,规格书第5�
 AT73,多单位协同修改删除与统一覆盖回导,规格书第6及14节与CR-003,多单位保存接口与行级指纹回导,多单位视图支持在线修改与删除已有行并按涉改单位原子保存（严禁新增，任一涉改单位不可写整次拦截）；FULL与UPDATE_ONLY块在多单位态下统一支持行级指纹覆盖回导（禁导入新增）；启用隐藏主键列时__RPT_META__不再重复存rows。,接口与工作簿自动化及工作台验收
 AT74,维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集,CR-004及规格书第5与8节,TMPL_BLOCK与UnitAggregationService,维度汇总按fieldKey映射并兼容历史fieldCode；指定行RECALCULATE仅跳过目标单元格；启用汇总强制至少选1字段且与SOURCE_SUM联动校验；明细块强制禁止H04物理归集落库。,服务与工作台验收
 AT75,多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口,CR-004及规格书第6与9节,OOS_PC_RPT_RULE与CalcAndValidateService,规则来源支持SELF/SELF_AND_DESCENDANTS/DIRECT_CHILDREN(严格物理直属不跳级)/LEAF_DESCENDANTS；跨单位取数采用方案A实时穿透并返回未审核下级提示；大明细SUM/COUNT下推SQL或流式聚合；数据编制列表为仅下级填报资料生成虚拟穿透行。,服务与工作台验收
-AT76,受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检,CR-004及规格书第9节,FormulaExpressionEngine与TemplateService,计算与校验公式支持IF嵌套、比较符、AND/OR/NOT/&&/||、ISNULL/NVL/ABS/ROUND/MAX/MIN及文本枚举判断；模板发布前checkDraft执行公式语法校验。,单元测试与发布预检验收
+AT76,受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检,CR-004及规格书第9节,FormulaExpressionEngine与TemplateService,计算与校验公式支持IF嵌套、比较符、AND/OR/NOT/&&/||、ISNULL/NVL/ABS/ROUND/MAX/MIN及文本枚举判断；模板发布前checkDraft执行公式语法校验，并采集公式标识符，引用未声明的变量（非规则变量别名、非本块字段编码）按UNDECLARED_IDENTIFIER阻断发布。,单元测试与发布预检验收
 AT77,校验规则支持多比较符与自定义容差,CR-004及规格书第9节,OOS_PC_RPT_RULE与CalcAndValidateService,校验规则支持=/!=/>/>=/</<=六种比较关系及自定义容差(默认0.01)，不改写企业原值。,服务与工作台验收
 AT78,整表校验不通过结果公式拆解与涉及报表数据联查预览,CR-004及规格书第9与14节,ValidationIssue与source-preview接口,校验不通过返回实际值、核对值、比较符、差额与来源变量溯源元数据，工作台支持点击查看涉及数据分Tab分页预览命中的本块、跨块、外部表及下级单位数据。,接口与工作台验收
 AT79,模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定,CR-004及V9迁移脚本,OOS_PC_RPT_FETCH_PROFILE与FetchExecutionService,模板块可配置多个共享字段映射的候选接口；独立取数方案按TMPL_GID+BLOCK_KEY指定目标接口；监审数据版本绑定取数方案后单表与批量取数均强制锁定接口，禁止手动切换。,集成测试与工作台验收
