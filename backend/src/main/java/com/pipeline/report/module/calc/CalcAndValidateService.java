@@ -467,7 +467,8 @@ public class CalcAndValidateService {
                     for (Map<String, Object> row : checkRows) {
                         BigDecimal actual = DecimalUtils.parse(((Map<String, Object>) row.getOrDefault("values", Map.of())).get(fc));
                         List<Map<String, Object>> sourceTraces = new ArrayList<>();
-                        BigDecimal expected = evalAst(expr, cache, block, allBlocksMap, row, rowByItemKey, fieldCodeByKey, nullStrategy, 0, sourceTraces);
+                        // VALIDATE 口径：保留含本行，AT77/78 期望值不得变化（CR-006 4.2）
+                        BigDecimal expected = evalAst(expr, cache, block, allBlocksMap, row, rowByItemKey, fieldCodeByKey, nullStrategy, 0, sourceTraces, false);
                         boolean passedCheck = matchesCompareOperator(actual, expected, operator, tolerance);
                         if (!passedCheck) {
                             String customMsg = config.get("message") != null && !config.get("message").toString().isBlank()
@@ -833,6 +834,26 @@ public class CalcAndValidateService {
     }
 
     /**
+     * 判断聚合源行是否为当前求值行，供 CALC 纵向汇总剔除本行使用。
+     * 维度块按 {@code itemKey} 对齐，明细块按 {@code recordKey} 对齐。
+     */
+    // @feature calc-validate @rule C11
+    private boolean isCurrentRow(Map<String, Object> row, Map<String, Object> curRow) {
+        if (row == null || curRow == null) return false;
+        Object curItemKey = curRow.get("itemKey");
+        if (curItemKey != null) {
+            Object itemKey = row.get("itemKey");
+            return itemKey != null && curItemKey.toString().equals(itemKey.toString());
+        }
+        Object curRecordKey = curRow.get("recordKey");
+        if (curRecordKey != null) {
+            Object recordKey = row.get("recordKey");
+            return recordKey != null && curRecordKey.toString().equals(recordKey.toString());
+        }
+        return row == curRow;
+    }
+
+    /**
      * 统一求值公式 AST 节点，支持 7 类节点：{@code CONST}、{@code EXPR_TEXT}、{@code FIELD_REF}、
      * {@code BIN_OP}、{@code AGG_RANGE}、{@code CROSS_TABLE} 与 {@code FUNC}（ABS/ROUND/MAX/MIN）。
      * <p>
@@ -845,7 +866,8 @@ public class CalcAndValidateService {
                                Map<String, Object> curRow,
                                Map<String, Map<String, Object>> rowByItemKey, Map<String, Object> fieldCodeByKey,
                                Map<String, Object> nullStrategy) {
-        return evalAst(node, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, 0, null);
+        // CALC 口径：纵向汇总必须排除当前行，否则本行会被重复计入合计（CR-006 4.2）
+        return evalAst(node, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, 0, null, true);
     }
 
     @SuppressWarnings("unchecked")
@@ -853,16 +875,8 @@ public class CalcAndValidateService {
                                Map<String, Object> curBlock, Map<String, Map<String, Object>> allBlocksMap,
                                Map<String, Object> curRow,
                                Map<String, Map<String, Object>> rowByItemKey, Map<String, Object> fieldCodeByKey,
-                               Map<String, Object> nullStrategy, int depth) {
-        return evalAst(node, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth, null);
-    }
-
-    @SuppressWarnings("unchecked")
-    private BigDecimal evalAst(Map<String, Object> node, CalcContextCache cache,
-                               Map<String, Object> curBlock, Map<String, Map<String, Object>> allBlocksMap,
-                               Map<String, Object> curRow,
-                               Map<String, Map<String, Object>> rowByItemKey, Map<String, Object> fieldCodeByKey,
-                               Map<String, Object> nullStrategy, int depth, List<Map<String, Object>> sourceTraces) {
+                               Map<String, Object> nullStrategy, int depth, List<Map<String, Object>> sourceTraces,
+                               boolean excludeCurrentRow) {
         if (node == null) return null;
         if (depth > MAX_EXPR_DEPTH) {
             throw new BizException("VALIDATION_ERROR", "公式 AST 嵌套深度超过上限(" + MAX_EXPR_DEPTH + ")");
@@ -920,6 +934,12 @@ public class CalcAndValidateService {
                                     Collection<Map<String, Object>> curBlockRows = !rowByItemKey.isEmpty()
                                             ? rowByItemKey.values()
                                             : cache.rows(cache.ctx.getRelUnitGid(), curBlock);
+                                    if (excludeCurrentRow) {
+                                        // 仅 CALC 剔除本行；VALIDATE 保留含本行口径（AT77/78 期望值不得变化）
+                                        curBlockRows = curBlockRows.stream()
+                                                .filter(row -> !isCurrentRow(row, curRow))
+                                                .toList();
+                                    }
                                     res = aggregateSourceRowsWithCount(curBlockRows, curBlock, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias);
                                     compIds = List.of(cache.ctx.getSourceCompId());
                                 } else {
@@ -1065,8 +1085,8 @@ public class CalcAndValidateService {
             }
             case "BIN_OP": {
                 String op = String.valueOf(node.get("op"));
-                BigDecimal l = evalAst((Map<String, Object>) node.get("left"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1);
-                BigDecimal r = evalAst((Map<String, Object>) node.get("right"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1);
+                BigDecimal l = evalAst((Map<String, Object>) node.get("left"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1, null, excludeCurrentRow);
+                BigDecimal r = evalAst((Map<String, Object>) node.get("right"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1, null, excludeCurrentRow);
                 return switch (op) {
                     case "+" -> {
                         // C10 已确认：普通加减未填来源按 0 参与运算（若两侧皆空仍按 0 或可配置）
@@ -1103,7 +1123,7 @@ public class CalcAndValidateService {
                 List<Map<String, Object>> args = (List<Map<String, Object>>) node.getOrDefault("args", List.of());
                 List<BigDecimal> vals = new ArrayList<>();
                 for (Map<String, Object> a : args) {
-                    vals.add(evalAst(a, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1));
+                    vals.add(evalAst(a, cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1, null, excludeCurrentRow));
                 }
                 return switch (fn) {
                     case "ABS" -> vals.isEmpty() || vals.get(0) == null ? null : vals.get(0).abs();

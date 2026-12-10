@@ -30,9 +30,17 @@ rules: [AT75, AT76, AT77, AT78]
 - `CalcAndValidateService#executeCalculate` / `validateMaterial`：按 `orgScope`（`SELF` / `SELF_AND_DESCENDANTS` / `DIRECT_CHILDREN` / `LEAF_DESCENDANTS`）解析跨单位与跨表来源，大明细 `SUM`/`COUNT` 下推数据库 SQL 或流式聚合。
 - `CalcAndValidateService#previewValidationSource`：按 `ValidationIssue.sources` 分页预览涉及报表与下级明细行。
 
+## 纵向合计口径（CR-006）
+- `orgScope=SELF` 的纵向汇总按规则用途区分：`CALC` 规则**排除当前行**（维度块按 `itemKey`、明细块按 `recordKey`，由 `evalAst` 的 `excludeCurrentRow` 参数控制），避免本行被重复计入合计。
+- `VALIDATE` 规则**保留含本行**，AT77/78 期望值 `50.04` 固定不变；`orgScope != SELF` 走 `aggregateAcrossInstances` 的语义不变。
+- 易错点：不要"一律排除本行"，历史上这样改会让 AT77/78 得到 `-50`；`OTHER_BLOCK` 自指属配置错误，由发布检查阻断，不在求值期兜。
+
 ## 测试
 - `CalcFormulaAndOrgScopeTest`
 - `CalcAndValidateSeamTest`
+- `Cr006DataIntegrityTest#calcSelfScopeExcludesCurrentRowWhenCalculatingVerticalSum`
 
 ## 变更历史
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：CALC 纵向汇总排除本行、VALIDATE 保持含本行
+
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：升级公式引擎、跨单位 `orgScope`、比较符容差及校验数据预览

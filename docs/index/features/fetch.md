@@ -7,6 +7,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java
   - frontend/src/views/fetch/FetchProfileView.vue
   - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
 rules: [AT79, AT48, AT54]
 ---
 
@@ -39,9 +40,18 @@ rules: [AT79, AT48, AT54]
 ## 数据表
 - `OOS_PC_RPT_FETCH_PROFILE`、`OOS_PC_RPT_FETCH_PROFILE_ITEM`、`OOS_PC_RPT_VERSION_EXT.FETCH_PROFILE_GID`
 
+## 主键规范化与清理动作边界（CR-006）
+
+- `FetchExecutionService#normalizeKeyPart` 为两侧主键共用：`Number`/`BigDecimal` 转 canonical 字符串（`1001.0` → `1001`），字符串只做 `trim` 不解析数值（保护 `01001` 前导零编码），因此 `01001` 与 `1001` 仍视为不同主键。
+- `applyMappings` 对主键字段的写入值同样规范化（数值来源写 canonical 字符串），`FIELD_UPDATE` 命中目标不存在主键时的报错附带来源键原始值与目标现有键前 3 个样例。
+- `CLEAR_FIELDS_WRITE` 只对 `loadBlockRows` 标记 `saved=true` 的已落库行产生 `CLEAR_FIELDS`；模板合成行（未落库）不参与清理计数，避免造出空记录。
+
 ## 测试
 - `FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride`
 - `FetchExecutionSeamTest`
+- `Cr006DataIntegrityTest`（数值/前导零主键、`CLEAR_FIELDS` 跳过合成行）
 
 ## 变更历史
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：取数主键规范化、`CLEAR_FIELDS` 跳过未落库行
+
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：新增取数方案路由与版本级强制锁定接口

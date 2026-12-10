@@ -16,6 +16,7 @@ files:
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/CalcAndValidateSeamTest.java
+  - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
   - backend/src/test/java/com/pipeline/report/WriteGuardHttpSeamTest.java
 rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 ---
@@ -55,7 +56,21 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 - 前端 `MaterialWorkspaceView` 在下级且被禁时置灰数据填写类按钮并提示，保留汇总与公式计算；多单位协同模式（同时查看本单位与下级）下通过 `DynamicReportTable.vue#canEditRow` 行级判定，下级单位行只读、本单位行仍可编辑。切换开关不递增 `BINDING_REV`，换版沿用原值。
 - 易错点：Excel 多单位覆盖更新回导的逐单位守卫失败时，禁代填（`PROXY_FILL_FORBIDDEN`）不能用“数据已被修改”措辞包装，否则会把权限拦截误报成修订冲突。
 
+## 无相关业务与写入互斥（CR-006 4.4）
+
+- `setBusinessState` 只拦"已有数据却声明无业务"；反方向由 `MaterialFillService#saveBlockData` 在落库收口统一拦截：`NO_BUSINESS` 且本次含非空值时抛 `FORBIDDEN`，覆盖人工保存、取数、计算、汇总与 Excel 回导。
+- 零行保存、计算结果无变化（计算仅在确有变更时才调用保存）与只读查询放行；前端 `MaterialWorkspaceView.vue` 用 `noBusinessDeclared` 置灰输入区、保存、取数、计算、汇总与导入入口，仅作 UX。
+- 易错点：拦截不能只放在人工保存入口，否则其余四条写入路径仍会造出"状态无业务、实际有数"的矛盾数据。
+
+## 单元格写保护与空行兜底（CR-006 4.5 / 4.15）
+
+- `MaterialFillService#enforceCellWriteProtection` 增加 `manualSave` 参数：`DIMENSION`、`DTL_JSON`、`ENTITY` 三分支统一调用；人工保存时忽略客户端回传的 `CALCULATED`/`CALC`/`FETCHED`/`AGGREGATED` 状态，只读或固定文本格被改非空且偏离默认值抛 `READONLY_CELL`，命中 `collectCalcTargets`（`*:fieldCode` 或具体记录）抛 `FORBIDDEN`，`ITEM_CODE`/`ITEM_NAME` 角色列豁免。
+- 取数、计算、汇总、Excel 回导走 `saveGeneratedBlockData`（`manualSave=false`），继续按系统状态放行，不受该保护影响。
+- `loadBlockRows` 为每行加显式 `saved` 标记，区分模板合成行与已落库行；`saveBlockData` 维度分支在既有行不存在且值全空时跳过写入，不递增 `DATA_REV`、不写审计。
+
 ## 变更历史
+
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：无业务写入互斥、明细/实体单元格写保护、维度空行兜底
 
 - [CR-005 任务绑定级“是否允许上级代填下级”开关](../../changes/CR-005-allow-proxy-fill.md)
 

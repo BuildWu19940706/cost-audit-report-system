@@ -182,7 +182,7 @@
         <div class="block-controls">
           <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
           <el-button v-if="canShowFetch" size="small" :disabled="!canEdit || proxyFillBlocked" @click="openFetchDialog">接口取数</el-button>
-          <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable" @click="openAggDialog">跨单位汇总</el-button>
+          <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable || noBusinessDeclared" @click="openAggDialog">跨单位汇总</el-button>
           <el-dropdown v-if="canShowBlockExport || canShowBlockImport" trigger="click">
             <el-button size="small">本块导入/导出 ▾</el-button>
             <template #dropdown>
@@ -192,7 +192,7 @@
                 </el-dropdown-item>
                 <el-dropdown-item v-if="canShowBlankTemplate" @click="exportExcel('STANDARD', true, true)">下载空白导入模板</el-dropdown-item>
                 <el-dropdown-item v-if="canShowBlockExport" @click="exportCsv">{{ csvExportLabel }}</el-dropdown-item>
-                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canImportInCurrentView || proxyFillBlocked || proxyFillBlockedUnitNames.length > 0" @click="openImportDialog">
+                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canImportInCurrentView || proxyFillBlocked || proxyFillBlockedUnitNames.length > 0 || noBusinessDeclared" @click="openImportDialog">
                   {{ blockExcelImportLabel }}
                 </el-dropdown-item>
               </el-dropdown-menu>
@@ -848,9 +848,12 @@ const proxyFillBlockedUnitNames = computed(() => {
     .filter((s: any) => s.compId !== selfCompId.value && selectedWorkspaceCompIds.value.includes(s.compId))
     .map((s: any) => s.compName || s.compId)
 })
-const canEdit = computed(() => !!detail.value?.writable && !multiOrgReadOnly.value)
+// NO_BUSINESS：资料已声明无相关业务，服务端拒绝一切带数据的写入，前端同步置灰输入区与写入类入口（CR-006 4.4）
+const noBusinessDeclared = computed(() => detail.value?.businessState === 'NO_BUSINESS')
+const canEdit = computed(() => !!detail.value?.writable && !multiOrgReadOnly.value && !noBusinessDeclared.value)
 // A07/F05：多单位协同同样受冻结/审批节点只读约束，主单位不可写时不得放开单元格编辑
-const canModifyRows = computed(() => !isQueryBlock.value && !proxyFillBlocked.value && !!detail.value?.writable)
+const canModifyRows = computed(() => !isQueryBlock.value && !proxyFillBlocked.value && !!detail.value?.writable
+  && !noBusinessDeclared.value)
 const isPureQueryMaterial = computed(() => {
   const blks = detail.value?.template?.blocks || []
   return blks.length > 0 && blks.every((b: any) => b.tableType === 'QUERY')

@@ -812,6 +812,11 @@ public class MaterialFillService {
         List<Map<String, Object>> rows = (List<Map<String, Object>>) req.getOrDefault("rows", List.of());
         List<String> deleteRecordKeys = (List<String>) req.getOrDefault("deleteRecordKeys", List.of());
 
+        // 无相关业务资料恒不得有数据，所有写入路径（人工保存/取数/计算/汇总/回导）统一在落库收口拦截；零变更请求放行（CR-006 4.4）
+        if ("NO_BUSINESS".equals(ctx.getBusinessState()) && hasIncomingDataValues(rows)) {
+            throw new BizException("FORBIDDEN", "当前资料已声明无相关业务，禁止写入数据；如需填报请先撤销声明");
+        }
+
         if ("DETAIL".equals(tableType) && (forbidDetailInsert
                 || (manualSave && block.get("queryConfig") instanceof Map<?, ?> config
                 && Boolean.FALSE.equals(config.get("allowManualAdd"))))) {
@@ -865,9 +870,13 @@ public class MaterialFillService {
                 if (requiresOverrideMenu) {
                     authAdapter.requireMenu("OVERRIDE_FORMULA");
                 }
-                enforceCellWriteProtection(fieldByCode, itemDef, itemKey, oldDataForGuard, oldStatesForGuard, incomingValues, incomingStates, formulaTargets);
+                enforceCellWriteProtection(fieldByCode, itemDef, itemKey, oldDataForGuard, oldStatesForGuard, incomingValues, incomingStates, formulaTargets, manualSave);
 
                 if (existed.isEmpty()) {
+                    if (!hasIncomingDataValues(List.of(Map.of("values", incomingValues)))) {
+                        // 未落库的合成行（默认值/空行）不造空记录，避免 CLEAR_FIELDS 触发 DATA_REV 与待更新（CR-006 4.15）
+                        continue;
+                    }
                     String recKey = "DIM_" + itemKey + "_" + periodKey + "_" + dimKey;
                     jdbcTemplate.update(
                             "INSERT INTO OOS_PC_RPT_DIM_DATA (DIM_DATA_GID, REL_UNIT_GID, BLOCK_KEY, RECORD_KEY, ITEM_KEY, PERIOD_KEY, " +
@@ -961,13 +970,14 @@ public class MaterialFillService {
                 Object key = r.get("recordKey");
                 return key != null && !key.toString().isBlank() ? key.toString() : "REC_" + UUID.randomUUID().toString().substring(0, 12);
             }).toList();
-            record DetailRow(long id, String dataJson) {}
+            record DetailRow(long id, String dataJson, String statesJson) {}
             Map<String, DetailRow> existing = new HashMap<>();
             BatchQuery.forEach(jdbcTemplate, """
-                    SELECT RECORD_KEY, DTL_DATA_GID, DATA_JSON FROM OOS_PC_RPT_DTL_DATA
+                    SELECT RECORD_KEY, DTL_DATA_GID, DATA_JSON, VALUE_STATE_JSON FROM OOS_PC_RPT_DTL_DATA
                     WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND PERIOD_KEY = :period AND RECORD_KEY IN (:ids)
                     """, recordKeys, Map.of("rel", relUnitGid, "block", blockKey, "period", periodKey),
-                    rs -> existing.put(rs.getString("RECORD_KEY"), new DetailRow(rs.getLong("DTL_DATA_GID"), rs.getString("DATA_JSON"))));
+                    rs -> existing.put(rs.getString("RECORD_KEY"), new DetailRow(rs.getLong("DTL_DATA_GID"),
+                            rs.getString("DATA_JSON"), rs.getString("VALUE_STATE_JSON"))));
             List<Object[]> inserts = new ArrayList<>();
             Set<String> pendingKeys = new HashSet<>();
             for (int index = 0; index < rows.size(); index++) {
@@ -975,12 +985,20 @@ public class MaterialFillService {
                 String recKey = recordKeys.get(index);
                 Map<String, Object> incomingValues = normalizeRowValues(fieldByCode, null, (Map<String, Object>) r.getOrDefault("values", Map.of()));
                 DetailRow row = existing.get(recKey);
+                if (manualSave) {
+                    // 明细块单元格写保护仅在人工保存生效；取数/计算/汇总/回导按各自规则写入（CR-006 4.5）
+                    Map<String, Object> oldDataForGuard = row == null ? Map.of() : JsonUtils.parseMap(row.dataJson());
+                    Map<String, Object> oldStatesForGuard = row == null ? Map.of() : JsonUtils.parseMap(row.statesJson());
+                    Map<String, Object> incomingStatesForGuard = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
+                    enforceCellWriteProtection(fieldByCode, null, null, oldDataForGuard, oldStatesForGuard,
+                            incomingValues, incomingStatesForGuard, formulaTargets, true);
+                }
                 if (row == null) {
                     long id = idGenerator.nextId();
                     String dataJson = JsonUtils.toJson(incomingValues);
                     inserts.add(new Object[]{id, relUnitGid, blockKey, recKey, periodKey, sortIdx++,
                             dataJson, now, user, now, user});
-                    existing.put(recKey, new DetailRow(id, dataJson));
+                    existing.put(recKey, new DetailRow(id, dataJson, "{}"));
                     pendingKeys.add(recKey);
                     if (inserts.size() >= 500) {
                         insertDetailRows(inserts);
@@ -1016,7 +1034,7 @@ public class MaterialFillService {
                         if (updated == 0) {
                             throw new BizException("REV_CONFLICT", "明细行 [" + recKey + "] 已被其他用户并发修改，请刷新后重试", null, true);
                         }
-                        existing.put(recKey, new DetailRow(row.id(), JsonUtils.toJson(merged)));
+                        existing.put(recKey, new DetailRow(row.id(), JsonUtils.toJson(merged), row.statesJson()));
                         anyChanged = true;
                         upsertedCount++;
                         auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, oldData, merged, "明细填报修改");
@@ -1025,7 +1043,8 @@ public class MaterialFillService {
             }
             insertDetailRows(inserts);
         } else if ("ENTITY".equals(storageMode)) {
-            int[] entityCounts = saveEntityRows(ctx, block, fields, periodKey, rows, deleteRecordKeys, user, now);
+            int[] entityCounts = saveEntityRows(ctx, block, fields, periodKey, rows, deleteRecordKeys, user, now,
+                    fieldByCode, formulaTargets, manualSave);
             upsertedCount += entityCounts[0];
             deletedCount += entityCounts[1];
             anyChanged = (upsertedCount > 0 || deletedCount > 0);
@@ -1345,6 +1364,8 @@ public class MaterialFillService {
                 row.put("cellConfig", it.get("cellConfig"));
                 row.put("recordKey", sr != null ? sr.get("RECORD_KEY") : ("DIM_" + ik + "_" + periodKey + "_DEFAULT"));
                 row.put("rowRev", sr != null ? sr.get("ROW_REV") : 0);
+                // 显式区分"已落库行"与"模板合成行"，供取数清理动作与保存兜底判定（CR-006 4.15）
+                row.put("saved", sr != null);
                 Map<String, Object> values = sr != null ? new LinkedHashMap<>(JsonUtils.parseMap(sr.get("DATA_JSON"))) : new LinkedHashMap<>();
                 // 若未填值且单元格配置存在非空默认值（如表 4-16 105 行预置文字），回填默认展示值
                 if (it.get("cellConfig") instanceof Map<?, ?> ccMap) {
@@ -1379,6 +1400,7 @@ public class MaterialFillService {
                         m.put("periodKey", rs.getString("PERIOD_KEY"));
                         m.put("sortNo", rs.getInt("SORT_NO"));
                         m.put("rowRev", rs.getInt("ROW_REV"));
+                        m.put("saved", true);
                         m.put("values", JsonUtils.parseMap(rs.getString("DATA_JSON")));
                         m.put("valueStates", JsonUtils.parseMap(rs.getString("VALUE_STATE_JSON")));
                         m.put("lineage", JsonUtils.parseMap(rs.getString("LINEAGE_JSON")));
@@ -1444,6 +1466,7 @@ public class MaterialFillService {
             m.put("recordKey", r.get("RECORD_KEY"));
             m.put("periodKey", r.get("PERIOD_KEY"));
             m.put("rowRev", r.get("ROW_REV"));
+            m.put("saved", true);
             m.put("values", values);
             m.put("valueStates", JsonUtils.parseMap(r.get("VALUE_STATE_JSON")));
             m.put("lineage", JsonUtils.parseMap(r.get("LINEAGE_JSON")));
@@ -1453,9 +1476,20 @@ public class MaterialFillService {
     }
 
     @SuppressWarnings("unchecked")
+    /** 按列名忽略大小写读取行值（H2 与大写化的 openGauss 列标签差异）。 */
+    private static Object readColumnIgnoreCase(Map<String, Object> row, String column) {
+        if (row == null) return null;
+        if (row.containsKey(column)) return row.get(column);
+        for (Map.Entry<String, Object> e : row.entrySet()) {
+            if (e.getKey() != null && e.getKey().equalsIgnoreCase(column)) return e.getValue();
+        }
+        return null;
+    }
+
     private int[] saveEntityRows(WriteGuardService.InstanceContext ctx, Map<String, Object> block, List<Map<String, Object>> fields,
                                  String periodKey, List<Map<String, Object>> rows, List<String> deleteRecordKeys,
-                                 String user, Timestamp now) {
+                                 String user, Timestamp now, Map<String, Map<String, Object>> fieldByCode,
+                                 Set<String> formulaTargets, boolean manualSave) {
         String bk = String.valueOf(block.get("blockKey"));
         String table = resolveEntityTable(block);
         String pkCol = resolveEntityPk(table);
@@ -1509,6 +1543,24 @@ public class MaterialFillService {
             List<Map<String, Object>> existed = jdbcTemplate.queryForList(
                     "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? AND RECORD_KEY = ?",
                     ctx.getRelUnitGid(), bk, periodKey, recKey);
+            if (manualSave) {
+                // 实体块单元格写保护仅在人工保存生效；取数/计算/汇总/回导不受影响（CR-006 4.5）
+                Map<String, Object> oldDataForGuard = new LinkedHashMap<>();
+                Map<String, Object> oldStatesForGuard = Map.of();
+                if (!existed.isEmpty()) {
+                    Map<String, Object> exRow = existed.get(0);
+                    for (Map<String, Object> f : fields) {
+                        String code = String.valueOf(f.get("fieldCode"));
+                        String phys = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
+                        oldDataForGuard.put(code, readColumnIgnoreCase(exRow, phys));
+                    }
+                    Object oldStatesRaw = readColumnIgnoreCase(exRow, "VALUE_STATE_JSON");
+                    oldStatesForGuard = oldStatesRaw == null ? Map.of() : JsonUtils.parseMap(oldStatesRaw);
+                }
+                Map<String, Object> incomingStatesForGuard = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
+                enforceCellWriteProtection(fieldByCode, null, null, oldDataForGuard, oldStatesForGuard,
+                        values, incomingStatesForGuard, formulaTargets, true);
+            }
             if (existed.isEmpty()) {
                 Map<String, Object> ins = new LinkedHashMap<>();
                 ins.put(pkCol, idGenerator.nextId());
@@ -2042,18 +2094,35 @@ public class MaterialFillService {
     /**
      * 单元格级写保护门禁（AT44），按四类规则依次放行或拦截：
      * <ol>
-     *   <li>值未变化或属于系统级写入（{@code CALCULATED / CALC / FETCHED / AGGREGATED}）：直接放行；</li>
+     *   <li>值未变化放行；非人工保存（取数/计算/汇总/回导）命中系统级状态（{@code CALCULATED / CALC / FETCHED / AGGREGATED}）直接放行；</li>
      *   <li>公式计算目标格（模板规则目标、历史计算态或单元格配置 {@code RESULT}）：仅当具备 {@code OVERRIDE_FORMULA} 权限且允许覆盖时放行，并强制写入 {@code MANUAL_OVERRIDE} 状态；</li>
      *   <li>只读或固定文本格（{@code FIXED_TEXT / readonly / editable=false}）：仅允许回传 {@code null} 或预设默认值（兼容 Excel 回导带回“—”），其余篡改抛 {@code READONLY_CELL}；</li>
      *   <li>普通可编辑单元格：放行。</li>
      * </ol>
      */
+    /**
+     * 判断本次提交是否含有待落库的业务数据（null 与空白视为无值）。
+     */
+    // @feature fill-workspace @rule AT65
+    private boolean hasIncomingDataValues(List<Map<String, Object>> rows) {
+        for (Map<String, Object> row : rows) {
+            if (!(row.get("values") instanceof Map<?, ?> values)) continue;
+            for (Object v : values.values()) {
+                if (v == null) continue;
+                if (v instanceof String s && s.isBlank()) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+
     @SuppressWarnings("unchecked")
+    // @feature fill-workspace @rule AT44
     private void enforceCellWriteProtection(Map<String, Map<String, Object>> fieldByCode,
                                             Map<String, Object> itemDef, String itemKey,
                                             Map<String, Object> oldData, Map<String, Object> oldStates,
                                             Map<String, Object> incomingValues, Map<String, Object> incomingStates,
-                                            Set<String> formulaTargets) {
+                                            Set<String> formulaTargets, boolean manualSave) {
         Map<String, Object> cellConfigs = (itemDef != null && itemDef.get("cellConfig") instanceof Map<?, ?> cc)
                 ? (Map<String, Object>) cc : Map.of();
         for (Map.Entry<String, Object> entry : incomingValues.entrySet()) {
@@ -2061,9 +2130,9 @@ public class MaterialFillService {
             Object newVal = entry.getValue();
             Object oldVal = oldData.get(fc);
             if (Objects.equals(oldVal, newVal)) continue;
-            // 系统级写入（公式计算/接口取数/跨单位汇总）放行
+            // 系统级写入（公式计算/接口取数/跨单位汇总）放行；人工保存不得据客户端回传的系统状态放行
             String inState = incomingStates.get(fc) != null ? incomingStates.get(fc).toString() : "";
-            if (Set.of("CALCULATED", "CALC", "FETCHED", "AGGREGATED").contains(inState)) continue;
+            if (!manualSave && Set.of("CALCULATED", "CALC", "FETCHED", "AGGREGATED").contains(inState)) continue;
 
             Map<String, Object> f = fieldByCode.get(fc);
             if (f == null) continue;
@@ -2085,7 +2154,8 @@ public class MaterialFillService {
 
             boolean cellReadonly = Boolean.TRUE.equals(ov.get("readonly")) || "FIXED_TEXT".equals(ovKind)
                     || (ov.isEmpty() && (Boolean.TRUE.equals(f.get("readonly")) || Boolean.FALSE.equals(f.get("editable"))));
-            if (cellReadonly && !Set.of("ITEM_CODE", "ITEM_NAME").contains(f.get("role"))) {
+            boolean roleExempt = "ITEM_CODE".equals(f.get("role")) || "ITEM_NAME".equals(f.get("role"));
+            if (cellReadonly && !roleExempt) {
                 // 允许原样回传固定文本的预设默认值（如 Excel 回导带回 "—" 或空值）
                 Object defVal = ov.get("defaultValue") != null ? ov.get("defaultValue") : f.get("defaultValue");
                 if (newVal == null || (defVal != null && Objects.equals(String.valueOf(newVal), String.valueOf(defVal)))) {

@@ -278,9 +278,10 @@ public class FetchExecutionService {
 
             // 校验来源键非空且唯一
             Map<String, Map<String, Object>> sourceByKey = new LinkedHashMap<>();
+            Map<String, String> sourceRawKeyDesc = new LinkedHashMap<>();
             int seq = 0;
             for (Map<String, Object> sr : sourceRows) {
-                Map<String, Object> mappedVals = applyMappings(sr, mappings);
+                Map<String, Object> mappedVals = applyMappings(sr, mappings, keyFields);
                 if ("CLEAR_DATA_WRITE".equals(writeStrategy)) {
                     sourceByKey.put("__SEQ_" + (++seq), mappedVals);
                 } else {
@@ -292,6 +293,9 @@ public class FetchExecutionService {
                         throw new BizException("DUPLICATE_KEY", "接口返回数据存在重复业务主键 [" + nk + "]，整批拒绝写入");
                     }
                     sourceByKey.put(nk, mappedVals);
+                    if ("FIELD_UPDATE".equals(writeStrategy)) {
+                        sourceRawKeyDesc.put(nk, describeSourceKey(sr, mappings, keyFields));
+                    }
                 }
             }
 
@@ -306,7 +310,10 @@ public class FetchExecutionService {
                     for (Map.Entry<String, Map<String, Object>> e : sourceByKey.entrySet()) {
                         Map<String, Object> tr = targetByKey.get(e.getKey());
                         if (tr == null) {
-                            throw new BizException("VALIDATION_ERROR", "策略 [更新明确映射字段] 遇到目标不存在的新主键 [" + e.getKey() + "]，整次不写入");
+                            String samples = targetByKey.keySet().stream().limit(3).toList().toString();
+                            throw new BizException("VALIDATION_ERROR", "策略 [更新明确映射字段] 遇到目标不存在的新主键 ["
+                                    + e.getKey() + "]（来源键原始值 [" + sourceRawKeyDesc.getOrDefault(e.getKey(), "") + "]，"
+                                    + "目标现有键样例 " + samples + "），整次不写入");
                         }
                         stageActions.add(Map.of("op", "UPDATE", "recordKey", tr.get("recordKey"),
                                 "itemKey", tr.getOrDefault("itemKey", ""), "values", e.getValue()));
@@ -318,6 +325,8 @@ public class FetchExecutionService {
                     // 先处理目标中未返回的旧行：清空可写映射结果字段，保留记录、主键和未映射备注
                     for (Map.Entry<String, Map<String, Object>> e : targetByKey.entrySet()) {
                         if (!sourceByKey.containsKey(e.getKey())) {
+                            // 模板合成行（未落库）本无值可清，不产生 CLEAR_FIELDS，避免造空记录（CR-006 4.15）
+                            if (Boolean.FALSE.equals(e.getValue().get("saved"))) continue;
                             Map<String, Object> clr = new LinkedHashMap<>();
                             for (String tf : mappedTargetFields) {
                                 if (!protectedKeys.contains(tf)) clr.put(tf, null);
@@ -439,7 +448,7 @@ public class FetchExecutionService {
                 .distinct().limit(8).toList();
         List<Map<String, Object>> sampleRows = new ArrayList<>();
         for (int idx = 0; idx < Math.min(sourceRows.size(), 6); idx++) {
-            sampleRows.add(applyMappings(sourceRows.get(idx), mappings));
+            sampleRows.add(applyMappings(sourceRows.get(idx), mappings, keyFields));
         }
         previewContext.put("previewFields", previewFields);
         previewContext.put("sampleRows", sampleRows);
@@ -539,7 +548,7 @@ public class FetchExecutionService {
         return Map.of("execGid", execGid, "status", "COMMITTED", "saveResult", saveResult);
     }
 
-    private Map<String, Object> applyMappings(Map<String, Object> sr, List<Map<String, Object>> mappings) {
+    private Map<String, Object> applyMappings(Map<String, Object> sr, List<Map<String, Object>> mappings, List<String> keyFields) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> mp : mappings) {
             String srcField = String.valueOf(mp.get("sourceField"));
@@ -561,7 +570,8 @@ public class FetchExecutionService {
                                 "取数字段 [" + srcField + " -> " + tgtField + "] 单位换算失败（值=" + val + ", 倍数=" + multObj + "），已中止取数并保留原数据");
                     }
                 } else {
-                    out.put(tgtField, val);
+                    // 主键字段写入值规范化：数值来源（如 1001.0）写 canonical 字符串，避免主键列混入小数尾巴（CR-006 4.14）
+                    out.put(tgtField, normalizeKeyWriteValue(val, tgtField, keyFields));
                 }
             }
         }
@@ -579,6 +589,45 @@ public class FetchExecutionService {
             }
         }
         return "";
+    }
+
+    /**
+     * 主键分段值规范化：数值统一转 canonical 字符串（{@code 1001.0} → {@code 1001}），
+     * 字符串只做 {@code trim} 而不解析数值（保护 {@code 01001} 这类前导零编码）。
+     * 任一主键分段为空返回 {@code null}。
+     */
+    // @feature fetch @rule AT51
+    private static String normalizeKeyPart(Object v) {
+        if (v == null) return null;
+        if (v instanceof java.math.BigDecimal bd) return DecimalUtils.toCanonicalString(bd);
+        if (v instanceof Number n) return DecimalUtils.toCanonicalString(new java.math.BigDecimal(n.toString()));
+        String s = v.toString().trim();
+        return s.isEmpty() ? null : s;
+    }
+
+    /** 主键字段写入值规范化：仅数值来源转 canonical 字符串，字符串保持原样。 */
+    private static Object normalizeKeyWriteValue(Object val, String targetField, List<String> keyFields) {
+        if (val == null || keyFields == null || !keyFields.contains(targetField)) return val;
+        if (val instanceof Number || val instanceof java.math.BigDecimal) return normalizeKeyPart(val);
+        return val;
+    }
+
+    /** 拼装来源键原始值描述，仅用于 FIELD_UPDATE 失败提示，便于定位两侧主键差异。 */
+    @SuppressWarnings("unchecked")
+    private static String describeSourceKey(Map<String, Object> sr, List<Map<String, Object>> mappings, List<String> keyFields) {
+        List<String> parts = new ArrayList<>();
+        for (String kf : keyFields) {
+            Object raw = null;
+            for (Map<String, Object> mp : mappings) {
+                if (kf.equals(String.valueOf(mp.get("targetField")))) {
+                    raw = sr.get(String.valueOf(mp.get("sourceField")));
+                    break;
+                }
+            }
+            if (raw == null) raw = sr.get(kf);
+            parts.add(kf + "=" + (raw == null ? "null" : raw.toString().trim()));
+        }
+        return String.join(", ", parts);
     }
 
     /**
@@ -600,8 +649,9 @@ public class FetchExecutionService {
             } else {
                 v = vals.get(kf);
             }
-            if (v == null || v.toString().isBlank()) return null;
-            parts.add(kf + "=" + v.toString().trim());
+            String keyPart = normalizeKeyPart(v);
+            if (keyPart == null) return null;
+            parts.add(kf + "=" + keyPart);
         }
         return String.join("|", parts);
     }
@@ -620,8 +670,9 @@ public class FetchExecutionService {
                 if ("ITEM_CODE".equals(role)) v = sr.get("itemCode");
                 else if ("ITEM_NAME".equals(role)) v = sr.get("itemName");
             }
-            if (v == null || v.toString().isBlank()) return null;
-            parts.add(kf + "=" + v.toString().trim());
+            String keyPart = normalizeKeyPart(v);
+            if (keyPart == null) return null;
+            parts.add(kf + "=" + keyPart);
         }
         return String.join("|", parts);
     }
