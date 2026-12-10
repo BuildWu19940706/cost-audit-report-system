@@ -684,7 +684,10 @@ public class ExcelService {
     public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode,
                                              List<String> keyFields, String targetBlockKey) {
         WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
-        String effDetailMode = (detailImportMode != null && !detailImportMode.isBlank()) ? detailImportMode : "REPLACE_PERIOD";
+        if (detailImportMode == null || detailImportMode.isBlank()) {
+            throw new BizException("VALIDATION_ERROR", "必须显式指定回导模式");
+        }
+        String effDetailMode = detailImportMode;
         if (!Set.of("UPDATE_ONLY", "SYNC_KEYS", "REPLACE_PERIOD", "APPEND").contains(effDetailMode)) {
             throw new BizException("VALIDATION_ERROR", "不支持的明细标准导入模式: " + effDetailMode);
         }
@@ -740,7 +743,12 @@ public class ExcelService {
                 throw new BizException("VALIDATION_ERROR",
                         "当前文件为“替换表头合并导出”的正式展示版，不支持标准回导；如需离线修改并回导，请先使用“导出原版式Excel”");
             }
-            long fileTmplVer = Long.parseLong(String.valueOf(meta.get("tmplVersionGid")));
+            long fileTmplVer;
+            try {
+                fileTmplVer = Long.parseLong(String.valueOf(meta.get("tmplVersionGid")).trim());
+            } catch (NumberFormatException nfe) {
+                throw new BizException("VALIDATION_ERROR", "身份元数据缺少或非法模板版本号");
+            }
             if (fileTmplVer != ctx.getTmplVersionGid()) {
                 throw new BizException("BINDING_CHANGED",
                         "Excel 模板版本(" + fileTmplVer + ")与当前任务采用版本(" + ctx.getTmplVersionGid() + ")不符，拒绝导入");
@@ -752,7 +760,14 @@ public class ExcelService {
                             "该 Excel 导出自其他编报单位 (" + fileCompId + ")，禁止跨单位误导入至当前单位 (" + ctx.getSourceCompId() + ")");
                 }
             }
-            String periodKey = String.valueOf(meta.getOrDefault("periodKey", "TASK_PERIOD"));
+            // 期间严格取 TASK_PERIOD：系统没有"资料当前期间"持久状态，多期间只来自计算规则，不属回导场景
+            Object rawFilePeriod = meta.get("periodKey");
+            String filePeriod = effectivePeriod(rawFilePeriod == null ? null : rawFilePeriod.toString());
+            if (!"TASK_PERIOD".equals(filePeriod)) {
+                throw new BizException("CONTEXT_MISMATCH",
+                        "文件期间 " + filePeriod + "，当前期间 TASK_PERIOD，拒绝对当前期间资料执行回导");
+            }
+            String periodKey = "TASK_PERIOD";
             Sheet dataSheet = wb.getSheetAt(0);
             List<Map<String, Object>> metaBlocks = (List<Map<String, Object>>) meta.get("blocks");
             validateImportBlocks(tmplBlockByKey, metaBlocks, targetBlockKey, effDetailMode);
@@ -768,6 +783,8 @@ public class ExcelService {
                     : keyFields.stream().filter(Objects::nonNull).map(String::trim).filter(s -> !s.isBlank()).toList();
 
             List<Map<String, Object>> blockSummaries = new ArrayList<>();
+            List<Map<String, Object>> clearedFields = new ArrayList<>();
+            List<Map<String, Object>> ignoredFields = new ArrayList<>();
             List<Object[]> stageBatchArgs = new ArrayList<>();
             List<String> stageHashes = new ArrayList<>();
             long seqNo = 1;
@@ -790,6 +807,28 @@ public class ExcelService {
                 Map<Integer, Map<String, Object>> metaByRowNum = new HashMap<>();
                 for (Map<String, Object> rm : rowMetas) {
                     metaByRowNum.put(((Number) rm.get("rowNum")).intValue(), rm);
+                }
+                // REPLACE_PERIOD 会先删后建：明确列出文件未包含、将被清空的列，以及文件里不可写而被过滤的列
+                if ("REPLACE_PERIOD".equals(effDetailMode) && "DETAIL".equals(tableType) && tmplBlock != null) {
+                    Set<String> writableCodes = editableFieldCodes(tmplBlock);
+                    Set<String> fileCodes = new LinkedHashSet<>();
+                    for (Map<String, Object> col : cols) {
+                        if (col.get("fieldCode") != null) fileCodes.add(col.get("fieldCode").toString());
+                    }
+                    String blockName = String.valueOf(tmplBlock.getOrDefault("blockName", bk));
+                    for (Map<String, Object> tf : (List<Map<String, Object>>) tmplBlock.getOrDefault("fields", List.of())) {
+                        String fc = tf.get("fieldCode") != null ? tf.get("fieldCode").toString() : "";
+                        String role = tf.get("role") != null ? tf.get("role").toString() : "";
+                        if (fc.isBlank() || "ITEM_CODE".equals(role) || "ITEM_NAME".equals(role)) continue;
+                        String fn = tf.get("fieldName") != null ? tf.get("fieldName").toString() : fc;
+                        Map<String, Object> entry = Map.of("blockKey", bk, "blockName", blockName,
+                                "fieldCode", fc, "fieldName", fn);
+                        if (!fileCodes.contains(fc)) {
+                            clearedFields.add(entry);
+                        } else if (!writableCodes.contains(fc)) {
+                            ignoredFields.add(entry);
+                        }
+                    }
                 }
 
                 int startRow = ((Number) mb.get("dataStartRow")).intValue();
@@ -1029,6 +1068,25 @@ public class ExcelService {
                             rowIdx++;
                         }
                     } else if ("REPLACE_PERIOD".equals(effDetailMode)) {
+                        // 月份覆盖重建：只写入文件中的可写列，不可写列按"过滤 + 预检明示"处理，不因一格失败整份回滚
+                        Set<String> editableCodes = editableFieldCodes(tmplBlock);
+                        Set<String> fileCodes = new LinkedHashSet<>();
+                        for (Map<String, Object> col : cols) {
+                            if (col.get("fieldCode") != null) fileCodes.add(col.get("fieldCode").toString());
+                        }
+                        Set<String> carryCodes = new LinkedHashSet<>();
+                        for (Map<String, Object> tf : (List<Map<String, Object>>) tmplBlock.getOrDefault("fields", List.of())) {
+                            String role = tf.get("role") != null ? tf.get("role").toString() : "";
+                            String fc = tf.get("fieldCode") != null ? tf.get("fieldCode").toString() : "";
+                            if (fc.isBlank() || "ITEM_CODE".equals(role) || "ITEM_NAME".equals(role)
+                                    || "FIXED_ITEM".equals(role) || editableCodes.contains(fc) || !fileCodes.contains(fc)) continue;
+                            carryCodes.add(fc);
+                        }
+                        Map<String, Map<String, Object>> oldValsByRecKey = new LinkedHashMap<>();
+                        for (Map<String, Object> cr : curRows) {
+                            oldValsByRecKey.put(String.valueOf(cr.get("recordKey")),
+                                    (Map<String, Object>) cr.getOrDefault("values", Map.of()));
+                        }
                         for (Map<String, Object> cr : curRows) {
                             String delKey = String.valueOf(cr.get("recordKey"));
                             String pJson = JsonUtils.toJson(Map.of("recordKey", delKey));
@@ -1041,7 +1099,19 @@ public class ExcelService {
                             blkDel++;
                         }
                         for (Map<String, Object> pr : parsedRows) {
-                            Map<String, Object> insPayload = Map.of("values", pr.get("values"));
+                            Map<String, Object> keepVals = new LinkedHashMap<>((Map<String, Object>) pr.getOrDefault("values", Map.of()));
+                            keepVals.keySet().retainAll(editableCodes);
+                            // 同一隐藏主键的已有行：只读/公式列沿用旧值，文件中的篡改值被"过滤"而非覆盖
+                            Object prKey = pr.get("recordKey");
+                            Map<String, Object> oldVals = prKey == null ? null : oldValsByRecKey.get(prKey.toString());
+                            if (oldVals != null) {
+                                for (String code : carryCodes) {
+                                    if (!keepVals.containsKey(code) && oldVals.containsKey(code)) {
+                                        keepVals.put(code, oldVals.get(code));
+                                    }
+                                }
+                            }
+                            Map<String, Object> insPayload = Map.of("values", keepVals);
                             String pJson = JsonUtils.toJson(insPayload);
                             String pHash = JsonUtils.sha256(pJson);
                             stageHashes.add(pHash);
@@ -1233,6 +1303,8 @@ public class ExcelService {
                 resp.put("affectedUnitCount", affectedUnits.size());
                 resp.put("affectedUnits", affectedUnits);
             }
+            if (!clearedFields.isEmpty()) resp.put("clearedFields", clearedFields);
+            if (!ignoredFields.isEmpty()) resp.put("ignoredFields", ignoredFields);
             resp.put("blocks", blockSummaries);
             return resp;
         } catch (BizException be) {

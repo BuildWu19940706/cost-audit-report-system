@@ -9,6 +9,7 @@ files:
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
+  - backend/src/test/java/com/pipeline/report/Cr006ExcelImportGuardTest.java
 rules: [F07, E06, AT69, AT70, AT71, AT72, AT73]
 ---
 
@@ -28,6 +29,17 @@ rules: [F07, E06, AT69, AT70, AT71, AT72, AT73]
 
 块工具栏预检携带 `targetBlockKey`，检查当前模板配置、文件来源标记及块范围。旧接口省略该参数时逐块检查导入开关。提交前复核权限与预检范围，三种明细导入模式均独立于手动新增开关。DetailBlockControlAndSingleExportTest 检查工作簿及预检、提交后的数据。
 
+## 回导收口（CR-006 4.10）
+
+- `detailImportMode` **必填**（`UPDATE_ONLY` / `SYNC_KEYS` / `REPLACE_PERIOD` / `APPEND`）；后端接口不再默认 `REPLACE_PERIOD`，缺失抛 `VALIDATION_ERROR "必须显式指定回导模式"`。
+- 期间基准取 `TASK_PERIOD`：`effectivePeriod(meta.periodKey)` 必须等于 `TASK_PERIOD`，否则 `CONTEXT_MISMATCH`，文案同时给出"文件期间 X，当前期间 TASK_PERIOD"。
+- 身份元数据中的 `tmplVersionGid` 解析失败抛 `VALIDATION_ERROR "身份元数据缺少或非法模板版本号"`，不再冒 500。
+- `REPLACE_PERIOD` 删旧建新时只写入文件中的**可编辑列**；文件里存在的只读/公式列按隐藏主键沿用旧值（过滤而非覆盖）。预检响应新增：
+  - `clearedFields`：当前块字段中文件未包含、本次覆盖将被清空的列；
+  - `ignoredFields`：文件中存在但不可写的列（已过滤）。
+- 前端回导弹窗列出上述两类列，"确认回导写入"时在 `REPLACE_PERIOD` 且存在 `clearedFields` 的情况下要求二次确认。
+- 易错点：不可写列的处理是"过滤 + 预检明示"，不是整份拒绝——批量回导不能因一格失败回滚。
+
 ## 安全与防护约定
 
 - `WebConfig#configurePoiSecurity` 收紧 Apache POI `ZipSecureFile` 解压阈值防 Zip Bomb；`ExcelService#previewImport` 强制校验 20MB 大小上限与 `.xlsx` ZIP 魔数，元数据表使用 `DataFormatter` 安全读取。
@@ -36,7 +48,7 @@ rules: [F07, E06, AT69, AT70, AT71, AT72, AT73]
 
 ## 变更历史
 
-- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：多层表头分隔符统一为 `/`（`>`、`|` 视为普通字符）
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：多层表头分隔符统一为 `/`；回导模式必填、期间严格校验、REPLACE_PERIOD 过滤可编辑列并明示清空列
 
 - [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)
 

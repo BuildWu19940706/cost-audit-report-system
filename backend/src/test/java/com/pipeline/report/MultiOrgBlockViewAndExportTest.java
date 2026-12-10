@@ -156,8 +156,10 @@ class MultiOrgBlockViewAndExportTest {
                 assertBlock(wb, meta, "B", List.of("AbC-华东", "ABC-华北"));
                 assertBlock(wb, meta, "A", List.of("主单位单选块"));
             }
-            mvc.perform(multipart(url + "/import/preview").file(new MockMultipartFile("file", "合并.xlsx",
-                            "application/octet-stream", bytes))).andExpect(status().isBadRequest())
+            mvc.perform(multipart(url + "/import/preview")
+                            .file(new MockMultipartFile("file", "合并.xlsx", "application/octet-stream", bytes))
+                            .param("detailImportMode", "SYNC_KEYS"))
+                    .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                     .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("多单位")));
         }

@@ -677,6 +677,10 @@
         </el-form-item>
       </el-form>
       <el-alert v-if="importPreview" type="success" :closable="false" :title="importPreviewSummary" />
+      <el-alert v-if="importPreview?.clearedFields?.length" type="warning" :closable="false" class="dialog-alert"
+        :title="`以下 ${importPreview.clearedFields.length} 列在文件中不存在，本次覆盖将清空其原有值：${clearedFieldNames}`" />
+      <el-alert v-if="importPreview?.ignoredFields?.length" type="info" :closable="false" class="dialog-alert"
+        :title="`以下 ${importPreview.ignoredFields.length} 列为只读/公式列，文件中的值将被忽略：${ignoredFieldNames}`" />
       <template #footer>
         <el-button @click="importVisible = false">关闭</el-button>
         <el-button type="primary" :loading="committingImport" :disabled="!importPreview" @click="commitImport">确认回导写入</el-button>
@@ -1787,6 +1791,10 @@ const importPreviewSummary = computed(() => {
 function defaultDetailImportMode() {
   return (multiOrgReadOnly.value || excelImportPolicy.value === 'UPDATE_ONLY') ? 'UPDATE_ONLY' : 'SYNC_KEYS'
 }
+const clearedFieldNames = computed(() => (importPreview.value?.clearedFields || [])
+  .map((f: any) => f.fieldName).filter(Boolean).join('、'))
+const ignoredFieldNames = computed(() => (importPreview.value?.ignoredFields || [])
+  .map((f: any) => f.fieldName).filter(Boolean).join('、'))
 function openImportDialog() {
   if (!canImportInCurrentView.value) return
   detailImportMode.value = defaultDetailImportMode()
@@ -1824,6 +1832,18 @@ async function onFileSelect(ev: Event) {
 }
 async function commitImport() {
   if (!canImportInCurrentView.value || !importPreview.value) return
+  const cleared = importPreview.value.clearedFields || []
+  if (detailImportMode.value === 'REPLACE_PERIOD' && cleared.length) {
+    try {
+      await ElMessageBox.confirm(
+        `本次“清空当期覆盖”将在删除后重建本块数据，以下 ${cleared.length} 列在文件中不存在，原有值将被清空：${clearedFieldNames.value}。确认继续写入？`,
+        '确认清空当期覆盖',
+        { type: 'warning' }
+      )
+    } catch {
+      return
+    }
+  }
   await runAction(committingImport, async (isCurrent) => {
     await api.post(`/import-executions/${importPreview.value.execGid}/commit`)
     if (!isCurrent()) return

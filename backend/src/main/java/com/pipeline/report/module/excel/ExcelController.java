@@ -73,7 +73,7 @@ public class ExcelController {
     public ApiResponse<Map<String, Object>> previewImport(
             @PathVariable Long relUnitGid,
             @RequestPart("file") MultipartFile file,
-            @RequestParam(defaultValue = "REPLACE_PERIOD") String detailImportMode,
+            @RequestParam(required = false) String detailImportMode,
             @RequestParam(required = false) List<String> keyFields,
             @RequestParam(required = false) String targetBlockKey) throws Exception {
         return ApiResponse.ok(excelService.previewImport(relUnitGid, file.getBytes(), detailImportMode, keyFields, targetBlockKey));
