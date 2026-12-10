@@ -202,7 +202,8 @@ public class CalcAndValidateService {
     private List<Map<String, Object>> topoOrderRulesInBlock(List<Map<String, Object>> rules,
                                                             Map<String, Object> fieldCodeByKey,
                                                             Map<String, String> fieldKeyByCode) {
-        if (rules.size() <= 1) return rules;
+        // C08/AT08：单条规则同样可能是自引用（目标字段作为自身来源），不能因规则数量少而跳过自环检测
+        if (rules.isEmpty()) return rules;
         int n = rules.size();
         Map<String, List<Integer>> producersByField = new HashMap<>();
         List<String> targetFields = new ArrayList<>(n);

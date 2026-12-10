@@ -243,9 +243,14 @@ public class TaskBindingService {
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
 
+        // S06/S08：先锁绑定行并拒绝换版迁移中的配置变更，避免与 adoptMigration 并发产生旧版本实例或漏复制实例
         Map<String, Object> b = jdbcTemplate.queryForMap(
-                "SELECT TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, BINDING_REV FROM OOS_PC_RPT_TASK_BINDING WHERE BINDING_GID = ?",
+                "SELECT TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, BINDING_REV, BINDING_STATE FROM OOS_PC_RPT_TASK_BINDING " +
+                "WHERE BINDING_GID = ? FOR UPDATE",
                 bindingGid);
+        if (!"READY".equals(String.valueOf(b.get("BINDING_STATE")))) {
+            throw new BizException("BINDING_CHANGED", "该资料正在执行模板换版迁移，请稍后再调整报送设置", null, true);
+        }
         Long taskGid = ((Number) b.get("TASK_GID")).longValue();
         Long sourceIndexGid = ((Number) b.get("SOURCE_INDEX_GID")).longValue();
         Long tmplVersionGid = ((Number) b.get("TMPL_VERSION_GID")).longValue();

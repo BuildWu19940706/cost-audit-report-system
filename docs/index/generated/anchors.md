@@ -80,6 +80,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `validateExistingDetailRows` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
+| `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `unrestrictedDetailDeleteIsScopedToCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `multiOrgOnlineSaveSupportsEditAndDeleteForbidsInsertAndGuardsFrozenUnit` | AT73 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `filterAndPageAcrossUnits` | AT68 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `computed` | AT80 |

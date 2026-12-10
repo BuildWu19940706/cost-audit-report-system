@@ -25,7 +25,7 @@ rules: [AT79, AT16, AT18]
 
 ## 后端核心符号
 - `TaskAndVersionService#bindFetchProfile`：校验方案存在且启用后更新 `OOS_PC_RPT_VERSION_EXT.FETCH_PROFILE_GID` 并记录审计日志。
-- `TaskAndVersionService#copyDataVersion`：支持复制版本时直接指定目标取数方案。
+- `TaskAndVersionService#copyDataVersion`：支持复制版本时直接指定目标取数方案；复制前校验来源版本存在且属于当前任务，复制时清除 `_copiedAggregationReviewed*` 标记（AT16 新版本须重新核对复制汇总）。
 
 ## 测试
 - `FetchProfileRoutingTest`

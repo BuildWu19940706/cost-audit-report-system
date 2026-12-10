@@ -33,6 +33,8 @@ rules: [AT79, AT48, AT54]
 ## 后端核心符号
 - `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定接口与附加参数。
 - `FetchExecutionService#previewFetch`：命中版本绑定方案时强制锁定 `resourceCode`，拦截任何越权覆盖请求（`FORBIDDEN`）。
+- `FetchExecutionService#previewFetch` 的 `periodMode=ROW_PERIOD` 必须由调用方显式传入期间，缺失直接 `VALIDATION_ERROR`，禁止回退到硬编码期间写错分区。
+- 取数提交写入的 `valueStates=FETCHED` 仅在值实际变化时生效：同值取数保留原 `MANUAL`/`MANUAL_OVERRIDE` 状态且不递增 `DATA_REV`，避免误动作废取数资格（A10 / T07）。
 
 ## 数据表
 - `OOS_PC_RPT_FETCH_PROFILE`、`OOS_PC_RPT_FETCH_PROFILE_ITEM`、`OOS_PC_RPT_VERSION_EXT.FETCH_PROFILE_GID`

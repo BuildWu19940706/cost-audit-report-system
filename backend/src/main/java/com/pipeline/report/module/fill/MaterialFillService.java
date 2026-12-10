@@ -847,17 +847,24 @@ public class MaterialFillService {
                     }
                 });
 
-                // 检查公式人工覆盖权限
-                if (incomingStates.values().stream().anyMatch("MANUAL_OVERRIDE"::equals)) {
-                    authAdapter.requireMenu("OVERRIDE_FORMULA");
-                }
-
                 List<Map<String, Object>> existed = jdbcTemplate.queryForList(
                         "SELECT DIM_DATA_GID, RECORD_KEY, DATA_JSON, VALUE_STATE_JSON, ROW_REV FROM OOS_PC_RPT_DIM_DATA " +
                         "WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND ITEM_KEY = ? AND PERIOD_KEY = ? AND DIM_KEY = ?",
                         relUnitGid, blockKey, itemKey, periodKey, dimKey);
                 Map<String, Object> oldDataForGuard = existed.isEmpty() ? Map.of() : JsonUtils.parseMap(existed.get(0).get("DATA_JSON"));
                 Map<String, Object> oldStatesForGuard = existed.isEmpty() ? Map.of() : JsonUtils.parseMap(existed.get(0).get("VALUE_STATE_JSON"));
+
+                // 检查公式人工覆盖权限（C11）：仅当本次确实新产生或改写人工覆盖值时才校验菜单权限，
+                // 原样回传历史 MANUAL_OVERRIDE 的回显状态不应要求普通填报人具备 OVERRIDE_FORMULA。
+                boolean requiresOverrideMenu = incomingStates.entrySet().stream().anyMatch(st -> {
+                    if (!"MANUAL_OVERRIDE".equals(st.getValue())) return false;
+                    boolean alreadyOverridden = "MANUAL_OVERRIDE".equals(oldStatesForGuard.get(st.getKey()));
+                    boolean valueChanged = !isValueEquivalent(oldDataForGuard.get(st.getKey()), incomingValues.get(st.getKey()));
+                    return !alreadyOverridden || valueChanged;
+                });
+                if (requiresOverrideMenu) {
+                    authAdapter.requireMenu("OVERRIDE_FORMULA");
+                }
                 enforceCellWriteProtection(fieldByCode, itemDef, itemKey, oldDataForGuard, oldStatesForGuard, incomingValues, incomingStates, formulaTargets);
 
                 if (existed.isEmpty()) {
@@ -888,7 +895,13 @@ public class MaterialFillService {
                         if (e.getValue() == null) {
                             mergedStates.put(e.getKey(), "CLEARED");
                         } else if (incomingStates.containsKey(e.getKey())) {
-                            mergedStates.put(e.getKey(), incomingStates.get(e.getKey()));
+                            String incomingState = String.valueOf(incomingStates.get(e.getKey()));
+                            // A10/T07：系统来源（取数/计算/汇总）实际改数才刷新状态；值未变时保留原状态，
+                            // 避免同值取数把 MANUAL/MANUAL_OVERRIDE 抹成 FETCHED 并因状态差异递增 DATA_REV、作废取数资格
+                            boolean systemState = Set.of("FETCHED", "CALCULATED", "AGGREGATED").contains(incomingState);
+                            if (changed || !systemState || mergedStates.get(e.getKey()) == null) {
+                                mergedStates.put(e.getKey(), incomingState);
+                            }
                         } else if (changed) {
                             mergedStates.put(e.getKey(), "MANUAL");
                         }
@@ -932,8 +945,8 @@ public class MaterialFillService {
         } else if ("DTL_JSON".equals(storageMode)) {
             for (String delKey : deleteRecordKeys) {
                 int del = jdbcTemplate.update(
-                        "DELETE FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ?",
-                        relUnitGid, blockKey, delKey);
+                        "DELETE FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? AND RECORD_KEY = ?",
+                        relUnitGid, blockKey, periodKey, delKey);
                 if (del > 0) {
                     anyChanged = true;
                     deletedCount += del;
@@ -952,8 +965,8 @@ public class MaterialFillService {
             Map<String, DetailRow> existing = new HashMap<>();
             BatchQuery.forEach(jdbcTemplate, """
                     SELECT RECORD_KEY, DTL_DATA_GID, DATA_JSON FROM OOS_PC_RPT_DTL_DATA
-                    WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND RECORD_KEY IN (:ids)
-                    """, recordKeys, Map.of("rel", relUnitGid, "block", blockKey),
+                    WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND PERIOD_KEY = :period AND RECORD_KEY IN (:ids)
+                    """, recordKeys, Map.of("rel", relUnitGid, "block", blockKey, "period", periodKey),
                     rs -> existing.put(rs.getString("RECORD_KEY"), new DetailRow(rs.getLong("DTL_DATA_GID"), rs.getString("DATA_JSON"))));
             List<Object[]> inserts = new ArrayList<>();
             Set<String> pendingKeys = new HashSet<>();
@@ -1108,6 +1121,8 @@ public class MaterialFillService {
         if (ctx.isQueryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料仅支持只读查询与导出，不支持冻结或解冻操作");
         }
+        // G01/AT66：冻结与解冻属状态办理动作，仍须满足任务有效、范围下发未锁定、资料在编报范围内且绑定可用
+        writeGuard.requireTaskAndBindingActive(ctx);
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
 
@@ -1147,6 +1162,8 @@ public class MaterialFillService {
         if (!"COMPLETED".equals(ctx.getProcessNode())) {
             throw new BizException("VALIDATION_ERROR", "仅已办结（COMPLETED）的报表支持“已办结重开”；当前节点为 [" + ctx.getProcessNode() + "]，若被冻结请使用“单表解冻”");
         }
+        // G01/AT66：重开会作废历史办结轮次，必须限制在任务有效、范围未锁定且仍在编报范围内的资料上执行
+        writeGuard.requireTaskAndBindingActive(ctx);
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
 
@@ -1229,7 +1246,13 @@ public class MaterialFillService {
 
     @SuppressWarnings("unchecked")
     public int bumpInstanceRevisionAndNotifyParents(WriteGuardService.InstanceContext ctx, String blockKey, String user, Timestamp now) {
-        Map<String, Object> bStates = new LinkedHashMap<>(ctx.getBlockState());
+        // BLOCK_STATE_JSON 为读-改-写结构：先加行锁重读，避免用请求开始时的快照覆盖并发写入的
+        // completeness（汇总）、dependencyStale（下级改数）与校验状态
+        List<String> lockedStates = jdbcTemplate.queryForList(
+                "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
+                String.class, ctx.getRelUnitGid());
+        Map<String, Object> bStates = new LinkedHashMap<>(
+                lockedStates.isEmpty() ? ctx.getBlockState() : JsonUtils.parseMap(lockedStates.get(0)));
         Map<String, Object> bs = bStates.get(blockKey) instanceof Map<?, ?> m
                 ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
         int bRev = bs.get("dataRev") != null ? Integer.parseInt(bs.get("dataRev").toString()) + 1 : 2;
@@ -1441,8 +1464,8 @@ public class MaterialFillService {
 
         for (String delKey : deleteRecordKeys) {
             int del = jdbcTemplate.update(
-                    "DELETE FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ?",
-                    ctx.getRelUnitGid(), bk, delKey);
+                    "DELETE FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? AND RECORD_KEY = ?",
+                    ctx.getRelUnitGid(), bk, periodKey, delKey);
             if (del > 0) {
                 deleted += del;
                 auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_DELETE", delKey, bk, null,
@@ -1484,8 +1507,8 @@ public class MaterialFillService {
             }
 
             List<Map<String, Object>> existed = jdbcTemplate.queryForList(
-                    "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ?",
-                    ctx.getRelUnitGid(), bk, recKey);
+                    "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? AND RECORD_KEY = ?",
+                    ctx.getRelUnitGid(), bk, periodKey, recKey);
             if (existed.isEmpty()) {
                 Map<String, Object> ins = new LinkedHashMap<>();
                 ins.put(pkCol, idGenerator.nextId());

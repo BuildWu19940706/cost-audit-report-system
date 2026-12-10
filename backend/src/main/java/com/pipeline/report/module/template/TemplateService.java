@@ -630,6 +630,13 @@ public class TemplateService {
         if (sourceVerGid == null) {
             throw new BizException("NOT_FOUND", "模板暂无已发布版本可作为草稿起点");
         }
+        // M18/AT24：作为草稿起点的版本必须属于本模板且为已发布版本，防止跨模板定义被灌入当前模板
+        Map<String, Object> sourceVer = jdbcTemplate.queryForMap(
+                "SELECT TMPL_GID, VERSION_STATE FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?", sourceVerGid);
+        if (((Number) sourceVer.get("TMPL_GID")).longValue() != tmplGid
+                || !"PUBLISHED".equals(String.valueOf(sourceVer.get("VERSION_STATE")))) {
+            throw new BizException("VALIDATION_ERROR", "草稿起点必须是本模板的已发布版本: " + sourceVerGid);
+        }
         Integer maxVerNo = jdbcTemplate.queryForObject(
                 "SELECT COALESCE(MAX(VERSION_NO), 0) FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_GID = ?",
                 Integer.class, tmplGid);

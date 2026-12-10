@@ -94,9 +94,16 @@ public class FetchExecutionService {
         String writeStrategy = String.valueOf(plan.get("writeStrategy"));
         String emptyPolicy = String.valueOf(plan.get("emptyPolicy"));
         String periodMode = String.valueOf(plan.getOrDefault("periodMode", "TASK_WIDE"));
-        String rowPeriodKey = "ROW_PERIOD".equals(periodMode)
-                ? (periodKey != null && !periodKey.isBlank() ? periodKey : "YEAR:2025")
-                : "TASK_PERIOD";
+        // T02/T09：按行期间模式必须由调用方明确期间，禁止回退到硬编码期间，否则会把数据写进错误分区
+        String rowPeriodKey;
+        if ("ROW_PERIOD".equals(periodMode)) {
+            if (periodKey == null || periodKey.isBlank()) {
+                throw new BizException("VALIDATION_ERROR", "该取数方案为按行期间(ROW_PERIOD)模式，取数时必须明确期间");
+            }
+            rowPeriodKey = periodKey;
+        } else {
+            rowPeriodKey = "TASK_PERIOD";
+        }
 
         if ("DIMENSION".equals(tableType) && Set.of("CLEAR_DATA_WRITE", "SYNC_KEYS").contains(writeStrategy)) {
             throw new BizException("VALIDATION_ERROR", "维度表禁止使用删除记录类写入策略: " + writeStrategy);

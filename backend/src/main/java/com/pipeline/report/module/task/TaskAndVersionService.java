@@ -66,21 +66,29 @@ public class TaskAndVersionService {
     @Transactional
     public void updateTaskScope(Long taskGid, String sourceCompId, Boolean published, Boolean locked) {
         authAdapter.requireMenu("TASK_SETTING");
+        if (published == null && locked == null) {
+            throw new BizException("VALIDATION_ERROR", "未指定要变更的范围状态（下发/锁定）");
+        }
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
+        int affected = 0;
         if (published != null) {
-            jdbcTemplate.update(
+            affected += jdbcTemplate.update(
                     "UPDATE OOS_PC_AUDIT_TASK_SCOPE SET IS_PUBLISH = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
-                    "WHERE TASK_GID = ? AND SOURCE_COMP_ID = ?",
+                    "WHERE TASK_GID = ? AND SOURCE_COMP_ID = ? AND COALESCE(IS_DELETE, 0) = 0",
                     published ? 1 : 0, now, user, taskGid, sourceCompId
             );
         }
         if (locked != null) {
-            jdbcTemplate.update(
+            affected += jdbcTemplate.update(
                     "UPDATE OOS_PC_AUDIT_TASK_SCOPE SET IS_LOCKED = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
-                    "WHERE TASK_GID = ? AND SOURCE_COMP_ID = ?",
+                    "WHERE TASK_GID = ? AND SOURCE_COMP_ID = ? AND COALESCE(IS_DELETE, 0) = 0",
                     locked ? 1 : 0, now, user, taskGid, sourceCompId
             );
+        }
+        // G01：服务端必须确认确实命中范围行，避免前端持有失效单位编码时静默“成功”
+        if (affected == 0) {
+            throw new BizException("NOT_FOUND", "任务范围内不存在该单位: " + sourceCompId);
         }
     }
 
@@ -346,6 +354,13 @@ public class TaskAndVersionService {
             throw new BizException("BINDING_CHANGED", "当前任务正在执行模板换版迁移，请稍后再复制数据版本", null, true);
         }
 
+        // V01/V02：来源版本必须存在且属于当前任务，否则会静默创建一条无实例、父版本指向外部任务的空版本
+        List<Long> srcTaskGid = jdbcTemplate.queryForList(
+                "SELECT TASK_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE DATA_VERSION_GID = ?", Long.class, fromVersionGid);
+        if (srcTaskGid.isEmpty() || !taskGid.equals(srcTaskGid.get(0))) {
+            throw new BizException("NOT_FOUND", "来源数据版本不存在或不属于当前任务: " + fromVersionGid);
+        }
+
         String reqHash = JsonUtils.sha256(Map.of(
                 "taskGid", taskGid,
                 "fromVersionGid", fromVersionGid,
@@ -412,6 +427,8 @@ public class TaskAndVersionService {
 
             // 复制后的块状态保留数据完整性/COPIED标记，不继承旧审核凭据；查询类不标记复制汇总来源
             Map<String, Object> blockState = JsonUtils.parseMap(src.get("BLOCK_STATE_JSON"));
+            // AT16：复制版本必须重新核对复制汇总；不得继承源版本的“已复核沿用”凭据
+            blockState.keySet().removeIf(k -> k.startsWith("_copiedAggregationReviewed"));
             if (!queryOnly) {
                 blockState.put("_copiedFromRelUnitGid", String.valueOf(oldRelGid));
             }

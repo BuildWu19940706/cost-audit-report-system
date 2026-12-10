@@ -112,6 +112,37 @@ class DetailManualAddControlTest {
         return jdbc.queryForObject("SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?", Integer.class, rel);
     }
 
+    // @feature fill-workspace @rule AT70
+    @Test
+    @SuppressWarnings("unchecked")
+    void unrestrictedDetailDeleteIsScopedToCurrentPeriod() {
+        UserContext.set(users.loadUserByUsername("admin"));
+        Map<String, Object> schema = Map.of("storageMode", "DTL_JSON", "tableType", "DETAIL");
+        var draft = templates.createTemplate(Map.of("tmplCode", "DTL_PERIOD_SCOPE", "tmplName", "明细期间隔离",
+                "blocks", List.of(definition(schema, "OPEN"))));
+        var blocks = (List<Map<String, Object>>) draft.get("blocks");
+        blocks.get(0).put("queryConfig", new HashMap<String, Object>());
+        blocks.get(0).put("fields", List.of(Map.of("fieldKey", "FK_ASSET_NAME", "fieldCode", "ASSET_NAME",
+                "fieldName", "资产名称", "dataType", "TEXT")));
+        long version = ((Number) draft.get("tmplVersionGid")).longValue();
+        var saved = templates.saveDraft(version, Map.of("blocks", blocks));
+        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "DTL_PERIOD_SCOPE_PUB");
+        var material = bindings.registerNewMaterial(1001L, "DTL_PERIOD_SCOPE_MAT", "明细期间隔离", "", version, List.of("ORG_EAST"), false);
+        long rel = jdbc.queryForObject(
+                "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'",
+                Long.class, material.get("sourceIndexGid"));
+
+        fill.saveBlockData(rel, "OPEN", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(row(null, "本期合同"))));
+        String key = jdbc.queryForObject(
+                "SELECT RECORD_KEY FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = 'OPEN' AND PERIOD_KEY = 'TASK_PERIOD'",
+                String.class, rel);
+
+        // F04：在其他期间按本期主键删除时，不得跨期间删掉本期明细行
+        var result = fill.saveBlockData(rel, "OPEN", Map.of("periodKey", "OTHER", "deleteRecordKeys", List.of(key)));
+        assertEquals(0, result.get("deletedCount"));
+        assertEquals(1, fill.loadBlockRows(rel, blocks.get(0), "TASK_PERIOD", 1, 20).get("total"));
+    }
+
     private Map<String, Object> definition(Map<String, Object> schema, String key) {
         Map<String, Object> block = new HashMap<>(schema);
         block.put("blockKey", key);

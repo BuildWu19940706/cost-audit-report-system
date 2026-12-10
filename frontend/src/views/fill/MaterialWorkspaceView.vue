@@ -849,7 +849,8 @@ const proxyFillBlockedUnitNames = computed(() => {
     .map((s: any) => s.compName || s.compId)
 })
 const canEdit = computed(() => !!detail.value?.writable && !multiOrgReadOnly.value)
-const canModifyRows = computed(() => !isQueryBlock.value && !proxyFillBlocked.value && (multiOrgReadOnly.value || !!detail.value?.writable))
+// A07/F05：多单位协同同样受冻结/审批节点只读约束，主单位不可写时不得放开单元格编辑
+const canModifyRows = computed(() => !isQueryBlock.value && !proxyFillBlocked.value && !!detail.value?.writable)
 const isPureQueryMaterial = computed(() => {
   const blks = detail.value?.template?.blocks || []
   return blks.length > 0 && blks.every((b: any) => b.tableType === 'QUERY')

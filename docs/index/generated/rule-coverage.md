@@ -11,7 +11,7 @@
 ## 缺口概览
 
 - 未被任何卡片认领：178 条
-- 无测试引用：158 条
+- 无测试引用：157 条
 
 ## 明细
 
@@ -54,14 +54,14 @@
 | S03 | 设置编报单位 | ❌ | 0 | DynamicHeaderExportTest#importT1<br>DynamicHeaderExportTest#mergedWorkbookPreservesSelectionOrderAndOrdinaryRowsAndRejectsQueryMaterial<br>RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd18Rules |
 | S04 | 任务统一绑定 | ❌ | 1 | ❌ |
 | S05 | 最新版重新绑定 | ❌ | 1 | ❌ |
-| S06 | 换版影响预检 | ❌ | 0 | ❌ |
+| S06 | 换版影响预检 | ❌ | 1 | ❌ |
 | S07 | 兼容数据迁移 | ❌ | 1 | ❌ |
-| S08 | 完整生效与历史兼容 | ❌ | 0 | ❌ |
+| S08 | 完整生效与历史兼容 | ❌ | 1 | ❌ |
 | F01 | 列表与穿透 | fill-workspace | 2 | ❌ |
 | F02 | 信息与状态展示 | ❌ | 2 | ❌ |
 | F03 | 维度表填报 | ❌ | 1 | ❌ |
-| F04 | 明细表填报 | fill-workspace | 0 | ❌ |
-| F05 | 同页分块填报 | fill-workspace | 1 | ❌ |
+| F04 | 明细表填报 | fill-workspace | 0 | DetailManualAddControlTest#unrestrictedDetailDeleteIsScopedToCurrentPeriod |
+| F05 | 同页分块填报 | fill-workspace | 2 | ❌ |
 | F06 | 保存与未保存处理 | fill-workspace | 1 | ❌ |
 | F07 | 标准 Excel 导入 | excel-io | 1 | ❌ |
 | F08 | 无业务声明 | ❌ | 0 | ❌ |
@@ -77,7 +77,7 @@
 | C05 | 跨数据块引用 | ❌ | 0 | ❌ |
 | C06 | 单一来源跨表汇总 | ❌ | 1 | ❌ |
 | C07 | 唯一取值与汇总区分 | ❌ | 0 | ❌ |
-| C08 | 计算依赖 | ❌ | 0 | ❌ |
+| C08 | 计算依赖 | ❌ | 1 | ❌ |
 | C09 | 精度、显示与计量单位 | ❌ | 0 | ❌ |
 | C10 | 空值及异常处理 | ❌ | 1 | ❌ |
 | C11 | 公式人工覆盖 | fill-workspace | 1 | ❌ |
@@ -85,12 +85,12 @@
 | C13 | 计算来源与解释 | ❌ | 1 | ❌ |
 | C14 | 提报前计算检查 | ❌ | 1 | ❌ |
 | T01 | 预置接口与版本化方案 | ❌ | 1 | ❌ |
-| T02 | 单位及期间映射 | ❌ | 0 | ❌ |
+| T02 | 单位及期间映射 | ❌ | 1 | ❌ |
 | T03 | 可配置匹配与项目定位 | ❌ | 0 | ❌ |
 | T04 | 取数预检与预览 | ❌ | 0 | ❌ |
 | T05 | 四种写入方式 | ❌ | 0 | ❌ |
 | T06 | 完整生效及冲突复核 | ❌ | 0 | ❌ |
-| T07 | 执行审计 | ❌ | 0 | ❌ |
+| T07 | 执行审计 | ❌ | 1 | ❌ |
 | T08 | 批量取数与反馈 | ❌ | 0 | ❌ |
 | T09 | 空集及来源空值 | ❌ | 1 | ❌ |
 | H01 | 来源单位选择 | ❌ | 1 | ❌ |
@@ -109,15 +109,15 @@
 | A04 | 管理口径链路 | ❌ | 0 | ❌ |
 | A05 | 法人口径链路 | ❌ | 0 | ❌ |
 | A06 | 整表通过与退回 | ❌ | 0 | ❌ |
-| A07 | 整表节点可写控制 | ❌ | 0 | WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
+| A07 | 整表节点可写控制 | ❌ | 1 | WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
 | A08 | 整表提报条件 | ❌ | 1 | ❌ |
 | A09 | 整表取数资格 | ❌ | 1 | ❌ |
-| A10 | 任一块改数的资格失效与恢复 | ❌ | 1 | ❌ |
+| A10 | 任一块改数的资格失效与恢复 | ❌ | 2 | ❌ |
 | A11 | 整表审批记录与轮次 | ❌ | 0 | ❌ |
 | A12 | 单表及整版本冻结 | ❌ | 2 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
 | A13 | 撤回及批量办理 | ❌ | 2 | ApprovalSeamTest#withdrawRevertsPendingInitialAuditPreservesQualificationWhenUneditedAndRejectsReviewedOrCrossOrg |
 | V01 | 基础及复制版本 | ❌ | 1 | ❌ |
-| V02 | 复制当前保存值 | ❌ | 0 | ❌ |
+| V02 | 复制当前保存值 | ❌ | 1 | ❌ |
 | V03 | 复制后重填重审 | ❌ | 1 | ❌ |
 | V04 | 任务模板调整 | ❌ | 0 | ❌ |
 | V05 | 留存与追溯范围 | ❌ | 0 | ❌ |
@@ -128,7 +128,7 @@
 | E05 | 导出一致性 | ❌ | 0 | ❌ |
 | E06 | 标准回导与输出边界 | excel-io | 0 | ❌ |
 | E07 | 预置结构及名称行导出 | ❌ | 1 | ❌ |
-| G01 | 权限组合 | ❌ | 0 | ❌ |
+| G01 | 权限组合 | ❌ | 2 | ❌ |
 | G02 | 数据独立 | ❌ | 0 | BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions |
 | G03 | 规模及查询 | ❌ | 0 | ❌ |
 | G04 | 冲突及重复请求 | ❌ | 0 | ❌ |
