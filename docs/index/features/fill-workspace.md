@@ -3,6 +3,7 @@ id: fill-workspace
 title: 填报工作台
 files:
   - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/views/fill/DataCompileView.vue
   - frontend/src/components/DynamicReportTable.vue
   - frontend/src/components/HeaderColumnNode.vue
   - frontend/src/utils/headerTree.ts
