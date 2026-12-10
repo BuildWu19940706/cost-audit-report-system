@@ -289,9 +289,9 @@
 | `AggResult` | private | — | — |
 | `normalizeCompareOp` | private | — | — |
 | `matchesCompareOperator` | private | — | — |
+| `isCurrentRow` | private | — | — |
 | `evalAst` | private | — | — |
 | `evalAst (重载2)` | private | — | — |
-| `evalAst (重载3)` | private | — | — |
 | `topoOrderBlocks` | private | — | — |
 | `collectCrossBlockDeps` | private | — | — |
 | `visitBlockTopo` | private | — | — |
@@ -440,7 +440,7 @@
 
 ### FetchExecutionService
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 10 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -449,6 +449,9 @@
 | `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData` |
 | `applyMappings` | private | — | — |
 | `resolveDimFieldRole` | private | — | — |
+| `normalizeKeyPart` | private | — | — |
+| `normalizeKeyWriteValue` | private | — | — |
+| `describeSourceKey` | private | — | — |
 | `buildTargetNormalizedKey` | private | — | — |
 | `buildSourceNormalizedKey` | private | — | — |
 
@@ -524,7 +527,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 51 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 53 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -557,6 +560,7 @@
 | `loadBlockRows` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
 | `countBlockRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `loadEntityRows` | private | — | — |
+| `readColumnIgnoreCase` | private | — | — |
 | `saveEntityRows` | private | — | `auditLogService.record` |
 | `entityValuesEqual` | private | — | — |
 | `resolveEntityTable` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_RESOURCE, OOS_PC_SPEC_ASSET_CARD | — |
@@ -573,6 +577,7 @@
 | `isRuleAffectedByCrossRowChanges` | private | — | — |
 | `collectRuleInputFields` | private | — | — |
 | `collectCalcTargets` | private | — | — |
+| `hasIncomingDataValues` | private | — | — |
 | `enforceCellWriteProtection` | private | — | `authAdapter.requireMenu` |
 | `isValidDateText` | private | — | — |
 | `cellEnumCode` | private | — | — |

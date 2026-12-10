@@ -7,7 +7,7 @@
 | 状态 | **已拍板，待实现** |
 | 基线提交 | `46ba44f fix(review): 修复全量走查确认的 12 处逻辑缺陷`（本地领先 `origin/main` 1 个提交，未推送） |
 | 影响规则编号 | AT25～AT28（修改）、AT44（修改）、AT49～AT52（修改）、AT63（**部分满足**）、AT66（修改）、AT77 / AT78（**红线，期望值不得变**） |
-| 影响卡片 | [fill-workspace](../index/features/fill-workspace.md)、[fetch](../index/features/fetch.md)、[aggregate](../index/features/aggregate.md)、[data-version](../index/features/data-version.md)、[template-designer](../index/features/template-designer.md)、[excel-io](../index/features/excel-io.md)、[approval](../index/features/approval.md)、[task-scope](../index/features/task-scope.md) |
+| 影响卡片 | [fill-workspace](../index/features/fill-workspace.md)、[fetch](../index/features/fetch.md)、[aggregate](../index/features/aggregate.md)、[calc-validate](../index/features/calc-validate.md)、[template-designer](../index/features/template-designer.md)、[excel-io](../index/features/excel-io.md)、[data-version](../index/features/data-version.md)（`approval`、`task-scope` 卡片不存在，见第 8 节） |
 
 ## 0. 给接手的开发窗口
 
@@ -93,11 +93,17 @@
 
 **问题**：资料被标记"无相关业务"后仍可写入数据，产生状态与数据矛盾。
 
-**口径**：服务端拒绝写入，提示先撤销"无相关业务"声明；**无改数**的空保存、空计算放行（只读操作不受限）；前端在 `NO_BUSINESS` 状态置灰输入区与保存按钮。
+**现状核实**：全仓**没有任何写入侧判定**。`NO_BUSINESS` 目前只用于：汇总时跳过空来源（`UnitAggregationService:426`）、计算引用外部无业务表返回空（`CalcAndValidateService:409/747/800`）、提报前置校验（`ApprovalService:173/178`）。`setBusinessState:1095` 只拦"已有数据时声明无业务"，不拦反方向。所以本项是**新增校验**，不是搬迁现有判定。
 
-**改动**：`MaterialFillService` 中 `NO_BUSINESS` 判定处（约 `:1076`）改为抛 `BizException("FORBIDDEN", ...)`；`MaterialWorkspaceView.vue` 同步置灰。
+**口径**：
+- **拦截点是 `saveBlockData` 的数据落库收口**（`anyChanged` 判定处），不是只拦人工保存入口。理由：`setBusinessState` 已保证"NO_BUSINESS 状态下不存在任何数据"，这条不变量必须对所有写入路径成立；只拦人工保存的话，取数、计算、汇总、回导照样能把数据写进去，状态与数据再次矛盾。
+- **空变更放行**：只读操作、零行保存、计算结果无变化（`CalcAndValidateService` 只在有变更时才调用 `saveGeneratedBlockData`）都不触发拦截。
+- 违反时抛 `BizException("FORBIDDEN", "当前资料已声明无相关业务，禁止写入数据；如需填报请先撤销声明")`。
+- 前端在 `NO_BUSINESS` 状态置灰输入区与保存按钮，仅作 UX，不作为唯一防线。
 
-**验证**：新增用例——`NO_BUSINESS` 后带 values 的保存被拒；空 rows 保存与计算通过。
+**改动**：`MaterialFillService#saveBlockData` 在计算出 `anyChanged` 后、写库前插入判定；`MaterialWorkspaceView.vue` 同步置灰。
+
+**验证**：新增用例——`NO_BUSINESS` 后人工保存带 values 被拒；取数提交、汇总提交同样被拒；空 rows 保存与被跳过的空计算正常返回。
 
 ### 4.5 明细/实体块单元格写保护（P2）
 
@@ -137,10 +143,19 @@
 **问题**：移除只把 `MATERIAL_SCOPE.IS_ACTIVE` 置 0，实例与数据留存；写入已被 `WriteGuardService#requireTaskAndBindingActive` 拦，但**读取未拦**（`listMaterials`、聚合来源上下文都不 join `MATERIAL_SCOPE`），被移除单位仍显示在编制列表里；若该单位正在审批中，`review()` 会因同一条守卫失败，导致轮次既不能通过也不能退回，**永久卡死**。
 
 **口径**（软归档，数据不删、不加列、可逆）：
-1. 读取侧补 `JOIN OOS_PC_RPT_MATERIAL_SCOPE s ON s.BINDING_GID = u.BINDING_GID AND s.SOURCE_COMP_ID = u.SOURCE_COMP_ID AND s.IS_ACTIVE = 1`：`listMaterials`、`loadSourceContexts`，以及"已报/未报"类统计查询。
-2. 写入侧保持现状。
-3. 单位重新加入范围时 `updateMaterialScopesInternal` 会把 `IS_ACTIVE` 复位为 1、`SCOPE_REV + 1`，历史数据原样回归（不要物理删除）。
-4. **移除前置校验**：对被移除的每个单位，检查其全部实例当前轮次 `PROCESS_NODE`，只要存在不属于 `DRAFT` / `COMPLETED` 的，整次拒绝并提示"请先撤回或退回该单位资料后再移出编报范围"。
+1. 读取侧补范围过滤。**注意实例表 `OOS_PC_SOURCE_IND_REL_UNIT` 没有 `BINDING_GID` 列**，绑定要经 `OOS_PC_RPT_TASK_BINDING` 按 `(TASK_GID, SOURCE_INDEX_GID)` 解析：
+   ```sql
+   JOIN OOS_PC_RPT_TASK_BINDING b
+     ON b.TASK_GID = u.TASK_GID AND b.SOURCE_INDEX_GID = u.SOURCE_INDEX_GID
+   JOIN OOS_PC_RPT_MATERIAL_SCOPE s
+     ON s.BINDING_GID = b.BINDING_GID AND s.SOURCE_COMP_ID = u.SOURCE_COMP_ID AND s.IS_ACTIVE = 1
+   ```
+   作用于 `MaterialFillService#listMaterials` 与 `UnitAggregationService#loadSourceContexts`。
+2. **接受严格过滤**（无有效 scope 行的实例在编制列表中不可见）。依据：实例的唯一创建路径是 `updateMaterialScopesInternal → ensureInstanceExists`（`TaskBindingService:774/794`）与版本复制（`TaskAndVersionService:437`），两者都发生在"绑定 + 有效 scope + 任务范围"齐备之后；scope 行只会被置为 `IS_ACTIVE=0`，从不物理删除。查询类资料（`Q-01`）同样由 `ensureDefaultQueryMaterial:44-67` 建立绑定并调用 `updateMaterialScopesInternal`，会被正常保留。目录项尚未绑定资料的情况本来就没有实例，不受影响。
+3. 写入侧保持现状。
+4. 单位重新加入范围时 `updateMaterialScopesInternal` 会把 `IS_ACTIVE` 复位为 1、`SCOPE_REV + 1`，历史数据原样回归（不要物理删除）。
+5. **移除前置校验**：对被移除的每个单位，检查其全部实例当前轮次 `PROCESS_NODE`，只要存在不属于 `DRAFT` / `COMPLETED` 的，整次拒绝并提示"请先撤回或退回该单位资料后再移出编报范围"。
+6. "已报/未报类统计查询"**在代码中不存在**（`MATERIAL_SCOPE` 全仓仅出现在两个类：`WriteGuardService:219` 与 `TaskBindingService:125/383/743/758/762/767`，均为写入守卫或绑定配置读取，无计数统计）。本子条删除，不再寻找。
 
 **验证**：新增用例——移除后 `listMaterials` 不再返回该单位、写入抛 `FORBIDDEN`；审批中移除被拒；重新加入后数据仍在且可写。
 
@@ -178,7 +193,7 @@
 
 **口径**：
 1. `detailImportMode` **必填**，缺失抛 `VALIDATION_ERROR "必须显式指定回导模式"`。
-2. 文件 `meta.periodKey` 必须等于服务端当前期间（沿用 `effectivePeriod` 规则），否则 `CONTEXT_MISMATCH`，文案写清"文件期间 X，当前期间 Y"。
+2. 期间校验基准取 `TASK_PERIOD`：`effectivePeriod(meta.periodKey)` 必须等于 `TASK_PERIOD`，否则 `CONTEXT_MISMATCH`，文案写清"文件期间 X，当前期间 TASK_PERIOD"。依据：系统没有"资料当前期间"的持久状态——`MaterialFillService:446` 只是把请求里的 `periodKey` 回显（缺省 `TASK_PERIOD`），导出侧 `effectivePeriod` 也是同一缺省；多期间落库只可能来自计算规则 `ROW_PERIOD`，不属于回导场景。**不要**采用"两侧都是显式期间才比较"的写法：服务端侧永远不显式，等于完全不校验。将来若支持多期间填报，改为从实例上下文取当前期间再比较。
 3. `:743` 包 try-catch，缺键/非法 → `VALIDATION_ERROR "身份元数据缺少或非法模板版本号"`。
 4. `REPLACE_PERIOD`：插入行按 `editableCodes` 过滤（与 `UPDATE_ONLY` 的 `:1014` 一致）；预检响应增加 `clearedFields`（当前块字段中文件未包含者），前端确认弹窗列出"以下 N 列将因本次覆盖被清空"并要求二次确认。
 5. **回导侧遇到不可写列是"过滤 + 明示"，不是拒绝**（与 4.5 的人工保存有意不同：批量路径不能因一格失败整份回滚）。
@@ -207,7 +222,7 @@ WHERE BLOCK_CONFIG_JSON LIKE '%>%' OR BLOCK_CONFIG_JSON LIKE '%|%';
 
 **问题二**：`publishDraft` 的幂等是"先查再写"，两个同 `reqId` 的并发请求都查到空集，只有一个 `UPDATE` 成功，另一个抛 `REV_CONFLICT`——重试拿到冲突而不是幂等结果。
 
-**问题三**：`UK_RPT_TMPL_VER_PUB_REQ` 与 `UK_RPT_TMPL_TASK_CODE` 在 h2 镜像里是普通 `CREATE INDEX`，gaussdb 是部分唯一索引，三份镜像语义不一致，导致并发缺陷在测试环境测不出来。
+**问题三**：`UK_RPT_TMPL_VER_PUB_REQ` 与 `UK_RPT_TMPL_TASK_CODE` 在 h2 镜像里是普通 `CREATE INDEX`，gaussdb 是部分唯一索引，三份镜像语义不一致，导致并发缺陷在测试环境测不出来。同类的 `UK_RPT_TMPL_COMMON_CODE` 也是普通索引，但**本次不动**，理由见第 6 节。
 
 **口径**：
 1. 复制前置校验作用域，规则与 `checkDraft:1207-1216` 一致：`COMMON` 目标只能从 `COMMON` 来源复制；`TASK` 目标只能从 `COMMON` 或**同任务** `TASK` 来源复制；违反抛 `EXT_SCOPE_FORBIDDEN`。
@@ -293,18 +308,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS UK_RPT_TMPL_TASK_CODE
     WHERE SCOPE_TYPE = 'TASK';
 ```
 
-> 注意：gaussdb 上这两个索引本就存在且语义正确，V11 只是幂等重建；h2 是从普通索引升级为唯一索引。执行前确认 h2 测试库无重复 `(OWNER_TASK_GID, TMPL_CODE)` 行（测试库每次重建，正常无风险）。
+> 注意：gaussdb 上这两个索引本就存在且语义正确，V11 只是幂等重建；h2 是从普通索引升级为唯一索引。执行前确认 h2 测试库无重复 `(OWNER_TASK_GID, TMPL_CODE)` 行（测试库每次重建，正常无风险）。h2 的 `(OWNER_TASK_GID, TMPL_CODE)` 唯一索引对 NULL 视为各不相同，公共模板（`OWNER_TASK_GID` 为 NULL）不会互相冲突，与 gaussdb 的部分唯一索引语义等价。
+
+**为什么 `UK_RPT_TMPL_COMMON_CODE` 不动**：gaussdb 侧是 `UNIQUE (TMPL_CODE) WHERE SCOPE_TYPE='COMMON'`，业务校验 `checkTemplateCodeUnique:2209-2220` 同样只在 COMMON 域内查重，即**允许公共模板与某任务私有模板使用同一编码**。h2 不支持部分索引，若改成 `UNIQUE (TMPL_CODE)`，这种合法组合会被数据库拒绝，与业务口径直接冲突；用计算列模拟需要给 `OOS_PC_RPT_TEMPLATE` 加列且三份镜像不对称，收益不抵成本。
+
+两个必须补、一个不补的分界是：`UK_RPT_TMPL_VER_PUB_REQ` 是**发布幂等的生产正确性依赖**（第 4.12 项的"撞索引后重查"离开它就不成立），必须在测试环境可验证；`UK_RPT_TMPL_COMMON_CODE` 只是并发重复创建的数据库兜底，业务层单线程校验已覆盖，h2 上缺它只影响一个极小概率的并发用例。
 
 除本脚本外，其余 14 项**不涉及表结构变更**（第 7 项不改表、第 8 项不删表、第 15 项的 `saved` 是内存行标记）。
 
 ## 7. 文档同步清单
 
-1. 功能卡片：`fill-workspace`、`fetch`、`aggregate`、`data-version`、`template-designer`、`excel-io`、`approval`、`task-scope`（各自补「行为」「易错点」「关联文件」「变更历史」并链接本 CR）。
-2. `AGENTS.md`：删除 `org-transfer` 路由行；如新增卡片则同步路由表。
-3. `docs/requirements/01_当前需求/报表系统需求规格说明书_2026-12-05.md`：AT63 加注"部分满足"（不改原措辞）；AT44、AT49～AT52、AT66、AT25～AT28 描述如与本次口径不符，直接更新条目。
-4. `docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`：同步上述条目。
-5. `python3 tools/index/gen_index.py` → `python3 tools/index/check_index.py`（错误 0；警告逐条判断）。
-6. 本文件状态在实现完成后改为"已实现"。
+1. 功能卡片**只更新实际存在的 7 张**：`fill-workspace`、`fetch`、`aggregate`、`calc-validate`、`template-designer`、`excel-io`（`data-version` 仅在被本 CR 触及 `TaskAndVersionService#copyDataVersion` 时才改）。各自补「行为」「易错点」「关联文件」「变更历史」并链接本 CR。
+2. **`approval` 与 `task-scope` 卡片不存在**（`docs/index/features/` 现有 `calc-validate`、`excel-io`、`fill-workspace`、`aggregate`、`data-version`、`fetch`、`template-designer` 七张）。本次**不新建**，第 4.6、4.7、4.8 项的文档记录落在本 CR 与需求文档里。实现时**禁止**新增 `// @feature approval`、`// @feature task-scope` 锚点——`check_index.py:84` 对"锚点没有对应卡片"报**错误**并阻断提交；确需锚点时先建卡片再提交。卡片缺失本身登记到第 8 节。
+3. `AGENTS.md`：删除 `org-transfer` 路由行；**不要**为不存在的卡片补路由行，也不需要为本次改动的其他卡片调整路由表。
+4. `docs/requirements/01_当前需求/报表系统需求规格说明书_2026-12-05.md`：AT63 加注"部分满足"（不改原措辞）；AT44、AT49～AT52、AT66、AT25～AT28 描述如与本次口径不符，直接更新条目。
+5. `docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`：同步上述条目。
+6. `python3 tools/index/gen_index.py` → `python3 tools/index/check_index.py`（错误 0；警告逐条判断）。
+7. 本文件状态在实现完成后改为"已实现"。
 
 ## 8. 登记但本次不修
 
@@ -312,6 +332,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS UK_RPT_TMPL_TASK_CODE
 - 模板发布检查 `hasExternalTemplateCycle` 只沿 `LATEST_VERSION_GID` 遍历（草稿未发布时环检测不完整）。
 - 汇总跨单位不校验来源单位是否仍在本资料有效编报范围内（第 7 项只做了读取侧过滤；绕过前端直接传 `selectedCompIds` 仍可汇总已移除单位）。
 - 明细块公式目标列在规则 `target.itemKey` 写成具体项目时无法与 `recordKey` 对齐，属数据模型缺口（第 5 项按"能判就判"实现）。
+- h2 镜像缺 `UK_RPT_TMPL_COMMON_CODE` 的数据库级唯一性（业务层 `checkTemplateCodeUnique` 已覆盖，见第 6 节）。
+- `AGENTS.md` 路由表共 17 个卡片 id，物理上只有 7 张卡片。缺卡的是 `template-excel-import`、`template-bundle`、`template-publish`、`task-scope`、`binding`、`approval`、`query-material`、`write-guard`、`job-audit`（第 8 项删掉 `org-transfer` 后正好这 9 个）。建议单开一个"补齐功能卡片"的 CR 处理，不要在缺陷修复批次里顺手写，避免卡片内容失真。
 
 ## 9. 验收命令
 
@@ -332,3 +354,16 @@ python3 tools/index/check_index.py
 4. 第 8 项只删登记功能，不删 `SYS_MOCK_ORG_TRANSFER` 表、不动 `MockOrgAdapter` 的冲突检测。
 5. 已交付 `V*.sql` 不修改，索引修正一律走 `V11`。
 6. 任何一项在实现中发现与本文件口径冲突，先停下确认，不自行扩大改动范围。
+
+## 11. 实施反问与补充结论（2026-12-10）
+
+开发窗口在开工前提出 6 个口径未明示的问题，逐条结论如下（正文相关小节已同步改写，以正文为准）：
+
+| # | 问题 | 结论 | 落点 |
+|---|---|---|---|
+| 1 | `approval` / `task-scope` 卡片不存在，新建还是收敛 | **不新建**，本次只改现有 7 张卡片；这两项的行为记录落在本 CR 与需求文档。实现时**禁止新增** `@feature approval` / `@feature task-scope` 锚点（`check_index.py:84` 会报错阻断提交） | 第 7 节 |
+| 2 | 4.4 拦截放在哪一层 | **`saveBlockData` 落库收口**，覆盖人工保存、取数、计算、汇总、回导；只读与零变更放行。理由：`NO_BUSINESS` 状态下必须恒无数据，只拦人工入口挡不住其他四条路径 | 4.4 |
+| 3 | 4.7 读取侧 JOIN 会不会让未绑定的资料一并消失 | **接受严格过滤**。实例只能由"绑定 + 有效 scope"创建，scope 只停用不删除，查询类资料也有绑定与 scope。另：正文原 JOIN 写法有误（实例表没有 `BINDING_GID`），已改为经 `OOS_PC_RPT_TASK_BINDING` 关联 | 4.7 第 1、2 条 |
+| 4 | 4.7 的"已报/未报统计查询"不存在 | 确认**不存在**（`MATERIAL_SCOPE` 只出现在 `WriteGuardService` 与 `TaskBindingService`，无计数统计），该子条删除 | 4.7 第 6 条 |
+| 5 | 4.10 期间校验基准 | 用 `TASK_PERIOD` 严格比较；**不采用**"两侧都是显式期间才比较"（服务端侧永远不显式，等于不校验） | 4.10 第 2 条 |
+| 6 | 4.12 是否顺带修 `UK_RPT_TMPL_COMMON_CODE` | **不修**。它与另两条同类，但业务口径允许"公共模板与任务私有模板同码"，h2 无部分索引，改成全局唯一会拒绝合法组合。只补生产正确性依赖的两条，此条登记 | 第 6 节、第 8 节 |

@@ -15,6 +15,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `isCurrentRow` | C11 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `matchesCompareOperator` | AT77 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `evaluateNumeric` | AT76 |
@@ -55,6 +56,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyPart` | AT51 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `previewFetch` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `createProfile` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `deleteProfile` | AT79 |
@@ -71,7 +73,9 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` | `requireWritable` | AT80 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `saveMultiOrgBlock` | AT73 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `enforceCellWriteProtection` | AT44 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `hasIncomingDataValues` | AT65 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateStaleManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |

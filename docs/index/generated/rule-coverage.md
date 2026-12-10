@@ -10,8 +10,10 @@
 
 ## 缺口概览
 
-- 未被任何卡片认领：178 条
+- 未被任何卡片认领：176 条
 - 无测试引用：157 条
+
+⚠ 卡片/锚点引用了规则清单中不存在的编号：`AT65`
 
 ## 明细
 
@@ -80,7 +82,7 @@
 | C08 | 计算依赖 | ❌ | 1 | ❌ |
 | C09 | 精度、显示与计量单位 | ❌ | 0 | ❌ |
 | C10 | 空值及异常处理 | ❌ | 1 | ❌ |
-| C11 | 公式人工覆盖 | fill-workspace | 1 | ❌ |
+| C11 | 公式人工覆盖 | calc-validate, fill-workspace | 2 | ❌ |
 | C12 | 执行触发与范围 | ❌ | 0 | ❌ |
 | C13 | 计算来源与解释 | ❌ | 1 | ❌ |
 | C14 | 提报前计算检查 | ❌ | 1 | ❌ |
@@ -194,14 +196,14 @@
 | AT41 | 新任务需要不同年度 | ❌ | 0 | ❌ |
 | AT42 | 选择“枚举－资产类型” | ❌ | 0 | ❌ |
 | AT43 | 固定项目调整排序 | ❌ | 0 | ❌ |
-| AT44 | 同一数值列某比率格保存0.125 | ❌ | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT44 | 同一数值列某比率格保存0.125 | fill-workspace | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT45 | 表4-3、4-16、4-9进入填报 | ❌ | 2 | ❌ |
 | AT46 | 已启用汇总的维度表选定字段 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT47 | 来源备注和目标未参与字段并存 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT48 | 方案选择预置接口 | fetch | 1 | ❌ |
 | AT49 | 字段更新，返回A且目标已有A、B | ❌ | 1 | ❌ |
 | AT50 | 清空结果字段后写入，旧A、B，新A、C | ❌ | 0 | FetchExecutionSeamTest#clearFieldsWriteUpdatesMatchedClearsUnmatchedMappedFieldsKeepsRemarkAndInsertsNewKeys |
-| AT51 | 清空数据后写入，旧A、B，新A、C | ❌ | 0 | ❌ |
+| AT51 | 清空数据后写入，旧A、B，新A、C | fetch | 1 | ❌ |
 | AT52 | 主键同步，旧A、B，新A、C | ❌ | 1 | ❌ |
 | AT53 | 明细接口成功零条分别选择3种空集策略 | ❌ | 1 | FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
 | AT54 | 接口失败、分页不全或预检后目标变化 | fetch | 1 | FetchExecutionSeamTest#fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse |
