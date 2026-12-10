@@ -22,6 +22,7 @@ import java.util.*;
 public class CalcAndValidateService {
 
     private static final MathContext MC = new MathContext(18, RoundingMode.HALF_UP);
+    private static final int MAX_EXPR_DEPTH = 64;
     private static final int MAX_PREVIEW_ROWS = 2000;
     private static final int MIN_ROUND_SCALE = -6;
     private static final int MAX_ROUND_SCALE = 18;
@@ -1215,8 +1216,16 @@ public class CalcAndValidateService {
         m.put("fieldKey", fieldKey);
         m.put("fieldCode", fieldCode);
         m.put("fieldName", fieldName);
+        List<String> labelParts = new ArrayList<>();
+        if (sourceTmplName != null && !sourceTmplName.isBlank()) labelParts.add(sourceTmplName);
+        if (sourceBlockName != null && !sourceBlockName.isBlank()) labelParts.add(sourceBlockName);
+        if (fieldName != null && !fieldName.isBlank()) labelParts.add(fieldName);
+        String sourceLabel = labelParts.isEmpty() ? sourceKind : String.join(" · ", labelParts);
+        String computedText = computedVal != null ? computedVal.stripTrailingZeros().toPlainString() : "空";
+        m.put("sourceLabel", sourceLabel);
         m.put("aggMode", aggMode);
-        m.put("computedValue", computedVal != null ? computedVal.stripTrailingZeros().toPlainString() : "空");
+        m.put("computedValue", computedText);
+        m.put("evaluatedValue", computedText);
         m.put("matchedRowCount", matchedRowCount);
         m.put("itemKeys", itemKeys);
         m.put("fieldFilters", fieldFilters);
@@ -1289,11 +1298,20 @@ public class CalcAndValidateService {
 
         if ("ENTITY".equals(storageMode)) {
             String table = fillService.resolveEntityTable(blockDef);
+            Set<String> physicalCols = jdbcTemplate.query("SELECT * FROM " + table + " WHERE 1=0", rs -> {
+                Set<String> cols = new HashSet<>();
+                int cc = rs.getMetaData().getColumnCount();
+                for (int i = 1; i <= cc; i++) {
+                    cols.add(rs.getMetaData().getColumnName(i).toUpperCase(Locale.ROOT));
+                }
+                return cols;
+            });
+            if (physicalCols == null) physicalCols = Set.of();
             Map<String, String> codeToCol = new HashMap<>();
             for (Map<String, Object> f : (List<Map<String, Object>>) blockDef.getOrDefault("fields", List.of())) {
                 String fc = String.valueOf(f.get("fieldCode"));
                 String sp = f.get("storagePath") != null ? f.get("storagePath").toString().trim().toUpperCase(Locale.ROOT) : fc.toUpperCase(Locale.ROOT);
-                if (sp.matches("[A-Z0-9_]+")) {
+                if (sp.matches("[A-Z0-9_]+") && physicalCols.contains(sp)) {
                     codeToCol.put(fc, sp);
                 }
             }
@@ -1311,8 +1329,8 @@ public class CalcAndValidateService {
                     switch (op) {
                         case "IS_EMPTY" -> whereParts.add("(" + fCol + " IS NULL OR TRIM(CAST(" + fCol + " AS VARCHAR)) = '')");
                         case "NOT_EMPTY" -> whereParts.add("(" + fCol + " IS NOT NULL AND TRIM(CAST(" + fCol + " AS VARCHAR)) <> '')");
-                        case "EQ" -> { whereParts.add(fCol + " = ?"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
-                        case "NEQ" -> { whereParts.add("(" + fCol + " IS NULL OR " + fCol + " <> ?)"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
+                        case "EQ" -> { whereParts.add("TRIM(CAST(" + fCol + " AS VARCHAR)) = ?"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
+                        case "NEQ" -> { whereParts.add("(" + fCol + " IS NULL OR TRIM(CAST(" + fCol + " AS VARCHAR)) <> ?)"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
                         default -> canPureSql = false;
                     }
                     if (!canPureSql) break;

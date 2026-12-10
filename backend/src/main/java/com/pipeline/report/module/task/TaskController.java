@@ -45,13 +45,12 @@ public class TaskController {
     public ApiResponse<Map<String, Object>> copyDataVersion(
             @PathVariable Long taskGid,
             @RequestBody Map<String, Object> req) {
-        Long fromVersionGid = Long.parseLong(req.get("fromVersionGid").toString());
+        Long fromVersionGid = parseRequiredLong(req.get("fromVersionGid"), "fromVersionGid");
         String newCode = req.get("calVersion").toString();
         String newName = req.get("versionName").toString();
         String desc = req.get("detailDesc") != null ? req.get("detailDesc").toString() : null;
         String requestId = req.get("requestId") != null ? req.get("requestId").toString() : null;
-        Long fetchProfileGid = req.get("fetchProfileGid") != null && !req.get("fetchProfileGid").toString().isBlank()
-                ? Long.parseLong(req.get("fetchProfileGid").toString()) : null;
+        Long fetchProfileGid = parseOptionalLong(req.get("fetchProfileGid"), "fetchProfileGid");
         return ApiResponse.ok(taskAndVersionService.copyDataVersion(taskGid, fromVersionGid, newCode, newName, desc, requestId, fetchProfileGid));
     }
 
@@ -61,9 +60,25 @@ public class TaskController {
     public ApiResponse<Map<String, Object>> bindFetchProfile(
             @PathVariable Long dataVersionGid,
             @RequestBody Map<String, Object> req) {
-        Long fetchProfileGid = req.get("fetchProfileGid") != null && !req.get("fetchProfileGid").toString().isBlank()
-                ? Long.parseLong(req.get("fetchProfileGid").toString()) : null;
+        Long fetchProfileGid = parseOptionalLong(req.get("fetchProfileGid"), "fetchProfileGid");
         return ApiResponse.ok(taskAndVersionService.bindFetchProfile(dataVersionGid, fetchProfileGid));
+    }
+
+    private Long parseRequiredLong(Object val, String field) {
+        Long parsed = parseOptionalLong(val, field);
+        if (parsed == null) {
+            throw new com.pipeline.report.common.BizException("VALIDATION_ERROR", field + " 不能为空");
+        }
+        return parsed;
+    }
+
+    private Long parseOptionalLong(Object val, String field) {
+        if (val == null || val.toString().isBlank()) return null;
+        try {
+            return Long.parseLong(val.toString().trim());
+        } catch (NumberFormatException e) {
+            throw new com.pipeline.report.common.BizException("VALIDATION_ERROR", field + " 格式非法: " + val);
+        }
     }
 
     @PostMapping("/data-versions/{dataVersionGid}/freeze")

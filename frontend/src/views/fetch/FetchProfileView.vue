@@ -171,7 +171,7 @@ const profiles = ref<any[]>([])
 const templateBlocks = ref<any[]>([])
 
 const editorVisible = ref(false)
-const editingGid = ref<number | null>(null)
+const editingGid = ref<string | null>(null)
 const form = reactive<{
   profileCode: string
   profileName: string
@@ -200,12 +200,16 @@ const filteredProfiles = computed(() => {
 async function loadAll() {
   loading.value = true
   try {
-    const [pList, tbList]: any = await Promise.all([
+    const [pRes, tbRes] = await Promise.allSettled([
       api.get('/fetch-profiles'),
       api.get('/fetch-profiles/template-blocks')
     ])
-    profiles.value = pList || []
-    templateBlocks.value = tbList || []
+    if (pRes.status === 'fulfilled') {
+      profiles.value = (pRes.value as any) || []
+    }
+    if (tbRes.status === 'fulfilled') {
+      templateBlocks.value = (tbRes.value as any) || []
+    }
   } finally {
     loading.value = false
   }
@@ -222,21 +226,25 @@ async function openEditor(row: any | null) {
     editorVisible.value = true
     return
   }
-  const detail: any = await api.get(`/fetch-profiles/${row.profileGid}`)
-  editingGid.value = detail.profileGid
-  form.profileCode = detail.profileCode || ''
-  form.profileName = detail.profileName || ''
-  form.description = detail.description || ''
-  form.enabled = detail.enabled !== false
-  form.items = (detail.items || []).map((it: any) => ({
-    tmplGid: it.tmplGid,
-    blockKey: it.blockKey,
-    planKey: it.planKey || '',
-    resourceCode: it.resourceCode || '',
-    _targetKey: `${it.tmplGid}#${it.blockKey}`,
-    _extraParamsText: it.extraParams && Object.keys(it.extraParams).length ? JSON.stringify(it.extraParams) : ''
-  }))
-  editorVisible.value = true
+  try {
+    const detail: any = await api.get(`/fetch-profiles/${row.profileGid}`)
+    editingGid.value = detail.profileGid != null ? String(detail.profileGid) : null
+    form.profileCode = detail.profileCode || ''
+    form.profileName = detail.profileName || ''
+    form.description = detail.description || ''
+    form.enabled = detail.enabled !== false
+    form.items = (detail.items || []).map((it: any) => ({
+      tmplGid: it.tmplGid,
+      blockKey: it.blockKey,
+      planKey: it.planKey || '',
+      resourceCode: it.resourceCode || '',
+      _targetKey: `${it.tmplGid}#${it.blockKey}`,
+      _extraParamsText: it.extraParams && Object.keys(it.extraParams).length ? JSON.stringify(it.extraParams) : ''
+    }))
+    editorVisible.value = true
+  } catch {
+    // 错误由全局拦截器提示
+  }
 }
 
 function addRouteRow() {
@@ -282,7 +290,12 @@ async function saveProfile() {
     let extraParams: Record<string, any> = {}
     if (row._extraParamsText && row._extraParamsText.trim()) {
       try {
-        extraParams = JSON.parse(row._extraParamsText)
+        const parsed = JSON.parse(row._extraParamsText)
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          ElMessage.error(`路由项 [${row.blockKey}] 的附加参数必须是 JSON 对象`)
+          return
+        }
+        extraParams = parsed
       } catch {
         ElMessage.error(`路由项 [${row.blockKey}] 的附加参数不是合法 JSON`)
         return
@@ -326,9 +339,13 @@ async function removeProfile(row: any) {
     { type: 'warning', confirmText: '删除', cancelText: '取消', danger: true }
   )
   if (!ok) return
-  await api.delete(`/fetch-profiles/${row.profileGid}`)
-  ElMessage.success('已删除取数方案')
-  await loadAll()
+  try {
+    await api.delete(`/fetch-profiles/${row.profileGid}`)
+    ElMessage.success('已删除取数方案')
+    await loadAll()
+  } catch {
+    // 错误由全局拦截器提示
+  }
 }
 
 onMounted(loadAll)

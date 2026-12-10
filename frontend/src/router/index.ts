@@ -75,6 +75,34 @@ router.beforeEach(async (to, from) => {
 router.afterEach((to) => {
   const title = to.meta?.title ? `${to.meta.title} · 天然气管输定价成本监审报表系统` : '天然气管输定价成本监审报表系统'
   document.title = title
+  sessionStorage.removeItem('rpt_chunk_reload')
 })
+
+function isDynamicImportError(err: unknown): boolean {
+  const msg = String((err as any)?.message || err || '')
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(msg)
+}
+
+router.onError((error, to) => {
+  if (isDynamicImportError(error) && to?.fullPath) {
+    const key = `reload:${to.fullPath}`
+    if (sessionStorage.getItem('rpt_chunk_reload') !== key) {
+      sessionStorage.setItem('rpt_chunk_reload', key)
+      window.location.assign(to.fullPath)
+      return
+    }
+  }
+  console.error('[router] navigation error:', error)
+})
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event: any) => {
+    event?.preventDefault?.()
+    if (sessionStorage.getItem('rpt_chunk_reload') !== 'preload') {
+      sessionStorage.setItem('rpt_chunk_reload', 'preload')
+      window.location.reload()
+    }
+  })
+}
 
 export default router

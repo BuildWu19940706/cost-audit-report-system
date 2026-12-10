@@ -269,6 +269,26 @@ public class TaskAndVersionService {
     @Transactional
     public Map<String, Object> bindFetchProfile(Long dataVersionGid, Long fetchProfileGid) {
         authAdapter.requireMenu("VERSION_MANAGE");
+        List<Long> taskGids = jdbcTemplate.queryForList(
+                "SELECT TASK_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE DATA_VERSION_GID = ?", Long.class, dataVersionGid);
+        if (taskGids.isEmpty()) {
+            throw new BizException("NOT_FOUND", "监审数据版本不存在: " + dataVersionGid);
+        }
+        Long taskGid = taskGids.get(0);
+
+        List<Map<String, Object>> extRows = jdbcTemplate.queryForList(
+                "SELECT IS_FROZEN, COPY_STATE FROM OOS_PC_RPT_VERSION_EXT WHERE DATA_VERSION_GID = ?",
+                dataVersionGid);
+        if (!extRows.isEmpty()) {
+            Map<String, Object> ext = extRows.get(0);
+            if (ext.get("IS_FROZEN") != null && ((Number) ext.get("IS_FROZEN")).intValue() == 1) {
+                throw new BizException("FROZEN", "当前监审数据版本已整版本冻结，禁止变更取数方案");
+            }
+            if ("PREPARING".equals(String.valueOf(ext.get("COPY_STATE")))) {
+                throw new BizException("CONFLICT", "当前监审数据版本正在复制准备中，请稍后再变更取数方案");
+            }
+        }
+
         String profileName = null;
         if (fetchProfileGid != null) {
             List<Map<String, Object>> prof = jdbcTemplate.queryForList(
@@ -283,10 +303,7 @@ public class TaskAndVersionService {
         }
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
-        Integer cnt = jdbcTemplate.queryForObject(
-                "SELECT COUNT(1) FROM OOS_PC_RPT_VERSION_EXT WHERE DATA_VERSION_GID = ?",
-                Integer.class, dataVersionGid);
-        if (cnt == null || cnt == 0) {
+        if (extRows.isEmpty()) {
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_VERSION_EXT (DATA_VERSION_GID, IS_FROZEN, COPY_STATE, VERSION_REV, FETCH_PROFILE_GID, " +
                     "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, 0, 'READY', 1, ?, ?, ?, ?, ?)",
@@ -297,12 +314,6 @@ public class TaskAndVersionService {
                     "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DATA_VERSION_GID = ?",
                     fetchProfileGid, now, user, dataVersionGid);
         }
-        List<Long> taskGids = jdbcTemplate.queryForList(
-                "SELECT TASK_GID FROM OOS_PC_AUDIT_DATA_VERSION WHERE DATA_VERSION_GID = ?", Long.class, dataVersionGid);
-        if (taskGids.isEmpty()) {
-            throw new BizException("NOT_FOUND", "监审数据版本不存在: " + dataVersionGid);
-        }
-        Long taskGid = taskGids.get(0);
         auditLogService.record(taskGid, null, null, "DATA_VERSION_FETCH_PROFILE", String.valueOf(dataVersionGid),
                 null, null, null, Map.of("fetchProfileGid", fetchProfileGid != null ? fetchProfileGid : ""),
                 fetchProfileGid != null ? ("绑定取数方案：" + profileName) : "解除取数方案绑定（恢复模板默认）");

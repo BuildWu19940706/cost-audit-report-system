@@ -38,10 +38,24 @@ public class UnitAggregationService {
     /**
      * 列出当前汇总单位的候选下级单位及其实时取数资格（F-08）。
      */
+    @SuppressWarnings("unchecked")
     public Map<String, Object> listAggregationCandidates(Long targetRelUnitGid, String blockKey) {
         WriteGuardService.InstanceContext targetCtx = writeGuard.requireReadable(targetRelUnitGid);
         if (targetCtx.isQueryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料不支持跨单位汇总");
+        }
+        Map<String, Object> tmplDef = templateService.getVersionDetail(targetCtx.getTmplVersionGid());
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
+        Map<String, Object> block = blocks.stream()
+                .filter(b -> blockKey.equals(b.get("blockKey")))
+                .findFirst()
+                .orElseThrow(() -> new BizException("NOT_FOUND", "数据块不存在: " + blockKey));
+        String tableType = String.valueOf(block.get("tableType"));
+        if ("DETAIL".equals(tableType)) {
+            throw new BizException("FORBIDDEN", "明细数据块禁止跨单位物理归集落库，请使用多单位穿透查看或规则跨单位聚合");
+        }
+        if ("QUERY".equals(tableType)) {
+            throw new BizException("FORBIDDEN", "查询类数据块不支持跨单位汇总");
         }
         List<OrgAdapter.OrgNode> descendants = orgAdapter.listSelfAndDescendants(targetCtx.getSourceCompId())
                 .stream().filter(o -> !o.getCompId().equals(targetCtx.getSourceCompId())).toList();

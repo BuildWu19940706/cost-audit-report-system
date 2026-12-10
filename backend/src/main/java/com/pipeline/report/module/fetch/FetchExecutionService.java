@@ -130,7 +130,8 @@ public class FetchExecutionService {
         Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
         Optional<FetchProfileService.LockedRoute> lockedOpt =
                 fetchProfileService.resolveLockedRoute(ctx.getDataVersionGid(), tmplGid, blockKey);
-        String defaultResourceCode = String.valueOf(plan.get("resourceCode"));
+        String defaultResourceCode = plan.get("resourceCode") != null && !plan.get("resourceCode").toString().isBlank()
+                ? plan.get("resourceCode").toString().trim() : null;
         String resourceCode = defaultResourceCode;
         boolean lockedByProfile = false;
         String fetchProfileName = null;
@@ -158,7 +159,7 @@ public class FetchExecutionService {
         } else if (requestedResourceCode != null && !requestedResourceCode.isBlank()
                 && !requestedResourceCode.trim().equals(defaultResourceCode)) {
             Set<String> allowed = new LinkedHashSet<>();
-            allowed.add(defaultResourceCode);
+            if (defaultResourceCode != null) allowed.add(defaultResourceCode);
             if (plan.get("candidateResources") instanceof List<?> cands) {
                 for (Object co : cands) {
                     if (co instanceof Map<?, ?> cm && cm.get("resourceCode") != null) {

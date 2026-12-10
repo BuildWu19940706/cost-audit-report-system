@@ -433,7 +433,7 @@
             v-for="s in activeIssue.sources || []"
             :key="s.alias"
             :name="s.alias"
-            :label="`${s.alias}: ${s.sourceLabel || s.sourceKind} (${orgScopeLabel(s.orgScope)}) = ${s.evaluatedValue ?? '空'}`"
+            :label="`${s.alias}: ${s.sourceLabel || [s.sourceTmplName, s.sourceBlockName, s.fieldName].filter(Boolean).join(' · ') || s.sourceKind} (${orgScopeLabel(s.orgScope)}) = ${s.evaluatedValue ?? s.computedValue ?? '空'}`"
           />
         </el-tabs>
 
@@ -802,9 +802,10 @@ let pendingUnitSwitch: { gid: string, blockKey: string, compId: string } | undef
 const activeBlock = computed(() =>
   detail.value?.template?.blocks?.find((b: any) => b.blockKey === activeBlockKey.value)
 )
-const allowMultiOrg = computed(() => !!activeBlock.value?.queryConfig?.allowMultiOrgSelect)
-const canEdit = computed(() => !!detail.value?.writable && !multiOrgReadOnly.value)
+const isDrilldownMode = computed(() => route.query.drilldown === '1')
 const isQueryBlock = computed(() => activeBlock.value?.tableType === 'QUERY')
+const allowMultiOrg = computed(() => !isQueryBlock.value && (!!activeBlock.value?.queryConfig?.allowMultiOrgSelect || isDrilldownMode.value))
+const canEdit = computed(() => !!detail.value?.writable && !multiOrgReadOnly.value)
 const canModifyRows = computed(() => !isQueryBlock.value && (multiOrgReadOnly.value || !!detail.value?.writable))
 const isPureQueryMaterial = computed(() => {
   const blks = detail.value?.template?.blocks || []
@@ -1041,7 +1042,12 @@ async function fetchDetail(gid: string, isCurrent: () => boolean, blockKey?: str
   activeBlockKey.value = res.activeBlockKey
   const remembered = blockOrgSelections.value[res.activeBlockKey]
   const available = siblingCompIds.value
-  const ids = allowMultiOrg.value ? (remembered || available).filter(id => available.includes(id)) : []
+  let defaultMultiIds = available
+  if (isDrilldownMode.value && typeof route.query.compIds === 'string' && route.query.compIds.trim()) {
+    const scoped = route.query.compIds.split(',').map((s) => s.trim()).filter((id) => available.includes(id))
+    if (scoped.length) defaultMultiIds = scoped
+  }
+  const ids = allowMultiOrg.value ? (remembered || defaultMultiIds).filter(id => available.includes(id)) : []
   selectedWorkspaceCompIds.value = ids.length ? ids : [res.sourceCompId]
   if (ids.length === 1 && ids[0] !== res.sourceCompId) {
     await onWorkspaceOrgSingleChange(ids[0])
@@ -1831,11 +1837,6 @@ onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload)
   window.addEventListener('keydown', handleSaveShortcut)
   await loadDetail()
-  if (route.query.drilldown === '1' && detail.value?.siblingInstances?.length > 1 && activeBlockKey.value) {
-    const allChildIds = detail.value.siblingInstances.map((s: any) => s.compId)
-    blockOrgSelections.value[activeBlockKey.value] = allChildIds
-    await loadMultiOrgData(1)
-  }
 })
 onBeforeUnmount(() => {
   disposed = true

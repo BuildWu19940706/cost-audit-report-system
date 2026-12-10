@@ -59,6 +59,7 @@ public class FetchProfileService {
      */
     // @feature fetch @rule AT79
     public List<Map<String, Object>> listProfiles() {
+        authAdapter.requireMenu("VERSION_MANAGE");
         return jdbcTemplate.query(
                 "SELECT p.PROFILE_GID, p.PROFILE_CODE, p.PROFILE_NAME, p.DESCRIPTION, p.IS_ENABLED, " +
                 "p.CRE_TIME, p.FOUNDER, p.LAST_UP_TIME, p.LS_MODIFIER, " +
@@ -105,10 +106,11 @@ public class FetchProfileService {
 
         List<Map<String, Object>> items = jdbcTemplate.query(
                 "SELECT i.PROFILE_ITEM_GID, i.PROFILE_GID, i.TMPL_GID, t.TMPL_CODE, t.TMPL_NAME, " +
-                "i.BLOCK_KEY, i.PLAN_KEY, i.RESOURCE_CODE, r.RESOURCE_NAME, i.EXTRA_PARAMS_JSON " +
+                "i.BLOCK_KEY, i.PLAN_KEY, i.RESOURCE_CODE, " +
+                "(SELECT r.RESOURCE_NAME FROM OOS_PC_RPT_RESOURCE r WHERE r.RESOURCE_CODE = i.RESOURCE_CODE ORDER BY r.IS_ENABLED DESC, r.RESOURCE_GID DESC LIMIT 1) AS RESOURCE_NAME, " +
+                "i.EXTRA_PARAMS_JSON " +
                 "FROM OOS_PC_RPT_FETCH_PROFILE_ITEM i " +
                 "LEFT JOIN OOS_PC_RPT_TEMPLATE t ON i.TMPL_GID = t.TMPL_GID " +
-                "LEFT JOIN OOS_PC_RPT_RESOURCE r ON i.RESOURCE_CODE = r.RESOURCE_CODE " +
                 "WHERE i.PROFILE_GID = ? ORDER BY i.TMPL_GID, i.BLOCK_KEY",
                 (rs, idx) -> {
                     Map<String, Object> it = new LinkedHashMap<>();
@@ -137,11 +139,11 @@ public class FetchProfileService {
         authAdapter.requireMenu("VERSION_MANAGE");
         List<Map<String, Object>> templates = jdbcTemplate.queryForList(
                 "SELECT t.TMPL_GID, t.TMPL_CODE, t.TMPL_NAME, " +
-                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATUS = 'PUBLISHED') AS PUB_VER_GID, " +
+                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'PUBLISHED') AS PUB_VER_GID, " +
                 "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID) AS LATEST_VER_GID " +
                 "FROM OOS_PC_RPT_TEMPLATE t ORDER BY t.TMPL_CODE");
         List<Map<String, Object>> allResources = jdbcTemplate.queryForList(
-                "SELECT RESOURCE_GID, RESOURCE_CODE, RESOURCE_NAME, SOURCE_TYPE FROM OOS_PC_RPT_RESOURCE ORDER BY RESOURCE_CODE");
+                "SELECT RESOURCE_GID, RESOURCE_CODE, RESOURCE_NAME, RESOURCE_KIND FROM OOS_PC_RPT_RESOURCE ORDER BY RESOURCE_CODE");
         Map<String, String> resNameMap = new LinkedHashMap<>();
         for (Map<String, Object> r : allResources) {
             resNameMap.put(String.valueOf(r.get("RESOURCE_CODE")), String.valueOf(r.get("RESOURCE_NAME")));
@@ -223,9 +225,8 @@ public class FetchProfileService {
         String code = reqString(req, "profileCode", "取数方案编码不能为空");
         String name = reqString(req, "profileName", "取数方案名称不能为空");
         String desc = req.get("description") != null ? req.get("description").toString() : "";
-        validateProfileLengths("OK", name, desc);
         validateProfileLengths(code, name, desc);
-        boolean enabled = req.get("enabled") == null || Boolean.TRUE.equals(req.get("enabled"));
+        boolean enabled = parseEnabled(req.get("enabled"));
 
         Integer dup = jdbcTemplate.queryForObject(
                 "SELECT COUNT(1) FROM OOS_PC_RPT_FETCH_PROFILE WHERE PROFILE_CODE = ?", Integer.class, code);
@@ -266,7 +267,15 @@ public class FetchProfileService {
         }
         String name = reqString(req, "profileName", "取数方案名称不能为空");
         String desc = req.get("description") != null ? req.get("description").toString() : "";
-        boolean enabled = req.get("enabled") == null || Boolean.TRUE.equals(req.get("enabled"));
+        validateProfileLengths("OK", name, desc);
+        boolean enabled = parseEnabled(req.get("enabled"));
+        if (!enabled) {
+            Integer bound = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_RPT_VERSION_EXT WHERE FETCH_PROFILE_GID = ?", Integer.class, profileGid);
+            if (bound != null && bound > 0) {
+                throw new BizException("IN_USE", "该取数方案已被 " + bound + " 个监审数据版本绑定，请先解除绑定后再停用");
+            }
+        }
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
 
@@ -316,7 +325,12 @@ public class FetchProfileService {
             if (it.get("tmplGid") == null || it.get("blockKey") == null || it.get("resourceCode") == null) {
                 throw new BizException("VALIDATION_ERROR", "取数方案路由项必须包含模板(tmplGid)、数据块(blockKey)和取数接口(resourceCode)");
             }
-            long tmplGid = Long.parseLong(it.get("tmplGid").toString());
+            long tmplGid;
+            try {
+                tmplGid = Long.parseLong(it.get("tmplGid").toString().trim());
+            } catch (NumberFormatException e) {
+                throw new BizException("VALIDATION_ERROR", "模板 ID 格式非法: " + it.get("tmplGid"));
+            }
             String blockKey = it.get("blockKey").toString().trim();
             String resourceCode = it.get("resourceCode").toString().trim();
             if (blockKey.isBlank() || resourceCode.isBlank()) {
@@ -367,11 +381,12 @@ public class FetchProfileService {
         }
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT p.PROFILE_GID, p.PROFILE_CODE, p.PROFILE_NAME, i.TMPL_GID, i.BLOCK_KEY, i.PLAN_KEY, " +
-                "i.RESOURCE_CODE, r.RESOURCE_NAME, i.EXTRA_PARAMS_JSON " +
+                "i.RESOURCE_CODE, " +
+                "(SELECT r.RESOURCE_NAME FROM OOS_PC_RPT_RESOURCE r WHERE r.RESOURCE_CODE = i.RESOURCE_CODE ORDER BY r.IS_ENABLED DESC, r.RESOURCE_GID DESC LIMIT 1) AS RESOURCE_NAME, " +
+                "i.EXTRA_PARAMS_JSON " +
                 "FROM OOS_PC_RPT_VERSION_EXT ve " +
                 "JOIN OOS_PC_RPT_FETCH_PROFILE p ON ve.FETCH_PROFILE_GID = p.PROFILE_GID AND p.IS_ENABLED = 1 " +
                 "JOIN OOS_PC_RPT_FETCH_PROFILE_ITEM i ON p.PROFILE_GID = i.PROFILE_GID AND i.TMPL_GID = ? AND i.BLOCK_KEY = ? " +
-                "LEFT JOIN OOS_PC_RPT_RESOURCE r ON i.RESOURCE_CODE = r.RESOURCE_CODE " +
                 "WHERE ve.DATA_VERSION_GID = ?",
                 tmplGid, blockKey, dataVersionGid);
         if (rows.isEmpty()) {
@@ -399,11 +414,12 @@ public class FetchProfileService {
         if (dataVersionGid == null || tmplGid == null) return Map.of();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT p.PROFILE_GID, p.PROFILE_CODE, p.PROFILE_NAME, i.TMPL_GID, i.BLOCK_KEY, i.PLAN_KEY, " +
-                "i.RESOURCE_CODE, r.RESOURCE_NAME, i.EXTRA_PARAMS_JSON " +
+                "i.RESOURCE_CODE, " +
+                "(SELECT r.RESOURCE_NAME FROM OOS_PC_RPT_RESOURCE r WHERE r.RESOURCE_CODE = i.RESOURCE_CODE ORDER BY r.IS_ENABLED DESC, r.RESOURCE_GID DESC LIMIT 1) AS RESOURCE_NAME, " +
+                "i.EXTRA_PARAMS_JSON " +
                 "FROM OOS_PC_RPT_VERSION_EXT ve " +
                 "JOIN OOS_PC_RPT_FETCH_PROFILE p ON ve.FETCH_PROFILE_GID = p.PROFILE_GID AND p.IS_ENABLED = 1 " +
                 "JOIN OOS_PC_RPT_FETCH_PROFILE_ITEM i ON p.PROFILE_GID = i.PROFILE_GID AND i.TMPL_GID = ? " +
-                "LEFT JOIN OOS_PC_RPT_RESOURCE r ON i.RESOURCE_CODE = r.RESOURCE_CODE " +
                 "WHERE ve.DATA_VERSION_GID = ?",
                 tmplGid, dataVersionGid);
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
@@ -436,7 +452,7 @@ public class FetchProfileService {
     private Set<String> loadAllowedResourcesForTemplateBlock(Long tmplGid, String blockKey) {
         List<Map<String, Object>> verRows = jdbcTemplate.queryForList(
                 "SELECT " +
-                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = ? AND v.VERSION_STATUS = 'PUBLISHED') AS PUB_VER_GID, " +
+                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = ? AND v.VERSION_STATE = 'PUBLISHED') AS PUB_VER_GID, " +
                 "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = ?) AS LATEST_VER_GID",
                 tmplGid, tmplGid);
         if (verRows.isEmpty()) return Set.of();
@@ -467,6 +483,14 @@ public class FetchProfileService {
             }
         }
         return allowed;
+    }
+
+    private boolean parseEnabled(Object raw) {
+        if (raw == null) return true;
+        if (raw instanceof Boolean b) return b;
+        if (raw instanceof Number n) return n.intValue() != 0;
+        String s = raw.toString().trim();
+        return "true".equalsIgnoreCase(s) || "1".equals(s);
     }
 
     private String reqString(Map<String, Object> map, String key, String errMsg) {

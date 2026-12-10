@@ -88,14 +88,21 @@ class FetchProfileRoutingTest {
                 .mapToLong(it -> ((Number) it.get("relUnitGid")).longValue())
                 .findFirst().orElseThrow();
 
-        // 未在模板取数规则中配置的接口禁止纳入取数方案路由
+        // 候选模板块目录查询（覆盖打开「取数方案路由」菜单时的核心 SQL）
+        List<Map<String, Object>> candidates = fetchProfileService.listTemplateBlockCandidates();
+        assertTrue(candidates.stream().anyMatch(c ->
+                        Long.valueOf(tmplGid).equals(((Number) c.get("tmplGid")).longValue())
+                                && "BLK_FP".equals(c.get("blockKey"))),
+                "listTemplateBlockCandidates 应返回已发布模板的可路由数据块");
+
+        // 未在模板取数规则中配置的已登记接口禁止纳入取数方案路由
         BizException invalidRouteEx = assertThrows(BizException.class, () -> fetchProfileService.createProfile(Map.of(
                 "profileCode", "PROF_INVALID",
                 "profileName", "越界接口方案",
                 "items", List.of(Map.of(
                         "tmplGid", tmplGid,
                         "blockKey", "BLK_FP",
-                        "resourceCode", "IF_MID_ASSET_CARDS"
+                        "resourceCode", "IF_MID_TRUST_REVENUE"
                 ))
         )));
         assertEquals("VALIDATION_ERROR", invalidRouteEx.getCode());
@@ -113,10 +120,29 @@ class FetchProfileRoutingTest {
         long profileGid = ((Number) profile.get("profileGid")).longValue();
         taskAndVersionService.bindFetchProfile(2001L, profileGid);
 
+        // 列表与详情查询应正常返回
+        assertTrue(fetchProfileService.listProfiles().stream()
+                .anyMatch(p -> Long.valueOf(profileGid).equals(((Number) p.get("profileGid")).longValue())));
+        Map<String, Object> detail = fetchProfileService.getProfileDetail(profileGid);
+        assertEquals(1, ((List<?>) detail.get("items")).size());
+
+        // 已绑定数据版本的方案禁止停用或删除
+        BizException disableEx = assertThrows(BizException.class, () -> fetchProfileService.updateProfile(profileGid, Map.of(
+                "profileName", "AT79正式版方案",
+                "enabled", false
+        )));
+        assertEquals("IN_USE", disableEx.getCode());
+        BizException deleteEx = assertThrows(BizException.class, () -> fetchProfileService.deleteProfile(profileGid));
+        assertEquals("IN_USE", deleteEx.getCode());
+
         // 试图手动切换为其他接口编码时，后端强制 FORBIDDEN 拦截
         BizException ex = assertThrows(BizException.class, () ->
                 fetchExecutionService.previewFetch(relUnitGid, "BLK_FP", "FP_MAIN", "TASK_PERIOD", Map.of(), "IF_OTHER_API"));
         assertEquals("FORBIDDEN", ex.getCode());
+
+        // 解除绑定后应允许删除
+        taskAndVersionService.bindFetchProfile(2001L, null);
+        assertEquals(Boolean.TRUE, fetchProfileService.deleteProfile(profileGid).get("deleted"));
 
         // 总部（ORG_HQ）未在该资料报送范围内，但下级 ORG_EAST 在范围内 -> 列表应返回虚拟穿透行（AT75）
         Map<String, Object> hqListed = fillService.listMaterials(1001L, 2001L, List.of("ORG_HQ"));
