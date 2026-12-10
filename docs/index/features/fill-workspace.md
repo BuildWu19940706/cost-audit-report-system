@@ -3,14 +3,21 @@ id: fill-workspace
 title: 填报工作台
 files:
   - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/components/DynamicReportTable.vue
+  - frontend/src/components/HeaderColumnNode.vue
+  - frontend/src/utils/headerTree.ts
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
   - backend/src/main/java/com/pipeline/report/common/JsonUtils.java
+  - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
+  - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
+  - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
+  - frontend/src/views/task/BindingSettingView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/CalcAndValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/WriteGuardHttpSeamTest.java
-rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73]
+rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 ---
 
 # 填报工作台
@@ -37,7 +44,16 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73]
 - `MaterialController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`。
 - `BLOCK_STATE_JSON` 更新（含下级改数标记 `dependencyStale`）前统一使用 `SELECT ... FOR UPDATE` 行锁防并发覆盖。
 
+## 上级代填下级开关（AT80）
+
+- 在「报送数据设置」按“任务 + 目录资料”绑定配置开关 `allowProxyFill`（默认允许）。关闭后仅禁止上级对下级实例的**数据填写类**写入：手工保存、Excel 导入、接口取数、无业务声明、复核沿用复制汇总；提报、撤回、单表冻结/重开、公式重算、汇总到本级均放行。
+- 服务端统一拦截：`WriteGuardService#requireWritable` 新增 `guardProxyFill` 维度，仅数据填写类入口传 `true`；在任务/绑定有效性校验之后判定，命中 `!allowProxyFill && 目标单位 ≠ 操作人本单位` 抛 `PROXY_FILL_FORBIDDEN`。绑定缺失时 `ALLOW_PROXY_FILL` 视为允许，与绑定列表读取口径一致。
+- 前端 `MaterialWorkspaceView` 在下级且被禁时置灰数据填写类按钮并提示，保留汇总与公式计算；多单位协同模式（同时查看本单位与下级）下通过 `DynamicReportTable.vue#canEditRow` 行级判定，下级单位行只读、本单位行仍可编辑。切换开关不递增 `BINDING_REV`，换版沿用原值。
+- 易错点：Excel 多单位覆盖更新回导的逐单位守卫失败时，禁代填（`PROXY_FILL_FORBIDDEN`）不能用“数据已被修改”措辞包装，否则会把权限拦截误报成修订冲突。
+
 ## 变更历史
+
+- [CR-005 任务绑定级“是否允许上级代填下级”开关](../../changes/CR-005-allow-proxy-fill.md)
 
 - [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)
 

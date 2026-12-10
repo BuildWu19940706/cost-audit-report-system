@@ -75,7 +75,7 @@ public class TaskBindingService {
         ensureDefaultQueryMaterial(taskGid);
         List<Map<String, Object>> bindings = jdbcTemplate.query(
                 "SELECT idx.SOURCE_INDEX_GID, idx.COST_MONITOR_ID, idx.PRJ_NAME, idx.LABEL_NAME, idx.CLOSE_DATE, idx.IS_NOT_CLCT, " +
-                "b.BINDING_GID, b.TMPL_VERSION_GID, b.BINDING_REV, b.BINDING_STATE, b.REQUIRE_VALIDATION, b.SOURCE_POLICY_JSON, " +
+                "b.BINDING_GID, b.TMPL_VERSION_GID, b.BINDING_REV, b.BINDING_STATE, b.REQUIRE_VALIDATION, b.ALLOW_PROXY_FILL, b.SOURCE_POLICY_JSON, " +
                 "v.TMPL_GID, v.VERSION_NO, t.TMPL_CODE, t.TMPL_NAME, t.LATEST_VERSION_GID, " +
                 "(SELECT lv.VERSION_NO FROM OOS_PC_RPT_TMPL_VERSION lv WHERE lv.TMPL_VERSION_GID = t.LATEST_VERSION_GID) AS LATEST_VER_NO " +
                 "FROM OOS_PC_SOURCE_INDEX idx " +
@@ -104,6 +104,7 @@ public class TaskBindingService {
                     m.put("bindingRev", rs.getObject("BINDING_REV") != null ? rs.getInt("BINDING_REV") : null);
                     m.put("bindingState", rs.getString("BINDING_STATE"));
                     m.put("requireValidation", rs.getInt("REQUIRE_VALIDATION") == 1);
+                    m.put("allowProxyFill", rs.getObject("ALLOW_PROXY_FILL") == null || rs.getInt("ALLOW_PROXY_FILL") == 1);
                     m.put("sourcePolicy", JsonUtils.parseMap(rs.getString("SOURCE_POLICY_JSON")));
                     return m;
                 },
@@ -145,6 +146,13 @@ public class TaskBindingService {
     public Map<String, Object> registerNewMaterial(Long taskGid, String costMonitorId, String materialName,
                                                    String labelName, Long tmplVersionGid,
                                                    List<String> scopeCompIds, Boolean requireValidation) {
+        return registerNewMaterial(taskGid, costMonitorId, materialName, labelName, tmplVersionGid, scopeCompIds, requireValidation, null);
+    }
+
+    @Transactional
+    public Map<String, Object> registerNewMaterial(Long taskGid, String costMonitorId, String materialName,
+                                                   String labelName, Long tmplVersionGid,
+                                                   List<String> scopeCompIds, Boolean requireValidation, Boolean allowProxyFill) {
         authAdapter.requireMenu("TASK_SETTING");
         if (costMonitorId == null || costMonitorId.isBlank() || materialName == null || materialName.isBlank()) {
             throw new BizException("VALIDATION_ERROR", "资料编码与资料名称不能为空");
@@ -163,7 +171,7 @@ public class TaskBindingService {
                 (labelName != null && !labelName.isBlank()) ? labelName.trim() : defaultLabel,
                 UserContext.require().getCompId(), now, user, user, now
         );
-        Map<String, Object> bindRes = createInitialBinding(taskGid, sourceIndexGid, tmplVersionGid, scopeCompIds, !queryOnly && Boolean.TRUE.equals(requireValidation));
+        Map<String, Object> bindRes = createInitialBinding(taskGid, sourceIndexGid, tmplVersionGid, scopeCompIds, !queryOnly && Boolean.TRUE.equals(requireValidation), allowProxyFill);
         Map<String, Object> res = new LinkedHashMap<>(bindRes);
         res.put("sourceIndexGid", sourceIndexGid);
         res.put("costMonitorId", costMonitorId.trim());
@@ -178,6 +186,12 @@ public class TaskBindingService {
     @Transactional
     public Map<String, Object> createInitialBinding(Long taskGid, Long sourceIndexGid, Long tmplVersionGid,
                                                     List<String> scopeCompIds, Boolean requireValidation) {
+        return createInitialBinding(taskGid, sourceIndexGid, tmplVersionGid, scopeCompIds, requireValidation, null);
+    }
+
+    @Transactional
+    public Map<String, Object> createInitialBinding(Long taskGid, Long sourceIndexGid, Long tmplVersionGid,
+                                                    List<String> scopeCompIds, Boolean requireValidation, Boolean allowProxyFill) {
         authAdapter.requireMenu("TASK_SETTING");
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
@@ -195,12 +209,13 @@ public class TaskBindingService {
 
         long bindingGid = idGenerator.nextId();
         int reqVal = (!queryOnly && Boolean.TRUE.equals(requireValidation)) ? 1 : 0;
+        int proxyFill = (allowProxyFill == null || Boolean.TRUE.equals(allowProxyFill)) ? 1 : 0;
         jdbcTemplate.update(
                 "INSERT INTO OOS_PC_RPT_TASK_BINDING (BINDING_GID, TASK_GID, SOURCE_INDEX_GID, TMPL_VERSION_GID, " +
-                "BINDING_REV, BINDING_STATE, REQUIRE_VALIDATION, SOURCE_POLICY_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                "VALUES (?, ?, ?, ?, 1, 'READY', ?, '{}', ?, ?, ?, ?)",
+                "BINDING_REV, BINDING_STATE, REQUIRE_VALIDATION, ALLOW_PROXY_FILL, SOURCE_POLICY_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                "VALUES (?, ?, ?, ?, 1, 'READY', ?, ?, '{}', ?, ?, ?, ?)",
                 bindingGid, taskGid, sourceIndexGid, tmplVersionGid,
-                reqVal, now, user, now, user
+                reqVal, proxyFill, now, user, now, user
         );
 
         List<String> compIds = (scopeCompIds != null && !scopeCompIds.isEmpty())
@@ -219,6 +234,11 @@ public class TaskBindingService {
 
     @Transactional
     public Map<String, Object> updateBindingConfig(Long bindingGid, List<String> scopeCompIds, Boolean requireValidation) {
+        return updateBindingConfig(bindingGid, scopeCompIds, requireValidation, null);
+    }
+
+    @Transactional
+    public Map<String, Object> updateBindingConfig(Long bindingGid, List<String> scopeCompIds, Boolean requireValidation, Boolean allowProxyFill) {
         authAdapter.requireMenu("TASK_SETTING");
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
@@ -236,6 +256,12 @@ public class TaskBindingService {
             jdbcTemplate.update(
                     "UPDATE OOS_PC_RPT_TASK_BINDING SET REQUIRE_VALIDATION = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
                     requireValidation ? 1 : 0, now, user, bindingGid
+            );
+        }
+        if (allowProxyFill != null && !queryOnly) {
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_RPT_TASK_BINDING SET ALLOW_PROXY_FILL = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
+                    allowProxyFill ? 1 : 0, now, user, bindingGid
             );
         }
         if (scopeCompIds != null) {

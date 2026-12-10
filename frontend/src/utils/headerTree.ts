@@ -13,6 +13,7 @@ export const reportTableKey: InjectionKey<{
   flashingCellKey: Ref<string>
   moveToAdjacentCell: (row: any, field: any, direction: CellDirection) => boolean
   pasteMatrix: (row: any, field: any, text: string) => boolean
+  canEditRow: (row: any) => boolean
 }> = Symbol('报表单元格')
 
 export interface HeaderNode {

@@ -720,7 +720,7 @@ public class ExcelService {
             Map<String, Object> meta = JsonUtils.parseMap(sb.toString());
             boolean multiOrgUpdateOnly = Boolean.TRUE.equals(meta.get("multiOrgUpdateOnly"));
             if (!multiOrgUpdateOnly) {
-                ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null);
+                ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null, true);
             } else {
                 if (targetBlockKey == null || !"UPDATE_ONLY".equals(effDetailMode)) {
                     throw new BizException("VALIDATION_ERROR", "多单位合并标准 Excel 仅支持在「仅覆盖更新已有行（UPDATE_ONLY）」模式下回导");
@@ -934,10 +934,13 @@ public class ExcelService {
                                 }
                                 String compName = allowedNames.getOrDefault(unitCtx.getSourceCompId(), unitCtx.getSourceCompId());
                                 try {
-                                    writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", null, null);
+                                    writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", null, null, true);
                                 } catch (BizException guardEx) {
-                                    throw new BizException(guardEx.getCode(),
-                                            "单位「" + compName + "」第 " + firstRowIdx + " 行数据已被修改，但该单位当前不可写入：" + guardEx.getMessage(),
+                                    // 禁代填（AT80）与修订冲突/DATA_REV 无关，不能用“数据已被修改”的措辞误导用户
+                                    String reason = "PROXY_FILL_FORBIDDEN".equals(guardEx.getCode())
+                                            ? "单位「" + compName + "」当前不允许上级代填下级数据，第 " + firstRowIdx + " 行无法写入：" + guardEx.getMessage()
+                                            : "单位「" + compName + "」第 " + firstRowIdx + " 行数据已被修改，但该单位当前不可写入：" + guardEx.getMessage();
+                                    throw new BizException(guardEx.getCode(), reason,
                                             guardEx.getIssues(), guardEx.isRetryable());
                                 }
                                 // 仅针对实际改动的 recordKey 批量校验存在性（零全表查库）
@@ -1286,7 +1289,7 @@ public class ExcelService {
         boolean multiOrgUpdateOnly = Boolean.TRUE.equals(payload.get("multiOrgUpdateOnly"));
         WriteGuardService.InstanceContext ctx = multiOrgUpdateOnly
                 ? writeGuard.requireReadable(relUnitGid)
-                : writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expDataRev, expBindingRev);
+                : writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expDataRev, expBindingRev, true);
         Map<String, Map<String, Object>> tmplBlockByKey = templateBlocksByKey(templateService.getVersionDetail(ctx.getTmplVersionGid()));
         Set<String> importBlocks = validateImportBlocks(tmplBlockByKey,
                 (List<Map<String, Object>>) payload.get("blocks"), (String) payload.get("targetBlockKey"), detailMode);
@@ -1302,7 +1305,7 @@ public class ExcelService {
                 Map<String, Object> ue = (Map<String, Object>) entry.getValue();
                 int uDataRev = ((Number) ue.get("expectedDataRev")).intValue();
                 int uBindRev = ((Number) ue.get("expectedBindingRev")).intValue();
-                writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", uDataRev, uBindRev);
+                writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", uDataRev, uBindRev, true);
             }
         }
 

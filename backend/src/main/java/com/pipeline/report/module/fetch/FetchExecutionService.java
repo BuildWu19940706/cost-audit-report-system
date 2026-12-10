@@ -75,7 +75,7 @@ public class FetchExecutionService {
     public Map<String, Object> previewFetch(Long relUnitGid, String blockKey, String planKey,
                                             String periodKey, Map<String, Object> runtimeParams,
                                             String requestedResourceCode) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", null, null);
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", null, null, true);
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
         Map<String, Object> block = blocks.stream()
@@ -470,7 +470,7 @@ public class FetchExecutionService {
         Integer expBindingRev = ((Number) pCtx.get("expectedBindingRev")).intValue();
 
         // AT11 冲突复核：预览后若其他人保存或换版，此处直接抛 REV_CONFLICT / BINDING_CHANGED
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", expDataRev, expBindingRev);
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", expDataRev, expBindingRev, true);
 
         List<Map<String, Object>> stages = jdbcTemplate.queryForList(
                 "SELECT OPERATION, RECORD_KEY, PAYLOAD_JSON FROM OOS_PC_RPT_EXEC_STAGE WHERE EXEC_GID = ? ORDER BY SEQ_NO",

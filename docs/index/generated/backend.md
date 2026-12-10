@@ -215,12 +215,13 @@
 
 ### WriteGuardService
 
-`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · @Service · 4 个方法
+`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · @Service · 5 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `loadContext` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `requireWritable` | public | — | `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
+| `requireWritable` | public | — | — |
+| `requireWritable (重载2)` | public | — | `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
 | `requireTaskAndBindingActive` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE | — |
 | `requireReadable` | public | — | `orgAdapter.isSelfOrDescendant` |
 
@@ -670,15 +671,18 @@
 
 ### TaskBindingService
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 16 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 19 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `ensureDefaultQueryMaterial` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX | `templateService.ensureDefaultQueryTemplate` |
 | `listTaskBindings` | public | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu` |
-| `registerNewMaterial` | public | OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
-| `createInitialBinding` | public | OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
-| `updateBindingConfig` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `registerNewMaterial` | public | — | — |
+| `registerNewMaterial (重载2)` | public | OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `createInitialBinding` | public | — | — |
+| `createInitialBinding (重载2)` | public | OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `updateBindingConfig` | public | — | — |
+| `updateBindingConfig (重载2)` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
 | `updateDisplayOrder` | public | OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu` |
 | `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `adoptMigration` | public | OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |

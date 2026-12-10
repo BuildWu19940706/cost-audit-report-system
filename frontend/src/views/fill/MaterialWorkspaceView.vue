@@ -67,7 +67,7 @@
             <el-button size="small">更多状态操作 ▾</el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-if="canShowNoBusiness" :disabled="!detail.writable" @click="toggleNoBusiness">
+                <el-dropdown-item v-if="canShowNoBusiness" :disabled="!detail.writable || proxyFillBlocked" @click="toggleNoBusiness">
                   {{ detail.businessState === 'NO_BUSINESS' ? '取消无业务声明' : '声明无相关业务' }}
                 </el-dropdown-item>
                 <el-dropdown-item v-if="canShowFreeze" @click="toggleFreeze(!detail.effectiveFrozen)">
@@ -85,6 +85,23 @@
           <el-button v-if="canShowSubmit" size="small" type="primary" plain @click="submitVisible = true">整表提报</el-button>
         </div>
       </div>
+
+      <el-alert
+        v-if="proxyFillBlocked"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="ws-alert"
+        title="该目录资料已禁止上级代填下级数据，当前为只读查看；仍可执行跨单位汇总与公式计算。"
+      />
+      <el-alert
+        v-else-if="proxyFillBlockedUnitNames.length"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="ws-alert"
+        :title="`该目录资料已禁止上级代填下级数据：${proxyFillBlockedUnitNames.join('、')} 的数据行只读且不可参与多单位回导，本单位数据仍可编辑；如需编辑下级数据请仅选择本单位或由下级自填。`"
+      />
 
       <!-- 各类状态提示条 -->
       <el-alert
@@ -108,7 +125,7 @@
       >
         <template #title>
           本资料复制自「{{ detail.copiedFromVersionName }}」，请核对下方复制过来的汇总金额与人工调整：
-          <el-button size="small" type="primary" plain style="margin-left:8px" :disabled="!detail.writable" @click="reviewCopiedAgg">
+          <el-button size="small" type="primary" plain style="margin-left:8px" :disabled="!detail.writable || proxyFillBlocked" @click="reviewCopiedAgg">
             复核并沿用当前值
           </el-button>
         </template>
@@ -164,7 +181,7 @@
 
         <div class="block-controls">
           <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="runCalc">公式计算</el-button>
-          <el-button v-if="canShowFetch" size="small" :disabled="!canEdit" @click="openFetchDialog">接口取数</el-button>
+          <el-button v-if="canShowFetch" size="small" :disabled="!canEdit || proxyFillBlocked" @click="openFetchDialog">接口取数</el-button>
           <el-button v-if="canShowAggregate" size="small" :disabled="!detail.writable" @click="openAggDialog">跨单位汇总</el-button>
           <el-dropdown v-if="canShowBlockExport || canShowBlockImport" trigger="click">
             <el-button size="small">本块导入/导出 ▾</el-button>
@@ -175,13 +192,13 @@
                 </el-dropdown-item>
                 <el-dropdown-item v-if="canShowBlankTemplate" @click="exportExcel('STANDARD', true, true)">下载空白导入模板</el-dropdown-item>
                 <el-dropdown-item v-if="canShowBlockExport" @click="exportCsv">{{ csvExportLabel }}</el-dropdown-item>
-                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canImportInCurrentView" @click="openImportDialog">
+                <el-dropdown-item v-if="canShowBlockImport" :disabled="!canImportInCurrentView || proxyFillBlocked || proxyFillBlockedUnitNames.length > 0" @click="openImportDialog">
                   {{ blockExcelImportLabel }}
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button v-if="activeBlock.tableType === 'DETAIL' && allowManualAdd && canEdit" size="small" type="primary" plain @click="addDetailRow">
+          <el-button v-if="activeBlock.tableType === 'DETAIL' && allowManualAdd && canEdit && !proxyFillBlocked" size="small" type="primary" plain @click="addDetailRow">
             + 新增明细行
           </el-button>
           <el-button
@@ -189,7 +206,7 @@
             size="small"
             type="danger"
             plain
-            :disabled="!selectedRows.length"
+            :disabled="!selectedRows.length || proxyFillBlocked || selectedRowsBlocked"
             @click="batchDeleteSelectedRows"
           >
             批量删除选中({{ selectedRows.length }})
@@ -274,6 +291,7 @@
         :block="activeBlock"
         :rows="pagedRows"
         :editable="canModifyRows"
+        :row-editable="canModifySourceRows"
         :enums="session.enums"
         :issue-map="activeBlockIssueMap"
         :selectable="isDetailSelectable"
@@ -290,6 +308,7 @@
       <div v-if="(activeBlock?.tableType === 'DETAIL' && activeBlock?.queryConfig?.pagination !== false) || (multiOrgReadOnly && detailServerTotal > detailPageSize)" class="pager-bar">
         <span class="rpt-secondary">
           提报前强校验：<strong>{{ detail.requireValidation ? '开启' : '关闭' }}</strong>
+          <span v-if="detail.delegatedFill" class="meta-sep">上级代填：<strong>{{ detail.allowProxyFill === false ? '禁止' : '允许' }}</strong></span>
           <span v-if="detail.lastFetchTime" class="meta-sep">最近取数：<span class="rpt-num-inline">{{ detail.lastFetchTime }}</span></span>
         </span>
         <el-pagination
@@ -306,6 +325,7 @@
       <div v-else class="pager-bar">
         <span class="rpt-secondary">
           提报前强校验：<strong>{{ detail.requireValidation ? '开启' : '关闭' }}</strong>
+          <span v-if="detail.delegatedFill" class="meta-sep">上级代填：<strong>{{ detail.allowProxyFill === false ? '禁止' : '允许' }}</strong></span>
           <span v-if="detail.lastFetchTime" class="meta-sep">最近取数：<span class="rpt-num-inline">{{ detail.lastFetchTime }}</span></span>
         </span>
         <div class="cell-legend-group" aria-label="单元格底色图例">
@@ -805,8 +825,31 @@ const activeBlock = computed(() =>
 const isDrilldownMode = computed(() => route.query.drilldown === '1')
 const isQueryBlock = computed(() => activeBlock.value?.tableType === 'QUERY')
 const allowMultiOrg = computed(() => !isQueryBlock.value && (!!activeBlock.value?.queryConfig?.allowMultiOrgSelect || isDrilldownMode.value))
+// @feature fill-workspace @rule AT80
+// 上级代填禁用时：非本单位实例整表只读；多单位协同模式下仅下级单位的数据行只读，本单位行仍可编辑
+const proxyFillForbidden = computed(() => detail.value?.allowProxyFill === false)
+const selfCompId = computed(() => session.org?.compId || '')
+const proxyFillBlocked = computed(() => {
+  const d = detail.value
+  if (!d || !proxyFillForbidden.value) return false
+  if (!selfCompId.value) return !!d.delegatedFill
+  return d.sourceCompId !== selfCompId.value
+})
+function rowProxyFillBlocked(row: any) {
+  if (!proxyFillForbidden.value) return false
+  const self = selfCompId.value
+  return !!self && !!row?.sourceCompId && row.sourceCompId !== self
+}
+const canModifySourceRows = (row: any) => !rowProxyFillBlocked(row)
+const selectedRowsBlocked = computed(() => selectedRows.value.some(rowProxyFillBlocked))
+const proxyFillBlockedUnitNames = computed(() => {
+  if (!proxyFillForbidden.value || !selfCompId.value) return [] as string[]
+  return (detail.value?.siblingInstances || [])
+    .filter((s: any) => s.compId !== selfCompId.value && selectedWorkspaceCompIds.value.includes(s.compId))
+    .map((s: any) => s.compName || s.compId)
+})
 const canEdit = computed(() => !!detail.value?.writable && !multiOrgReadOnly.value)
-const canModifyRows = computed(() => !isQueryBlock.value && (multiOrgReadOnly.value || !!detail.value?.writable))
+const canModifyRows = computed(() => !isQueryBlock.value && !proxyFillBlocked.value && (multiOrgReadOnly.value || !!detail.value?.writable))
 const isPureQueryMaterial = computed(() => {
   const blks = detail.value?.template?.blocks || []
   return blks.length > 0 && blks.every((b: any) => b.tableType === 'QUERY')

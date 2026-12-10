@@ -69,6 +69,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` | `requireWritable` | AT80 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `saveMultiOrgBlock` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
@@ -81,6 +82,7 @@
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `multiOrgOnlineSaveSupportsEditAndDeleteForbidsInsertAndGuardsFrozenUnit` | AT73 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `filterAndPageAcrossUnits` | AT68 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `computed` | AT80 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onSelectBlockChange` | AT71 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onWorkspaceOrgMultiChange` | AT68 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `persistCurrentBlock` | AT73 |

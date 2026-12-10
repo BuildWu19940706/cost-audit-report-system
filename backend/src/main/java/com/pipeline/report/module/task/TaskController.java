@@ -118,7 +118,8 @@ public class TaskController {
         Long tmplVersionGid = Long.parseLong(req.get("tmplVersionGid").toString());
         List<String> scopeCompIds = (List<String>) req.get("scopeCompIds");
         Boolean requireValidation = req.get("requireValidation") != null ? Boolean.valueOf(req.get("requireValidation").toString()) : false;
-        return ApiResponse.ok(taskBindingService.registerNewMaterial(taskGid, costMonitorId, materialName, labelName, tmplVersionGid, scopeCompIds, requireValidation));
+        Boolean allowProxyFill = req.get("allowProxyFill") != null ? Boolean.valueOf(req.get("allowProxyFill").toString()) : true;
+        return ApiResponse.ok(taskBindingService.registerNewMaterial(taskGid, costMonitorId, materialName, labelName, tmplVersionGid, scopeCompIds, requireValidation, allowProxyFill));
     }
 
     @GetMapping("/tasks/{taskGid}/bindings")
@@ -135,7 +136,8 @@ public class TaskController {
         Long tmplVersionGid = Long.parseLong(req.get("tmplVersionGid").toString());
         List<String> scopeCompIds = (List<String>) req.get("scopeCompIds");
         Boolean requireValidation = req.get("requireValidation") != null ? Boolean.valueOf(req.get("requireValidation").toString()) : false;
-        return ApiResponse.ok(taskBindingService.createInitialBinding(taskGid, sourceIndexGid, tmplVersionGid, scopeCompIds, requireValidation));
+        Boolean allowProxyFill = req.get("allowProxyFill") != null ? Boolean.valueOf(req.get("allowProxyFill").toString()) : true;
+        return ApiResponse.ok(taskBindingService.createInitialBinding(taskGid, sourceIndexGid, tmplVersionGid, scopeCompIds, requireValidation, allowProxyFill));
     }
 
     @PatchMapping("/bindings/{bindingGid}")
@@ -145,7 +147,8 @@ public class TaskController {
             @RequestBody Map<String, Object> req) {
         List<String> scopeCompIds = (List<String>) req.get("scopeCompIds");
         Boolean requireValidation = req.get("requireValidation") != null ? Boolean.valueOf(req.get("requireValidation").toString()) : null;
-        return ApiResponse.ok(taskBindingService.updateBindingConfig(bindingGid, scopeCompIds, requireValidation));
+        Boolean allowProxyFill = req.get("allowProxyFill") != null ? Boolean.valueOf(req.get("allowProxyFill").toString()) : null;
+        return ApiResponse.ok(taskBindingService.updateBindingConfig(bindingGid, scopeCompIds, requireValidation, allowProxyFill));
     }
 
     @PatchMapping("/bindings/{bindingGid}/display-order")

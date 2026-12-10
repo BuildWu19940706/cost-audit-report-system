@@ -423,6 +423,8 @@ public class MaterialFillService {
         res.put("instanceFrozen", !queryOnly && ctx.isInstanceFrozen());
         res.put("freezeOverride", !queryOnly && ctx.isFreezeOverride());
         res.put("requireValidation", !queryOnly && ctx.isRequireValidation());
+        res.put("allowProxyFill", ctx.isAllowProxyFill());
+        res.put("delegatedFill", !UserContext.require().getCompId().equals(ctx.getSourceCompId()));
         res.put("businessState", ctx.getBusinessState());
         res.put("qualified", qual.isQualified());
         res.put("qualificationReason", qual.getReason());
@@ -592,7 +594,7 @@ public class MaterialFillService {
             Integer expDataRev = unitReq.get("expectedDataRev") != null ? Integer.parseInt(unitReq.get("expectedDataRev").toString()) : null;
             Integer expBindingRev = unitReq.get("expectedBindingRev") != null ? Integer.parseInt(unitReq.get("expectedBindingRev").toString()) : null;
             try {
-                writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", expDataRev, expBindingRev);
+                writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", expDataRev, expBindingRev, true);
                 if ("DETAIL".equals(block.get("tableType"))) {
                     uDelKeys = validateExistingDetailRows(targetUnitGid, block, periodKey, uRows, uDelKeys);
                 }
@@ -743,7 +745,7 @@ public class MaterialFillService {
      */
     @Transactional
     public Map<String, Object> reviewCopiedAggregation(Long relUnitGid) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null);
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null, true);
         Map<String, Object> bState = new LinkedHashMap<>(ctx.getBlockState());
         bState.put("_copiedAggregationReviewed", true);
         bState.put("_copiedAggregationReviewedAt", Instant.now().toString());
@@ -778,7 +780,7 @@ public class MaterialFillService {
                                               boolean manualSave, boolean forbidDetailInsert) {
         Integer expectedDataRev = req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
         Integer expectedBindingRev = req.get("expectedBindingRev") != null ? Integer.parseInt(req.get("expectedBindingRev").toString()) : null;
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, expectedBindingRev);
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, expectedBindingRev, manualSave);
 
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
@@ -1076,7 +1078,7 @@ public class MaterialFillService {
         if (!Set.of("HAS_DATA", "NO_BUSINESS").contains(businessState)) {
             throw new BizException("VALIDATION_ERROR", "非法的业务声明状态: " + businessState);
         }
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, null);
+        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, null, true);
         if ("NO_BUSINESS".equals(businessState) && hasAnyBusinessData(relUnitGid)) {
             throw new BizException("VALIDATION_ERROR", "当前资料已填报业务数据，不能掩盖已有数据声明无相关业务；请先清空数据或直接提报");
         }

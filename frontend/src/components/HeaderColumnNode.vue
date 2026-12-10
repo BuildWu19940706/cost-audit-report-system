@@ -45,7 +45,7 @@
         </template>
 
         <!-- 只读或非编辑状态：格式化展示 -->
-        <template v-else-if="!editable || policyOf(row, node.field).readonly">
+        <template v-else-if="!canEditRow(row) || policyOf(row, node.field).readonly">
           <span
             class="cell-ellipsis"
             :class="{ 'num-text': policyOf(row, node.field).dataType === 'NUMBER' && policyOf(row, node.field).kind !== 'FIXED_TEXT' }"
@@ -173,7 +173,7 @@ function colWidth(f: any) {
 
 const {
   itemMap, enumMap, getCellPolicy: policyOf, cellKey, activeCellKey, setActiveCell,
-  moveToAdjacentCell, pasteMatrix, issueCellDomId, flashingCellKey
+  moveToAdjacentCell, pasteMatrix, issueCellDomId, flashingCellKey, canEditRow
 } = inject(reportTableKey)!
 // 表格仅对当前激活的单个单元格按需挂载编辑器以控制大表 DOM 开销；挂载后在 post 阶段自动聚焦
 const editor = ref<{ focus: () => void }>()
@@ -308,7 +308,7 @@ function cellClass(row: any, field: any) {
     'cell-error': hasErr,
     'cell-fixed': pol.kind === 'FIXED_TEXT' || ['ITEM_CODE', 'ITEM_NAME', 'FIXED_ITEM'].includes(field.role),
     'cell-calc': pol.kind === 'RESULT',
-    'cell-input': props.editable && !pol.readonly && pol.kind === 'INPUT'
+    'cell-input': canEditRow(row) && !pol.readonly && pol.kind === 'INPUT'
   }]
 }
 

@@ -151,6 +151,18 @@
             <span v-else class="rpt-muted">-</span>
           </template>
         </el-table-column>
+        <el-table-column label="上级代填下级" width="110" align="center">
+          <template #default="{ row }">
+            <el-switch
+              v-if="row.bindingGid && !row.queryOnly"
+              v-model="row.allowProxyFill"
+              size="small"
+              :aria-label="`切换 ${row.materialName} 上级代填下级`"
+              @change="toggleProxyFill(row)"
+            />
+            <span v-else class="rpt-muted">-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="办理边界" width="105" align="center">
           <template #default="{ row }">
             <span v-if="row.queryOnly" class="rpt-badge rpt-badge--normal">只读查询</span>
@@ -246,6 +258,9 @@
         <el-form-item v-if="!newMatIsQuery" label="提报前强校验">
           <el-switch v-model="newMatForm.requireValidation" />
         </el-form-item>
+        <el-form-item v-if="!newMatIsQuery" label="允许上级代填下级">
+          <el-switch v-model="newMatForm.allowProxyFill" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="newMatVisible = false">取消</el-button>
@@ -286,6 +301,9 @@
         </el-form-item>
         <el-form-item v-if="!bindFormIsQuery" label="提报前强校验">
           <el-switch v-model="bindForm.requireValidation" />
+        </el-form-item>
+        <el-form-item v-if="!bindFormIsQuery" label="允许上级代填下级">
+          <el-switch v-model="bindForm.allowProxyFill" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -442,7 +460,7 @@ function templateTypeLabel(t: any) {
 const currentRow = ref<any>(null)
 const bindVisible = ref(false)
 const submittingBind = ref(false)
-const bindForm = reactive({ tmplVersionGid: '', scopeCompIds: [] as string[], requireValidation: false })
+const bindForm = reactive({ tmplVersionGid: '', scopeCompIds: [] as string[], requireValidation: false, allowProxyFill: true })
 const bindFormIsQuery = computed(() => isQueryVersionGid(bindForm.tmplVersionGid))
 
 const newMatVisible = ref(false)
@@ -455,7 +473,8 @@ const newMatForm = reactive({
   labelName: '101 调查表',
   tmplVersionGid: '',
   scopeCompIds: [] as string[],
-  requireValidation: false
+  requireValidation: false,
+  allowProxyFill: true
 })
 const newMatRules: FormRules = {
   costMonitorId: [{ required: true, message: '请输入资料编码，例如 表5-1 或 MAT_01', trigger: 'blur' }],
@@ -521,6 +540,7 @@ function openNewMaterial() {
   newMatForm.labelName = isQueryVersionGid(newMatForm.tmplVersionGid) ? '201 查询报表' : '101 调查表'
   newMatForm.scopeCompIds = taskScopes.value.map((s) => s.sourceCompId)
   newMatForm.requireValidation = false
+  newMatForm.allowProxyFill = true
   newMatVisible.value = true
 }
 async function submitNewMaterial() {
@@ -549,6 +569,7 @@ function openBind(row: any) {
   bindForm.tmplVersionGid = ''
   bindForm.scopeCompIds = taskScopes.value.map((s) => s.sourceCompId)
   bindForm.requireValidation = false
+  bindForm.allowProxyFill = true
   bindVisible.value = true
 }
 async function submitInitialBind() {
@@ -561,7 +582,8 @@ async function submitInitialBind() {
       sourceIndexGid: currentRow.value.sourceIndexGid,
       tmplVersionGid: bindForm.tmplVersionGid,
       scopeCompIds: bindForm.scopeCompIds,
-      requireValidation: bindForm.requireValidation
+      requireValidation: bindForm.requireValidation,
+      allowProxyFill: bindForm.allowProxyFill
     })
     ElMessage.success('绑定成功并已初始化各单位资料实例')
     bindVisible.value = false
@@ -578,6 +600,16 @@ async function toggleValidation(row: any) {
     ElMessage.success('已更新提报前强校验开关')
   } catch {
     row.requireValidation = !nextVal
+  }
+}
+
+async function toggleProxyFill(row: any) {
+  const nextVal = row.allowProxyFill
+  try {
+    await api.patch(`/bindings/${row.bindingGid}`, { allowProxyFill: nextVal })
+    ElMessage.success(nextVal ? '已允许上级代填下级数据' : '已禁止上级代填下级数据')
+  } catch {
+    row.allowProxyFill = !nextVal
   }
 }
 

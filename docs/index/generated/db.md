@@ -34,7 +34,7 @@
 | [OOS_PC_RPT_MIGRATION](#oos_pc_rpt_migration) | 任务资料采用迁移作业 | V3 | 13 | TaskBindingService |
 | [OOS_PC_RPT_RESOURCE](#oos_pc_rpt_resource) | 开发登记资源目录 | V3 | 13 | FetchProfileService, MaterialFillService, SystemMetaController, TemplateExcelImportService, TemplateService |
 | [OOS_PC_RPT_RULE](#oos_pc_rpt_rule) | 计算与校验规则 | V3 | 16 | TemplateService |
-| [OOS_PC_RPT_TASK_BINDING](#oos_pc_rpt_task_binding) | 任务资料模板绑定 | V3 | 12 | CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
+| [OOS_PC_RPT_TASK_BINDING](#oos_pc_rpt_task_binding) | 任务资料模板绑定 | V3 | 13 | CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
 | [OOS_PC_RPT_TEMPLATE](#oos_pc_rpt_template) | 报表模板主档 | V3 | 12 | FetchProfileService, MaterialFillService, TaskBindingService, TemplateExcelImportService, TemplateService |
 | [OOS_PC_RPT_TMPL_BLOCK](#oos_pc_rpt_tmpl_block) | 模板数据块定义 | V3 | 16 | ApprovalService, FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
 | [OOS_PC_RPT_TMPL_VERSION](#oos_pc_rpt_tmpl_version) | 模板完整版本 | V3 | 16 | CalcAndValidateService, FetchProfileService, MaterialFillService, TaskBindingService, TemplateService |
@@ -792,6 +792,7 @@
 | `FOUNDER` | VARCHAR(50) | V3 | 创建人账号 不混用现有NUMERIC办理人字段 |
 | `LAST_UP_TIME` | TIMESTAMPTZ | V3 | 最近修改时间 用于运维排查 不代替业务修订 |
 | `LS_MODIFIER` | VARCHAR(50) | V3 | 最近修改账号 与逐次操作日志配合 |
+| `ALLOW_PROXY_FILL` | NUMERIC(2) | V10 | 是否允许上级代填下级数据 1允许 0禁止 默认1 |
 
 ### OOS_PC_RPT_TEMPLATE
 

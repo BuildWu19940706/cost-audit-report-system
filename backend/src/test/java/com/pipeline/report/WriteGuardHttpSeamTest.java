@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -54,6 +55,8 @@ class WriteGuardHttpSeamTest {
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true)
         ));
         block.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "成本项")));
+        // 开启多单位协同，用于校验禁代填时多单位保存同样被拦截（AT80 / AT73）
+        block.put("queryConfig", Map.of("allowMultiOrgSelect", true));
         block.put("fetchPlans", List.of(Map.of(
                 "planKey", "FP_1",
                 "planName", "测试方案",
@@ -135,6 +138,81 @@ class WriteGuardHttpSeamTest {
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("NODE_READONLY"));
         }
+    }
+
+    // 覆盖规则：AT80（上级代填下级开关：仅数据填写类入口受控，办理/计算/本单位自填放行）
+    @Test
+    void allowProxyFillSwitchOnlyGuardsDataFillEntries() throws Exception {
+        UserContext.set(users.loadUserByUsername("admin"));
+        Long bindingGid = bindings.listTaskBindings(1001L).stream()
+                .filter(b -> "WG-HTTP-01".equals(b.get("costMonitorId")))
+                .map(b -> ((Number) b.get("bindingGid")).longValue())
+                .findFirst().orElseThrow();
+        UserContext.clear();
+
+        // 默认允许：总部代填华东实例保存成功
+        mvc.perform(patch(baseUrl + "/blocks/BLK_A").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodKey\":\"TASK_PERIOD\",\"rows\":[{\"itemKey\":\"IK_1\",\"values\":{\"amt\":\"1\"}}]}"))
+                .andExpect(status().isOk());
+
+        // 关闭“允许上级代填下级”开关
+        UserContext.set(users.loadUserByUsername("admin"));
+        bindings.updateBindingConfig(bindingGid, null, null, false);
+        UserContext.clear();
+
+        // 禁代填后：上级手工保存下级 -> 403 PROXY_FILL_FORBIDDEN
+        mvc.perform(patch(baseUrl + "/blocks/BLK_A").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodKey\":\"TASK_PERIOD\",\"rows\":[{\"itemKey\":\"IK_1\",\"values\":{\"amt\":\"2\"}}]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PROXY_FILL_FORBIDDEN"));
+
+        // 禁代填后：上级接口取数 -> 403 PROXY_FILL_FORBIDDEN
+        mvc.perform(post(baseUrl + "/fetch/preview").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockKey\":\"BLK_A\",\"planKey\":\"FP_1\",\"periodKey\":\"TASK_PERIOD\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PROXY_FILL_FORBIDDEN"));
+
+        // 禁代填后：上级声明无相关业务 -> 403 PROXY_FILL_FORBIDDEN
+        mvc.perform(post(baseUrl + "/business-state").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessState\":\"NO_BUSINESS\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PROXY_FILL_FORBIDDEN"));
+
+        // 禁代填后：上级在多单位协同模式下保存下级单位 -> 403 PROXY_FILL_FORBIDDEN
+        mvc.perform(patch(baseUrl + "/blocks/BLK_A/multi-org-save").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodKey\":\"TASK_PERIOD\",\"units\":[{\"relUnitGid\":" + eastRel
+                                + ",\"rows\":[{\"itemKey\":\"IK_1\",\"values\":{\"amt\":\"3\"}}]}]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PROXY_FILL_FORBIDDEN"));
+
+        // 前端置灰依据：详情接口返回 allowProxyFill=false 且标记为上级代填视角
+        mvc.perform(get(baseUrl).header("X-User", "admin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.allowProxyFill").value(false))
+                .andExpect(jsonPath("$.data.delegatedFill").value(true));
+
+        // 禁代填后：本单位（华东）自填 -> 200
+        mvc.perform(patch(baseUrl + "/blocks/BLK_A").header("X-User", "east_filler")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodKey\":\"TASK_PERIOD\",\"rows\":[{\"itemKey\":\"IK_1\",\"values\":{\"amt\":\"5\"}}]}"))
+                .andExpect(status().isOk());
+
+        // 禁代填后：公式计算放行（不因代填开关被误伤）-> 200
+        mvc.perform(post(baseUrl + "/calculate").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockKey\":\"BLK_A\",\"periodKey\":\"TASK_PERIOD\"}"))
+                .andExpect(status().isOk());
+
+        // 禁代填后：提报放行（数据已存在，上级代下级提报仍允许）-> 200
+        mvc.perform(post(baseUrl + "/submit").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reportBasis\":\"MANAGEMENT\"}"))
+                .andExpect(status().isOk());
     }
 
     private List<MockHttpServletRequestBuilder> allWriteRequests() {

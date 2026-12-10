@@ -28,7 +28,8 @@
 
       <el-table-column v-if="showRowDelete && editable" label="操作" width="72" align="center" fixed="right">
         <template #default="{ $index, row }">
-          <el-button link type="danger" size="small" @click="emit('delete-row', { index: $index, row })">删除</el-button>
+          <el-button v-if="canEditRow(row)" link type="danger" size="small" @click="emit('delete-row', { index: $index, row })">删除</el-button>
+          <span v-else class="rpt-muted">-</span>
         </template>
       </el-table-column>
     </el-table>
@@ -49,6 +50,7 @@ const props = withDefaults(defineProps<{
   block: any
   rows: any[]
   editable?: boolean
+  rowEditable?: (row: any) => boolean
   enums?: any[]
   issueMap?: Record<string, string>
   selectable?: boolean
@@ -58,6 +60,7 @@ const props = withDefaults(defineProps<{
   maxHeight?: number | string
 }>(), {
   editable: false,
+  rowEditable: undefined,
   enums: () => [],
   selectable: false,
   showOrgColumn: false,
@@ -67,6 +70,11 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits(['cell-change', 'delete-row', 'selection-change', 'bulk-paste'])
+
+/** 行级可编辑判定：整体可编辑且当前行未被行级策略（如上级代填禁用）锁定 */
+function canEditRow(row: any) {
+  return props.editable && (!props.rowEditable || props.rowEditable(row))
+}
 
 const fields = computed(() => (props.block?.fields || []).filter((f: any) => f.visible !== false))
 const headerTree = computed(() => buildHeaderTree(fields.value))
@@ -133,7 +141,7 @@ const activeCellKey = ref('')
 function setActiveCell(key: string) {
   activeCellKey.value = key
 }
-watch([() => props.block, () => props.editable], () => setActiveCell(''))
+watch([() => props.block, () => props.editable, () => props.rowEditable], () => setActiveCell(''))
 // 当筛选、翻页或删除行导致当前激活行/列离开视图时，自动失活编辑器（按列缓存模式下需拆分 rowKey::fieldKey 双向校验）
 watchEffect(() => {
   const key = activeCellKey.value
@@ -150,7 +158,7 @@ function getCellPolicy(row: any, field: any) {
 }
 
 function canEditCell(row: any, field: any) {
-  return props.editable && !field.fixedItem && !['ITEM_CODE', 'ITEM_NAME', 'FIXED_ITEM'].includes(field.role)
+  return canEditRow(row) && !field.fixedItem && !['ITEM_CODE', 'ITEM_NAME', 'FIXED_ITEM'].includes(field.role)
     && !getCellPolicy(row, field).readonly
 }
 
@@ -228,7 +236,7 @@ defineExpose({ focusCell })
 
 provide(reportTableKey, {
   itemMap, enumMap, activeCellKey, setActiveCell, cellKey, getCellPolicy, issueCellDomId, flashingCellKey,
-  moveToAdjacentCell, pasteMatrix
+  moveToAdjacentCell, pasteMatrix, canEditRow
 })
 </script>
 

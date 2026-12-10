@@ -54,6 +54,7 @@ public class WriteGuardService {
         private Long bindingTmplVersionGid;
         private Integer latestBindingRev;
         private boolean requireValidation;
+        private boolean allowProxyFill;
         private boolean queryOnly;
     }
 
@@ -77,7 +78,7 @@ public class WriteGuardService {
                 "u.BLOCK_STATE_JSON, " +
                 "r.PROCESS_NODE, r.ROUND_STATE, r.REPORT_BASIS, r.ROUND_REV, " +
                 "COALESCE(ve.IS_FROZEN, 0) AS VER_FROZEN, COALESCE(ve.COPY_STATE, 'READY') AS COPY_STATE, " +
-                "b.BINDING_GID, b.BINDING_STATE, b.TMPL_VERSION_GID AS B_TMPL_VER, b.BINDING_REV AS B_REV, b.REQUIRE_VALIDATION " +
+                "b.BINDING_GID, b.BINDING_STATE, b.TMPL_VERSION_GID AS B_TMPL_VER, b.BINDING_REV AS B_REV, b.REQUIRE_VALIDATION, b.ALLOW_PROXY_FILL " +
                 "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
                 "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
                 "LEFT JOIN OOS_PC_RPT_VERSION_EXT ve ON u.DATA_VERSION_GID = ve.DATA_VERSION_GID " +
@@ -118,6 +119,7 @@ public class WriteGuardService {
                             .bindingTmplVersionGid(rs.getObject("B_TMPL_VER") != null ? rs.getLong("B_TMPL_VER") : null)
                             .latestBindingRev(rs.getObject("B_REV") != null ? rs.getInt("B_REV") : null)
                             .requireValidation(!queryOnly && rs.getInt("REQUIRE_VALIDATION") == 1)
+                            .allowProxyFill(rs.getObject("ALLOW_PROXY_FILL") == null || rs.getInt("ALLOW_PROXY_FILL") == 1)
                             .queryOnly(queryOnly)
                             .build();
                 },
@@ -133,6 +135,17 @@ public class WriteGuardService {
      * 检查写权限（支持上级单位代填下级单位数据），校验任务/范围/绑定/冻结/节点/乐观锁。
      */
     public InstanceContext requireWritable(Long relUnitGid, String menuCode, Integer expectedDataRev, Integer expectedBindingRev) {
+        return requireWritable(relUnitGid, menuCode, expectedDataRev, expectedBindingRev, false);
+    }
+
+    // @feature fill-workspace @rule AT80
+    /**
+     * 检查写权限（支持上级单位代填下级单位数据），校验任务/范围/绑定/冻结/节点/乐观锁。
+     * <p>
+     * {@code guardProxyFill} 为 {@code true} 时追加“禁止上级代填下级”校验（AT80），
+     * 仅数据填写类入口传入；提报、公式重算、汇总等办理/自动计算入口保持 {@code false} 不受影响。
+     */
+    public InstanceContext requireWritable(Long relUnitGid, String menuCode, Integer expectedDataRev, Integer expectedBindingRev, boolean guardProxyFill) {
         authAdapter.requireMenu(menuCode);
         InstanceContext ctx = loadContext(relUnitGid);
         CurrentUser user = UserContext.require();
@@ -149,6 +162,12 @@ public class WriteGuardService {
 
         // 2~5. 校验任务有效未归档、任务范围下发未锁定、资料范围有效及绑定版本一致
         requireTaskAndBindingActive(ctx);
+
+        // 5.1 上级代填下级数据开关校验（AT80）：仅在绑定有效后判定，避免无绑定实例被误报为禁代填；
+        //     仅数据填写类入口开启，目标非本单位（即上级代填下级）且绑定已禁止代填时拦截。
+        if (guardProxyFill && !ctx.isAllowProxyFill() && !user.getCompId().equals(ctx.getSourceCompId())) {
+            throw new BizException("PROXY_FILL_FORBIDDEN", "该目录资料已禁止上级代填下级数据");
+        }
 
         // 6. 冻结校验（支持 AT66 冻结版本下单表重开）
         if (ctx.isEffectiveFrozen()) {

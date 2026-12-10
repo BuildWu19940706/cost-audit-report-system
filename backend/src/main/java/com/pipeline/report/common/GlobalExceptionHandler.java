@@ -15,7 +15,7 @@ public class GlobalExceptionHandler {
         log.warn("Business exception [{}]: {}", ex.getCode(), ex.getMessage());
         HttpStatus status = switch (ex.getCode()) {
             case "UNAUTHORIZED" -> HttpStatus.UNAUTHORIZED;
-            case "FORBIDDEN" -> HttpStatus.FORBIDDEN;
+            case "FORBIDDEN", "PROXY_FILL_FORBIDDEN" -> HttpStatus.FORBIDDEN;
             case "NOT_FOUND" -> HttpStatus.NOT_FOUND;
             case "REV_CONFLICT", "BINDING_CHANGED", "FROZEN", "NODE_READONLY", "DUPLICATE_KEY", "IDEMPOTENT_CONFLICT" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
