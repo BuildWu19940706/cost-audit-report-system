@@ -523,10 +523,18 @@ async function exportMerged() {
 }
 
 function openWorkspace(row: any) {
+  if (!row?.relUnitGid) return
   if (row.virtualDrilldown) {
+    const query: Record<string, string> = {
+      drilldown: '1',
+      parentCompId: String(row.drilldownParentCompId || selectedCompId.value || '')
+    }
+    if (Array.isArray(row.childCompIds) && row.childCompIds.length) {
+      query.compIds = row.childCompIds.join(',')
+    }
     router.push({
       path: `/materials/${row.relUnitGid}`,
-      query: { drilldown: '1', parentCompId: row.drilldownParentCompId || selectedCompId.value }
+      query
     })
     return
   }

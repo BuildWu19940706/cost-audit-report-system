@@ -161,7 +161,9 @@ public class MaterialFillService {
             rows.add(m);
         }
 
-        // CR-004 / AT75：单选上级单位时，为「本级无实例但下级有实例」的非查询类资料（如仅底层填报的明细表）生成虚拟穿透行
+        // CR-004 / AT75：仅在单选上级单位时生成虚拟穿透行（避免多选下级时与真实下级行重复）。
+        // 虚拟行不创建本级物理实例，relUnitGid 复用首个下级实例以便进入工作台多单位合看，
+        // 前端凭 virtualDrilldown=true 禁用本级批量提报/冻结并展示下级审核进度。
         if (targetComps.size() == 1) {
             String selectedComp = targetComps.get(0);
             List<String> strictDescendants = orgAdapter.listSelfAndDescendants(selectedComp).stream()

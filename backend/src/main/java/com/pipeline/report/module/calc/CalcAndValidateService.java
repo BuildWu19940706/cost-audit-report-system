@@ -3,7 +3,6 @@ package com.pipeline.report.module.calc;
 import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.approval.ApprovalService;
-import com.pipeline.report.module.approval.ApprovalService.QualificationContext;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +23,7 @@ public class CalcAndValidateService {
 
     private static final MathContext MC = new MathContext(18, RoundingMode.HALF_UP);
     private static final int MAX_EXPR_DEPTH = 64;
+    private static final int MAX_PREVIEW_ROWS = 2000;
     private static final int MIN_ROUND_SCALE = -6;
     private static final int MAX_ROUND_SCALE = 18;
 
@@ -31,8 +31,8 @@ public class CalcAndValidateService {
     private final WriteGuardService writeGuard;
     private final TemplateService templateService;
     private final MaterialFillService fillService;
-    private final ApprovalService approvalService;
     private final OrgAdapter orgAdapter;
+    private final ApprovalService approvalService;
 
     /**
      * 执行本表/跨行/同单位跨表公式计算（C01～C13 / AT04～AT09）。
@@ -44,6 +44,17 @@ public class CalcAndValidateService {
         return executeCalculate(relUnitGid, blockKey, periodKey, phaseFilter, forceOverwriteManual, null);
     }
 
+    /**
+     * 执行本表/跨行/跨块/跨单位公式计算（C01～C13 / AT04～AT09 / AT75～AT76）。
+     *
+     * @param relUnitGid           目标资料实例主键
+     * @param blockKey             指定数据块标识；为空时按块间依赖拓扑顺序执行整表计算
+     * @param periodKey            期间键（为空时默认 {@code TASK_PERIOD}）
+     * @param phaseFilter          汇总阶段过滤（如 {@code RECALCULATE}）；为空执行全部计算规则
+     * @param forceOverwriteManual 是否强制覆盖人工调整单元格
+     * @param expectedDataRev      可选乐观锁版本号
+     * @return 执行统计、最新修订号及方案 A 实时穿透涉及的未审核下级清单
+     */
     @Transactional
     @SuppressWarnings("unchecked")
     public Map<String, Object> executeCalculate(Long relUnitGid, String blockKey, String periodKey,
@@ -578,6 +589,17 @@ public class CalcAndValidateService {
         };
     }
 
+    /**
+     * 按校验规则比较符与容差判断实际值与核对值是否满足勾稽关系（AT77）。
+     * <p>
+     * 容差方向约束：
+     * <ul>
+     *   <li>{@code =}：绝对差值 {@code |actual - expected| <= tolerance}（一方为空时按另一方绝对值在容差内判定）</li>
+     *   <li>{@code !=}：绝对差值 {@code |actual - expected| > tolerance}</li>
+     *   <li>{@code >=}：{@code actual + tolerance >= expected}；{@code <=}：{@code actual - tolerance <= expected}</li>
+     *   <li>{@code >} / {@code <}：严格不等（任一方为空直接判定不通过）</li>
+     * </ul>
+     */
     // @feature calc-validate @rule AT77
     private boolean matchesCompareOperator(BigDecimal actual, BigDecimal expected, String op, BigDecimal tolerance) {
         if ("=".equals(op)) {
@@ -700,34 +722,34 @@ public class CalcAndValidateService {
             args.add(ctx.getDataVersionGid());
             args.add(sourceIndexGid);
             args.addAll(targetComps);
-            List<QualificationContext> qualContexts = new ArrayList<>();
-            Map<Long, String> compByRel = new HashMap<>();
+            record RawScoped(long relId, String compId, String compName, ApprovalService.QualificationContext qCtx) {}
+            List<RawScoped> rawList = new ArrayList<>();
             jdbcTemplate.query(
-                    "SELECT u.REL_UNIT_GID, u.SOURCE_COMP_ID, u.CURRENT_ROUND_GID, u.TMPL_VERSION_GID, " +
-                    "u.BINDING_REV, u.DATA_REV, COALESCE(u.BUSINESS_STATE, 'HAS_DATA') AS BUSINESS_STATE, " +
-                    "u.BLOCK_STATE_JSON, r.ROUND_STATE, COALESCE(r.PROCESS_NODE, 'DRAFT') AS PROCESS_NODE " +
+                    "SELECT u.REL_UNIT_GID, u.SOURCE_COMP_ID, u.TMPL_VERSION_GID, u.BINDING_REV, u.DATA_REV, " +
+                    "u.CURRENT_ROUND_GID, COALESCE(u.BUSINESS_STATE, 'HAS_DATA') AS BUSINESS_STATE, u.BLOCK_STATE_JSON, " +
+                    "COALESCE(r.PROCESS_NODE, 'DRAFT') AS PROCESS_NODE, r.ROUND_STATE " +
                     "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
                     "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
                     "WHERE u.TASK_GID = ? AND u.DATA_VERSION_GID = ? AND u.SOURCE_INDEX_GID = ? " +
                     "AND u.SOURCE_COMP_ID IN (" + inPh + ") ORDER BY u.SOURCE_COMP_ID",
                     rs -> {
-                        QualificationContext qc = QualificationContext.read(rs);
-                        qualContexts.add(qc);
-                        compByRel.put(qc.relUnitGid(), rs.getString("SOURCE_COMP_ID"));
+                        ApprovalService.QualificationContext qCtx = ApprovalService.QualificationContext.read(rs);
+                        String cid = rs.getString("SOURCE_COMP_ID");
+                        rawList.add(new RawScoped(qCtx.relUnitGid(), cid, nameMap.getOrDefault(cid, cid), qCtx));
                     }, args.toArray());
-            if (qualContexts.isEmpty()) return List.of();
-            Map<Long, ApprovalService.QualificationResult> qualResults = approvalService.evaluateQualifications(qualContexts);
-            List<ScopedInstance> result = new ArrayList<>(qualContexts.size());
-            for (QualificationContext qc : qualContexts) {
-                String cid = compByRel.get(qc.relUnitGid());
-                String cname = nameMap.getOrDefault(cid, cid);
-                boolean noBiz = "NO_BUSINESS".equals(qc.businessState());
-                ApprovalService.QualificationResult qr = qualResults.get(qc.relUnitGid());
+            // 统一复用 ApprovalService 派生真实取数资格，避免硬编码节点名导致已通过管理复核的 LEGAL_FILL 下级被误报未审核
+            Map<Long, ApprovalService.QualificationResult> qualMap = rawList.isEmpty()
+                    ? Map.of()
+                    : approvalService.evaluateQualifications(rawList.stream().map(RawScoped::qCtx).toList());
+            List<ScopedInstance> result = new ArrayList<>(rawList.size());
+            for (RawScoped raw : rawList) {
+                boolean noBiz = "NO_BUSINESS".equals(raw.qCtx().businessState());
+                ApprovalService.QualificationResult qr = qualMap.get(raw.relId());
                 boolean qualified = qr != null && qr.isQualified();
-                if (!cid.equals(ctx.getSourceCompId()) && !noBiz && !qualified) {
-                    unverifiedChildren.put(cid, cname);
+                if (!raw.compId().equals(ctx.getSourceCompId()) && !noBiz && !qualified) {
+                    unverifiedChildren.put(raw.compId(), raw.compName());
                 }
-                result.add(new ScopedInstance(qc.relUnitGid(), cid, cname, qc.tmplVersionGid(), noBiz, qualified));
+                result.add(new ScopedInstance(raw.relId(), raw.compId(), raw.compName(), raw.qCtx().tmplVersionGid(), noBiz, qualified));
             }
             return result;
         }
@@ -882,11 +904,7 @@ public class CalcAndValidateService {
                                 rawEnv.put(alias, rawVal);
                                 BigDecimal numVal = null;
                                 try { numVal = DecimalUtils.parse(rawVal); } catch (Exception ignored) {}
-                                if (numVal != null) {
-                                    env.put(alias, numVal);
-                                } else {
-                                    env.remove(alias);
-                                }
+                                env.put(alias, numVal);
                                 if (sourceTraces != null) {
                                     sourceTraces.add(buildSourceTrace(alias, srcKind, "SELF", null, null,
                                             String.valueOf(curBlock.get("blockKey")), String.valueOf(curBlock.get("blockName")),
@@ -1199,8 +1217,16 @@ public class CalcAndValidateService {
         m.put("fieldKey", fieldKey);
         m.put("fieldCode", fieldCode);
         m.put("fieldName", fieldName);
+        List<String> labelParts = new ArrayList<>();
+        if (sourceTmplName != null && !sourceTmplName.isBlank()) labelParts.add(sourceTmplName);
+        if (sourceBlockName != null && !sourceBlockName.isBlank()) labelParts.add(sourceBlockName);
+        if (fieldName != null && !fieldName.isBlank()) labelParts.add(fieldName);
+        String sourceLabel = labelParts.isEmpty() ? sourceKind : String.join(" · ", labelParts);
+        String computedText = computedVal != null ? computedVal.stripTrailingZeros().toPlainString() : "空";
+        m.put("sourceLabel", sourceLabel);
         m.put("aggMode", aggMode);
-        m.put("computedValue", computedVal != null ? computedVal.stripTrailingZeros().toPlainString() : "空");
+        m.put("computedValue", computedText);
+        m.put("evaluatedValue", computedText);
         m.put("matchedRowCount", matchedRowCount);
         m.put("itemKeys", itemKeys);
         m.put("fieldFilters", fieldFilters);
@@ -1273,15 +1299,21 @@ public class CalcAndValidateService {
 
         if ("ENTITY".equals(storageMode)) {
             String table = fillService.resolveEntityTable(blockDef);
+            Set<String> physicalCols = jdbcTemplate.query("SELECT * FROM " + table + " WHERE 1=0", rs -> {
+                Set<String> cols = new HashSet<>();
+                int cc = rs.getMetaData().getColumnCount();
+                for (int i = 1; i <= cc; i++) {
+                    cols.add(rs.getMetaData().getColumnName(i).toUpperCase(Locale.ROOT));
+                }
+                return cols;
+            });
+            if (physicalCols == null) physicalCols = Set.of();
             Map<String, String> codeToCol = new HashMap<>();
-            Map<String, String> codeToDataType = new HashMap<>();
             for (Map<String, Object> f : (List<Map<String, Object>>) blockDef.getOrDefault("fields", List.of())) {
                 String fc = String.valueOf(f.get("fieldCode"));
                 String sp = f.get("storagePath") != null ? f.get("storagePath").toString().trim().toUpperCase(Locale.ROOT) : fc.toUpperCase(Locale.ROOT);
-                if (sp.matches("[A-Z0-9_]+")) {
+                if (sp.matches("[A-Z0-9_]+") && physicalCols.contains(sp)) {
                     codeToCol.put(fc, sp);
-                    String dt = f.get("dataType") != null ? f.get("dataType").toString().trim().toUpperCase(Locale.ROOT) : "TEXT";
-                    codeToDataType.put(fc, dt);
                 }
             }
             String targetCol = codeToCol.get(effCode);
@@ -1291,38 +1323,15 @@ public class CalcAndValidateService {
             List<Object> extraArgs = new ArrayList<>();
             if (canPureSql && fieldFilters != null) {
                 for (Map<String, Object> f : fieldFilters) {
-                    String fCode = f.get("fieldCode") != null ? f.get("fieldCode").toString() : "";
-                    String fCol = codeToCol.get(fCode);
+                    String fCol = codeToCol.get(f.get("fieldCode") != null ? f.get("fieldCode").toString() : "");
                     if (fCol == null) { canPureSql = false; break; }
-                    String dt = codeToDataType.getOrDefault(fCode, "TEXT");
-                    boolean numericCol = Set.of("NUMBER", "DECIMAL", "INTEGER", "INT", "BIGINT", "NUMERIC", "MONEY", "PERCENT").contains(dt);
                     String op = f.get("op") != null ? f.get("op").toString().toUpperCase(Locale.ROOT) : "EQ";
                     Object exp = f.get("value");
                     switch (op) {
                         case "IS_EMPTY" -> whereParts.add("(" + fCol + " IS NULL OR TRIM(CAST(" + fCol + " AS VARCHAR)) = '')");
                         case "NOT_EMPTY" -> whereParts.add("(" + fCol + " IS NOT NULL AND TRIM(CAST(" + fCol + " AS VARCHAR)) <> '')");
-                        case "EQ" -> {
-                            if (numericCol) {
-                                BigDecimal numExp = DecimalUtils.parse(exp);
-                                if (numExp == null) { canPureSql = false; break; }
-                                whereParts.add(fCol + " = ?");
-                                extraArgs.add(numExp);
-                            } else {
-                                whereParts.add("TRIM(CAST(" + fCol + " AS VARCHAR)) = ?");
-                                extraArgs.add(exp != null ? exp.toString().trim() : "");
-                            }
-                        }
-                        case "NEQ" -> {
-                            if (numericCol) {
-                                BigDecimal numExp = DecimalUtils.parse(exp);
-                                if (numExp == null) { canPureSql = false; break; }
-                                whereParts.add("(" + fCol + " IS NULL OR " + fCol + " <> ?)");
-                                extraArgs.add(numExp);
-                            } else {
-                                whereParts.add("(" + fCol + " IS NULL OR TRIM(CAST(" + fCol + " AS VARCHAR)) <> ?)");
-                                extraArgs.add(exp != null ? exp.toString().trim() : "");
-                            }
-                        }
+                        case "EQ" -> { whereParts.add("TRIM(CAST(" + fCol + " AS VARCHAR)) = ?"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
+                        case "NEQ" -> { whereParts.add("(" + fCol + " IS NULL OR TRIM(CAST(" + fCol + " AS VARCHAR)) <> ?)"); extraArgs.add(exp != null ? exp.toString().trim() : ""); }
                         default -> canPureSql = false;
                     }
                     if (!canPureSql) break;
@@ -1436,34 +1445,43 @@ public class CalcAndValidateService {
 
     /**
      * 校验不通过规则来源数据联查分页预览（AT78）。
+     * <p>
+     * 安全与性能约束：
+     * <ul>
+     *   <li>通过 {@link WriteGuardService#requireReadable(Long)} 统一鉴权，并校验请求来源必须真实存在于当前模板的校验规则定义中，防止任意跨表探测。</li>
+     *   <li>兼容前端嵌套 {@code req.source} 与顶层平铺传参、兼容 {@code pageNum}/{@code page}；每行返回扁平化业务字段值并附带单位与审核标记。</li>
+     *   <li>设置 {@value #MAX_PREVIEW_ROWS} 行采集上限（超出置 {@code truncated=true}），避免下级大明细预览引发 JVM 堆内存溢出。</li>
+     * </ul>
      */
-    // @feature calc-validate @rule AT78
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewValidationSource(Long relUnitGid, Map<String, Object> req) {
         WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
         Map<String, Object> body = req != null ? req : Map.of();
-        Map<String, Object> src = body.get("source") instanceof Map<?, ?> m
+        Map<String, Object> srcMap = body.get("source") instanceof Map<?, ?> m
                 ? (Map<String, Object>) m : body;
 
         String effPeriod = body.get("periodKey") != null && !body.get("periodKey").toString().isBlank()
-                ? body.get("periodKey").toString() : "TASK_PERIOD";
-        String sourceKind = src.get("sourceKind") != null ? src.get("sourceKind").toString() : "RECORD_SET";
-        String orgScope = src.get("orgScope") != null && !src.get("orgScope").toString().isBlank()
-                ? src.get("orgScope").toString().trim().toUpperCase(Locale.ROOT) : "SELF";
-        String sourceBlockKey = src.get("sourceBlockKey") != null ? src.get("sourceBlockKey").toString()
-                : (body.get("blockKey") != null ? body.get("blockKey").toString() : "");
-        String fieldKey = src.get("fieldKey") != null ? src.get("fieldKey").toString() : "";
-        String fieldCode = src.get("fieldCode") != null ? src.get("fieldCode").toString() : "";
-        List<String> itemKeys = src.get("itemKeys") instanceof List<?> l ? l.stream().map(Object::toString).toList() : List.of();
-        List<Map<String, Object>> fieldFilters = src.get("fieldFilters") instanceof List<?> l ? (List<Map<String, Object>>) l : List.of();
-        String currentItemKey = body.get("itemKey") != null && !body.get("itemKey").toString().isBlank()
-                ? body.get("itemKey").toString() : null;
-        String currentRecordKey = body.get("recordKey") != null && !body.get("recordKey").toString().isBlank()
-                ? body.get("recordKey").toString() : null;
+                ? body.get("periodKey").toString().trim() : "TASK_PERIOD";
+        String sourceKind = srcMap.get("sourceKind") != null && !srcMap.get("sourceKind").toString().isBlank()
+                ? srcMap.get("sourceKind").toString().trim() : "RECORD_SET";
+        String orgScope = srcMap.get("orgScope") != null && !srcMap.get("orgScope").toString().isBlank()
+                ? srcMap.get("orgScope").toString().trim().toUpperCase(Locale.ROOT) : "SELF";
+        String sourceBlockKey = srcMap.get("sourceBlockKey") != null ? srcMap.get("sourceBlockKey").toString().trim() : "";
+        if (sourceBlockKey.isBlank() && body.get("blockKey") != null) {
+            sourceBlockKey = body.get("blockKey").toString().trim();
+        }
+        String fieldKey = srcMap.get("fieldKey") != null ? srcMap.get("fieldKey").toString().trim() : "";
+        String fieldCode = srcMap.get("fieldCode") != null ? srcMap.get("fieldCode").toString().trim() : "";
+        List<String> itemKeys = srcMap.get("itemKeys") instanceof List<?> l ? l.stream().map(Object::toString).toList() : List.of();
+        List<Map<String, Object>> fieldFilters = srcMap.get("fieldFilters") instanceof List<?> l ? (List<Map<String, Object>>) l : List.of();
 
-        Object rawPage = body.containsKey("page") ? body.get("page") : body.get("pageNum");
-        int page = Math.max(1, parsePositiveInt(rawPage, 1, "page"));
-        int pageSize = Math.min(200, Math.max(1, parsePositiveInt(body.get("pageSize"), 50, "pageSize")));
+        int page = safeParseInt(body.get("pageNum") != null ? body.get("pageNum") : body.get("page"), 1, 1, 10000, "pageNum");
+        int pageSize = safeParseInt(body.get("pageSize"), 50, 1, 200, "pageSize");
+
+        Map<String, Object> curTmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        // 安全校验：仅允许预览当前模板校验规则实际引用的来源表与范围，阻断任意跨表探测
+        String reqTmplGidStr = srcMap.get("sourceTmplGid") != null ? srcMap.get("sourceTmplGid").toString().trim() : "";
+        validateDeclaredValidationSource(curTmplDef, sourceKind, reqTmplGidStr, sourceBlockKey, orgScope);
 
         CalcContextCache cache = new CalcContextCache(ctx, effPeriod);
         Map<String, Object> targetBlock;
@@ -1471,78 +1489,78 @@ public class CalcAndValidateService {
         List<ScopedInstance> instances;
 
         if ("EXTERNAL_TEMPLATE".equals(sourceKind)) {
-            if (src.get("sourceTmplGid") == null || src.get("sourceTmplGid").toString().isBlank()) {
+            if (reqTmplGidStr.isBlank()) {
                 throw new BizException("VALIDATION_ERROR", "缺少外部来源模板参数 sourceTmplGid");
             }
-            long extTmplGid = parseRequiredLong(src.get("sourceTmplGid"), "sourceTmplGid");
-            String extName = src.get("sourceTmplName") != null ? src.get("sourceTmplName").toString() : String.valueOf(extTmplGid);
+            long extTmplGid = safeParseLong(reqTmplGidStr, "sourceTmplGid");
+            String extName = srcMap.get("sourceTmplName") != null ? srcMap.get("sourceTmplName").toString() : String.valueOf(extTmplGid);
             ExternalBinding binding = cache.loadExternalBinding(extTmplGid, extName);
             tmplName = binding.prjName();
             List<Map<String, Object>> extBlocks = (List<Map<String, Object>>) binding.definition().getOrDefault("blocks", List.of());
+            String finalSourceBlockKey = sourceBlockKey;
             targetBlock = extBlocks.stream()
-                    .filter(eb -> sourceBlockKey.isBlank() || sourceBlockKey.equals(eb.get("blockKey")))
+                    .filter(eb -> finalSourceBlockKey.isBlank() || finalSourceBlockKey.equals(eb.get("blockKey")))
                     .findFirst()
-                    .orElseThrow(() -> new BizException("NOT_FOUND", "外部来源数据块不存在: " + sourceBlockKey));
+                    .orElseThrow(() -> new BizException("NOT_FOUND", "外部来源数据块不存在: " + finalSourceBlockKey));
             instances = cache.resolveScopedInstances(binding.sourceIndexGid(), orgScope);
         } else {
-            Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
-            tmplName = String.valueOf(tmplDef.getOrDefault("tmplName", ""));
-            List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.getOrDefault("blocks", List.of());
+            tmplName = String.valueOf(curTmplDef.getOrDefault("tmplName", ""));
+            List<Map<String, Object>> blocks = (List<Map<String, Object>>) curTmplDef.getOrDefault("blocks", List.of());
+            String finalSourceBlockKey = sourceBlockKey;
             targetBlock = blocks.stream()
-                    .filter(b -> sourceBlockKey.isBlank() || sourceBlockKey.equals(b.get("blockKey")))
+                    .filter(b -> finalSourceBlockKey.isBlank() || finalSourceBlockKey.equals(b.get("blockKey")))
                     .findFirst()
-                    .orElseThrow(() -> new BizException("NOT_FOUND", "来源数据块不存在: " + sourceBlockKey));
+                    .orElseThrow(() -> new BizException("NOT_FOUND", "来源数据块不存在: " + finalSourceBlockKey));
             instances = cache.resolveScopedInstances(ctx.getSourceIndexGid(), orgScope);
         }
 
         String effCode = resolveEffectiveFieldCode(targetBlock, fieldKey, fieldCode);
-        long offset = (long) (page - 1) * pageSize;
-        long pageEnd = offset + pageSize;
-        long total = 0L;
-        List<Map<String, Object>> pageRows = new ArrayList<>(pageSize);
+        List<Map<String, Object>> matchedRows = new ArrayList<>();
         BigDecimal summarySum = BigDecimal.ZERO;
         boolean hasAnyNum = false;
+        boolean truncated = false;
+        int perInstLimit = Math.min(MAX_PREVIEW_ROWS + 1, 5000);
         for (ScopedInstance inst : instances) {
             if (inst.noBusiness()) continue;
-            int chunkPage = 1;
-            final int chunkSize = 2000;
-            while (true) {
-                Map<String, Object> loaded = fillService.loadBlockRows(inst.relGid(), targetBlock, effPeriod, chunkPage, chunkSize);
-                List<Map<String, Object>> batchRows = (List<Map<String, Object>>) loaded.getOrDefault("rows", List.of());
-                if (batchRows.isEmpty()) break;
-                for (Map<String, Object> row : batchRows) {
-                    if ("CURRENT_RECORD".equals(sourceKind)) {
-                        if (currentItemKey != null && !currentItemKey.equals(row.get("itemKey") != null ? row.get("itemKey").toString() : "")) {
-                            continue;
-                        }
-                        if (currentRecordKey != null && !currentRecordKey.equals(row.get("recordKey") != null ? row.get("recordKey").toString() : "")) {
-                            continue;
-                        }
-                    }
-                    if (!itemKeys.isEmpty()) {
-                        String ik = row.get("itemKey") != null ? row.get("itemKey").toString() : "";
-                        if (!itemKeys.contains(ik)) continue;
-                    }
-                    Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
-                    if (!fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) continue;
-                    BigDecimal v = DecimalUtils.parse(vals.get(effCode));
-                    if (v != null) {
-                        summarySum = summarySum.add(v);
-                        hasAnyNum = true;
-                    }
-                    if (total >= offset && total < pageEnd) {
-                        Map<String, Object> copy = new LinkedHashMap<>(row);
-                        copy.put("_compId", inst.compId());
-                        copy.put("_compName", inst.compName());
-                        copy.put("_qualified", inst.qualified());
-                        pageRows.add(copy);
-                    }
-                    total++;
+            if (matchedRows.size() >= MAX_PREVIEW_ROWS) {
+                truncated = true;
+                break;
+            }
+            Map<String, Object> loaded = fillService.loadBlockRows(inst.relGid(), targetBlock, effPeriod, 1, perInstLimit);
+            for (Map<String, Object> row : (List<Map<String, Object>>) loaded.getOrDefault("rows", List.of())) {
+                if (!itemKeys.isEmpty()) {
+                    String ik = row.get("itemKey") != null ? row.get("itemKey").toString() : "";
+                    if (!itemKeys.contains(ik)) continue;
                 }
-                if (batchRows.size() < chunkSize) break;
-                chunkPage++;
+                Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
+                if (!fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) continue;
+                BigDecimal v = DecimalUtils.parse(vals.get(effCode));
+                if (v != null) {
+                    summarySum = summarySum.add(v);
+                    hasAnyNum = true;
+                }
+                if (matchedRows.size() >= MAX_PREVIEW_ROWS) {
+                    truncated = true;
+                    break;
+                }
+                // 扁平化展开业务字段值，直接适配前端动态列渲染 row[col.fieldCode]，同时保留行键与单位元数据
+                Map<String, Object> flatRow = new LinkedHashMap<>();
+                flatRow.putAll(vals);
+                if (row.get("itemCode") != null) flatRow.putIfAbsent("itemCode", row.get("itemCode"));
+                if (row.get("itemName") != null) flatRow.putIfAbsent("itemName", row.get("itemName"));
+                flatRow.put("itemKey", row.get("itemKey"));
+                flatRow.put("recordKey", row.get("recordKey"));
+                flatRow.put("_compId", inst.compId());
+                flatRow.put("_compName", inst.compName());
+                flatRow.put("_qualified", inst.qualified());
+                matchedRows.add(flatRow);
             }
         }
+
+        int total = matchedRows.size();
+        int from = Math.min((page - 1) * pageSize, total);
+        int to = Math.min(from + pageSize, total);
+        List<Map<String, Object>> pageRows = matchedRows.subList(from, to);
 
         List<Map<String, Object>> cols = new ArrayList<>();
         for (Map<String, Object> f : (List<Map<String, Object>>) targetBlock.getOrDefault("fields", List.of())) {
@@ -1566,28 +1584,66 @@ public class CalcAndValidateService {
         ret.put("total", total);
         ret.put("page", page);
         ret.put("pageSize", pageSize);
+        ret.put("truncated", truncated);
         ret.put("summarySum", hasAnyNum ? summarySum.stripTrailingZeros().toPlainString() : null);
         ret.put("unverifiedChildCount", cache.unverifiedChildren.size());
         ret.put("unverifiedChildren", cache.unverifiedChildrenList());
+        if (total == 0) {
+            ret.put("emptyReason", "当前来源范围及筛选条件下无匹配数据行");
+        }
         ret.put("columns", cols);
         ret.put("rows", pageRows);
         return ret;
     }
 
-    private int parsePositiveInt(Object raw, int defaultVal, String paramName) {
+    @SuppressWarnings("unchecked")
+    private void validateDeclaredValidationSource(Map<String, Object> tmplDef, String sourceKind,
+                                                  String reqTmplGidStr, String sourceBlockKey, String orgScope) {
+        if (!"EXTERNAL_TEMPLATE".equals(sourceKind) && "SELF".equals(orgScope)) {
+            return;
+        }
+        for (Map<String, Object> b : (List<Map<String, Object>>) tmplDef.getOrDefault("blocks", List.of())) {
+            for (Map<String, Object> r : (List<Map<String, Object>>) b.getOrDefault("rules", List.of())) {
+                if (!"VALIDATE".equals(String.valueOf(r.getOrDefault("rulePurpose", "CALC")))) continue;
+                Map<String, Object> expr = (Map<String, Object>) r.getOrDefault("expression", Map.of());
+                for (Map<String, Object> s : (List<Map<String, Object>>) expr.getOrDefault("sources", List.of())) {
+                    String sk = String.valueOf(s.getOrDefault("sourceKind", ""));
+                    String sScope = s.get("orgScope") != null && !s.get("orgScope").toString().isBlank()
+                            ? s.get("orgScope").toString().trim().toUpperCase(Locale.ROOT) : "SELF";
+                    if (!sk.equals(sourceKind) || !sScope.equals(orgScope)) continue;
+                    if ("EXTERNAL_TEMPLATE".equals(sourceKind)) {
+                        String declTmpl = s.get("sourceTmplGid") != null ? s.get("sourceTmplGid").toString().trim() : "";
+                        String declBlk = s.get("sourceBlockKey") != null ? s.get("sourceBlockKey").toString().trim() : "";
+                        if (declTmpl.equals(reqTmplGidStr) && (declBlk.isBlank() || declBlk.equals(sourceBlockKey))) {
+                            return;
+                        }
+                    } else {
+                        String declBlk = s.get("sourceBlockKey") != null ? s.get("sourceBlockKey").toString().trim() : "";
+                        if (declBlk.isBlank() || declBlk.equals(sourceBlockKey) || String.valueOf(b.get("blockKey")).equals(sourceBlockKey)) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        throw new BizException("FORBIDDEN", "请求的来源范围未在当前模板的校验规则中声明，禁止越权预览");
+    }
+
+    private int safeParseInt(Object raw, int defaultVal, int min, int max, String paramName) {
         if (raw == null || raw.toString().isBlank()) return defaultVal;
         try {
-            return Integer.parseInt(raw.toString().trim());
+            int v = Integer.parseInt(raw.toString().trim());
+            return Math.min(max, Math.max(min, v));
         } catch (NumberFormatException ex) {
-            throw new BizException("VALIDATION_ERROR", "参数 [" + paramName + "] 必须为合法整数: " + raw);
+            throw new BizException("VALIDATION_ERROR", "分页参数 " + paramName + " 必须为有效整数");
         }
     }
 
-    private long parseRequiredLong(Object raw, String paramName) {
+    private long safeParseLong(String raw, String paramName) {
         try {
-            return Long.parseLong(raw.toString().trim());
+            return Long.parseLong(raw.trim());
         } catch (NumberFormatException ex) {
-            throw new BizException("VALIDATION_ERROR", "参数 [" + paramName + "] 必须为合法数字ID: " + raw);
+            throw new BizException("VALIDATION_ERROR", "参数 " + paramName + " 必须为有效数字标识");
         }
     }
 
@@ -1672,4 +1728,5 @@ public class CalcAndValidateService {
         }
         return true;
     }
+
 }

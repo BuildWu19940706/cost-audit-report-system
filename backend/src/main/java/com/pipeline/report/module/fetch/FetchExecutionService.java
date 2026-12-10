@@ -64,6 +64,12 @@ public class FetchExecutionService {
         return previewFetch(relUnitGid, blockKey, planKey, periodKey, runtimeParams, null);
     }
 
+    /**
+     * 预检并暂存外部接口取数结果（支持数据版本取数方案强制锁定与非锁定候选接口切换，AT79）。
+     * <p>
+     * 若当前监审数据版本已绑定取数方案且命中 {@code (tmplGid, blockKey)}，强制锁定使用方案指定接口并拦截任何手动覆盖请求；
+     * 方案附加参数在合入时严格跳过系统保留上下文键（{@code taskGid/dataVersionGid/compId/compCode}），防止参数注入越权。
+     */
     // @feature fetch @rule AT79
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewFetch(Long relUnitGid, String blockKey, String planKey,
@@ -124,7 +130,8 @@ public class FetchExecutionService {
         Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
         Optional<FetchProfileService.LockedRoute> lockedOpt =
                 fetchProfileService.resolveLockedRoute(ctx.getDataVersionGid(), tmplGid, blockKey);
-        String defaultResourceCode = String.valueOf(plan.get("resourceCode"));
+        String defaultResourceCode = plan.get("resourceCode") != null && !plan.get("resourceCode").toString().isBlank()
+                ? plan.get("resourceCode").toString().trim() : null;
         String resourceCode = defaultResourceCode;
         boolean lockedByProfile = false;
         String fetchProfileName = null;
@@ -152,7 +159,7 @@ public class FetchExecutionService {
         } else if (requestedResourceCode != null && !requestedResourceCode.isBlank()
                 && !requestedResourceCode.trim().equals(defaultResourceCode)) {
             Set<String> allowed = new LinkedHashSet<>();
-            allowed.add(defaultResourceCode);
+            if (defaultResourceCode != null) allowed.add(defaultResourceCode);
             if (plan.get("candidateResources") instanceof List<?> cands) {
                 for (Object co : cands) {
                     if (co instanceof Map<?, ?> cm && cm.get("resourceCode") != null) {

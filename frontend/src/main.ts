@@ -6,12 +6,12 @@ import 'element-plus/dist/index.css'
 import './styles/tokens.css'
 import './styles/element-theme.css'
 import './styles/report-utilities.css'
-import { Document, Promotion, OfficeBuilding, Files, Connection, EditPen, Finished, List, ArrowDown } from '@element-plus/icons-vue'
+import { Document, Promotion, OfficeBuilding, Files, Connection, Guide, EditPen, Finished, List, ArrowDown } from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
 
 const app = createApp(App)
-for (const [key, component] of Object.entries({ Document, Promotion, OfficeBuilding, Files, Connection, EditPen, Finished, List, ArrowDown })) {
+for (const [key, component] of Object.entries({ Document, Promotion, OfficeBuilding, Files, Connection, Guide, EditPen, Finished, List, ArrowDown })) {
   app.component(key, component)
 }
 app.use(createPinia())

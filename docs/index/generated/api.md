@@ -88,7 +88,7 @@
 | GET | `/api/v1/meta/system-fields` | `SystemMetaController#listSystemFields` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
 | GET | `/api/v1/orgs/manageable` | `SystemMetaController#manageableOrgs` | `orgAdapter.listSelfAndDescendants` | — |
 | GET | `/api/v1/orgs/tree` | `SystemMetaController#orgTree` | `orgAdapter.listAllActiveOrgs` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
-| GET | `/api/v1/resources` | `SystemMetaController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded`<br>`frontend/src/views/fetch/FetchProfileView.vue#loadAll` |
+| GET | `/api/v1/resources` | `SystemMetaController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
 
 ## TaskController
 

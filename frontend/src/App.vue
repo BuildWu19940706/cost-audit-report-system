@@ -108,10 +108,21 @@
           <span class="user-org" v-if="session.org">
             所属单位：<strong>{{ session.org.compName }}</strong>
           </span>
+          <span class="user-roles" v-if="currentRoleLabels.length">
+            岗位：<el-tag
+              v-for="r in currentRoleLabels"
+              :key="r"
+              size="small"
+              type="info"
+              effect="plain"
+              class="role-tag"
+            >{{ r }}</el-tag>
+          </span>
           <el-select
             :model-value="session.currentUsername"
             size="small"
-            style="width: 195px"
+            style="width: 240px"
+            placeholder="切换演示岗位账号"
             @change="onSwitchUser"
           >
             <el-option
@@ -119,7 +130,12 @@
               :key="u.username"
               :label="`${u.displayName} (${u.username})`"
               :value="u.username"
-            />
+            >
+              <div class="user-option-row">
+                <span>{{ u.displayName }} ({{ u.username }})</span>
+                <span class="user-option-roles">{{ formatRoles(u.roles) }}</span>
+              </div>
+            </el-option>
           </el-select>
         </div>
       </el-header>
@@ -146,6 +162,24 @@ const currentTaskTitle = computed(() => {
   const t = session.tasks.find((x: any) => String(x.taskGid) === session.activeTaskGid)
   return t ? t.taskTitle : ''
 })
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: '管理员',
+  DESIGNER: '模板设计',
+  FILLER: '填报员',
+  AUDITOR: '审核员',
+  REVIEWER: '复核员'
+}
+
+const currentRoleLabels = computed<string[]>(() => {
+  const roles = session.user?.roles || []
+  return roles.map((r: string) => ROLE_LABELS[r] || r)
+})
+
+function formatRoles(roles?: string[]) {
+  if (!roles?.length) return ''
+  return roles.map((r) => ROLE_LABELS[r] || r).join('/')
+}
 
 async function onSwitchVersion(verGid: string) {
   if (verGid === session.activeDataVersionGid) return
@@ -246,6 +280,26 @@ html, body, #app {
 .user-org {
   font-size: var(--rpt-text-body);
   color: var(--rpt-text-secondary);
+}
+.user-roles {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--rpt-text-caption);
+  color: var(--rpt-text-secondary);
+}
+.role-tag {
+  margin: 0;
+}
+.user-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.user-option-roles {
+  font-size: 12px;
+  color: var(--rpt-text-muted);
 }
 .app-main {
   padding: var(--rpt-space-4);

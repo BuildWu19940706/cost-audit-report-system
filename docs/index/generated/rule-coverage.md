@@ -219,7 +219,7 @@
 | AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 3 | ❌ |
 | AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 2 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
 | AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren<br>FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
-| AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
+| AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT79 | 模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定 | data-version, fetch | 6 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
+| AT79 | 模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定 | data-version, fetch | 7 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |

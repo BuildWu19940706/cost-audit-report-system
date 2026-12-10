@@ -236,7 +236,7 @@
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `listAggregationCandidates` | public | — | `approvalService.evaluateQualifications`, `orgAdapter.listSelfAndDescendants` |
+| `listAggregationCandidates` | public | — | `approvalService.evaluateQualifications`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `previewAggregate` | public | OOS_PC_AUDIT_TASK_SCOPE | `approvalService.evaluateQualifications`, `orgAdapter.detectAncestorDescendantConflicts`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `loadSourceContexts` | private | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `executeAggregate` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `calcService.executeCalculate`, `templateService.getVersionDetail` |
@@ -270,7 +270,7 @@
 
 ### CalcAndValidateService
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 30 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 31 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -300,8 +300,9 @@
 | `aggregateAcrossInstances` | private | — | — |
 | `aggregateScopedDetailSql` | private | OOS_PC_RPT_DTL_DATA | `fillService.loadBlockRows`, `fillService.resolveEntityTable` |
 | `previewValidationSource` | public | — | `fillService.loadBlockRows`, `templateService.getVersionDetail` |
-| `parsePositiveInt` | private | — | — |
-| `parseRequiredLong` | private | — | — |
+| `validateDeclaredValidationSource` | private | — | — |
+| `safeParseInt` | private | — | — |
+| `safeParseLong` | private | — | — |
 | `aggregateSourceRowsWithCount` | private | — | — |
 | `matchesFieldFilters` | private | — | — |
 
@@ -465,7 +466,7 @@
 
 ### FetchProfileService
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 12 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 14 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -474,12 +475,14 @@
 | `getProfileDetail` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
 | `listTemplateBlockCandidates` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
 | `createProfile` | public | OOS_PC_RPT_FETCH_PROFILE | `auditLogService.record`, `authAdapter.requireMenu` |
-| `updateProfile` | public | OOS_PC_RPT_FETCH_PROFILE | `auditLogService.record`, `authAdapter.requireMenu` |
+| `updateProfile` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `deleteProfile` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `replaceProfileItems` | private | OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE | — |
 | `resolveLockedRoute` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_VERSION_EXT | — |
 | `listLockedRoutesForTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_VERSION_EXT | — |
-| `validateBlockCandidateResource` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `validateProfileLengths` | private | — | — |
+| `loadAllowedResourcesForTemplateBlock` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TMPL_VERSION | — |
+| `parseEnabled` | private | — | — |
 | `reqString` | private | — | — |
 
 ## com.pipeline.report.module.fill
@@ -690,7 +693,7 @@
 
 ### TaskController
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskController.java` · class · @RestController · 18 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskController.java` · class · @RestController · 19 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -700,6 +703,7 @@
 | `listDataVersions` | public | — | `taskAndVersionService.listDataVersions` |
 | `copyDataVersion` | public | — | `taskAndVersionService.copyDataVersion` |
 | `bindFetchProfile` | public | — | `taskAndVersionService.bindFetchProfile` |
+| `parseRequiredLong` | private | — | — |
 | `parseOptionalLong` | private | — | — |
 | `freezeVersion` | public | — | `taskAndVersionService.setVersionFreeze` |
 | `unfreezeVersion` | public | — | `taskAndVersionService.setVersionFreeze` |

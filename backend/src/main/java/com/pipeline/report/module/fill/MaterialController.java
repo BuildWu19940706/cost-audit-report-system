@@ -167,6 +167,7 @@ public class MaterialController {
         return ApiResponse.ok(calcService.validateMaterial(relUnitGid, periodKey));
     }
 
+    /** 分页联查校验不通过规则涉及的来源报表与下级明细数据（AT78）。 */
     // @feature calc-validate @rule AT78
     @PostMapping("/materials/{relUnitGid}/validate/source-preview")
     public ApiResponse<Map<String, Object>> previewValidationSource(
@@ -175,13 +176,18 @@ public class MaterialController {
         return ApiResponse.ok(calcService.previewValidationSource(relUnitGid, req));
     }
 
+    /** 预检并暂存外部接口取数结果（支持数据版本取数方案强制锁定校验，AT79）。 */
     @PostMapping("/materials/{relUnitGid}/fetch/preview")
     @SuppressWarnings("unchecked")
     public ApiResponse<Map<String, Object>> previewFetch(
             @PathVariable Long relUnitGid,
             @RequestBody Map<String, Object> req) {
-        String blockKey = req.get("blockKey").toString();
-        String planKey = req.get("planKey").toString();
+        if (req == null || req.get("blockKey") == null || req.get("blockKey").toString().isBlank()
+                || req.get("planKey") == null || req.get("planKey").toString().isBlank()) {
+            throw new BizException("VALIDATION_ERROR", "取数预检必须指定 blockKey 与 planKey");
+        }
+        String blockKey = req.get("blockKey").toString().trim();
+        String planKey = req.get("planKey").toString().trim();
         String periodKey = req.get("periodKey") != null ? req.get("periodKey").toString() : null;
         Map<String, Object> params = (Map<String, Object>) req.getOrDefault("params", Map.of());
         String resourceCode = req.get("resourceCode") != null ? req.get("resourceCode").toString() : null;

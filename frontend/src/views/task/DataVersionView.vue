@@ -333,9 +333,12 @@ async function bindFetchProfile(row: any, profileGidStr: string) {
   bindingProfileId.value = String(row.dataVersionGid)
   try {
     await api.patch(`/data-versions/${row.dataVersionGid}/fetch-profile`, {
-      fetchProfileGid: profileGidStr ? Number(profileGidStr) : null
+      fetchProfileGid: profileGidStr || null
     })
     ElMessage.success(profileGidStr ? '已绑定取数方案并生效接口强制锁定' : '已解除取数方案绑定（恢复模板默认）')
+    await loadList()
+  } catch {
+    // 失败时刷新列表还原下拉框状态（错误提示由 client.ts 拦截器统一展示）
     await loadList()
   } finally {
     bindingProfileId.value = ''

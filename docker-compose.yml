@@ -32,6 +32,7 @@ services:
       DB_NAME: report_system
       DB_USER: report_user
       DB_PASSWORD: Report@2026GaussDB
+      REPORT_SECURITY_EXPOSE_AVAILABLE_USERS: "true"
       REPORT_T1_TEMPLATE_PATH: /app/handover-samples/成本调查表_T1模板配置_20261115.json
     volumes:
       - ./docs/requirements/03_模板与样例:/app/handover-samples:ro

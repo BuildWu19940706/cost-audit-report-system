@@ -1342,18 +1342,18 @@
         </el-tab-pane>
 
         <!-- 9. 可视化多方案取数配置 (D-13) -->
-        <el-tab-pane lazy v-if="currentBlock.tableType !== 'QUERY'" label="取数方案配置" name="fetch">
+        <el-tab-pane lazy v-if="currentBlock.tableType !== 'QUERY'" label="取数规则配置" name="fetch">
           <div class="tab-toolbar">
             <el-button size="small" @click="resourceCatalogVisible = true">查看系统接口与实体目录</el-button>
           </div>
           <el-row :gutter="14">
             <el-col :span="8">
               <div class="tab-toolbar">
-                <strong style="font-size:13px">取数方案（{{ currentBlock.fetchPlans?.length || 0 }}）</strong>
-                <el-button v-if="!editingVer.readOnly" size="small" type="primary" @click="newFetchPlan">+ 新增方案</el-button>
+                <strong style="font-size:13px">取数规则（{{ currentBlock.fetchPlans?.length || 0 }}）</strong>
+                <el-button v-if="!editingVer.readOnly" size="small" type="primary" @click="newFetchPlan">+ 新增规则</el-button>
               </div>
               <el-table :data="currentBlock.fetchPlans || []" border size="small" highlight-current-row max-height="400" @row-click="selectFetchPlan">
-                <el-table-column prop="planName" label="方案名称" min-width="120" />
+                <el-table-column prop="planName" label="规则名称" min-width="120" />
                 <el-table-column label="策略" width="110" align="center">
                   <template #default="{ row }">{{ writeStrategyLabel(row.writeStrategy) }}</template>
                 </el-table-column>
@@ -1367,14 +1367,14 @@
               <el-card v-if="fetchForm" shadow="never">
                 <template #header>
                   <div style="display:flex;justify-content:space-between;align-items:center">
-                    <strong style="font-size:13px">{{ fetchIdx >= 0 ? '编辑取数方案' : '新建取数方案' }}</strong>
-                    <el-button v-if="!editingVer.readOnly" size="small" type="primary" @click="saveFetchPlanForm">保存该方案</el-button>
+                    <strong style="font-size:13px">{{ fetchIdx >= 0 ? '编辑取数规则' : '新建取数规则' }}</strong>
+                    <el-button v-if="!editingVer.readOnly" size="small" type="primary" @click="saveFetchPlanForm">保存该规则</el-button>
                   </div>
                 </template>
                 <el-form :model="fetchForm" label-width="115px" size="small" :disabled="editingVer.readOnly">
                   <el-row :gutter="10">
-                    <el-col :span="12"><el-form-item label="方案编码"><el-input v-model="fetchForm.planKey" /></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="方案名称"><el-input v-model="fetchForm.planName" /></el-form-item></el-col>
+                    <el-col :span="12"><el-form-item label="规则编码"><el-input v-model="fetchForm.planKey" /></el-form-item></el-col>
+                    <el-col :span="12"><el-form-item label="规则名称"><el-input v-model="fetchForm.planName" /></el-form-item></el-col>
                   </el-row>
                   <el-row :gutter="10">
                     <el-col :span="12">
@@ -3280,7 +3280,7 @@ function newFetchPlan() {
   const defApi = apiResources.value[0]
   fetchForm.value = {
     planKey: `FP_${Date.now().toString(36).toUpperCase()}`,
-    planName: '新建取数方案',
+    planName: '新建取数规则',
     resourceGid: defApi?.resourceGid || 8201,
     resourceCode: defApi?.resourceCode || 'IF_MID_BASIC_INDICATORS',
     sourceType: 'MID_API',
@@ -3318,11 +3318,11 @@ function saveFetchPlanForm() {
     fetchIdx.value = currentBlock.value.fetchPlans.length - 1
   }
   markDirty()
-  ElMessage.success('取数方案已写入草稿（请点击右上角保存草稿持久化）')
+  ElMessage.success('取数规则已写入草稿（请点击右上角保存草稿持久化）')
 }
 async function deleteFetchPlan(idx: number) {
   const plan = currentBlock.value.fetchPlans[idx]
-  if (!await confirmRemoval('取数方案', plan.planName || plan.planKey)) return
+  if (!await confirmRemoval('取数规则', plan.planName || plan.planKey)) return
   currentBlock.value.fetchPlans.splice(idx, 1)
   if (fetchIdx.value === idx) {
     fetchIdx.value = -1
