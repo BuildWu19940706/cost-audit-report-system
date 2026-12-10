@@ -2,12 +2,15 @@
 id: template-designer
 title: 模板设计器
 files:
+  - frontend/src/views/template/TemplateCenterView.vue
   - frontend/src/views/template/TemplateDesignerDialog.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
+  - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
-rules: [M03, M16, AT08, AT68, AT70, AT72]
+  - backend/src/test/java/com/pipeline/report/Cr008TemplateDeleteTest.java
+rules: [M03, M16, M33, AT08, AT68, AT70, AT72, AT82]
 ---
 
 # 模板设计器
@@ -29,7 +32,7 @@ rules: [M03, M16, AT08, AT68, AT70, AT72]
 
 - `TemplateService#ensureDynamicHeaderPreset` 的启动补数据只作用于 `VERSION_STATE='DRAFT'`，写库前逐块复查版本状态，已发布版本的 `DIM_ITEM`、`BLOCK_CONFIG_JSON` 与 `DEFINITION_HASH` 一律不动（版本不可变）。
 - `TemplateService#evaluateOrApplyBundle` 导入前按包内 `sourceTmplCode` 依赖做拓扑排序，被引用模板优先导入，与包内先后顺序无关；包内成环抛 `CIRCULAR_DEPENDENCY`。
-- 解析不到的 `sourceTmplCode` 记 `MISSING_DEPENDENCY` 并只阻塞该模板（`action=BLOCKED_MISSING_DEPENDENCY`），其余模板照常导入，不回滚整包。
+- 解析不到的 `sourceTmplCode` 记 `MISSING_DEPENDENCY` 并只阻塞该模板（`action=BLOCKED_MISSING_DEPENDENCY`），其余模板照常导入，不回滚整包；模板中心将该动作显示为「依赖缺失已阻塞」。
 - 易错点：预览模式没有真实 gid，判断依赖是否可达要看 `satisfiedTmplCodes`（目标环境已有或本包已成功处理的编码），不能只查 `tmplGidByCode`。
 
 ## 复制与发布（CR-006）
@@ -37,8 +40,17 @@ rules: [M03, M16, AT08, AT68, AT70, AT72]
 - `TemplateService#createTemplate` 复制分支前置校验来源作用域（公共只能从公共复制，任务专用可从公共或同任务复制），并扫描来源版本的 `EXTERNAL_TEMPLATE` 引用，缺失/未发布抛 `MISSING_EXT_TMPL`，不等发布时才报。
 - `TemplateService#publishDraft` 撞并发时先按 `TMPL_GID + reqId` 重查已发布记录：请求哈希一致返回同一版本，未命中才抛 `REV_CONFLICT`。该幂等依赖 `V11__align_unique_indexes.sql` 在 h2 上把 `(TMPL_GID, PUBLISH_REQUEST_ID)`、`(OWNER_TASK_GID, TMPL_CODE)` 升级为唯一索引。
 
+## 模板删除与报表类型兜底（CR-008）
+
+- 模板库列表的「删除」仅对未被引用的模板可用：`TemplateService#listTemplates` 返回 `boundTaskCount`、`fetchProfileRefCount`、`externalRefCount` 与 `deletable`，任一引用计数大于 0 时 `deletable=false`，前端按钮置灰并以 title 提示原因。
+- `TemplateService#deleteTemplate`（`DELETE /api/v1/templates/{tmplGid}`）在删除前重新校验三类引用：任务资料绑定（`TASK_BINDING` → 版本）、取数方案路由（`FETCH_PROFILE_ITEM.TMPL_GID`）、其他模板规则的 `EXTERNAL_TEMPLATE` 外部来源；命中抛 `TMPL_REFERENCED` 并提示具体引用方（资料名、方案名（块键）、引用模板/规则），最多列 3 项后以数量概括。
+- 未被引用时按版本级联删除 `FETCH_PLAN`、`RULE`、`DIM_ITEM`、`DIM_FIELD`、`DTL_FIELD`、`BOUND_FIELD`、`TMPL_BLOCK`（`TemplateService#deleteVersionContent`，与草稿重写共用），再删版本与模板主档，并清理 `publishedBlocks` 版本缓存，写审计日志 `TEMPLATE_DELETE`。
+- 易错点：`EXTERNAL_TEMPLATE` 引用可能只在草稿版本中（未发布），引用扫描不能只查 `LATEST_VERSION_GID`；`sourceTmplGid` 需按数值比较，禁止用字符串 `contains` 匹配（`123` 会误命中 `1234`）；`TemplateService#externalTemplateRefs` 按「模板 + 规则键」去重，草稿与已发布版本的同一规则副本只计一条。
+- `TemplateService#ensureBuiltinCustomTypes` 在 `listCustomTypes` 前按 `TYPE_CODE` 幂等补录 6 个内置报表类型（逐码判缺失，内置总数相同但缺某码时同样补齐），修复历史库未执行 V5 种子导致「报表类型」下拉「无数据」；前端 `TemplateCenterView.vue#loadReportTypes` 在空数组或接口异常时回退内置类型列表（含实体类型 `resourceGid` 8001～8003，与 V5 种子一致），并在打开新建弹窗时刷新。
+
 ## 变更历史
 
+- [CR-008 模板删除与报表类型可选兜底](../../changes/CR-008-template-delete-and-type-fallback.md)：未被引用的模板可删除、引用校验、内置报表类型自愈
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：补数据限定草稿、配置包依赖闭环、复制前置校验、发布幂等、未声明公式变量阻断
 
 - [CR-003 明细块三态 Excel 导入策略与隐藏主键覆盖更新](../../changes/CR-003-detail-update-only-import.md)

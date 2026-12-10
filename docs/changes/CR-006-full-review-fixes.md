@@ -392,3 +392,18 @@ python3 tools/index/check_index.py
 ### 4.13 实现细化（不改变拍板口径）
 
 运行时 `EXPR_TEXT` 求值会把**当前行全部字段编码**预注入表达式环境，因此发布检查的"已声明"集合为 `sources[].alias` **并集** 本块 `fieldCode`；否则 `amt * 2` 这类既有合法写法会被误拦。未声明变量判定与阻断行为不变。
+
+### 12.1 交付后代码走查修复（2026-12-10）
+
+对本轮六批提交做 Standards / Spec 双轴走查，修复三处实现缺陷，口径均按第 4 节既有拍板，不扩大范围：
+
+| # | 问题 | 修复 | 验证 |
+|---|---|---|---|
+| 1 | 4.5 实体块写保护用 `Objects.equals` 比较「JDBC 物理列旧值（`BigDecimal`）」与「前端回传 JSON 值」，同一数值 `100.00` vs `100` 被误判为篡改，原样保存即抛 `FORBIDDEN`/`READONLY_CELL` | `enforceCellWriteProtection` 改用 `sameCellValue`（任一为数值时按 `BigDecimal.compareTo` 数值等价，兼容前端回传 `"100.00"` 这类数值文本；纯文本仍按 `toString().trim()` 比较）；`ENTITY` 分支不再误判 | 新增 `Cr006DataIntegrityTest#entityCellWriteProtectionDoesNotMisjudgeUnchangedNumericValue`：整数、两位小数文本原样回传通过，改值仍被拒 |
+| 2 | 4.5 第 4 条要求人工保存忽略客户端回传状态，但公式目标分支保留 `"MANUAL_OVERRIDE".equals(inState) \|\|` 放行，客户端可绕过单元格 `allowManualOverride`（与其 Javadoc「具备权限**且**允许覆盖」自相矛盾） | 改为仅按 `allowManualOverride` / `formulaOverridable` 放行，仍校验 `OVERRIDE_FORMULA` 并强制写 `MANUAL_OVERRIDE` | 补齐用例：`valueStates=MANUAL_OVERRIDE` 篡改公式目标格仍 `FORBIDDEN` |
+| 3 | 4.9 新增 `action=BLOCKED_MISSING_DEPENDENCY`，模板中心 `bundleActionLabel/Tag` 未映射，页面直接显示英文码且无警示色 | `TemplateCenterView.vue` 增加「依赖缺失已阻塞」/`warning` 映射 | `npm run build` + `npm test` 通过 |
+
+同时补齐 AGENTS 4.1-3 锚点（`validateCopySource`、`sortTemplatesByDependency`、`collectPackageDependencies`、`normalizeKeyWriteValue`、`describeSourceKey`），修正 `readColumnIgnoreCase` 的注释/注解顺序与 `enforceCellWriteProtection` 的 Javadoc 错位。
+
+走查保留项（不修）：4.5 明细/实体块 `target.itemKey` 指向具体记录的公式目标仍不可判（数据模型缺口，见第 8 节）；4.9 `issues` 仍为字符串数组，`MISSING_DEPENDENCY` 以文案前缀承载；`data-version` 卡片因 `TaskAndVersionService`/`TaskController` 被删方法触发过期警告（本 CR 第 7 节已约定不改该卡片）。
+

@@ -2,7 +2,7 @@
 
 # 规则覆盖矩阵
 
-规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 207 条。
+规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 210 条。
 
 - 卡片：在卡片 frontmatter `rules` 或代码锚点 `@rule` 中认领该编号的功能卡片
 - 代码出现：主代码中直接出现该编号的文件数（单字母前缀编号可能含误报，仅供参考）
@@ -10,8 +10,8 @@
 
 ## 缺口概览
 
-- 未被任何卡片认领：176 条
-- 无测试引用：157 条
+- 未被任何卡片认领：175 条
+- 无测试引用：156 条
 
 ⚠ 卡片/锚点引用了规则清单中不存在的编号：`AT65`
 
@@ -21,7 +21,7 @@
 |---|---|---|---|---|
 | M01 | 模板新建 | ❌ | 1 | RouteAHardeningTest#test08_Batch1P0HardeningVerification |
 | M02 | 模板复制 | ❌ | 1 | TemplateValidateSeamTest#entityPhysicalConstraintsTemplateCopyAndDuplicateLeafReorderingWorkAsSpecified |
-| M03 | 基本属性与类型 | template-designer | 1 | ❌ |
+| M03 | 基本属性与类型 | template-designer | 1 | Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated |
 | M04 | 多数据块设计 | ❌ | 1 | ❌ |
 | M05 | 字段定义 | ❌ | 0 | ❌ |
 | M06 | 字段控制 | ❌ | 0 | ❌ |
@@ -51,9 +51,10 @@
 | M30 | 改码和兼容迁移 | ❌ | 0 | ❌ |
 | M31 | 预置字典及身份自动维护 | ❌ | 0 | ❌ |
 | M32 | 输入保存与显示分离 | ❌ | 2 | ❌ |
+| M33 | 模板删除 | template-designer | 2 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
 | S01 | 沿用资料目录 | ❌ | 0 | ❌ |
 | S02 | 选择对应模板 | ❌ | 1 | ❌ |
-| S03 | 设置编报单位 | ❌ | 0 | DynamicHeaderExportTest#importT1<br>DynamicHeaderExportTest#mergedWorkbookPreservesSelectionOrderAndOrdinaryRowsAndRejectsQueryMaterial<br>RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd18Rules |
+| S03 | 设置编报单位 | ❌ | 0 | DynamicHeaderExportTest#importT1<br>DynamicHeaderExportTest#mergedWorkbookPreservesSelectionOrderAndOrdinaryRowsAndRejectsQueryMaterial<br>RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules |
 | S04 | 任务统一绑定 | ❌ | 1 | ❌ |
 | S05 | 最新版重新绑定 | ❌ | 1 | ❌ |
 | S06 | 换版影响预检 | ❌ | 1 | ❌ |
@@ -201,7 +202,7 @@
 | AT46 | 已启用汇总的维度表选定字段 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT47 | 来源备注和目标未参与字段并存 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT48 | 方案选择预置接口 | fetch | 1 | ❌ |
-| AT49 | 字段更新，返回A且目标已有A、B | ❌ | 1 | ❌ |
+| AT49 | 字段更新，返回A且目标已有A、B | fetch | 1 | ❌ |
 | AT50 | 清空结果字段后写入，旧A、B，新A、C | ❌ | 0 | FetchExecutionSeamTest#clearFieldsWriteUpdatesMatchedClearsUnmatchedMappedFieldsKeepsRemarkAndInsertsNewKeys |
 | AT51 | 清空数据后写入，旧A、B，新A、C | fetch | 1 | ❌ |
 | AT52 | 主键同步，旧A、B，新A、C | ❌ | 1 | ❌ |
@@ -226,3 +227,5 @@
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT79 | 模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定 | data-version, fetch | 7 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | fill-workspace | 3 | WriteGuardHttpSeamTest#setupMaterial |
+| AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
+| AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |

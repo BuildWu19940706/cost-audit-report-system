@@ -211,7 +211,7 @@
           <span class="rpt-num">{{ row.boundTaskCount || 0 }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="215" fixed="right">
+      <el-table-column label="操作" width="255" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" size="small" @click="openDesigner(row.draftVersionGid || row.latestVersionGid)">
             {{ row.draftVersionGid ? '编辑草稿' : '设计/查看' }}
@@ -234,6 +234,17 @@
             @click="openVersions(row)"
           >
             版本({{ row.publishedCount }})
+          </el-button>
+          <el-button
+            link
+            type="danger"
+            size="small"
+            :disabled="row.deletable === false"
+            :loading="deletingTmplId === String(row.tmplGid)"
+            :title="row.deletable === false ? `不能删除：${row.deleteBlockedReason || '模板已被引用'}` : '删除模板'"
+            @click="deleteTemplate(row)"
+          >
+            删除
           </el-button>
         </template>
       </el-table-column>
@@ -740,12 +751,22 @@ const templates = ref<any[]>([])
 const loadingList = ref(false)
 let latestListRequest = 0
 const reportTypes = ref<any[]>([])
+/** 内置报表类型兜底（CR-008）：后端种子数据缺失或接口异常时保证新建弹窗仍可选用 */
+const FALLBACK_REPORT_TYPES = [
+  { typeCode: 'DIMENSION', typeName: '维度表（固定项目）', tableType: 'DIMENSION', storageMode: 'DIM_JSON', builtin: true },
+  { typeCode: 'DETAIL_JSON', typeName: '公共JSON明细表', tableType: 'DETAIL', storageMode: 'DTL_JSON', builtin: true },
+  { typeCode: 'ENT_ACCOUNT', typeName: '实体明细 - 会计主体相关性', tableType: 'DETAIL', storageMode: 'ENTITY', resourceGid: 8001, builtin: true },
+  { typeCode: 'ENT_ASSET', typeName: '实体明细 - 特殊资产卡片', tableType: 'DETAIL', storageMode: 'ENTITY', resourceGid: 8002, builtin: true },
+  { typeCode: 'ENT_VOUCHER', typeName: '实体明细 - 特殊凭证明细', tableType: 'DETAIL', storageMode: 'ENTITY', resourceGid: 8003, builtin: true },
+  { typeCode: 'QUERY', typeName: '查询表（只读接口）', tableType: 'QUERY', storageMode: 'QUERY_ONLY', builtin: true }
+]
 const pageNo = ref(1)
 const pageSize = ref(20)
 const importingT1 = ref(false)
 const selectedTemplates = ref<any[]>([])
 const mainTableRef = ref<any>(null)
 const creatingDraftId = ref('')
+const deletingTmplId = ref('')
 const loadingVersionId = ref('')
 
 const publishedCount = computed(() => templates.value.filter((t) => t.latestVersionNo).length)
@@ -975,6 +996,7 @@ function bundleActionLabel(action: string) {
     CREATED_DRAFT: '派生新草稿',
     UPDATED_DRAFT: '更新现有草稿',
     SKIPPED_NO_CHANGE: '无变动跳过',
+    BLOCKED_MISSING_DEPENDENCY: '依赖缺失已阻塞',
     ERROR: '校验失败'
   } as any)[action] || action
 }
@@ -984,6 +1006,7 @@ function bundleActionTag(action: string) {
     CREATED_DRAFT: 'primary',
     UPDATED_DRAFT: 'warning',
     SKIPPED_NO_CHANGE: 'info',
+    BLOCKED_MISSING_DEPENDENCY: 'warning',
     ERROR: 'danger'
   } as any)[action] || 'info'
 }
@@ -1024,7 +1047,12 @@ async function loadTemplates() {
 }
 
 async function loadReportTypes() {
-  reportTypes.value = (await api.get('/templates/types')) as any
+  try {
+    const list: any = await api.get('/templates/types')
+    reportTypes.value = Array.isArray(list) && list.length ? list : FALLBACK_REPORT_TYPES
+  } catch {
+    reportTypes.value = FALLBACK_REPORT_TYPES
+  }
 }
 
 async function onImportT1(cmd: string) {
@@ -1095,6 +1123,7 @@ function resetCreateValidation() {
   createFormRef.value?.clearValidate()
 }
 function openCreateDialog() {
+  void loadReportTypes()
   createForm.createMode = 'BLANK'
   createForm.copyFromVersionGid = ''
   createForm.tmplCode = ''
@@ -1219,6 +1248,23 @@ async function createNewDraft(tmplGid: any) {
     openDesigner(draft.tmplVersionGid)
   } finally {
     creatingDraftId.value = ''
+  }
+}
+async function deleteTemplate(row: any) {
+  const confirmed = await confirmAction(
+    `将删除模板「${row.tmplName}（${row.tmplCode}）」及其全部草稿／已发布版本定义，删除后不可恢复；已被任务采用、取数方案或被其他模板规则引用的模板不允许删除。是否继续？`,
+    `删除模板「${row.tmplName}」`,
+    { type: 'warning', confirmText: '删除模板', cancelText: '取消', danger: true }
+  )
+  if (!confirmed) return
+  deletingTmplId.value = String(row.tmplGid)
+  try {
+    await api.delete(`/templates/${row.tmplGid}`)
+    ElMessage.success(`已删除模板「${row.tmplName}」`)
+    await loadTemplates()
+    mainTableRef.value?.clearSelection?.()
+  } finally {
+    deletingTmplId.value = ''
   }
 }
 async function openVersions(row: any) {

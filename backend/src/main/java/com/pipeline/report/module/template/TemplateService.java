@@ -33,6 +33,32 @@ public class TemplateService {
     private static final Set<String> TABLE_4_3_CODES = Set.of("COST_0e182f78_S19", "S19", "T_4_3");
     private static final Set<String> TABLE_4_9_CODES = Set.of("COST_0e182f78_S25", "S25", "T_4_9");
 
+    /** 系统预置查询模板编码（{@link #ensureDefaultQueryTemplate()} 缺省时自动补建），不参与删除。 */
+    private static final String DEFAULT_QUERY_TMPL_CODE = "QRY_TRUST_REVENUE";
+
+    /**
+     * 内置报表类型兜底定义，与 V5 迁移种子保持一致（CR-008）。
+     * <p>历史库若未执行 V5 种子插入，新建模板时「报表类型」下拉将无数据可选，启动或查询时按编码幂等补录。
+     */
+    private static final List<BuiltinType> BUILTIN_CUSTOM_TYPES = List.of(
+            new BuiltinType("DIMENSION", "维度表（固定项目）", "DIMENSION", "DIM_JSON", null,
+                    "固定项目与指标列配置表，支持单元格级覆盖与跨单位汇总"),
+            new BuiltinType("DETAIL_JSON", "公共JSON明细表", "DETAIL", "DTL_JSON", null,
+                    "动态行公共明细表，支持自定义字段、查询筛选与标准回导"),
+            new BuiltinType("ENT_ACCOUNT", "实体明细 - 会计主体相关性", "DETAIL", "ENTITY", 8001L,
+                    "绑定 OOS_PC_ACCOUNT_ENTITY_REL 实体物理表"),
+            new BuiltinType("ENT_ASSET", "实体明细 - 特殊资产卡片", "DETAIL", "ENTITY", 8002L,
+                    "绑定 OOS_PC_SPEC_ASSET_CARD 实体物理表"),
+            new BuiltinType("ENT_VOUCHER", "实体明细 - 特殊凭证明细", "DETAIL", "ENTITY", 8003L,
+                    "绑定 OOS_PC_AUDIT_SPEC_CERTS 实体物理表"),
+            new BuiltinType("QUERY", "查询表（只读接口）", "QUERY", "QUERY_ONLY", null,
+                    "仅做只读查询展示与导出，不登记为填报资料、不写入业务表")
+    );
+
+    private record BuiltinType(String typeCode, String typeName, String tableType, String storageMode,
+                               Long resourceGid, String description) {
+    }
+
     private final JdbcTemplate jdbcTemplate;
     private final SnowflakeIdGenerator idGenerator;
     private final MenuAuthAdapter authAdapter;
@@ -116,6 +142,13 @@ public class TemplateService {
                 "WHERE v.TMPL_GID IN (:ids) GROUP BY v.TMPL_GID",
                 list.stream().map(t -> t.get("tmplGid")).toList(), Map.of(),
                 rs -> bindingsByTemplate.put(rs.getLong("TMPL_GID"), rs.getInt("CNT")));
+        Map<Long, Integer> profileRefsByTemplate = new HashMap<>();
+        BatchQuery.forEach(jdbcTemplate,
+                "SELECT TMPL_GID, COUNT(1) AS CNT FROM OOS_PC_RPT_FETCH_PROFILE_ITEM " +
+                "WHERE TMPL_GID IN (:ids) GROUP BY TMPL_GID",
+                list.stream().map(t -> t.get("tmplGid")).toList(), Map.of(),
+                rs -> profileRefsByTemplate.put(rs.getLong("TMPL_GID"), rs.getInt("CNT")));
+        Map<Long, List<String>> externalRefsByTemplate = externalTemplateRefs();
         for (Map<String, Object> template : list) {
             List<BlockMeta> blocks = blocksByVersion.getOrDefault(activeVersion(template), List.of());
             boolean queryOnly = !blocks.isEmpty() && blocks.stream().allMatch(b -> "QUERY".equals(b.type()));
@@ -125,7 +158,21 @@ public class TemplateService {
             template.put("primaryTableType", primaryType);
             template.put("queryOnly", queryOnly);
             template.put("storageMode", blocks.isEmpty() ? "DIM_JSON" : blocks.get(0).storageMode());
-            template.put("boundTaskCount", bindingsByTemplate.getOrDefault(template.get("tmplGid"), 0));
+            int boundTaskCount = bindingsByTemplate.getOrDefault(template.get("tmplGid"), 0);
+            int fetchProfileRefCount = profileRefsByTemplate.getOrDefault(template.get("tmplGid"), 0);
+            int externalRefCount = externalRefsByTemplate.getOrDefault(template.get("tmplGid"), List.of()).size();
+            boolean systemPreset = DEFAULT_QUERY_TMPL_CODE.equals(template.get("tmplCode"));
+            String deleteBlockedReason = systemPreset ? "系统预置查询模板，不能删除"
+                    : boundTaskCount > 0 ? "已被 " + boundTaskCount + " 条任务资料绑定采用"
+                    : fetchProfileRefCount > 0 ? "已被 " + fetchProfileRefCount + " 条取数方案路由引用"
+                    : externalRefCount > 0 ? "已被 " + externalRefCount + " 条模板规则作为外部来源引用"
+                    : null;
+            template.put("boundTaskCount", boundTaskCount);
+            template.put("fetchProfileRefCount", fetchProfileRefCount);
+            template.put("externalRefCount", externalRefCount);
+            // 未被任务采用、未被取数方案路由、未被其他模板规则作为外部来源引用时才允许删除（CR-008）
+            template.put("deletable", deleteBlockedReason == null);
+            template.put("deleteBlockedReason", deleteBlockedReason);
         }
 
         if (tableType != null && !tableType.isBlank()) {
@@ -137,6 +184,70 @@ public class TemplateService {
     private Long activeVersion(Map<String, Object> template) {
         Long draft = (Long) template.get("draftVersionGid");
         return draft != null ? draft : (Long) template.get("latestVersionGid");
+    }
+
+    /**
+     * 其他模板规则通过 {@code EXTERNAL_TEMPLATE} 来源引用的模板明细（CR-008）：被引用模板 GID → 引用方描述。
+     * <p>模板删除前必须确认没有外部来源引用，否则删除会让引用方发布校验失败；描述用于在拒绝删除时提示具体引用方。
+     */
+    // @feature template-designer @rule M33
+    private Map<Long, List<String>> externalTemplateRefs() {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT t.TMPL_NAME, r.RULE_KEY, r.RULE_NAME, r.EXPRESSION_JSON FROM OOS_PC_RPT_RULE r " +
+                "JOIN OOS_PC_RPT_TMPL_VERSION v ON v.TMPL_VERSION_GID = r.TMPL_VERSION_GID " +
+                "JOIN OOS_PC_RPT_TEMPLATE t ON t.TMPL_GID = v.TMPL_GID " +
+                "WHERE r.EXPRESSION_JSON IS NOT NULL");
+        // 被引用模板 → (引用规则身份 → 引用方描述)，按规则身份去重，草稿/已发布副本不重复计数
+        Map<Long, Map<String, String>> refs = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            Object json = row.get("EXPRESSION_JSON");
+            if (json == null || json.toString().isBlank()) continue;
+            Map<String, Object> expr;
+            try {
+                expr = JsonUtils.parseMap(json.toString());
+            } catch (RuntimeException ignored) {
+                continue;
+            }
+            if (!(expr.get("sources") instanceof List<?> sources)) continue;
+            Set<Long> seen = new HashSet<>();
+            String ruleIdentity = describeRuleIdentity(row);
+            String consumer = describeConsumer(row);
+            for (Object sObj : sources) {
+                if (!(sObj instanceof Map<?, ?> sm) || !"EXTERNAL_TEMPLATE".equals(sm.get("sourceKind"))) continue;
+                Object gidObj = sm.get("sourceTmplGid");
+                if (gidObj == null || gidObj.toString().isBlank()) continue;
+                long gid;
+                try {
+                    gid = Long.parseLong(gidObj.toString().trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                // 同一规则重复引用同一模板只算一次
+                if (seen.add(gid)) {
+                    refs.computeIfAbsent(gid, k -> new LinkedHashMap<>()).putIfAbsent(ruleIdentity, consumer);
+                }
+            }
+        }
+        Map<Long, List<String>> consumersByTemplate = new HashMap<>();
+        refs.forEach((gid, byRule) -> consumersByTemplate.put(gid, new ArrayList<>(byRule.values())));
+        return consumersByTemplate;
+    }
+
+    /** 引用规则身份：模板 + 规则键；跨版本副本保持稳定，用于去重计数。 */
+    private static String describeRuleIdentity(Map<String, Object> ruleRow) {
+        String tmplName = ruleRow.get("TMPL_NAME") != null ? ruleRow.get("TMPL_NAME").toString().trim() : "";
+        Object ruleKey = ruleRow.get("RULE_KEY");
+        if (ruleKey != null && !ruleKey.toString().isBlank()) return tmplName + "|" + ruleKey.toString().trim();
+        return describeConsumer(ruleRow);
+    }
+
+    /** 外部引用方描述：引用模板名 + 规则名。 */
+    private static String describeConsumer(Map<String, Object> ruleRow) {
+        String tmplName = ruleRow.get("TMPL_NAME") != null ? ruleRow.get("TMPL_NAME").toString().trim() : "";
+        String ruleName = ruleRow.get("RULE_NAME") != null ? ruleRow.get("RULE_NAME").toString().trim() : "";
+        if (!tmplName.isEmpty() && !ruleName.isEmpty()) return tmplName + " / " + ruleName;
+        if (!tmplName.isEmpty()) return tmplName;
+        return ruleName.isEmpty() ? "未命名规则" : ruleName;
     }
 
     public List<Map<String, Object>> listTemplates(String keyword, String scopeType, Long ownerTaskGid) {
@@ -212,9 +323,29 @@ public class TemplateService {
     }
 
     /**
+     * 幂等补录内置报表类型（CR-008）：历史库缺少 V5 种子时，新建模板弹窗的「报表类型」会无数据可选。
+     * 仅在缺失时按 {@code TYPE_CODE} 补录，不覆盖已有内置类型或用户自定义类型。
+     */
+    // @feature template-designer @rule M03
+    private void ensureBuiltinCustomTypes() {
+        // 按编码判缺失：内置类型总数相同但缺某个编码时同样要补齐；已有名称与自定义类型一律不动
+        Set<String> existingCodes = new HashSet<>(jdbcTemplate.queryForList(
+                "SELECT TYPE_CODE FROM OOS_PC_RPT_CUSTOM_TYPE", String.class));
+        for (BuiltinType t : BUILTIN_CUSTOM_TYPES) {
+            if (!existingCodes.add(t.typeCode())) continue;
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_CUSTOM_TYPE (TYPE_GID, TYPE_CODE, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, " +
+                    "RESOURCE_GID, DESCRIPTION, IS_BUILTIN) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+                    idGenerator.nextId(), t.typeCode(), t.typeName(), t.tableType(), t.storageMode(),
+                    t.resourceGid(), t.description());
+        }
+    }
+
+    /**
      * 自定义报表类型管理（T-02）。
      */
     public List<Map<String, Object>> listCustomTypes() {
+        ensureBuiltinCustomTypes();
         return jdbcTemplate.query(
                 "SELECT TYPE_GID, TYPE_CODE, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, RESOURCE_GID, DESCRIPTION, IS_BUILTIN " +
                 "FROM OOS_PC_RPT_CUSTOM_TYPE ORDER BY IS_BUILTIN DESC, TYPE_GID ASC",
@@ -613,11 +744,122 @@ public class TemplateService {
     }
 
     /**
+     * 删除未被引用的模板（CR-008 / M33）。
+     * <p>「被引用」判定口径：已被任务资料绑定采用、被取数方案路由指定、被其他模板规则作为
+     * {@code EXTERNAL_TEMPLATE} 外部来源引用；任一命中即拒绝删除并返回 {@code TMPL_REFERENCED}。
+     * 未被引用时连同全部版本、版本下数据块／字段／固定项目／规则／取数方案／绑定字段一并清理。
+     */
+    @Transactional
+    // @feature template-designer @rule M33
+    public Map<String, Object> deleteTemplate(Long tmplGid) {
+        authAdapter.requireMenu("TEMPLATE_DESIGN");
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT TMPL_CODE, TMPL_NAME, SCOPE_TYPE, OWNER_TASK_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_GID = ?",
+                tmplGid);
+        if (rows.isEmpty()) {
+            throw new BizException("NOT_FOUND", "模板不存在: " + tmplGid);
+        }
+        Map<String, Object> tmpl = rows.get(0);
+        String tmplCode = String.valueOf(tmpl.get("TMPL_CODE"));
+        String tmplName = String.valueOf(tmpl.get("TMPL_NAME"));
+        String scopeType = String.valueOf(tmpl.get("SCOPE_TYPE"));
+        Long ownerTaskGid = tmpl.get("OWNER_TASK_GID") != null ? ((Number) tmpl.get("OWNER_TASK_GID")).longValue() : null;
+
+        if (DEFAULT_QUERY_TMPL_CODE.equals(tmplCode)) {
+            throw new BizException("TMPL_REFERENCED", "模板 [" + tmplName + "] 为系统预置查询模板，不能删除");
+        }
+
+        List<String> boundMaterials = boundMaterialNames(tmplGid);
+        if (!boundMaterials.isEmpty()) {
+            throw new BizException("TMPL_REFERENCED",
+                    "模板 [" + tmplName + "] 已被任务资料 " + summarizeRefs(boundMaterials)
+                            + " 绑定采用，不能删除；请先在报送设置中换版或解除采用");
+        }
+
+        List<String> profileRefs = fetchProfileReferrers(tmplGid);
+        if (!profileRefs.isEmpty()) {
+            throw new BizException("TMPL_REFERENCED",
+                    "模板 [" + tmplName + "] 已被取数方案 " + summarizeRefs(profileRefs)
+                            + " 引用，不能删除；请先解除取数方案绑定");
+        }
+
+        List<String> externalRefs = externalTemplateRefs().getOrDefault(tmplGid, List.of());
+        if (!externalRefs.isEmpty()) {
+            throw new BizException("TMPL_REFERENCED",
+                    "模板 [" + tmplName + "] 已被其他模板 " + summarizeRefs(externalRefs)
+                            + " 作为外部来源引用，不能删除；请先调整引用方规则");
+        }
+
+        List<Long> verGids = jdbcTemplate.queryForList(
+                "SELECT TMPL_VERSION_GID FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_GID = ?", Long.class, tmplGid);
+        for (Long verGid : verGids) {
+            deleteVersionContent(verGid);
+        }
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_GID = ?", tmplGid);
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_GID = ?", tmplGid);
+        if (!verGids.isEmpty()) {
+            publishedBlocks.keySet().removeAll(verGids);
+        }
+
+        auditLogService.record(ownerTaskGid, null, null, "TEMPLATE_DELETE", String.valueOf(tmplGid), null, null,
+                Map.of("tmplCode", tmplCode, "tmplName", tmplName, "scopeType", scopeType, "versionCount", verGids.size()),
+                null, "删除未被引用的模板");
+        return Map.of("deleted", true, "tmplGid", tmplGid, "tmplCode", tmplCode, "versionCount", verGids.size());
+    }
+
+    /** 已采用该模板的任务资料名称，用于拒绝删除时定位需要换版或解除采用的资料。 */
+    private List<String> boundMaterialNames(Long tmplGid) {
+        return jdbcTemplate.query(
+                "SELECT b.SOURCE_INDEX_GID, idx.PRJ_NAME, idx.COST_MONITOR_ID FROM OOS_PC_RPT_TASK_BINDING b " +
+                "JOIN OOS_PC_RPT_TMPL_VERSION v ON b.TMPL_VERSION_GID = v.TMPL_VERSION_GID " +
+                "LEFT JOIN OOS_PC_SOURCE_INDEX idx ON idx.SOURCE_INDEX_GID = b.SOURCE_INDEX_GID " +
+                "WHERE v.TMPL_GID = ? ORDER BY idx.COST_MONITOR_ID",
+                (rs, i) -> {
+                    String name = rs.getString("PRJ_NAME");
+                    if (name != null && !name.isBlank()) return name.trim();
+                    String code = rs.getString("COST_MONITOR_ID");
+                    return code != null && !code.isBlank() ? "资料 " + code.trim() : "资料#" + rs.getLong("SOURCE_INDEX_GID");
+                }, tmplGid);
+    }
+
+    /** 引用该模板的取数方案路由（方案名（块键）），用于拒绝删除时定位需要解绑的取数方案。 */
+    private List<String> fetchProfileReferrers(Long tmplGid) {
+        return jdbcTemplate.query(
+                "SELECT i.PROFILE_GID, i.BLOCK_KEY, p.PROFILE_NAME FROM OOS_PC_RPT_FETCH_PROFILE_ITEM i " +
+                "LEFT JOIN OOS_PC_RPT_FETCH_PROFILE p ON p.PROFILE_GID = i.PROFILE_GID " +
+                "WHERE i.TMPL_GID = ? ORDER BY i.BLOCK_KEY",
+                (rs, i) -> {
+                    String name = rs.getString("PROFILE_NAME");
+                    String label = name != null && !name.isBlank() ? name.trim() : "取数方案#" + rs.getLong("PROFILE_GID");
+                    String blockKey = rs.getString("BLOCK_KEY");
+                    return blockKey != null && !blockKey.isBlank() ? label + "（块 " + blockKey.trim() + "）" : label;
+                }, tmplGid);
+    }
+
+    /** 引用方提示：最多列 3 项，其余以数量概括，避免异常消息过长。 */
+    private static String summarizeRefs(List<String> refs) {
+        List<String> head = refs.size() <= 3 ? refs : refs.subList(0, 3);
+        return "[" + String.join("、", head) + (refs.size() > 3 ? " 等 " + refs.size() + " 项" : "") + "]";
+    }
+
+    /** 清理版本下的块、字段、固定项目、规则与取数方案定义（草稿重写与模板删除共用）。 */
+    private void deleteVersionContent(Long tmplVersionGid) {
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_RULE WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_DIM_ITEM WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_DIM_FIELD WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_DTL_FIELD WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_BOUND_FIELD WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+        jdbcTemplate.update("DELETE FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+    }
+
+    /**
      * 复制草稿前置校验（CR-006 4.12）：来源模板作用域必须满足目标作用域规则，且来源版本引用的外部模板在当前环境可达。
      * <p>作用域规则与 {@code checkDraft} 的 {@code EXT_SCOPE_FORBIDDEN} 完全一致：
      * 公共模板只能从公共模板复制；任务专用模板可以从公共模板或同任务专用模板复制。
      */
     @SuppressWarnings("unchecked")
+    // @feature template-designer
     private void validateCopySource(Long sourceVerGid, String targetScopeType, Long targetOwnerTaskGid) {
         List<Map<String, Object>> srcRows = jdbcTemplate.queryForList(
                 "SELECT t.TMPL_GID, t.TMPL_NAME, t.SCOPE_TYPE, t.OWNER_TASK_GID " +
@@ -881,13 +1123,7 @@ public class TemplateService {
                 throw new BizException("VALIDATION_ERROR", "模板至少需要保留一个数据块");
             }
             // Clear and rewrite draft child definitions atomically (keeping stable keys)
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_RULE WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_DIM_ITEM WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_DIM_FIELD WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_DTL_FIELD WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_BOUND_FIELD WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
+            deleteVersionContent(tmplVersionGid);
 
             int sortNo = 1;
             for (Map<String, Object> b : blocks) {
@@ -2931,6 +3167,7 @@ public class TemplateService {
      * 按包内 {@code sourceTmplCode} 依赖关系对模板做拓扑排序，保证被引用模板先导入。
      * <p>仅包内编码参与排序；引用目标环境已有模板不构成包内依赖。存在环时抛 {@code CIRCULAR_DEPENDENCY}。
      */
+    // @feature template-designer
     private List<Map<String, Object>> sortTemplatesByDependency(List<Map<String, Object>> templates) {
         Map<String, Integer> orderByCode = new LinkedHashMap<>();
         for (int i = 0; i < templates.size(); i++) {
@@ -2968,6 +3205,7 @@ public class TemplateService {
     }
 
     /** 收集单个模板对包内其他模板编码的直接依赖（仅 EXTERNAL_TEMPLATE 来源且编码属于本包）。 */
+    // @feature template-designer
     private Set<String> collectPackageDependencies(Map<String, Object> tmpl, Set<String> packageCodes) {
         Set<String> deps = new LinkedHashSet<>();
         if (!(tmpl.get("blocks") instanceof List<?> blocks)) return deps;

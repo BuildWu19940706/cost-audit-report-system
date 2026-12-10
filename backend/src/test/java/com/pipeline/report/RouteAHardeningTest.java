@@ -169,11 +169,11 @@ class RouteAHardeningTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void test02_T1ImportRetainsKeysCellOverridesDefaultsAnd18Rules() {
+    void test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules() {
         login("admin");
         templateService.importT1Templates(true);
 
-        // 检查表 1-1（S03）：保留稳定 fieldKey、节标题 cellConfig、以及 18 条 expressionRules
+        // 检查表 1-1（S03）：保留稳定 fieldKey、节标题 cellConfig、以及 30 条 expressionRules
         Long s03VerGid = jdbcTemplate.queryForObject(
                 "SELECT LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_CODE = 'COST_0e182f78_S03'", Long.class);
         Map<String, Object> s03 = templateService.getVersionDetail(s03VerGid);
@@ -188,7 +188,16 @@ class RouteAHardeningTest {
         assertEquals("FIXED_TEXT", ((Map<String, Object>) row6Cc.get("COST_0e182f78_S03_MAIN:FIELD:B")).get("kind"));
 
         List<Map<String, Object>> s03Rules = (List<Map<String, Object>>) s03Blk.get("rules");
-        assertEquals(18, s03Rules.size());
+        assertEquals(30, s03Rules.size());
+        // CR-007：利润链 4 行 × 3 个年度，纯下级合计走 CALC，多分项勾稽走 VALIDATE（AT81）
+        assertTrue(s03Rules.stream().anyMatch(r -> "BASIC_TOTAL_COST_COST_0e182f78_S03_MAIN:FIELD:B".equals(r.get("ruleKey"))
+                && "CALC".equals(r.get("rulePurpose"))));
+        assertTrue(s03Rules.stream().anyMatch(r -> "BASIC_TOTAL_PROFIT_COST_0e182f78_S03_MAIN:FIELD:D".equals(r.get("ruleKey"))
+                && "CALC".equals(r.get("rulePurpose"))));
+        assertTrue(s03Rules.stream().anyMatch(r -> "BASIC_OPERATING_PROFIT_COST_0e182f78_S03_MAIN:FIELD:C".equals(r.get("ruleKey"))
+                && "VALIDATE".equals(r.get("rulePurpose"))));
+        assertTrue(s03Rules.stream().anyMatch(r -> "BASIC_NET_PROFIT_COST_0e182f78_S03_MAIN:FIELD:C".equals(r.get("ruleKey"))
+                && "VALIDATE".equals(r.get("rulePurpose"))));
 
         // 检查表 4-16（S32）：105 行默认说明文字与只读覆盖保留
         Long s32VerGid = jdbcTemplate.queryForObject(
@@ -209,6 +218,72 @@ class RouteAHardeningTest {
                 .filter(i -> "ROW_6".equals(i.get("itemCode"))).findFirst().orElseThrow();
         Map<String, Object> s13Attrs = (Map<String, Object>) s13Row6.get("attrs");
         assertEquals("政府无偿投入或移交", s13Attrs.get("COL_B"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void test02b_T1BasicInfoProfitChainCalcAndValidate() {
+        login("admin");
+        templateService.importT1Templates(true);
+        Long s03VerGid = jdbcTemplate.queryForObject(
+                "SELECT LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_CODE = 'COST_0e182f78_S03'", Long.class);
+        Map<String, Object> s03Blk = ((List<Map<String, Object>>) templateService.getVersionDetail(s03VerGid).get("blocks")).get(0);
+        Map<String, String> itemKeyByCode = new HashMap<>();
+        for (Map<String, Object> it : (List<Map<String, Object>>) s03Blk.get("items")) {
+            itemKeyByCode.put(String.valueOf(it.get("itemCode")), String.valueOf(it.get("itemKey")));
+        }
+        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+                1001L, "RA-T1-PROFIT", "1-1利润链计算与校验", "", s03VerGid, List.of("ORG_EAST"), false);
+        Long rel = findInstanceGid(1001L, 2001L, ((Number) reg.get("sourceIndexGid")).longValue(), "ORG_EAST");
+        String blockKey = String.valueOf(s03Blk.get("blockKey"));
+
+        // 1. 计算目标单元格受写保护：营业总成本、利润总额不允许人工直填（AT81）
+        login("east_filler");
+        BizException calcCellEx = assertThrows(BizException.class, () -> fillService.saveBlockData(rel, blockKey, Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", itemKeyByCode.get("ROW_19"), "values", Map.of("COL_B", "501")))
+        )));
+        assertEquals("FORBIDDEN", calcCellEx.getCode());
+
+        // 2. 只填下级与校验行：营业利润按未填的营业总成本(视为0)应为 859，与填报 359 不一致
+        String[][] seed = {
+                {"ROW_16", "1000"}, {"ROW_20", "300"}, {"ROW_21", "200"},
+                {"ROW_22", "10"}, {"ROW_24", "20"}, {"ROW_25", "30"}, {"ROW_26", "40"}, {"ROW_27", "50"},
+                {"ROW_28", "5"}, {"ROW_29", "5"}, {"ROW_30", "0"}, {"ROW_31", "-2"}, {"ROW_32", "-3"},
+                {"ROW_33", "4"}, {"ROW_34", "359"}, {"ROW_35", "10"}, {"ROW_36", "9"},
+                {"ROW_38", "90"}, {"ROW_39", "270"}
+        };
+        List<Map<String, Object>> seedRows = new ArrayList<>();
+        for (String[] pair : seed) {
+            seedRows.add(Map.of("itemKey", itemKeyByCode.get(pair[0]), "values", Map.of("COL_B", pair[1])));
+        }
+        fillService.saveBlockData(rel, blockKey, Map.of("periodKey", "TASK_PERIOD", "rows", seedRows));
+
+        // 3. 校验：命中营业利润勾稽不一致，其余规则不在本用例断言范围（AT81）
+        Map<String, Object> badVal = calcService.validateMaterial(rel, "TASK_PERIOD");
+        List<ValidationIssue> badIssues = (List<ValidationIssue>) badVal.get("issues");
+        assertTrue(badIssues.stream().anyMatch(i -> "BASIC_OPERATING_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B".equals(i.getRuleKey())));
+        assertEquals(false, badVal.get("passed"));
+
+        // 4. 计算：两条 CALC 写入营业总成本 500、利润总额 360，人工无法直填的合计由系统补出（AT81）
+        calcService.executeCalculate(rel, blockKey, "TASK_PERIOD", null, false);
+        Map<String, Object> valuesByCode = new HashMap<>();
+        for (Map<String, Object> row : (List<Map<String, Object>>) fillService
+                .loadBlockRows(rel, s03Blk, "TASK_PERIOD", 1, 1000).get("rows")) {
+            valuesByCode.put(String.valueOf(row.get("itemCode")), ((Map<String, Object>) row.get("values")).get("COL_B"));
+        }
+        assertEquals(0, DecimalUtils.parse(valuesByCode.get("ROW_19")).compareTo(DecimalUtils.parse("500")));
+        assertEquals(0, DecimalUtils.parse(valuesByCode.get("ROW_37")).compareTo(DecimalUtils.parse("360")));
+
+        // 5. 复算后利润链四条规则全部通过
+        Map<String, Object> okVal = calcService.validateMaterial(rel, "TASK_PERIOD");
+        List<ValidationIssue> okIssues = (List<ValidationIssue>) okVal.get("issues");
+        Set<String> profitRules = Set.of(
+                "BASIC_TOTAL_COST_COST_0e182f78_S03_MAIN:FIELD:B",
+                "BASIC_OPERATING_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B",
+                "BASIC_TOTAL_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B",
+                "BASIC_NET_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B");
+        assertTrue(okIssues.stream().noneMatch(i -> profitRules.contains(i.getRuleKey())));
     }
 
     @Test

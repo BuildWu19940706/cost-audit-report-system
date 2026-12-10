@@ -57,7 +57,9 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `describeSourceKey` | AT49 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyPart` | AT51 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyWriteValue` | AT49 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `previewFetch` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `createProfile` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `deleteProfile` | AT79 |
@@ -98,7 +100,14 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `deleteTemplate` | M33 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `collectPackageDependencies` | — |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `defaultQueryConfig` | AT70 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `deleteTemplate` | M33 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureBuiltinCustomTypes` | M03 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `externalTemplateRefs` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `resolveExcelImportPolicy` | AT72 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `sortTemplatesByDependency` | — |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `validateCopySource` | — |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
 

@@ -1481,7 +1481,6 @@ public class MaterialFillService {
         return Map.of("rows", rows, "total", total == null ? 0 : total, "pageNum", page, "page", page, "pageSize", pageSize);
     }
 
-    @SuppressWarnings("unchecked")
     /** 按列名忽略大小写读取行值（H2 与大写化的 openGauss 列标签差异）。 */
     private static Object readColumnIgnoreCase(Map<String, Object> row, String column) {
         if (row == null) return null;
@@ -2098,15 +2097,6 @@ public class MaterialFillService {
     }
 
     /**
-     * 单元格级写保护门禁（AT44），按四类规则依次放行或拦截：
-     * <ol>
-     *   <li>值未变化放行；非人工保存（取数/计算/汇总/回导）命中系统级状态（{@code CALCULATED / CALC / FETCHED / AGGREGATED}）直接放行；</li>
-     *   <li>公式计算目标格（模板规则目标、历史计算态或单元格配置 {@code RESULT}）：仅当具备 {@code OVERRIDE_FORMULA} 权限且允许覆盖时放行，并强制写入 {@code MANUAL_OVERRIDE} 状态；</li>
-     *   <li>只读或固定文本格（{@code FIXED_TEXT / readonly / editable=false}）：仅允许回传 {@code null} 或预设默认值（兼容 Excel 回导带回“—”），其余篡改抛 {@code READONLY_CELL}；</li>
-     *   <li>普通可编辑单元格：放行。</li>
-     * </ol>
-     */
-    /**
      * 判断本次提交是否含有待落库的业务数据（null 与空白视为无值）。
      */
     // @feature fill-workspace @rule AT65
@@ -2122,6 +2112,15 @@ public class MaterialFillService {
         return false;
     }
 
+    /**
+     * 单元格级写保护门禁（AT44），按四类规则依次放行或拦截：
+     * <ol>
+     *   <li>值未变化放行；非人工保存（取数/计算/汇总/回导）命中系统级状态（{@code CALCULATED / CALC / FETCHED / AGGREGATED}）直接放行；</li>
+     *   <li>公式计算目标格（模板规则目标、历史计算态或单元格配置 {@code RESULT}）：仅当具备 {@code OVERRIDE_FORMULA} 权限且允许覆盖时放行，并强制写入 {@code MANUAL_OVERRIDE} 状态；</li>
+     *   <li>只读或固定文本格（{@code FIXED_TEXT / readonly / editable=false}）：仅允许回传 {@code null} 或预设默认值（兼容 Excel 回导带回“—”），其余篡改抛 {@code READONLY_CELL}；</li>
+     *   <li>普通可编辑单元格：放行。</li>
+     * </ol>
+     */
     @SuppressWarnings("unchecked")
     // @feature fill-workspace @rule AT44
     private void enforceCellWriteProtection(Map<String, Map<String, Object>> fieldByCode,
@@ -2135,7 +2134,8 @@ public class MaterialFillService {
             String fc = entry.getKey();
             Object newVal = entry.getValue();
             Object oldVal = oldData.get(fc);
-            if (Objects.equals(oldVal, newVal)) continue;
+            // 实体块的旧值取自物理列（BigDecimal / Integer 等），前端回传的是 JSON 值，必须按规范文本比较
+            if (sameCellValue(oldVal, newVal)) continue;
             // 系统级写入（公式计算/接口取数/跨单位汇总）放行；人工保存不得据客户端回传的系统状态放行
             String inState = incomingStates.get(fc) != null ? incomingStates.get(fc).toString() : "";
             if (!manualSave && Set.of("CALCULATED", "CALC", "FETCHED", "AGGREGATED").contains(inState)) continue;
@@ -2150,7 +2150,8 @@ public class MaterialFillService {
             boolean allowOverride = Boolean.TRUE.equals(ov.get("allowManualOverride")) || Boolean.TRUE.equals(f.get("formulaOverridable"));
 
             if (isFormulaTarget) {
-                if ("MANUAL_OVERRIDE".equals(inState) || allowOverride) {
+                // 是否允许人工覆盖以模板单元格配置为准：客户端回传 MANUAL_OVERRIDE 不能绕过 allowManualOverride
+                if (allowOverride) {
                     authAdapter.requireMenu("OVERRIDE_FORMULA");
                     incomingStates.put(fc, "MANUAL_OVERRIDE");
                     continue;
@@ -2170,6 +2171,41 @@ public class MaterialFillService {
                 throw new BizException("READONLY_CELL", "单元格 [" + f.get("fieldName") + "] 为只读或固定文本，禁止修改");
             }
         }
+    }
+
+    /**
+     * 单元格值是否等价：数据库原始值（{@code BigDecimal} / 数值列）与前端回传的 JSON 值
+     * （字符串 / 整数 / 小数）按规范化文本比较，避免同一数值因类型不同被误判为篡改。
+     */
+    private static boolean sameCellValue(Object oldVal, Object newVal) {
+        if (Objects.equals(oldVal, newVal)) return true;
+        if (oldVal == null || newVal == null) return false;
+        // 一侧是数值时按数值等价比较，兼容库内 NUMERIC 100 与前端回传 "100.00"；纯文本列不做数值化
+        if (oldVal instanceof Number || newVal instanceof Number) {
+            BigDecimal left = parseQuietly(oldVal);
+            BigDecimal right = parseQuietly(newVal);
+            if (left != null && right != null) return left.compareTo(right) == 0;
+        }
+        return canonicalCellValue(oldVal).equals(canonicalCellValue(newVal));
+    }
+
+    /** 数值解析失败返回 null（文本值），用于单元格等价比较。 */
+    private static BigDecimal parseQuietly(Object v) {
+        try {
+            return DecimalUtils.parse(v);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 单元格值规范文本：数值统一 canonical 字符串，其余 toString 后去首尾空白。 */
+    private static String canonicalCellValue(Object v) {
+        if (v instanceof BigDecimal bd) return DecimalUtils.toCanonicalString(bd);
+        if (v instanceof Number n) {
+            BigDecimal parsed = DecimalUtils.parse(n);
+            return parsed != null ? DecimalUtils.toCanonicalString(parsed) : n.toString().trim();
+        }
+        return v.toString().trim();
     }
 
     private boolean isValidDateText(String s) {

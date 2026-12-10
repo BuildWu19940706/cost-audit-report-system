@@ -62,6 +62,15 @@ public class TemplateController {
         return ApiResponse.ok(templateService.createTemplate(req));
     }
 
+    /**
+     * 删除未被引用的模板（CR-008 / M33）：被任务绑定、取数方案路由或外部模板规则引用时拒绝。
+     */
+    // @feature template-designer @rule M33
+    @DeleteMapping("/{tmplGid}")
+    public ApiResponse<Map<String, Object>> deleteTemplate(@PathVariable Long tmplGid) {
+        return ApiResponse.ok(templateService.deleteTemplate(tmplGid));
+    }
+
     @PostMapping("/import-t1")
     public ApiResponse<Map<String, Object>> importT1(@RequestParam(defaultValue = "false") boolean autoPublish) {
         return ApiResponse.ok(templateService.importT1Templates(autoPublish));

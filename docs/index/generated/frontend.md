@@ -228,7 +228,7 @@
 
 ### frontend/src/views/template/TemplateCenterView.vue
 
-- 函数：`setQuickStatus`、`resetAllFilters`、`onTemplateSelectionChange`、`clearSelection`、`onMoreToolCommand`、`triggerJsonDownload`、`onExportBundle`、`openExcelImportDialog`、`resetExcelImport`、`onExcelTemplateSelectionChange`、`importTypeLabel`、`importTypeTag`、`downloadStandardExcelTemplate`、`onExcelFileSelect`、`confirmCreateFromExcel`、`downloadSampleBundle`、`openBundleImportDialog`、`resetBundleImport`、`onBundleFileSelect`、`confirmImportBundle`、`bundleActionLabel`、`bundleActionTag`、`typeLabel`、`typeTag`、`loadTemplates`、`loadReportTypes`、`onImportT1`、`focusCreateCodeInput`、`resetCreateValidation`、`openCreateDialog`、`addCreateBlockRow`、`submitCreate`、`focusTypeCodeInput`、`addReportType`、`delReportType`、`openDesigner`、`createNewDraft`、`openVersions`、`onDesignerChanged`
+- 函数：`setQuickStatus`、`resetAllFilters`、`onTemplateSelectionChange`、`clearSelection`、`onMoreToolCommand`、`triggerJsonDownload`、`onExportBundle`、`openExcelImportDialog`、`resetExcelImport`、`onExcelTemplateSelectionChange`、`importTypeLabel`、`importTypeTag`、`downloadStandardExcelTemplate`、`onExcelFileSelect`、`confirmCreateFromExcel`、`downloadSampleBundle`、`openBundleImportDialog`、`resetBundleImport`、`onBundleFileSelect`、`confirmImportBundle`、`bundleActionLabel`、`bundleActionTag`、`typeLabel`、`typeTag`、`loadTemplates`、`loadReportTypes`、`onImportT1`、`focusCreateCodeInput`、`resetCreateValidation`、`openCreateDialog`、`addCreateBlockRow`、`submitCreate`、`focusTypeCodeInput`、`addReportType`、`delReportType`、`openDesigner`、`createNewDraft`、`deleteTemplate`、`openVersions`、`onDesignerChanged`
 - 计算属性：`publishedCount`、`draftCount`、`boundCount`、`advancedFilterCount`、`hasAnyFilter`、`filteredTemplates`、`tableMaxHeight`、`pagedTemplates`、`publishedTemplates`、`hasOpenedDesigner`、`versionHistoryTitle`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
@@ -247,6 +247,7 @@
 | `addReportType` | POST | `/templates/types` | `TemplateController#createType` |
 | `delReportType` | DELETE | `/templates/types/${row.typeGid}` | `TemplateController#deleteType` |
 | `createNewDraft` | POST | `/templates/${tmplGid}/new-draft` | `TemplateController#newDraft` |
+| `deleteTemplate` | DELETE | `/templates/${row.tmplGid}` | `TemplateController#deleteTemplate` |
 | `openVersions` | GET | `/templates/${row.tmplGid}/versions` | `TemplateController#versions` |
 
 ### frontend/src/views/template/TemplateDesignerDialog.vue

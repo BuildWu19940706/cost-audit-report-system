@@ -8,9 +8,9 @@
 
 | 表 | 说明 | 引入版本 | 列数 | 引用的 Java 类 |
 |---|---|---|---|---|
-| [OOS_PC_ACCOUNT_ENTITY_REL](#oos_pc_account_entity_rel) | 监审会计主体相关性设置表 | V1 | 41 | MaterialFillService, TaskAndVersionService |
+| [OOS_PC_ACCOUNT_ENTITY_REL](#oos_pc_account_entity_rel) | 监审会计主体相关性设置表 | V1 | 41 | MaterialFillService, TaskAndVersionService, TemplateService |
 | [OOS_PC_AUDIT_DATA_VERSION](#oos_pc_audit_data_version) | 监审数据版本表 | V1 | 18 | MaterialFillService, TaskAndVersionService, TaskBindingService |
-| [OOS_PC_AUDIT_SPEC_CERTS](#oos_pc_audit_spec_certs) | 特殊凭证明细账记录表 | V1 | 96 | MaterialFillService, TaskAndVersionService |
+| [OOS_PC_AUDIT_SPEC_CERTS](#oos_pc_audit_spec_certs) | 特殊凭证明细账记录表 | V1 | 96 | MaterialFillService, TaskAndVersionService, TemplateService |
 | [OOS_PC_AUDIT_TASKS](#oos_pc_audit_tasks) | 监审任务 | V1 | 17 | TaskAndVersionService, TaskBindingService, WriteGuardService |
 | [OOS_PC_AUDIT_TASK_SCOPE](#oos_pc_audit_task_scope) | 监审任务范围 | V1 | 13 | TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_RPT_APPROVAL_ACTION](#oos_pc_rpt_approval_action) | 审批动作事实 | V3 | 13 | ApprovalService, MaterialFillService |
@@ -28,8 +28,8 @@
 | [OOS_PC_RPT_EXEC_SOURCE](#oos_pc_rpt_exec_source) | 执行来源及完整性 | V3 | 12 | MaterialFillService, UnitAggregationService |
 | [OOS_PC_RPT_EXEC_STAGE](#oos_pc_rpt_exec_stage) | 执行暂存行 | V3 | 14 | ExcelService, FetchExecutionService |
 | [OOS_PC_RPT_FETCH_PLAN](#oos_pc_rpt_fetch_plan) | 接口取数方案 | V3 | 17 | FetchProfileService, MaterialFillService, TemplateService |
-| [OOS_PC_RPT_FETCH_PROFILE](#oos_pc_rpt_fetch_profile) | 取数方案主档（供监审数据版本绑定并统一路由各模板取数接口） | V9 | 9 | FetchProfileService, TaskAndVersionService |
-| [OOS_PC_RPT_FETCH_PROFILE_ITEM](#oos_pc_rpt_fetch_profile_item) | 取数方案路由明细（按模板主档+数据块指定该方案强制使用的取数接口） | V9 | 11 | FetchProfileService |
+| [OOS_PC_RPT_FETCH_PROFILE](#oos_pc_rpt_fetch_profile) | 取数方案主档（供监审数据版本绑定并统一路由各模板取数接口） | V9 | 9 | FetchProfileService, TaskAndVersionService, TemplateService |
+| [OOS_PC_RPT_FETCH_PROFILE_ITEM](#oos_pc_rpt_fetch_profile_item) | 取数方案路由明细（按模板主档+数据块指定该方案强制使用的取数接口） | V9 | 11 | FetchProfileService, TemplateService |
 | [OOS_PC_RPT_MATERIAL_SCOPE](#oos_pc_rpt_material_scope) | 资料编报单位范围 | V3 | 10 | MaterialFillService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_RPT_MIGRATION](#oos_pc_rpt_migration) | 任务资料采用迁移作业 | V3 | 13 | TaskBindingService |
 | [OOS_PC_RPT_RESOURCE](#oos_pc_rpt_resource) | 开发登记资源目录 | V3 | 13 | FetchProfileService, MaterialFillService, SystemMetaController, TemplateExcelImportService, TemplateService |
@@ -39,9 +39,9 @@
 | [OOS_PC_RPT_TMPL_BLOCK](#oos_pc_rpt_tmpl_block) | 模板数据块定义 | V3 | 16 | ApprovalService, FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
 | [OOS_PC_RPT_TMPL_VERSION](#oos_pc_rpt_tmpl_version) | 模板完整版本 | V3 | 16 | CalcAndValidateService, FetchProfileService, MaterialFillService, TaskBindingService, TemplateService |
 | [OOS_PC_RPT_VERSION_EXT](#oos_pc_rpt_version_ext) | 监审数据版本扩展 | V3 | 11 | FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, WriteGuardService |
-| [OOS_PC_SOURCE_INDEX](#oos_pc_source_index) | 监审成本调查表目录设置表 | V1 | 24 | CalcAndValidateService, ExcelService, MaterialFillService, QueryReportService, TaskBindingService |
+| [OOS_PC_SOURCE_INDEX](#oos_pc_source_index) | 监审成本调查表目录设置表 | V1 | 24 | CalcAndValidateService, ExcelService, MaterialFillService, QueryReportService, TaskBindingService, TemplateService |
 | [OOS_PC_SOURCE_IND_REL_UNIT](#oos_pc_source_ind_rel_unit) | 监审成本调查表上报状态记录表 | V1 | 27 | ApprovalService, AsyncJobService, AuditLogService, CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
-| [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TaskAndVersionService |
+| [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TaskAndVersionService, TemplateService |
 | [SYS_MOCK_ORG](#sys_mock_org) | 模拟组织机构树（支持汇总当天关系、上下级混选拦截与上级代填下级校验） | V1 | 10 | MockOrgAdapter, TaskAndVersionService, TaskBindingService |
 | [SYS_MOCK_ORG_TRANSFER](#sys_mock_org_transfer) |  | V5 | 9 | — |
 | [SYS_MOCK_USER](#sys_mock_user) | 模拟用户、所属单位、岗位角色(FILLER/AUDITOR/REVIEWER)及菜单访问权限 | V1 | 7 | MockMenuAuthAdapter |

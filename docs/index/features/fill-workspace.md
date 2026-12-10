@@ -65,7 +65,9 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 
 ## 单元格写保护与空行兜底（CR-006 4.5 / 4.15）
 
-- `MaterialFillService#enforceCellWriteProtection` 增加 `manualSave` 参数：`DIMENSION`、`DTL_JSON`、`ENTITY` 三分支统一调用；人工保存时忽略客户端回传的 `CALCULATED`/`CALC`/`FETCHED`/`AGGREGATED` 状态，只读或固定文本格被改非空且偏离默认值抛 `READONLY_CELL`，命中 `collectCalcTargets`（`*:fieldCode` 或具体记录）抛 `FORBIDDEN`，`ITEM_CODE`/`ITEM_NAME` 角色列豁免。
+- `MaterialFillService#enforceCellWriteProtection` 增加 `manualSave` 参数：`DIMENSION`、`DTL_JSON`、`ENTITY` 三分支统一调用；人工保存时忽略客户端回传的 `CALCULATED`/`CALC`/`FETCHED`/`AGGREGATED` 状态，只读或固定文本格被改非空且偏离默认值抛 `READONLY_CELL`，命中 `collectCalcTargets`（`*:fieldCode` 或具体记录）且未配置 `allowManualOverride`/`formulaOverridable` 时抛 `FORBIDDEN`，`ITEM_CODE`/`ITEM_NAME` 角色列豁免。
+- 公式目标格是否允许人工覆盖以模板单元格配置为准，客户端回传 `MANUAL_OVERRIDE` 不能绕过 `allowManualOverride`；放行时仍需 `OVERRIDE_FORMULA` 菜单并强制写入 `MANUAL_OVERRIDE` 状态。
+- 值是否变化按规范文本比较（数值统一 canonical 字符串）：实体块旧值取自物理列（`BigDecimal` 等），与前端回传的 JSON 数值/字符串类型不同也不得误判为篡改。
 - 取数、计算、汇总、Excel 回导走 `saveGeneratedBlockData`（`manualSave=false`），继续按系统状态放行，不受该保护影响。
 - `loadBlockRows` 为每行加显式 `saved` 标记，区分模板合成行与已落库行；`saveBlockData` 维度分支在既有行不存在且值全空时跳过写入，不递增 `DATA_REV`、不写审计。
 

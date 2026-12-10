@@ -606,6 +606,7 @@ public class FetchExecutionService {
     }
 
     /** 主键字段写入值规范化：仅数值来源转 canonical 字符串，字符串保持原样。 */
+    // @feature fetch @rule AT49
     private static Object normalizeKeyWriteValue(Object val, String targetField, List<String> keyFields) {
         if (val == null || keyFields == null || !keyFields.contains(targetField)) return val;
         if (val instanceof Number || val instanceof java.math.BigDecimal) return normalizeKeyPart(val);
@@ -613,7 +614,7 @@ public class FetchExecutionService {
     }
 
     /** 拼装来源键原始值描述，仅用于 FIELD_UPDATE 失败提示，便于定位两侧主键差异。 */
-    @SuppressWarnings("unchecked")
+    // @feature fetch @rule AT49
     private static String describeSourceKey(Map<String, Object> sr, List<Map<String, Object>> mappings, List<String> keyFields) {
         List<String> parts = new ArrayList<>();
         for (String kf : keyFields) {

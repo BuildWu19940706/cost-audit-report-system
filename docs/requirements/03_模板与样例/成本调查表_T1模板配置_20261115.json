@@ -2439,6 +2439,244 @@
               "emptyPolicyVersion": "EMPTY_V1"
             },
             {
+              "ruleKey": "BASIC_TOTAL_COST_COST_0e182f78_S03_MAIN:FIELD:B",
+              "name": "2、营业总成本合计／2023年",
+              "purpose": "CALCULATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:19",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B"
+              },
+              "inputs": [
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:20"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:21"
+                  ]
+                }
+              ],
+              "expression": "(p0+p1)",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_OPERATING_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B",
+              "name": "14、营业利润一致性校验／2023年",
+              "purpose": "VALIDATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:34",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B"
+              },
+              "inputs": [
+                {
+                  "alias": "total",
+                  "kind": "CURRENT_RECORD",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B"
+                },
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:16"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:19"
+                  ]
+                },
+                {
+                  "alias": "p2",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:22"
+                  ]
+                },
+                {
+                  "alias": "p3",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:24"
+                  ]
+                },
+                {
+                  "alias": "p4",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:25"
+                  ]
+                },
+                {
+                  "alias": "p5",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:26"
+                  ]
+                },
+                {
+                  "alias": "p6",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:27"
+                  ]
+                },
+                {
+                  "alias": "p7",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:28"
+                  ]
+                },
+                {
+                  "alias": "p8",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:29"
+                  ]
+                },
+                {
+                  "alias": "p9",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:30"
+                  ]
+                },
+                {
+                  "alias": "p10",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:31"
+                  ]
+                },
+                {
+                  "alias": "p11",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:32"
+                  ]
+                },
+                {
+                  "alias": "p12",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:33"
+                  ]
+                }
+              ],
+              "expression": "total = (p0-p1-p2-p3-p4-p5-p6+p7+p8+p9+p10+p11+p12)",
+              "level": "ERROR",
+              "message": "14、营业利润与营业总收入、成本费用及损益分项的计算结果不一致。",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_TOTAL_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B",
+              "name": "17、利润总额合计／2023年",
+              "purpose": "CALCULATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:37",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B"
+              },
+              "inputs": [
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:34"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:35"
+                  ]
+                },
+                {
+                  "alias": "p2",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:36"
+                  ]
+                }
+              ],
+              "expression": "(p0+p1-p2)",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_NET_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B",
+              "name": "19、净利润一致性校验／2023年",
+              "purpose": "VALIDATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:39",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B"
+              },
+              "inputs": [
+                {
+                  "alias": "total",
+                  "kind": "CURRENT_RECORD",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B"
+                },
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:37"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:B",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:38"
+                  ]
+                }
+              ],
+              "expression": "total = (p0-p1)",
+              "level": "ERROR",
+              "message": "19、净利润与利润总额减所得税之差不一致。",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
               "ruleKey": "BASIC_ASSET_COST_0e182f78_S03_MAIN:FIELD:C",
               "name": "1、资产一致性校验／2024年",
               "purpose": "VALIDATE",
@@ -2699,6 +2937,244 @@
               "emptyPolicyVersion": "EMPTY_V1"
             },
             {
+              "ruleKey": "BASIC_TOTAL_COST_COST_0e182f78_S03_MAIN:FIELD:C",
+              "name": "2、营业总成本合计／2024年",
+              "purpose": "CALCULATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:19",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C"
+              },
+              "inputs": [
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:20"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:21"
+                  ]
+                }
+              ],
+              "expression": "(p0+p1)",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_OPERATING_PROFIT_COST_0e182f78_S03_MAIN:FIELD:C",
+              "name": "14、营业利润一致性校验／2024年",
+              "purpose": "VALIDATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:34",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C"
+              },
+              "inputs": [
+                {
+                  "alias": "total",
+                  "kind": "CURRENT_RECORD",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C"
+                },
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:16"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:19"
+                  ]
+                },
+                {
+                  "alias": "p2",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:22"
+                  ]
+                },
+                {
+                  "alias": "p3",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:24"
+                  ]
+                },
+                {
+                  "alias": "p4",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:25"
+                  ]
+                },
+                {
+                  "alias": "p5",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:26"
+                  ]
+                },
+                {
+                  "alias": "p6",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:27"
+                  ]
+                },
+                {
+                  "alias": "p7",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:28"
+                  ]
+                },
+                {
+                  "alias": "p8",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:29"
+                  ]
+                },
+                {
+                  "alias": "p9",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:30"
+                  ]
+                },
+                {
+                  "alias": "p10",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:31"
+                  ]
+                },
+                {
+                  "alias": "p11",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:32"
+                  ]
+                },
+                {
+                  "alias": "p12",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:33"
+                  ]
+                }
+              ],
+              "expression": "total = (p0-p1-p2-p3-p4-p5-p6+p7+p8+p9+p10+p11+p12)",
+              "level": "ERROR",
+              "message": "14、营业利润与营业总收入、成本费用及损益分项的计算结果不一致。",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_TOTAL_PROFIT_COST_0e182f78_S03_MAIN:FIELD:C",
+              "name": "17、利润总额合计／2024年",
+              "purpose": "CALCULATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:37",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C"
+              },
+              "inputs": [
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:34"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:35"
+                  ]
+                },
+                {
+                  "alias": "p2",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:36"
+                  ]
+                }
+              ],
+              "expression": "(p0+p1-p2)",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_NET_PROFIT_COST_0e182f78_S03_MAIN:FIELD:C",
+              "name": "19、净利润一致性校验／2024年",
+              "purpose": "VALIDATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:39",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C"
+              },
+              "inputs": [
+                {
+                  "alias": "total",
+                  "kind": "CURRENT_RECORD",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C"
+                },
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:37"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:C",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:38"
+                  ]
+                }
+              ],
+              "expression": "total = (p0-p1)",
+              "level": "ERROR",
+              "message": "19、净利润与利润总额减所得税之差不一致。",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
               "ruleKey": "BASIC_ASSET_COST_0e182f78_S03_MAIN:FIELD:D",
               "name": "1、资产一致性校验／2025年",
               "purpose": "VALIDATE",
@@ -2954,6 +3430,244 @@
               ],
               "expression": "liabilities/assets",
               "scale": 6,
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_TOTAL_COST_COST_0e182f78_S03_MAIN:FIELD:D",
+              "name": "2、营业总成本合计／2025年",
+              "purpose": "CALCULATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:19",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D"
+              },
+              "inputs": [
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:20"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:21"
+                  ]
+                }
+              ],
+              "expression": "(p0+p1)",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_OPERATING_PROFIT_COST_0e182f78_S03_MAIN:FIELD:D",
+              "name": "14、营业利润一致性校验／2025年",
+              "purpose": "VALIDATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:34",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D"
+              },
+              "inputs": [
+                {
+                  "alias": "total",
+                  "kind": "CURRENT_RECORD",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D"
+                },
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:16"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:19"
+                  ]
+                },
+                {
+                  "alias": "p2",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:22"
+                  ]
+                },
+                {
+                  "alias": "p3",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:24"
+                  ]
+                },
+                {
+                  "alias": "p4",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:25"
+                  ]
+                },
+                {
+                  "alias": "p5",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:26"
+                  ]
+                },
+                {
+                  "alias": "p6",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:27"
+                  ]
+                },
+                {
+                  "alias": "p7",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:28"
+                  ]
+                },
+                {
+                  "alias": "p8",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:29"
+                  ]
+                },
+                {
+                  "alias": "p9",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:30"
+                  ]
+                },
+                {
+                  "alias": "p10",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:31"
+                  ]
+                },
+                {
+                  "alias": "p11",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:32"
+                  ]
+                },
+                {
+                  "alias": "p12",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:33"
+                  ]
+                }
+              ],
+              "expression": "total = (p0-p1-p2-p3-p4-p5-p6+p7+p8+p9+p10+p11+p12)",
+              "level": "ERROR",
+              "message": "14、营业利润与营业总收入、成本费用及损益分项的计算结果不一致。",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_TOTAL_PROFIT_COST_0e182f78_S03_MAIN:FIELD:D",
+              "name": "17、利润总额合计／2025年",
+              "purpose": "CALCULATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:37",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D"
+              },
+              "inputs": [
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:34"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:35"
+                  ]
+                },
+                {
+                  "alias": "p2",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:36"
+                  ]
+                }
+              ],
+              "expression": "(p0+p1-p2)",
+              "languageVersion": "REPORT_EXPR_V1",
+              "numericPolicyVersion": "DECIMAL_V1",
+              "emptyPolicyVersion": "EMPTY_V1"
+            },
+            {
+              "ruleKey": "BASIC_NET_PROFIT_COST_0e182f78_S03_MAIN:FIELD:D",
+              "name": "19、净利润一致性校验／2025年",
+              "purpose": "VALIDATE",
+              "scope": "SPECIFIED_ITEM",
+              "target": {
+                "itemRef": "COST_0e182f78_S03_MAIN:ITEM:39",
+                "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D"
+              },
+              "inputs": [
+                {
+                  "alias": "total",
+                  "kind": "CURRENT_RECORD",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D"
+                },
+                {
+                  "alias": "p0",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:37"
+                  ]
+                },
+                {
+                  "alias": "p1",
+                  "kind": "RECORD_SET",
+                  "fieldRef": "COST_0e182f78_S03_MAIN:FIELD:D",
+                  "itemRefs": [
+                    "COST_0e182f78_S03_MAIN:ITEM:38"
+                  ]
+                }
+              ],
+              "expression": "total = (p0-p1)",
+              "level": "ERROR",
+              "message": "19、净利润与利润总额减所得税之差不一致。",
               "languageVersion": "REPORT_EXPR_V1",
               "numericPolicyVersion": "DECIMAL_V1",
               "emptyPolicyVersion": "EMPTY_V1"

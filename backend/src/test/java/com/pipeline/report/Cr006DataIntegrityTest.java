@@ -198,6 +198,13 @@ class Cr006DataIntegrityTest {
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "calcAmt", "999"))))));
         assertEquals("FORBIDDEN", formula.getCode());
 
+        // 客户端回传 MANUAL_OVERRIDE 不能绕过单元格配置：未配置 allowManualOverride 仍拒绝
+        BizException forced = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_DTL",
+                Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "calcAmt", "999"),
+                        "valueStates", Map.of("calcAmt", "MANUAL_OVERRIDE"))))));
+        assertEquals("FORBIDDEN", forced.getCode());
+        assertTrue(forced.getMessage().contains("公式计算单元格"), forced.getMessage());
+
         // 同一请求经系统写入入口（取数/计算/汇总/回导）不得被拦截
         Map<String, Object> generated = fill.saveGeneratedBlockData(rel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100")))));
@@ -206,6 +213,57 @@ class Cr006DataIntegrityTest {
         List<Map<String, Object>> rows = (List<Map<String, Object>>) fill.loadBlockRows(rel, block, "TASK_PERIOD", 1, 20).get("rows");
         assertEquals(1, rows.size());
         assertEquals("100", ((Map<String, Object>) rows.get(0).get("values")).get("revenueAmt"));
+    }
+
+    // 覆盖规则：AT44 —— 实体块人工保存时原样回传的数值列不得因类型不同被误判为篡改
+    @Test
+    @SuppressWarnings("unchecked")
+    void entityCellWriteProtectionDoesNotMisjudgeUnchangedNumericValue() {
+        Map<String, Object> block = new LinkedHashMap<>();
+        block.put("blockKey", "BLK_ENT");
+        block.put("blockName", "特殊资产卡片");
+        block.put("tableType", "DETAIL");
+        block.put("storageMode", "ENTITY");
+        block.put("businessType", "SPECIAL_ASSET");
+        block.put("resourceGid", 8002L);
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_ENT_ASSET_CODE", "fieldCode", "ASSET_CODE", "fieldName", "资产编码",
+                        "dataType", "TEXT", "storagePath", "ASSET_CODE", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_ENT_ASSET_NAME", "fieldCode", "ASSET_NAME", "fieldName", "资产名称",
+                        "dataType", "TEXT", "storagePath", "ASSET_NAME", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_ENT_ACC_NET_VAL", "fieldCode", "ACC_NET_VAL", "fieldName", "资产净值",
+                        "dataType", "NUMBER", "storagePath", "ACC_NET_VAL", "visible", true, "editable", true)
+        ));
+        block.put("rules", List.of(Map.of(
+                "ruleKey", "R_NET_VALUE",
+                "ruleName", "资产净值",
+                "rulePurpose", "CALC",
+                "target", Map.of("fieldKey", "FK_ENT_ACC_NET_VAL", "fieldCode", "ACC_NET_VAL", "itemKey", "*"),
+                "expression", Map.of("type", "CONST", "value", "1"),
+                "config", Map.of()
+        )));
+
+        long rel = createMaterial("CR006_ENT_GUARD", List.of(block), List.of("ORG_EAST"));
+        fill.saveGeneratedBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
+                "recordKey", "ENT_1",
+                "values", Map.of("ASSET_CODE", "A001", "ASSET_NAME", "资产一", "ACC_NET_VAL", "100.00")))));
+
+        // 物理列为 NUMERIC，前端回传整数 100：规范化后等于 100.00，不得抛 READONLY_CELL / FORBIDDEN
+        Map<String, Object> saved = fill.saveBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
+                "recordKey", "ENT_1",
+                "values", Map.of("ASSET_CODE", "A001", "ASSET_NAME", "资产二", "ACC_NET_VAL", 100)))));
+        assertEquals(true, saved.get("changed"));
+
+        // 前端按两位小数回传字符串 "100.00"（Excel 回导/金额格式化常见），与库内 100 等价，同样不得判为篡改
+        Map<String, Object> savedText = fill.saveBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
+                "recordKey", "ENT_1",
+                "values", Map.of("ASSET_CODE", "A001", "ASSET_NAME", "资产三", "ACC_NET_VAL", "100.00")))));
+        assertEquals(true, savedText.get("changed"));
+
+        // 真正改写公式目标列仍被拒绝
+        BizException forbidden = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_ENT",
+                Map.of("rows", List.of(Map.of("recordKey", "ENT_1", "values", Map.of("ACC_NET_VAL", "999"))))));
+        assertEquals("FORBIDDEN", forbidden.getCode());
     }
 
     // 覆盖规则：AT51 —— 数值主键 1001.0 与 1001 归一化后匹配

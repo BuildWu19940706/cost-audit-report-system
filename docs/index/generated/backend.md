@@ -527,7 +527,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 53 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 56 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -579,6 +579,9 @@
 | `collectCalcTargets` | private | — | — |
 | `hasIncomingDataValues` | private | — | — |
 | `enforceCellWriteProtection` | private | — | `authAdapter.requireMenu` |
+| `sameCellValue` | private | — | — |
+| `parseQuietly` | private | — | — |
+| `canonicalCellValue` | private | — | — |
 | `isValidDateText` | private | — | — |
 | `cellEnumCode` | private | — | — |
 | `loadAllowedEnumValues` | private | OOS_PC_RPT_RESOURCE | — |
@@ -745,7 +748,7 @@
 
 ### TemplateController
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 21 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 22 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -756,6 +759,7 @@
 | `createType` | public | — | `templateService.createCustomType` |
 | `deleteType` | public | — | `templateService.deleteCustomType` |
 | `create` | public | — | `templateService.createTemplate` |
+| `deleteTemplate` | public | — | `templateService.deleteTemplate` |
 | `importT1` | public | — | `templateService.importT1Templates` |
 | `exportConfigBundle` | public | — | `templateService.exportConfigBundle` |
 | `getSampleConfigBundle` | public | — | `templateService.getSampleConfigBundle` |
@@ -800,15 +804,20 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 72 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 82 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `BuiltinType` | private | — | — |
 | `countTemplates` | public | OOS_PC_RPT_TEMPLATE | — |
-| `listTemplates` | public | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `listTemplates` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
 | `activeVersion` | private | — | — |
+| `externalTemplateRefs` | private | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `describeRuleIdentity` | private | — | — |
+| `describeConsumer` | private | — | — |
 | `listTemplates (重载2)` | public | — | — |
 | `getPublishOverview` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `ensureBuiltinCustomTypes` | private | OOS_PC_RPT_CUSTOM_TYPE | — |
 | `listCustomTypes` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
 | `createCustomType` | public | OOS_PC_RPT_CUSTOM_TYPE | `authAdapter.requireMenu` |
 | `deleteCustomType` | public | OOS_PC_RPT_CUSTOM_TYPE | `authAdapter.requireMenu` |
@@ -825,10 +834,15 @@
 | `ensureDefaultQueryTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
 | `listVersions` | public | OOS_PC_RPT_TMPL_VERSION | — |
 | `createTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
+| `deleteTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
+| `boundMaterialNames` | private | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
+| `fetchProfileReferrers` | private | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `summarizeRefs` | private | — | — |
+| `deleteVersionContent` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RULE, OOS_PC_RPT_TMPL_BLOCK | — |
 | `validateCopySource` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
 | `createDraftFromPublished` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
 | `getVersionDetail` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `saveDraft` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
+| `saveDraft` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
 | `checkDraft` | public | OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE | — |
 | `checkDynamicHeaderExport` | private | — | — |
 | `hasExternalTemplateCycle` | private | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE | — |

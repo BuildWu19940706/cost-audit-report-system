@@ -2,7 +2,7 @@
 
 # API 端点清单
 
-共 85 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 86 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
@@ -137,6 +137,7 @@
 | POST | `/api/v1/templates/versions/{tmplVersionGid}/check` | `TemplateController#check` | `templateService.checkDraft` | `frontend/src/views/template/TemplateDesignerDialog.vue#checkDraft`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
 | PUT | `/api/v1/templates/versions/{tmplVersionGid}/draft` | `TemplateController#saveDraft` | `templateService.saveDraft` | `frontend/src/views/template/TemplateDesignerDialog.vue#saveDraft` |
 | POST | `/api/v1/templates/versions/{tmplVersionGid}/publish` | `TemplateController#publish` | `templateService.publishDraft` | `frontend/src/views/template/PublishCenterView.vue#confirmPublish`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
+| DELETE | `/api/v1/templates/{tmplGid}` | `TemplateController#deleteTemplate` | `templateService.deleteTemplate` | `frontend/src/views/template/TemplateCenterView.vue#deleteTemplate` |
 | POST | `/api/v1/templates/{tmplGid}/new-draft` | `TemplateController#newDraft` | `templateService.createDraftFromPublished` | `frontend/src/views/template/TemplateCenterView.vue#createNewDraft`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#createAdjustmentDraft` |
 | GET | `/api/v1/templates/{tmplGid}/versions` | `TemplateController#versions` | `templateService.listVersions` | `frontend/src/views/template/TemplateCenterView.vue#openVersions`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#loadVersion`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
 
