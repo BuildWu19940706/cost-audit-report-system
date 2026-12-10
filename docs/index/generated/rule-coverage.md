@@ -2,7 +2,7 @@
 
 # 规则覆盖矩阵
 
-规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 210 条。
+规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 211 条。
 
 - 卡片：在卡片 frontmatter `rules` 或代码锚点 `@rule` 中认领该编号的功能卡片
 - 代码出现：主代码中直接出现该编号的文件数（单字母前缀编号可能含误报，仅供参考）
@@ -221,11 +221,12 @@
 | AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 4 | ❌ |
 | AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 3 | WriteGuardHttpSeamTest#setupMaterial |
 | AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 2 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
-| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren<br>FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
+| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT79 | 模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定 | data-version, fetch | 8 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
+| AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 8 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | fill-workspace | 3 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
+| AT83 | 取数规则引用保护与版本兼容预检 | fetch | 3 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |

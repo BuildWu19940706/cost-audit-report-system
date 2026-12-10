@@ -176,18 +176,19 @@ public class MaterialController {
         return ApiResponse.ok(calcService.previewValidationSource(relUnitGid, req));
     }
 
-    /** 预检并暂存外部接口取数结果（支持数据版本取数方案强制锁定校验，AT79）。 */
+    /** 预检并暂存外部接口取数结果（AT79：规则缺省回退默认规则或方案锁定规则）。 */
     @PostMapping("/materials/{relUnitGid}/fetch/preview")
     @SuppressWarnings("unchecked")
     public ApiResponse<Map<String, Object>> previewFetch(
             @PathVariable Long relUnitGid,
             @RequestBody Map<String, Object> req) {
-        if (req == null || req.get("blockKey") == null || req.get("blockKey").toString().isBlank()
-                || req.get("planKey") == null || req.get("planKey").toString().isBlank()) {
-            throw new BizException("VALIDATION_ERROR", "取数预检必须指定 blockKey 与 planKey");
+        if (req == null || req.get("blockKey") == null || req.get("blockKey").toString().isBlank()) {
+            throw new BizException("VALIDATION_ERROR", "取数预检必须指定 blockKey");
         }
         String blockKey = req.get("blockKey").toString().trim();
-        String planKey = req.get("planKey").toString().trim();
+        // 工作台不再选择规则：planKey 可省略，由方案锁定规则或块默认规则解析
+        String planKey = req.get("planKey") != null && !req.get("planKey").toString().isBlank()
+                ? req.get("planKey").toString().trim() : null;
         String periodKey = req.get("periodKey") != null ? req.get("periodKey").toString() : null;
         Map<String, Object> params = (Map<String, Object>) req.getOrDefault("params", Map.of());
         String resourceCode = req.get("resourceCode") != null ? req.get("resourceCode").toString() : null;
@@ -328,11 +329,8 @@ public class MaterialController {
             String blockKey = String.valueOf(it.get("blockKey"));
             String blockName = String.valueOf(it.getOrDefault("blockName", blockKey));
             String materialName = String.valueOf(it.getOrDefault("materialName", String.valueOf(relUnitGid)));
-            String planKey = it.get("planKey") != null ? it.get("planKey").toString() : "";
-            if (planKey.isBlank()) {
-                results.add(Map.of("relUnitGid", relUnitGid, "materialName", materialName, "blockName", blockName, "success", true, "message", "已跳过"));
-                continue;
-            }
+            String planKey = it.get("planKey") != null && !it.get("planKey").toString().isBlank()
+                    ? it.get("planKey").toString() : null;
             try {
                 String resourceCode = it.get("resourceCode") != null ? it.get("resourceCode").toString() : null;
                 Map<String, Object> preview = fetchService.previewFetch(relUnitGid, blockKey, planKey, null, Map.of(), resourceCode);

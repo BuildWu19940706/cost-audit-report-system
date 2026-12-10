@@ -470,22 +470,29 @@
 
 ### FetchProfileService
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 14 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 21 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `LockedRoute` | public | — | — |
 | `listProfiles` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | `authAdapter.requireMenu` |
-| `getProfileDetail` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
-| `listTemplateBlockCandidates` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
+| `getProfileDetail` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
+| `listTemplateBlockCandidates` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
 | `createProfile` | public | OOS_PC_RPT_FETCH_PROFILE | `auditLogService.record`, `authAdapter.requireMenu` |
 | `updateProfile` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `deleteProfile` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `replaceProfileItems` | private | OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE | — |
-| `resolveLockedRoute` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_VERSION_EXT | — |
-| `listLockedRoutesForTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_VERSION_EXT | — |
+| `replaceProfileItems` | private | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `ensureRulesExistInBoundVersions` | private | — | — |
+| `assertProfileCompatibleWithDataVersion` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `findMissingRuleBindings` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX | — |
+| `findMissingRuleBindingsInVersion` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
+| `describeMissingRuleBindings` | private | — | — |
+| `resolveLockedRoute` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
+| `listLockedRoutesForTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
 | `validateProfileLengths` | private | — | — |
-| `loadAllowedResourcesForTemplateBlock` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TMPL_VERSION | — |
+| `resolveEffectiveVersionGid` | private | OOS_PC_RPT_TMPL_VERSION | — |
+| `loadRulesInVersion` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
+| `findRuleInEffectiveVersion` | private | — | — |
 | `parseEnabled` | private | — | — |
 | `reqString` | private | — | — |
 
@@ -670,7 +677,7 @@
 | `updateTaskScope` | public | OOS_PC_AUDIT_TASK_SCOPE | `authAdapter.requireMenu` |
 | `listDataVersions` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `setVersionFreeze` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `bindFetchProfile` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
+| `bindFetchProfile` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu`, `fetchProfileService.assertProfileCompatibleWithDataVersion` |
 | `copyDataVersion` | public | — | — |
 | `copyDataVersion (重载2)` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | `auditLogService.record`, `authAdapter.requireMenu` |
 | `copyEntityTable` | private | — | — |
@@ -690,7 +697,7 @@
 | `updateBindingConfig` | public | — | — |
 | `updateBindingConfig (重载2)` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
 | `updateDisplayOrder` | public | OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu` |
-| `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
+| `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `adoptMigration` | public | OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `migrateJsonTable` | private | — | `auditLogService.record` |
 | `remapFieldKeyedMap` | private | — | — |
@@ -804,7 +811,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 82 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 84 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -837,6 +844,8 @@
 | `deleteTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
 | `boundMaterialNames` | private | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
 | `fetchProfileReferrers` | private | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `ensureReferencedRuleKeysKept` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `ensurePublishedVersionKeepsRoutedRules` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TMPL_BLOCK | — |
 | `summarizeRefs` | private | — | — |
 | `deleteVersionContent` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RULE, OOS_PC_RPT_TMPL_BLOCK | — |
 | `validateCopySource` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |

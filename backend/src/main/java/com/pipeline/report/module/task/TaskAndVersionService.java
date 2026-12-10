@@ -2,6 +2,7 @@ package com.pipeline.report.module.task;
 
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.*;
+import com.pipeline.report.module.fetch.FetchProfileService;
 import com.pipeline.report.module.job.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,6 +21,7 @@ public class TaskAndVersionService {
     private final SnowflakeIdGenerator idGenerator;
     private final MenuAuthAdapter authAdapter;
     private final AuditLogService auditLogService;
+    private final FetchProfileService fetchProfileService;
 
     public List<Map<String, Object>> listTasks() {
         return jdbcTemplate.query(
@@ -210,6 +212,8 @@ public class TaskAndVersionService {
             if (((Number) prof.get(0).get("IS_ENABLED")).intValue() != 1) {
                 throw new BizException("VALIDATION_ERROR", "取数方案已停用，无法绑定至数据版本");
             }
+            // CR-009：绑定前校验方案路由的规则在本数据版本各资料采用中的模板版本里都存在
+            fetchProfileService.assertProfileCompatibleWithDataVersion(fetchProfileGid, dataVersionGid);
             profileName = String.valueOf(prof.get(0).get("PROFILE_NAME"));
         }
         String user = UserContext.require().getUsername();

@@ -102,8 +102,8 @@ class Cr008TemplateDeleteTest {
         jdbc.update("INSERT INTO OOS_PC_RPT_FETCH_PROFILE (PROFILE_GID, PROFILE_CODE, PROFILE_NAME) VALUES (?, ?, ?)",
                 880011L, "CR008_PROFILE", "2025 年度取数方案");
         jdbc.update("INSERT INTO OOS_PC_RPT_FETCH_PROFILE_ITEM " +
-                        "(PROFILE_ITEM_GID, PROFILE_GID, TMPL_GID, BLOCK_KEY, RESOURCE_CODE) VALUES (?, ?, ?, ?, ?)",
-                880012L, 880011L, tmplGid, "BLK_MAIN", "RES_CR008");
+                        "(PROFILE_ITEM_GID, PROFILE_GID, TMPL_GID, BLOCK_KEY, PLAN_KEY) VALUES (?, ?, ?, ?, ?)",
+                880012L, 880011L, tmplGid, "BLK_MAIN", "FP_CR008");
 
         Map<String, Object> row = templates.listTemplates(null, null, null, null).stream()
                 .filter(t -> "CR008_DEL_PROFILE".equals(t.get("tmplCode"))).findFirst().orElseThrow();

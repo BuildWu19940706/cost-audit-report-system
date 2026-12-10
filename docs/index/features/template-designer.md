@@ -48,8 +48,16 @@ rules: [M03, M16, M33, AT08, AT68, AT70, AT72, AT82]
 - 易错点：`EXTERNAL_TEMPLATE` 引用可能只在草稿版本中（未发布），引用扫描不能只查 `LATEST_VERSION_GID`；`sourceTmplGid` 需按数值比较，禁止用字符串 `contains` 匹配（`123` 会误命中 `1234`）；`TemplateService#externalTemplateRefs` 按「模板 + 规则键」去重，草稿与已发布版本的同一规则副本只计一条。
 - `TemplateService#ensureBuiltinCustomTypes` 在 `listCustomTypes` 前按 `TYPE_CODE` 幂等补录 6 个内置报表类型（逐码判缺失，内置总数相同但缺某码时同样补齐），修复历史库未执行 V5 种子导致「报表类型」下拉「无数据」；前端 `TemplateCenterView.vue#loadReportTypes` 在空数组或接口异常时回退内置类型列表（含实体类型 `resourceGid` 8001～8003，与 V5 种子一致），并在打开新建弹窗时刷新。
 
+## 取数规则配置与引用保护（CR-009）
+
+- 每个数据块可配置多条取数规则（`fetchPlans`）：规则编码/名称、唯一取数接口、写入策略、空集策略、匹配主键、字段映射、附加参数；**不再提供「候选切换接口」**，接口由规则自带，取数方案只选规则。
+- 规则列表提供「默认」单选：同块有规则时必须有且仅有一条默认规则（`FETCH_PLAN.IS_DEFAULT`），未显式指定时保存自动取第一条；编码为空、同块编码重复或存在多条默认直接拒绝（`VALIDATION_ERROR` / `DUPLICATE_KEY`）。
+- `TemplateService#ensureReferencedRuleKeysKept`：保存草稿前比对旧规则编码，被取数方案引用的 `(模板, 块, 规则编码)` 消失（改名或删除均表现为旧编码消失）→ `FETCH_PLAN_REFERENCED` 并列出引用方案，需先在取数方案中改选规则。
+- `TemplateService#ensurePublishedVersionKeepsRoutedRules`：发布前校验方案引用的数据块与规则在待发布版本存在，缺失 → `FETCH_PLAN_MISSING` 硬阻断，避免"最新已发布版取不到数"。
+
 ## 变更历史
 
+- [CR-009 取数方案改为按取数规则路由](../../changes/CR-009-fetch-rule-routing.md)：删除候选切换接口、默认规则单选、被引用规则改名删除拦截与发布预检
 - [CR-008 模板删除与报表类型可选兜底](../../changes/CR-008-template-delete-and-type-fallback.md)：未被引用的模板可删除、引用校验、内置报表类型自愈
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：补数据限定草稿、配置包依赖闭环、复制前置校验、发布幂等、未声明公式变量阻断
 

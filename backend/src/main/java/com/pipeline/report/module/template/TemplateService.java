@@ -836,6 +836,109 @@ public class TemplateService {
                 }, tmplGid);
     }
 
+    /**
+     * 保存草稿前拦截"被取数方案引用的规则编码消失"（改名与删除都表现为旧编码消失）。
+     * 未配置取数方案的模板不受影响；换版/发布另有目标版本预检兜底。
+     */
+    // @feature fetch @rule AT83
+    private void ensureReferencedRuleKeysKept(Long verGid, Long tmplGid, List<Map<String, Object>> blocks) {
+        List<Map<String, Object>> existing = jdbcTemplate.query(
+                "SELECT BLOCK_KEY, PLAN_KEY FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ?",
+                (rs, i) -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("blockKey", rs.getString("BLOCK_KEY"));
+                    row.put("planKey", rs.getString("PLAN_KEY"));
+                    return row;
+                }, verGid);
+
+        Set<String> requested = new HashSet<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            Map<String, Object> b = blocks.get(i);
+            String blockKey = b.get("blockKey") != null && !b.get("blockKey").toString().isBlank()
+                    ? b.get("blockKey").toString().trim() : ("BLK_" + (i + 1));
+            if (b.get("fetchPlans") instanceof List<?> plans) {
+                for (Object o : plans) {
+                    if (o instanceof Map<?, ?> pm && pm.get("planKey") != null && !pm.get("planKey").toString().isBlank()) {
+                        requested.add(blockKey + "#" + pm.get("planKey").toString().trim());
+                    }
+                }
+            }
+        }
+
+        for (Map<String, Object> row : existing) {
+            String blockKey = String.valueOf(row.get("blockKey"));
+            String planKey = String.valueOf(row.get("planKey"));
+            if (requested.contains(blockKey + "#" + planKey)) continue;
+            List<String> referrers = jdbcTemplate.query(
+                    "SELECT p.PROFILE_GID, p.PROFILE_NAME, i.BLOCK_KEY " +
+                    "FROM OOS_PC_RPT_FETCH_PROFILE_ITEM i " +
+                    "LEFT JOIN OOS_PC_RPT_FETCH_PROFILE p ON p.PROFILE_GID = i.PROFILE_GID " +
+                    "WHERE i.TMPL_GID = ? AND i.BLOCK_KEY = ? AND i.PLAN_KEY = ? ORDER BY i.PROFILE_GID",
+                    (rs, i) -> {
+                        String name = rs.getString("PROFILE_NAME");
+                        String label = name != null && !name.isBlank() ? name.trim() : "取数方案#" + rs.getLong("PROFILE_GID");
+                        String bk = rs.getString("BLOCK_KEY");
+                        return bk != null && !bk.isBlank() ? label + "（块 " + bk.trim() + "）" : label;
+                    }, tmplGid, blockKey, planKey);
+            if (!referrers.isEmpty()) {
+                throw new BizException("FETCH_PLAN_REFERENCED",
+                        "取数规则 [" + planKey + "]（块 " + blockKey + "）已被取数方案 " + summarizeRefs(referrers)
+                                + " 引用，不能改名或删除；请先在取数方案中改选规则或移除该路由项");
+            }
+        }
+    }
+
+    /**
+     * 发布预检（CR-009）：本模板被取数方案引用的每个 (块, 规则编码) 必须在新发布版本中存在，
+     * 否则新版本一发布，新采用资料就会在取数时找不到规则；缺失即硬阻断发布。
+     */
+    // @feature fetch @rule AT83
+    private void ensurePublishedVersionKeepsRoutedRules(Long verGid, Long tmplGid) {
+        List<Map<String, Object>> refs = jdbcTemplate.query(
+                "SELECT i.BLOCK_KEY, i.PLAN_KEY, p.PROFILE_GID, p.PROFILE_NAME " +
+                "FROM OOS_PC_RPT_FETCH_PROFILE_ITEM i " +
+                "LEFT JOIN OOS_PC_RPT_FETCH_PROFILE p ON p.PROFILE_GID = i.PROFILE_GID " +
+                "WHERE i.TMPL_GID = ? ORDER BY i.BLOCK_KEY, i.PLAN_KEY",
+                (rs, i) -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("blockKey", rs.getString("BLOCK_KEY"));
+                    row.put("planKey", rs.getString("PLAN_KEY"));
+                    row.put("profileGid", rs.getLong("PROFILE_GID"));
+                    row.put("profileName", rs.getString("PROFILE_NAME"));
+                    return row;
+                }, tmplGid);
+        if (refs.isEmpty()) return;
+
+        List<String> missing = new ArrayList<>();
+        for (Map<String, Object> ref : refs) {
+            String blockKey = String.valueOf(ref.get("blockKey"));
+            String planKey = ref.get("planKey") != null ? String.valueOf(ref.get("planKey")) : "";
+            // 历史零命中路由项没有规则编码：发布无法修复，交由取数方案页补选，不阻断发布
+            if (planKey.isBlank()) continue;
+            String label = (ref.get("profileName") != null && !String.valueOf(ref.get("profileName")).isBlank()
+                    ? String.valueOf(ref.get("profileName")) : "取数方案#" + ref.get("profileGid"))
+                    + "（块 " + blockKey + " · 规则 " + planKey + "）";
+            Integer blockExists = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ? AND BLOCK_KEY = ?",
+                    Integer.class, verGid, blockKey);
+            if (blockExists == null || blockExists == 0) {
+                missing.add(label + "：目标版本缺少该数据块");
+                continue;
+            }
+            Integer planExists = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ? AND BLOCK_KEY = ? AND PLAN_KEY = ?",
+                    Integer.class, verGid, blockKey, planKey);
+            if (planExists == null || planExists == 0) {
+                missing.add(label + "：目标版本缺少该取数规则");
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new BizException("FETCH_PLAN_MISSING",
+                    "模板发布被阻断：取数方案路由引用的规则在待发布版本中不存在 "
+                            + summarizeRefs(missing) + "；请保留同名规则，或先在取数方案中调整路由后再发布");
+        }
+    }
+
     /** 引用方提示：最多列 3 项，其余以数量概括，避免异常消息过长。 */
     private static String summarizeRefs(List<String> refs) {
         List<String> head = refs.size() <= 3 ? refs : refs.subList(0, 3);
@@ -1123,6 +1226,7 @@ public class TemplateService {
                 throw new BizException("VALIDATION_ERROR", "模板至少需要保留一个数据块");
             }
             // Clear and rewrite draft child definitions atomically (keeping stable keys)
+            ensureReferencedRuleKeysKept(tmplVersionGid, ((Number) verRow.get("TMPL_GID")).longValue(), blocks);
             deleteVersionContent(tmplVersionGid);
 
             int sortNo = 1;
@@ -1697,6 +1801,7 @@ public class TemplateService {
         if (!blocking.isEmpty()) {
             throw new BizException("VALIDATION_ERROR", "模板发布检查未通过，请解决阻断项后再发布", blocking);
         }
+        ensurePublishedVersionKeepsRoutedRules(tmplVersionGid, tmplGid);
 
         Map<String, Object> snapshot = getVersionDetail(tmplVersionGid);
         String defHash = JsonUtils.sha256(snapshot);
@@ -2388,9 +2493,31 @@ public class TemplateService {
     }
 
     private void saveFetchPlans(Long verGid, String blockKey, List<Map<String, Object>> plans, String user, Timestamp now) {
+        if (plans.isEmpty()) return;
+        // CR-009：规则编码在块内唯一，同块有规则时必须恰好一条默认规则（未显式指定时取第一条）
+        Set<String> seenKeys = new LinkedHashSet<>();
+        Set<String> defaultKeys = new LinkedHashSet<>();
         for (Map<String, Object> p : plans) {
-            String planKey = p.get("planKey") != null && !p.get("planKey").toString().isBlank()
-                    ? p.get("planKey").toString() : ("FP_" + UUID.randomUUID().toString().substring(0, 8));
+            String planKey = p.get("planKey") != null ? p.get("planKey").toString().trim() : "";
+            if (planKey.isBlank()) {
+                throw new BizException("VALIDATION_ERROR", "取数规则编码不能为空（数据块 " + blockKey + "）");
+            }
+            if (!seenKeys.add(planKey)) {
+                throw new BizException("DUPLICATE_KEY", "同一数据块内取数规则编码重复: " + planKey);
+            }
+            Object flag = p.get("isDefault");
+            boolean isDefault = flag instanceof Boolean b ? b
+                    : flag != null && ("1".equals(flag.toString().trim()) || "true".equalsIgnoreCase(flag.toString().trim()));
+            if (isDefault) defaultKeys.add(planKey);
+        }
+        if (defaultKeys.isEmpty()) {
+            defaultKeys.add(plans.get(0).get("planKey").toString().trim());
+        } else if (defaultKeys.size() > 1) {
+            throw new BizException("VALIDATION_ERROR", "同一数据块只能设置一条默认取数规则（数据块 " + blockKey + "）");
+        }
+
+        for (Map<String, Object> p : plans) {
+            String planKey = p.get("planKey").toString().trim();
             Long resourceGid = p.get("resourceGid") != null && !p.get("resourceGid").toString().isBlank()
                     ? Long.parseLong(p.get("resourceGid").toString()) : 8201L;
             Map<String, Object> planCfg = new LinkedHashMap<>();
@@ -2398,14 +2525,13 @@ public class TemplateService {
             planCfg.put("sourceType", p.getOrDefault("sourceType", "MID_API"));
             planCfg.put("pageSize", p.getOrDefault("pageSize", 500));
             planCfg.put("paramMappings", p.getOrDefault("paramMappings", List.of()));
-            planCfg.put("candidateResources", p.getOrDefault("candidateResources", List.of()));
             Map<String, Object> scopeObj = new LinkedHashMap<>();
             scopeObj.put("scopeMode", p.getOrDefault("scopeMode", "ALL"));
             scopeObj.put("scopeFilters", p.getOrDefault("scopeFilters", List.of()));
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_FETCH_PLAN (FETCH_PLAN_GID, TMPL_VERSION_GID, BLOCK_KEY, PLAN_KEY, PLAN_NAME, " +
                     "RESOURCE_GID, WRITE_STRATEGY, EMPTY_POLICY, PARAMS_JSON, MATCH_FIELDS_JSON, MAPPINGS_JSON, SCOPE_JSON, " +
-                    "PLAN_CONFIG_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "PLAN_CONFIG_JSON, IS_DEFAULT, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     idGenerator.nextId(), verGid, blockKey, planKey,
                     p.getOrDefault("planName", planKey),
                     resourceGid,
@@ -2415,7 +2541,7 @@ public class TemplateService {
                     JsonUtils.toJson(p.getOrDefault("keyFields", List.of())),
                     JsonUtils.toJson(p.getOrDefault("mappings", List.of())),
                     JsonUtils.toJson(scopeObj),
-                    JsonUtils.toJson(planCfg), now, user, now, user
+                    JsonUtils.toJson(planCfg), defaultKeys.contains(planKey) ? 1 : 0, now, user, now, user
             );
         }
     }
@@ -2495,9 +2621,9 @@ public class TemplateService {
     private List<Map<String, Object>> loadFetchPlans(Long verGid, String blockKey) {
         return jdbcTemplate.query(
                 "SELECT p.FETCH_PLAN_GID, p.PLAN_KEY, p.PLAN_NAME, p.RESOURCE_GID, r.RESOURCE_CODE, r.RESOURCE_NAME, " +
-                "p.WRITE_STRATEGY, p.EMPTY_POLICY, p.PARAMS_JSON, p.MATCH_FIELDS_JSON, p.MAPPINGS_JSON, p.SCOPE_JSON, p.PLAN_CONFIG_JSON " +
+                "p.WRITE_STRATEGY, p.EMPTY_POLICY, p.IS_DEFAULT, p.PARAMS_JSON, p.MATCH_FIELDS_JSON, p.MAPPINGS_JSON, p.SCOPE_JSON, p.PLAN_CONFIG_JSON " +
                 "FROM OOS_PC_RPT_FETCH_PLAN p LEFT JOIN OOS_PC_RPT_RESOURCE r ON p.RESOURCE_GID = r.RESOURCE_GID " +
-                "WHERE p.TMPL_VERSION_GID = ? AND p.BLOCK_KEY = ? ORDER BY p.FETCH_PLAN_GID",
+                "WHERE p.TMPL_VERSION_GID = ? AND p.BLOCK_KEY = ? ORDER BY p.IS_DEFAULT DESC, p.FETCH_PLAN_GID",
                 (rs, i) -> {
                     Map<String, Object> planCfg = JsonUtils.parseMap(rs.getString("PLAN_CONFIG_JSON"));
                     Map<String, Object> scopeObj = JsonUtils.parseMap(rs.getString("SCOPE_JSON"));
@@ -2514,7 +2640,7 @@ public class TemplateService {
                     m.put("sourceType", planCfg.getOrDefault("sourceType", "MID_API"));
                     m.put("pageSize", planCfg.getOrDefault("pageSize", 500));
                     m.put("paramMappings", planCfg.getOrDefault("paramMappings", List.of()));
-                    m.put("candidateResources", planCfg.getOrDefault("candidateResources", List.of()));
+                    m.put("isDefault", rs.getInt("IS_DEFAULT") == 1);
                     m.put("scopeMode", scopeObj.getOrDefault("scopeMode", "ALL"));
                     m.put("scopeFilters", scopeObj.getOrDefault("scopeFilters", List.of()));
                     m.put("params", JsonUtils.parseMap(rs.getString("PARAMS_JSON")));

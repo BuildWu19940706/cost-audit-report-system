@@ -65,10 +65,11 @@ public class FetchExecutionService {
     }
 
     /**
-     * 预检并暂存外部接口取数结果（支持数据版本取数方案强制锁定与非锁定候选接口切换，AT79）。
+     * 预检并暂存外部接口取数结果（AT79：方案锁定取数规则，未绑定方案回退块默认规则）。
      * <p>
-     * 若当前监审数据版本已绑定取数方案且命中 {@code (tmplGid, blockKey)}，强制锁定使用方案指定接口并拦截任何手动覆盖请求；
-     * 方案附加参数在合入时严格跳过系统保留上下文键（{@code taskGid/dataVersionGid/compId/compCode}），防止参数注入越权。
+     * 规则解析优先级：数据版本绑定的取数方案指定规则 &gt; 调用方显式传入的规则 &gt; 数据块默认规则。
+     * 接口一律由规则 {@code RESOURCE_GID} 解析；{@code requestedResourceCode} 仅保留兼容入参，
+     * 不再参与路由，实际使用接口以规则为准并写入预检上下文。
      */
     // @feature fetch @rule AT79
     @SuppressWarnings("unchecked")
@@ -84,10 +85,52 @@ public class FetchExecutionService {
                 .orElseThrow(() -> new BizException("NOT_FOUND", "数据块不存在: " + blockKey));
 
         List<Map<String, Object>> plans = (List<Map<String, Object>>) block.getOrDefault("fetchPlans", List.of());
-        Map<String, Object> plan = plans.stream()
-                .filter(p -> planKey.equals(p.get("planKey")))
-                .findFirst()
-                .orElseThrow(() -> new BizException("NOT_FOUND", "取数方案不存在: " + planKey));
+        if (plans.isEmpty()) {
+            throw new BizException("CONFIG_REQUIRED",
+                    "数据块 [" + blockKey + "] 未配置取数规则，请先在模板设计器「取数规则配置」中新增规则并发布");
+        }
+
+        // CR-009 / AT79：绑定方案时锁定规则；未绑定时按显式传入规则，缺省回退块默认规则；接口一律由规则解析
+        Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
+        Optional<FetchProfileService.LockedRoute> lockedOpt =
+                fetchProfileService.resolveLockedRoute(ctx.getDataVersionGid(), tmplGid, blockKey);
+        FetchProfileService.LockedRoute lockedRoute = lockedOpt.orElse(null);
+        boolean lockedByProfile = lockedRoute != null;
+        String fetchProfileName = lockedRoute != null ? lockedRoute.profileName() : null;
+        Map<String, Object> plan;
+        if (lockedRoute != null) {
+            String lockedPlanKey = lockedRoute.planKey();
+            if (lockedPlanKey == null || lockedPlanKey.isBlank()) {
+                throw new BizException("VALIDATION_ERROR",
+                        "当前监审数据版本绑定的取数方案 [" + lockedRoute.profileName()
+                                + "] 在数据块 [" + blockKey + "] 未绑定取数规则，请先在方案配置中补选规则");
+            }
+            if (planKey != null && !planKey.isBlank() && !planKey.equals(lockedPlanKey)) {
+                throw new BizException("FORBIDDEN",
+                        "当前监审数据版本已绑定取数方案 [" + lockedRoute.profileName() + "]，强制锁定使用取数规则 ["
+                                + lockedPlanKey + "]，禁止手动切换为 [" + planKey + "]");
+            }
+            plan = plans.stream()
+                    .filter(p -> lockedPlanKey.equals(p.get("planKey")))
+                    .findFirst()
+                    .orElseThrow(() -> new BizException("NOT_FOUND",
+                            "取数方案锁定的取数规则 [" + lockedPlanKey + "] 不在当前模板版本中，请先发布含该规则的版本或调整方案"));
+        } else if (planKey != null && !planKey.isBlank()) {
+            plan = plans.stream()
+                    .filter(p -> planKey.equals(p.get("planKey")))
+                    .findFirst()
+                    .orElseThrow(() -> new BizException("NOT_FOUND", "取数规则不存在: " + planKey));
+        } else {
+            plan = plans.stream()
+                    .filter(p -> Boolean.TRUE.equals(p.get("isDefault")))
+                    .findFirst()
+                    .orElse(plans.get(0));
+        }
+        String effectivePlanKey = String.valueOf(plan.get("planKey"));
+        String resourceCode = plan.get("resourceCode") != null ? plan.get("resourceCode").toString().trim() : null;
+        if (resourceCode == null || resourceCode.isBlank()) {
+            throw new BizException("CONFIG_REQUIRED", "取数规则 [" + effectivePlanKey + "] 未绑定取数接口，请先在模板设计器中补选接口");
+        }
 
         String tableType = String.valueOf(block.get("tableType"));
         String storageMode = String.valueOf(block.get("storageMode"));
@@ -133,54 +176,16 @@ public class FetchExecutionService {
         callParams.put("compId", ctx.getSourceCompId());
         callParams.put("compCode", org.getCompCode());
 
-        // CR-004 / AT79：按数据版本绑定的取数方案强制锁定接口（若版本绑定方案且命中本模板块，禁止任何覆盖或切换）
-        Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
-        Optional<FetchProfileService.LockedRoute> lockedOpt =
-                fetchProfileService.resolveLockedRoute(ctx.getDataVersionGid(), tmplGid, blockKey);
-        String defaultResourceCode = plan.get("resourceCode") != null && !plan.get("resourceCode").toString().isBlank()
-                ? plan.get("resourceCode").toString().trim() : null;
-        String resourceCode = defaultResourceCode;
-        boolean lockedByProfile = false;
-        String fetchProfileName = null;
-        if (lockedOpt.isPresent()) {
-            FetchProfileService.LockedRoute locked = lockedOpt.get();
-            lockedByProfile = true;
-            fetchProfileName = locked.profileName();
-            if (requestedResourceCode != null && !requestedResourceCode.isBlank()
-                    && !requestedResourceCode.trim().equals(locked.resourceCode())) {
-                throw new BizException("FORBIDDEN",
-                        "当前监审数据版本已绑定取数方案 [" + locked.profileName() + "]，强制锁定使用接口 ["
-                                + locked.resourceCode() + "]，禁止手动切换为 [" + requestedResourceCode + "]");
-            }
-            resourceCode = locked.resourceCode();
-            if (locked.extraParams() != null && !locked.extraParams().isEmpty()) {
-                Map<String, Object> merged = new LinkedHashMap<>(callParams);
-                locked.extraParams().forEach((k, v) -> {
-                    if (!Set.of("taskGid", "dataVersionGid", "compId", "compCode").contains(k)) {
-                        merged.put(k, v);
-                    }
-                });
-                callParams.clear();
-                callParams.putAll(merged);
-            }
-        } else if (requestedResourceCode != null && !requestedResourceCode.isBlank()
-                && !requestedResourceCode.trim().equals(defaultResourceCode)) {
-            Set<String> allowed = new LinkedHashSet<>();
-            if (defaultResourceCode != null) allowed.add(defaultResourceCode);
-            if (plan.get("candidateResources") instanceof List<?> cands) {
-                for (Object co : cands) {
-                    if (co instanceof Map<?, ?> cm && cm.get("resourceCode") != null) {
-                        allowed.add(cm.get("resourceCode").toString().trim());
-                    } else if (co != null) {
-                        allowed.add(co.toString().trim());
-                    }
+        // 方案附加参数在合入时严格跳过系统保留上下文键（AT79）
+        if (lockedRoute != null && lockedRoute.extraParams() != null && !lockedRoute.extraParams().isEmpty()) {
+            Map<String, Object> merged = new LinkedHashMap<>(callParams);
+            lockedRoute.extraParams().forEach((k, v) -> {
+                if (!Set.of("taskGid", "dataVersionGid", "compId", "compCode").contains(k)) {
+                    merged.put(k, v);
                 }
-            }
-            if (!allowed.contains(requestedResourceCode.trim())) {
-                throw new BizException("VALIDATION_ERROR",
-                        "所选取数接口 [" + requestedResourceCode + "] 不在当前数据块配置的候选接口清单中");
-            }
-            resourceCode = requestedResourceCode.trim();
+            });
+            callParams.clear();
+            callParams.putAll(merged);
         }
 
         // 1. 完整分页拉取接口数据（校验失败/分页中断/缺少应有字段，绝不把错误当成功空集 AT54 / AT59）
@@ -393,9 +398,15 @@ public class FetchExecutionService {
         String stageHash = JsonUtils.sha256(stageActions);
 
         Map<String, Object> previewContext = new LinkedHashMap<>();
-        previewContext.put("planKey", planKey);
+        previewContext.put("planKey", effectivePlanKey);
         previewContext.put("resourceCode", resourceCode);
         previewContext.put("lockedByProfile", lockedByProfile);
+        if (planKey != null && !planKey.isBlank() && !planKey.equals(effectivePlanKey)) {
+            previewContext.put("requestedPlanKey", planKey);
+        }
+        if (requestedResourceCode != null && !requestedResourceCode.isBlank()) {
+            previewContext.put("requestedResourceCode", requestedResourceCode.trim());
+        }
         if (fetchProfileName != null) {
             previewContext.put("fetchProfileName", fetchProfileName);
         }

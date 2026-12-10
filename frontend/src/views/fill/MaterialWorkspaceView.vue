@@ -530,28 +530,22 @@
         show-icon
         :closable="false"
         class="dialog-alert"
-        :title="`当前监审数据版本已绑定取数方案「${activeLockedFetchRoute.profileName}」，本数据块强制锁定接口「${activeLockedFetchRoute.resourceName} (${activeLockedFetchRoute.resourceCode})」，禁止手动切换。`"
+        :title="`当前监审数据版本已绑定取数方案「${activeLockedFetchRoute.profileName}」，本数据块强制锁定取数规则「${fetchRuleLabel}」，接口「${fetchRuleInterfaceLabel}」。`"
+      />
+      <el-alert
+        v-else
+        type="info"
+        show-icon
+        :closable="false"
+        class="dialog-alert"
+        :title="`当前数据版本未绑定取数方案，按本数据块默认取数规则执行：「${fetchRuleLabel}」。`"
       />
       <el-form label-width="110px" size="small">
-        <el-form-item label="选择取数方案">
-          <el-select v-model="selectedPlanKey" style="width:100%" @change="syncFetchCandidateSelection">
-            <el-option v-for="p in activeBlock?.fetchPlans || []" :key="p.planKey"
-              :label="`${p.planName} [${writeStrategyLabel(p.writeStrategy)} / 空集:${emptyPolicyLabel(p.emptyPolicy)}]`" :value="p.planKey" />
-          </el-select>
+        <el-form-item label="执行取数规则">
+          <el-input :model-value="fetchRuleLabel" readonly />
         </el-form-item>
-        <el-form-item v-if="activeLockedFetchRoute || activeFetchCandidateOptions.length > 1" label="执行取数接口">
-          <el-select
-            v-model="selectedResourceCode"
-            style="width:100%"
-            :disabled="Boolean(activeLockedFetchRoute)"
-          >
-            <el-option
-              v-for="opt in activeFetchCandidateOptions"
-              :key="opt.resourceCode"
-              :label="`${opt.label}`"
-              :value="opt.resourceCode"
-            />
-          </el-select>
+        <el-form-item label="取数接口">
+          <el-input :model-value="fetchRuleInterfaceLabel" readonly />
         </el-form-item>
         <el-form-item label="模拟接口场景">
           <el-select v-model="fetchMockScenario" style="width:100%">
@@ -562,9 +556,17 @@
           </el-select>
         </el-form-item>
       </el-form>
-      <el-button type="primary" plain size="small" :disabled="!selectedPlanKey" @click="runFetchPreview" class="dialog-alert">
+      <el-button type="primary" plain size="small" :disabled="!activeFetchPlan || fetchRuleMissing" @click="runFetchPreview" class="dialog-alert">
         1. 拉取并预检预览
       </el-button>
+      <el-alert
+        v-if="fetchRuleMissing"
+        type="error"
+        show-icon
+        :closable="false"
+        class="dialog-alert"
+        title="取数方案锁定的规则不在当前模板版本中，请先换版或调整取数方案后再取数。"
+      />
       <div v-if="fetchPreview">
         <el-descriptions :column="4" border size="small" class="dialog-alert">
           <el-descriptions-item label="接口返回"><span class="rpt-num-inline">{{ fetchPreview.sourceRowCount }} 条</span></el-descriptions-item>
@@ -1592,53 +1594,35 @@ async function doWithdraw() {
 
 // 接口取数 (F-10)
 const fetchVisible = ref(false)
-const selectedPlanKey = ref('')
-const selectedResourceCode = ref('')
 const fetchMockScenario = ref('NORMAL')
 const fetchPreview = ref<any>(null)
 const activeLockedFetchRoute = computed(() => activeBlock.value?.lockedFetchRoute || null)
-const activeFetchCandidateOptions = computed(() => {
-  const locked = activeLockedFetchRoute.value
-  if (locked) {
-    return [{
-      resourceCode: locked.resourceCode,
-      label: `${locked.resourceName || locked.resourceCode} (${locked.resourceCode}) [版本方案已锁定]`
-    }]
-  }
-  const plan = (activeBlock.value?.fetchPlans || []).find((p: any) => p.planKey === selectedPlanKey.value)
-  if (!plan) return []
-  const opts: { resourceCode: string; label: string }[] = []
-  if (plan.resourceCode) {
-    opts.push({ resourceCode: plan.resourceCode, label: `${plan.resourceName || plan.resourceCode} (${plan.resourceCode}) [默认]` })
-  }
-  for (const c of plan.candidateResources || []) {
-    const code = typeof c === 'string' ? c : c?.resourceCode
-    if (code && !opts.some((o) => o.resourceCode === code)) {
-      opts.push({ resourceCode: code, label: `${code} [候选]` })
-    }
-  }
-  return opts
+// 实际执行规则：绑定方案时取方案锁定规则，未绑定时取块默认规则（无默认标记则取第一条）
+const activeFetchPlan = computed(() => {
+  const plans = activeBlock.value?.fetchPlans || []
+  const lockedKey = activeLockedFetchRoute.value?.planKey
+  if (lockedKey) return plans.find((p: any) => p.planKey === lockedKey) || null
+  return plans.find((p: any) => p.isDefault) || plans[0] || null
 })
-function syncFetchCandidateSelection() {
-  if (activeLockedFetchRoute.value) {
-    selectedResourceCode.value = activeLockedFetchRoute.value.resourceCode
-    return
-  }
-  const plan = (activeBlock.value?.fetchPlans || []).find((p: any) => p.planKey === selectedPlanKey.value)
-  selectedResourceCode.value = plan?.resourceCode || ''
-}
+const fetchRuleLabel = computed(() => {
+  const plan = activeFetchPlan.value
+  if (!plan) return '未配置取数规则'
+  return `${plan.planName} (${plan.planKey})`
+})
+const fetchRuleInterfaceLabel = computed(() => {
+  const plan = activeFetchPlan.value
+  if (!plan?.resourceCode) return '—'
+  return `${plan.resourceName || plan.resourceCode} (${plan.resourceCode})`
+})
+const fetchRuleMissing = computed(() => Boolean(activeLockedFetchRoute.value) && !activeFetchPlan.value)
 function openFetchDialog() {
   fetchPreview.value = null
-  selectedPlanKey.value = activeBlock.value?.fetchPlans?.[0]?.planKey || ''
-  syncFetchCandidateSelection()
   fetchVisible.value = true
 }
 async function runFetchPreview() {
   fetchPreview.value = (await api.post(`/materials/${relUnitGid.value}/fetch/preview`, {
     blockKey: activeBlockKey.value,
-    planKey: selectedPlanKey.value,
     periodKey: detail.value.periodKey,
-    resourceCode: selectedResourceCode.value || undefined,
     params: { mockScenario: fetchMockScenario.value }
   })) as any
 }

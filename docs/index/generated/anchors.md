@@ -61,6 +61,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyPart` | AT51 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyWriteValue` | AT49 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `previewFetch` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `assertProfileCompatibleWithDataVersion` | AT79, AT83 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `createProfile` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `deleteProfile` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `getProfileDetail` | AT79 |
@@ -69,6 +70,9 @@
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listTemplateBlockCandidates` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `resolveLockedRoute` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `updateProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `previewRebind` | AT83 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensurePublishedVersionKeepsRoutedRules` | AT83 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureReferencedRuleKeysKept` | AT83 |
 | `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 
 ## fill-workspace

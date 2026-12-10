@@ -365,6 +365,13 @@
           </el-table>
         </div>
 
+        <div v-if="previewResult.ruleRefBlockers?.length" class="dialog-alert">
+          <div class="blocker-heading">取数规则缺失阻断清单（须先在目标版本保留同名规则或调整取数方案后才能换版）：</div>
+          <ul class="diff-list">
+            <li v-for="(rb, idx) in previewResult.ruleRefBlockers" :key="idx">{{ rb }}</li>
+          </ul>
+        </div>
+
         <div v-if="previewResult.diff?.notes?.length">
           <div class="diff-heading">{{ previewResult.queryOnly ? '查询字段变更明细：' : '字段兼容迁移决策明细：' }}</div>
           <ul class="diff-list">

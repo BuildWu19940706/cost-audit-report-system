@@ -8,13 +8,13 @@ files:
   - frontend/src/views/fetch/FetchProfileView.vue
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
-rules: [AT79, AT48, AT54]
+rules: [AT79, AT83, AT48, AT54]
 ---
 
-# 接口取数与多版本取数方案路由
+# 接口取数与按规则的取数方案路由
 
 ## 职责
-管理预置接口取数执行（拉取→暂存→预检→原子提交）以及三层解耦的多版本取数方案路由（模板多候选接口共享字段映射 → 取数方案按 `TMPL_GID + BLOCK_KEY` 指定接口 → 数据版本绑定并在运行时强制锁定）。
+管理预置接口取数执行（拉取→暂存→预检→原子提交）以及两层解耦的取数方案路由（模板数据块的取数规则绑定唯一接口并声明默认规则 → 取数方案按 `TMPL_GID + BLOCK_KEY` 指定规则 → 数据版本绑定并在运行时锁定规则；未绑定方案时按块默认规则执行）。
 
 ## 入口
 - 前端路由：`/fetch-profiles` → `FetchProfileView.vue`
@@ -32,14 +32,15 @@ rules: [AT79, AT48, AT54]
 | POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` |
 
 ## 后端核心符号
-- `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定接口与附加参数。
-- `FetchProfileService#listTemplateBlockCandidates`：返回模板生效版本（已发布优先、无发布取最新草稿）下**全部数据块**；未配置取数规则的块以 `routable=false`、`planCount=0` 返回，若规则只在草稿版本则带 `draftPlanCount`/`draftVersionNo`，前端置灰并提示"需先发布"。禁止静默过滤，否则新建取数方案下拉只剩"无数据"且无任何原因提示。
-- `FetchExecutionService#previewFetch`：命中版本绑定方案时强制锁定 `resourceCode`，拦截任何越权覆盖请求（`FORBIDDEN`）。
+- `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定的取数规则编码与附加参数（接口由规则联查，不再随路由保存）。
+- `FetchProfileService#listTemplateBlockCandidates`：返回模板生效版本（已发布优先、无发布取最新草稿）下**全部数据块**及该块 `rules`（`planKey`/名称/接口/策略/`isDefault`）；未配置规则的块以 `routable=false`、`planCount=0` 返回，若规则只在草稿版本则带 `draftPlanCount`/`draftVersionNo`，前端置灰并提示"需先发布"。禁止静默过滤，否则新建取数方案下拉只剩"无数据"且无原因提示。
+- `FetchProfileService#replaceProfileItems`：路由项只接收 `planKey` 并校验其在生效版本存在；保存后校验已绑定该方案的数据版本下资料采用版本均含对应规则（`FETCH_PROFILE_INCOMPATIBLE`）。
+- `FetchExecutionService#previewFetch`：规则解析优先级为"方案锁定规则 > 调用方显式规则 > 块默认规则"；锁定态传其他规则抛 `FORBIDDEN`，锁定规则不在当前版本抛 `NOT_FOUND` 且不回退；接口只取规则 `RESOURCE_GID`，`resourceCode` 入参仅记录到预检上下文。
 - `FetchExecutionService#previewFetch` 的 `periodMode=ROW_PERIOD` 必须由调用方显式传入期间，缺失直接 `VALIDATION_ERROR`，禁止回退到硬编码期间写错分区。
 - 取数提交写入的 `valueStates=FETCHED` 仅在值实际变化时生效：同值取数保留原 `MANUAL`/`MANUAL_OVERRIDE` 状态且不递增 `DATA_REV`，避免误动作废取数资格（A10 / T07）。
 
 ## 数据表
-- `OOS_PC_RPT_FETCH_PROFILE`、`OOS_PC_RPT_FETCH_PROFILE_ITEM`、`OOS_PC_RPT_VERSION_EXT.FETCH_PROFILE_GID`
+- `OOS_PC_RPT_FETCH_PROFILE`、`OOS_PC_RPT_FETCH_PROFILE_ITEM`（`PROFILE_GID`、`TMPL_GID`、`BLOCK_KEY`、`PLAN_KEY`）、`OOS_PC_RPT_FETCH_PLAN.IS_DEFAULT`、`OOS_PC_RPT_VERSION_EXT.FETCH_PROFILE_GID`
 
 ## 主键规范化与清理动作边界（CR-006）
 
@@ -48,13 +49,17 @@ rules: [AT79, AT48, AT54]
 - `CLEAR_FIELDS_WRITE` 只对 `loadBlockRows` 标记 `saved=true` 的已落库行产生 `CLEAR_FIELDS`；模板合成行（未落库）不参与清理计数，避免造出空记录。
 
 ## 测试
-- `FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride`
-- `FetchProfileRoutingTest#blockWithoutFetchRulesStaysListedButNotRoutable`（无规则块仍出现在方案候选列表并标注不可路由）
+- `FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch`（锁定规则、未绑定默认与显式覆盖）
+- `FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted`（`FETCH_PLAN_REFERENCED`）
+- `FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion`（`FETCH_PLAN_MISSING`）
+- `FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule`（`FETCH_PROFILE_INCOMPATIBLE`）
+- `FetchProfileRoutingTest#saveDraftEnforcesRuleKeyUniquenessAndSingleDefault`
 - `FetchExecutionSeamTest`
 - `Cr006DataIntegrityTest`（数值/前导零主键、`CLEAR_FIELDS` 跳过合成行）
 
 ## 变更历史
+- [CR-009 取数方案改为按取数规则路由](../../changes/CR-009-fetch-rule-routing.md)：删除候选切换接口、路由改绑规则、默认规则、接口列删除与三层引用保护
 - 2026-12-11 缺陷修复：取数方案候选块列表不再静默过滤未配置取数规则的块，返回 `routable`/`planCount`/`draftPlanCount` 并由前端置灰提示，修复"新建取数方案时模板与数据块下拉显示无数据"。
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：取数主键规范化、`CLEAR_FIELDS` 跳过未落库行
 
-- [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：新增取数方案路由与版本级强制锁定接口
+- [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：新增取数方案路由与版本级强制锁定接口（CR-009 已改为按规则路由）

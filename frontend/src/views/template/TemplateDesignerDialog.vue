@@ -1354,6 +1354,21 @@
               </div>
               <el-table :data="currentBlock.fetchPlans || []" border size="small" highlight-current-row max-height="400" @row-click="selectFetchPlan">
                 <el-table-column prop="planName" label="规则名称" min-width="120" />
+                <el-table-column label="接口" min-width="130" show-overflow-tooltip>
+                  <template #default="{ row }">{{ row.resourceName || row.resourceCode || '—' }}</template>
+                </el-table-column>
+                <el-table-column label="默认" width="58" align="center">
+                  <template #default="{ row }">
+                    <el-radio
+                      :model-value="blockDefaultPlanKey"
+                      :value="row.planKey"
+                      :disabled="editingVer.readOnly"
+                      @change="setDefaultFetchPlan(row)"
+                    >
+                      <span />
+                    </el-radio>
+                  </template>
+                </el-table-column>
                 <el-table-column label="策略" width="110" align="center">
                   <template #default="{ row }">{{ writeStrategyLabel(row.writeStrategy) }}</template>
                 </el-table-column>
@@ -1361,6 +1376,9 @@
                   <template #default="{ $index }"><el-button link type="danger" size="small" @click.stop="deleteFetchPlan($index)">删</el-button></template>
                 </el-table-column>
               </el-table>
+              <div style="margin-top:6px;font-size:12px;color:var(--rpt-text-muted,#909399)">
+                默认规则用于「未绑定取数方案」的填报资料；绑定方案时以方案指定的规则为准。
+              </div>
             </el-col>
 
             <el-col :span="16">
@@ -1378,7 +1396,7 @@
                   </el-row>
                   <el-row :gutter="10">
                     <el-col :span="12">
-                      <el-form-item label="默认取数接口">
+                      <el-form-item label="取数接口">
                         <el-select v-model="fetchForm.resourceGid" style="width:100%" @change="onFetchApiChange">
                           <el-option v-for="r in apiResources" :key="r.resourceGid" :label="`${r.resourceName} (${r.resourceCode})`" :value="r.resourceGid" />
                         </el-select>
@@ -1393,22 +1411,6 @@
                       </el-form-item>
                     </el-col>
                   </el-row>
-                  <el-form-item label="候选切换接口">
-                    <el-select
-                      v-model="fetchForm.candidateResources"
-                      multiple
-                      filterable
-                      style="width:100%"
-                      placeholder="可选：勾选返回字段结构相同的其他接口，供「取数方案路由」按监审数据版本绑定锁定"
-                    >
-                      <el-option
-                        v-for="r in apiResources"
-                        :key="r.resourceCode"
-                        :label="`${r.resourceName} (${r.resourceCode})`"
-                        :value="r.resourceCode"
-                      />
-                    </el-select>
-                  </el-form-item>
                   <el-row :gutter="10">
                     <el-col :span="12">
                       <el-form-item label="写入策略">
@@ -3287,7 +3289,7 @@ function newFetchPlan() {
     writeStrategy: 'FIELD_UPDATE',
     emptyPolicy: 'KEEP',
     periodMode: 'TASK_WIDE',
-    candidateResources: [],
+    isDefault: !(currentBlock.value.fetchPlans || []).length,
     keyFields: currentBlock.value.tableType === 'DIMENSION' ? ['itemCode'] : [],
     mappings: [],
     params: {}
@@ -3295,12 +3297,9 @@ function newFetchPlan() {
 }
 function selectFetchPlan(row: any) {
   fetchIdx.value = (currentBlock.value.fetchPlans || []).indexOf(row)
-  const normCandidates = (row.candidateResources || []).map((c: any) =>
-    typeof c === 'string' ? c : c?.resourceCode
-  ).filter(Boolean)
   fetchForm.value = JSON.parse(JSON.stringify({
     ...row,
-    candidateResources: normCandidates,
+    isDefault: !!row.isDefault,
     keyFields: row.keyFields || [],
     mappings: row.mappings || [],
     sourceType: row.sourceType || 'MID_API'
@@ -3310,6 +3309,20 @@ function onFetchApiChange(gid: any) {
   const apiRes = apiResources.value.find((r: any) => r.resourceGid === gid)
   if (apiRes) fetchForm.value.resourceCode = apiRes.resourceCode
 }
+const blockDefaultPlanKey = computed(() => {
+  const plans = currentBlock.value?.fetchPlans || []
+  const def = plans.find((p: any) => p.isDefault)
+  return def?.planKey || plans[0]?.planKey || ''
+})
+
+function setDefaultFetchPlan(row: any) {
+  if (editingVer.readOnly) return
+  for (const p of currentBlock.value?.fetchPlans || []) p.isDefault = p.planKey === row.planKey
+  if (fetchForm.value && fetchForm.value.planKey === row.planKey) fetchForm.value.isDefault = true
+  else if (fetchForm.value) fetchForm.value.isDefault = false
+  markDirty()
+}
+
 function saveFetchPlanForm() {
   const payload = JSON.parse(JSON.stringify(fetchForm.value))
   if (fetchIdx.value >= 0) currentBlock.value.fetchPlans[fetchIdx.value] = payload
@@ -3317,6 +3330,12 @@ function saveFetchPlanForm() {
     currentBlock.value.fetchPlans.push(payload)
     fetchIdx.value = currentBlock.value.fetchPlans.length - 1
   }
+  // 同块只允许一条默认规则：本规则设为默认时清空其他标记；没有默认时回退第一条
+  const plans = currentBlock.value.fetchPlans
+  if (payload.isDefault) {
+    for (const p of plans) p.isDefault = p.planKey === payload.planKey
+  }
+  if (plans.length && !plans.some((p: any) => p.isDefault)) plans[0].isDefault = true
   markDirty()
   ElMessage.success('取数规则已写入草稿（请点击右上角保存草稿持久化）')
 }
@@ -3324,6 +3343,9 @@ async function deleteFetchPlan(idx: number) {
   const plan = currentBlock.value.fetchPlans[idx]
   if (!await confirmRemoval('取数规则', plan.planName || plan.planKey)) return
   currentBlock.value.fetchPlans.splice(idx, 1)
+  if (currentBlock.value.fetchPlans.length && !currentBlock.value.fetchPlans.some((p: any) => p.isDefault)) {
+    currentBlock.value.fetchPlans[0].isDefault = true
+  }
   if (fetchIdx.value === idx) {
     fetchIdx.value = -1
     fetchForm.value = null

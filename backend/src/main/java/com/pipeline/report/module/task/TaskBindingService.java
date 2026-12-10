@@ -301,8 +301,9 @@ public class TaskBindingService {
     }
 
     /**
-     * 换版影响预检（S05～S07 / AT17 / AT61 / 用户确认：遇冻结数据版本或单表默认阻断换版）。
+     * 换版影响预检（S05～S07 / AT17 / AT61 / CR-009：冻结实例与取数规则缺失均默认阻断换版）。
      */
+    // @feature fetch @rule AT83
     @Transactional
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewRebind(Long bindingGid, Long targetVersionGid) {
@@ -375,6 +376,27 @@ public class TaskBindingService {
                 }
             }
         }
+        // CR-009：目标版本必须保留已绑定取数方案引用的规则，否则换版后取数会找不到规则
+        Long targetTmplGid = toDef.get("tmplGid") != null ? ((Number) toDef.get("tmplGid")).longValue() : null;
+        List<String> ruleRefBlockers = jdbcTemplate.query(
+                "SELECT p.PROFILE_NAME, i.BLOCK_KEY, i.PLAN_KEY " +
+                "FROM OOS_PC_RPT_VERSION_EXT ve " +
+                "JOIN OOS_PC_AUDIT_DATA_VERSION dv ON dv.DATA_VERSION_GID = ve.DATA_VERSION_GID " +
+                "JOIN OOS_PC_RPT_FETCH_PROFILE p ON ve.FETCH_PROFILE_GID = p.PROFILE_GID AND p.IS_ENABLED = 1 " +
+                "JOIN OOS_PC_RPT_FETCH_PROFILE_ITEM i ON i.PROFILE_GID = p.PROFILE_GID AND i.TMPL_GID = ? " +
+                "WHERE dv.TASK_GID = ? AND (" +
+                "  NOT EXISTS (SELECT 1 FROM OOS_PC_RPT_TMPL_BLOCK b " +
+                "    WHERE b.TMPL_VERSION_GID = ? AND b.BLOCK_KEY = i.BLOCK_KEY)" +
+                "  OR NOT EXISTS (SELECT 1 FROM OOS_PC_RPT_FETCH_PLAN fp " +
+                "    WHERE fp.TMPL_VERSION_GID = ? AND fp.BLOCK_KEY = i.BLOCK_KEY AND fp.PLAN_KEY = i.PLAN_KEY))",
+                (rs, i) -> {
+                    String profileName = rs.getString("PROFILE_NAME");
+                    String planKey = rs.getString("PLAN_KEY");
+                    return (profileName != null && !profileName.isBlank() ? profileName.trim() : "取数方案")
+                            + "（块 " + rs.getString("BLOCK_KEY") + " · 规则 "
+                            + (planKey != null && !planKey.isBlank() ? planKey : "未绑定") + "）";
+                }, targetTmplGid, taskGid, targetVersionGid, targetVersionGid);
+
         List<String> scopeOrgNames = affectedComps.isEmpty() ? List.of() : jdbcTemplate.queryForList(
                 "SELECT COMP_NAME FROM SYS_MOCK_ORG WHERE COMP_ID IN (" +
                 String.join(",", Collections.nCopies(affectedComps.size(), "?")) + ") ORDER BY SORT_NO",
@@ -385,7 +407,7 @@ public class TaskBindingService {
                 String.class, bindingGid);
 
         long migrationGid = idGenerator.nextId();
-        boolean canAdopt = frozenBlockers.isEmpty();
+        boolean canAdopt = frozenBlockers.isEmpty() && ruleRefBlockers.isEmpty();
 
         Map<String, Object> scopeSnapshot = new LinkedHashMap<>();
         scopeSnapshot.put("fromVersionNo", fromDef.get("versionNo"));
@@ -395,6 +417,7 @@ public class TaskBindingService {
         scopeSnapshot.put("affectedInstanceCount", instances.size());
         scopeSnapshot.put("approvalResetCount", approvalResetCount);
         scopeSnapshot.put("frozenBlockers", frozenBlockers);
+        scopeSnapshot.put("ruleRefBlockers", ruleRefBlockers);
         scopeSnapshot.put("instances", instances.stream().map(i -> Map.of(
                 "relUnitGid", i.get("REL_UNIT_GID"),
                 "dataRev", i.get("DATA_REV")
@@ -405,7 +428,7 @@ public class TaskBindingService {
                 "EXPECTED_BINDING_REV, JOB_STATE, SCOPE_SNAPSHOT_JSON, DECISIONS_JSON, RESULT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?)",
                 migrationGid, bindingGid, fromVersionGid, targetVersionGid, bindingRev,
-                canAdopt ? "PREVIEWED" : "BLOCKED_FROZEN",
+                canAdopt ? "PREVIEWED" : (frozenBlockers.isEmpty() ? "BLOCKED_INCOMPATIBLE" : "BLOCKED_FROZEN"),
                 JsonUtils.toJson(scopeSnapshot), JsonUtils.toJson(diff), now, user, now, user
         );
 
@@ -419,6 +442,7 @@ public class TaskBindingService {
         result.put("toVersionNo", toDef.get("versionNo"));
         result.put("canAdopt", canAdopt);
         result.put("frozenBlockers", frozenBlockers);
+        result.put("ruleRefBlockers", ruleRefBlockers);
         result.put("affectedVersionCount", affectedVersions.size());
         result.put("affectedVersionNames", new ArrayList<>(affectedVersionNames));
         result.put("affectedCompCount", affectedComps.size());
@@ -429,7 +453,9 @@ public class TaskBindingService {
         result.put("queryOnly", fromQueryOnly);
         result.put("diff", diff);
         result.put("riskSummary", !canAdopt
-                ? String.format("检测到 %d 份实例处于冻结状态（含整版本冻结），已阻断换版。请先解冻或单独重开目标报表后再执行换版。", frozenBlockers.size())
+                ? (frozenBlockers.isEmpty()
+                ? String.format("检测到 %d 项取数方案路由在目标版本中缺少对应取数规则，已阻断换版。请先在目标版本保留同名规则或调整取数方案路由。", ruleRefBlockers.size())
+                : String.format("检测到 %d 份实例处于冻结状态（含整版本冻结），已阻断换版。请先解冻或单独重开目标报表后再执行换版。", frozenBlockers.size()))
                 : (fromQueryOnly
                 ? String.format("确认换版将把只读查询模板由 V%s 切换为 V%s，涉及 %d 个数据版本、%d 家单位、共 %d 份查询资料；查询表不保存填报业务数据，不触发数据迁移与审批重置。",
                 fromDef.get("versionNo"), toDef.get("versionNo"), affectedVersions.size(), affectedComps.size(), instances.size())
@@ -456,6 +482,10 @@ public class TaskBindingService {
         }
         if ("BLOCKED_FROZEN".equals(mig.get("JOB_STATE"))) {
             throw new BizException("FROZEN", "该换版预检存在已冻结数据版本或单表，已被阻断；请先解冻或单表重开后重新预检");
+        }
+        if ("BLOCKED_INCOMPATIBLE".equals(mig.get("JOB_STATE"))) {
+            throw new BizException("FETCH_PLAN_MISSING",
+                    "该换版预检存在取数方案规则缺失的阻断项，已被阻断；请在目标版本保留同名规则或调整取数方案后重新预检");
         }
 
         Map<String, Object> binding = jdbcTemplate.queryForMap(

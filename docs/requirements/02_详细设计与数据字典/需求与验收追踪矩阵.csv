@@ -205,7 +205,8 @@ AT75,多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下�
 AT76,受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检,CR-004及规格书第9节,FormulaExpressionEngine与TemplateService,计算与校验公式支持IF嵌套、比较符、AND/OR/NOT/&&/||、ISNULL/NVL/ABS/ROUND/MAX/MIN及文本枚举判断；模板发布前checkDraft执行公式语法校验，并采集公式标识符，引用未声明的变量（非规则变量别名、非本块字段编码）按UNDECLARED_IDENTIFIER阻断发布。,单元测试与发布预检验收
 AT77,校验规则支持多比较符与自定义容差,CR-004及规格书第9节,OOS_PC_RPT_RULE与CalcAndValidateService,校验规则支持=/!=/>/>=/</<=六种比较关系及自定义容差(默认0.01)，不改写企业原值。,服务与工作台验收
 AT78,整表校验不通过结果公式拆解与涉及报表数据联查预览,CR-004及规格书第9与14节,ValidationIssue与source-preview接口,校验不通过返回实际值、核对值、比较符、差额与来源变量溯源元数据，工作台支持点击查看涉及数据分Tab分页预览命中的本块、跨块、外部表及下级单位数据。,接口与工作台验收
-AT79,模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定,CR-004及V9迁移脚本,OOS_PC_RPT_FETCH_PROFILE与FetchExecutionService,模板块可配置多个共享字段映射的候选接口；独立取数方案按TMPL_GID+BLOCK_KEY指定目标接口；监审数据版本绑定取数方案后单表与批量取数均强制锁定接口，禁止手动切换。,集成测试与工作台验收
+AT79,取数规则路由与数据版本规则锁定,CR-009及V12迁移脚本,OOS_PC_RPT_FETCH_PLAN与FetchExecutionService,每个数据块可配置多条取数规则，每条规则绑定唯一接口并以IS_DEFAULT声明唯一默认规则；取数方案按TMPL_GID+BLOCK_KEY指定PLAN_KEY而非接口；数据版本绑定方案后单表与批量取数锁定该规则，手动切换其他规则返回FORBIDDEN；未绑定方案时缺省按默认规则、显式传入规则生效；接口一律由规则联查。,集成测试与工作台验收
 AT80,任务绑定级是否允许上级代填下级数据开关,CR-005及V10迁移脚本,OOS_PC_RPT_TASK_BINDING与WriteGuardService,报送数据设置按任务加目录资料配置allowProxyFill默认允许；关闭后仅禁止上级对下级实例的数据填写类写入（手工保存、Excel导入、接口取数、无业务声明、复核复制汇总）；提报、撤回、冻结重开、公式重算、汇总到本级均放行；换版沿用原值且不递增BINDING_REV。,服务与工作台验收
 AT81,基本情况表利润链四行合计计算与勾稽,规格书第7节C02与CR-007,TMPL_VERSION规则与DIM_DATA,营业总成本与利润总额按直接下级合计自动计算并标记为计算值；营业利润按13个分项、净利润按利润总额减所得税只做一致性校验且不改写企业值；2023至2025三个年度列各一套共12条规则，导入后表1-1共30条表达式规则。,服务与模板导入自动化
 AT82,未被引用的模板删除与被引用模板拒删,规格书第3节M33与CR-008,TEMPLATE TMPL_VERSION TMPL_BLOCK DIM_FIELD DIM_ITEM DTL_FIELD BOUND_FIELD RULE FETCH_PLAN,未被引用的模板可删除并级联清理全部版本及版本下定义；被任务资料绑定、取数方案路由或外部模板规则引用时返回TMPL_REFERENCED并提示引用方；内置报表类型种子缺失时查询接口幂等补录，新建模板的报表类型下拉始终可选。,服务自动化及模板库交互验收
+AT83,取数规则引用保护与版本兼容预检,CR-009,FETCH_PROFILE_ITEM与TASK_BINDING,被取数方案引用的规则编码在模板草稿保存时不得改名或删除（FETCH_PLAN_REFERENCED）；发布版本缺少被引用规则时硬阻断（FETCH_PLAN_MISSING）；绑定方案或保存路由项时已采用资料的模板版本必须包含对应规则，缺失阻断并列出资料与版本（FETCH_PROFILE_INCOMPATIBLE）；换版预检将缺失规则列为阻断项。,集成测试与换版验收

@@ -14,9 +14,9 @@ import java.time.Instant;
 import java.util.*;
 
 /**
- * 取数方案路由管理服务（CR-004 / AT79）。
- * 三层解耦：模板块配置多个候选取数接口（共享字段映射）→ 独立取数方案按 (TMPL_GID, BLOCK_KEY) 绑定目标接口 →
- * 监审数据版本绑定取数方案并在运行时强制锁定该版本方案指定的接口。
+ * 取数方案路由管理服务（CR-009 / AT79）。
+ * 两层解耦：模板数据块的取数规则绑定唯一接口并声明默认规则 → 独立取数方案按 (TMPL_GID, BLOCK_KEY) 指定规则 →
+ * 监审数据版本绑定取数方案并在运行时强制锁定该方案指定的规则；未绑定方案时按块默认规则执行。
  */
 @Service
 @RequiredArgsConstructor
@@ -34,8 +34,6 @@ public class FetchProfileService {
             Long tmplGid,
             String blockKey,
             String planKey,
-            String resourceCode,
-            String resourceName,
             Map<String, Object> extraParams
     ) {
         public Map<String, Object> toMap() {
@@ -47,8 +45,6 @@ public class FetchProfileService {
             m.put("tmplGid", tmplGid);
             m.put("blockKey", blockKey);
             m.put("planKey", planKey);
-            m.put("resourceCode", resourceCode);
-            m.put("resourceName", resourceName != null ? resourceName : resourceCode);
             m.put("extraParams", extraParams != null ? extraParams : Map.of());
             return m;
         }
@@ -106,9 +102,7 @@ public class FetchProfileService {
 
         List<Map<String, Object>> items = jdbcTemplate.query(
                 "SELECT i.PROFILE_ITEM_GID, i.PROFILE_GID, i.TMPL_GID, t.TMPL_CODE, t.TMPL_NAME, " +
-                "i.BLOCK_KEY, i.PLAN_KEY, i.RESOURCE_CODE, " +
-                "(SELECT r.RESOURCE_NAME FROM OOS_PC_RPT_RESOURCE r WHERE r.RESOURCE_CODE = i.RESOURCE_CODE ORDER BY r.IS_ENABLED DESC, r.RESOURCE_GID DESC LIMIT 1) AS RESOURCE_NAME, " +
-                "i.EXTRA_PARAMS_JSON " +
+                "i.BLOCK_KEY, i.PLAN_KEY, i.EXTRA_PARAMS_JSON " +
                 "FROM OOS_PC_RPT_FETCH_PROFILE_ITEM i " +
                 "LEFT JOIN OOS_PC_RPT_TEMPLATE t ON i.TMPL_GID = t.TMPL_GID " +
                 "WHERE i.PROFILE_GID = ? ORDER BY i.TMPL_GID, i.BLOCK_KEY",
@@ -120,13 +114,23 @@ public class FetchProfileService {
                     it.put("tmplName", rs.getString("TMPL_NAME"));
                     it.put("blockKey", rs.getString("BLOCK_KEY"));
                     it.put("planKey", rs.getString("PLAN_KEY"));
-                    it.put("resourceCode", rs.getString("RESOURCE_CODE"));
-                    it.put("resourceName", rs.getString("RESOURCE_NAME") != null ? rs.getString("RESOURCE_NAME") : rs.getString("RESOURCE_CODE"));
                     it.put("extraParams", JsonUtils.parseMap(rs.getString("EXTRA_PARAMS_JSON")));
                     return it;
                 },
                 profileGid
         );
+        // 路由项只存规则编码，规则名称与接口一律按生效版本联查；查不到即说明规则已失效，前端标红补选
+        for (Map<String, Object> it : items) {
+            long tmplGid = ((Number) it.get("tmplGid")).longValue();
+            String blockKey = String.valueOf(it.get("blockKey"));
+            String planKey = it.get("planKey") != null ? it.get("planKey").toString() : null;
+            Map<String, Object> rule = findRuleInEffectiveVersion(tmplGid, blockKey, planKey);
+            it.put("ruleFound", rule != null);
+            it.put("planName", rule != null ? rule.get("planName") : null);
+            it.put("resourceCode", rule != null ? rule.get("resourceCode") : null);
+            it.put("resourceName", rule != null ? rule.get("resourceName") : null);
+            it.put("writeStrategy", rule != null ? rule.get("writeStrategy") : null);
+        }
         out.put("items", items);
         return out;
     }
@@ -143,12 +147,6 @@ public class FetchProfileService {
                 "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID) AS LATEST_VER_GID, " +
                 "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'DRAFT') AS DRAFT_VER_GID " +
                 "FROM OOS_PC_RPT_TEMPLATE t ORDER BY t.TMPL_CODE");
-        List<Map<String, Object>> allResources = jdbcTemplate.queryForList(
-                "SELECT RESOURCE_GID, RESOURCE_CODE, RESOURCE_NAME, RESOURCE_KIND FROM OOS_PC_RPT_RESOURCE ORDER BY RESOURCE_CODE");
-        Map<String, String> resNameMap = new LinkedHashMap<>();
-        for (Map<String, Object> r : allResources) {
-            resNameMap.put(String.valueOf(r.get("RESOURCE_CODE")), String.valueOf(r.get("RESOURCE_NAME")));
-        }
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> t : templates) {
@@ -169,17 +167,13 @@ public class FetchProfileService {
                     verGid);
             for (Map<String, Object> b : blocks) {
                 String blockKey = String.valueOf(b.get("BLOCK_KEY"));
-                List<Map<String, Object>> plans = jdbcTemplate.queryForList(
-                        "SELECT p.PLAN_KEY, p.PLAN_NAME, p.RESOURCE_GID, r.RESOURCE_CODE, r.RESOURCE_NAME, p.PLAN_CONFIG_JSON " +
-                        "FROM OOS_PC_RPT_FETCH_PLAN p LEFT JOIN OOS_PC_RPT_RESOURCE r ON p.RESOURCE_GID = r.RESOURCE_GID " +
-                        "WHERE p.TMPL_VERSION_GID = ? AND p.BLOCK_KEY = ? ORDER BY p.FETCH_PLAN_GID",
-                        verGid, blockKey);
+                List<Map<String, Object>> rules = loadRulesInVersion(verGid, blockKey);
 
                 // 未配置取数规则的块不再静默丢弃：仍返回并标记 routable=false，前端置灰并说明原因，
                 // 避免新建取数方案时下拉只剩"无数据"却没有任何可操作提示。
                 int draftPlanCount = 0;
                 Object draftVersionNo = null;
-                if (plans.isEmpty() && draftVerGid != null && draftVerGid != verGid) {
+                if (rules.isEmpty() && draftVerGid != null && draftVerGid != verGid) {
                     Integer cnt = jdbcTemplate.queryForObject(
                             "SELECT COUNT(1) FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ? AND BLOCK_KEY = ?",
                             Integer.class, draftVerGid, blockKey);
@@ -191,35 +185,18 @@ public class FetchProfileService {
                     }
                 }
 
-                Set<String> candidateCodes = new LinkedHashSet<>();
-                String defaultResourceCode = null;
                 String defaultPlanKey = null;
-                for (Map<String, Object> p : plans) {
-                    String rc = p.get("RESOURCE_CODE") != null ? p.get("RESOURCE_CODE").toString() : null;
-                    if (defaultResourceCode == null && rc != null) {
-                        defaultResourceCode = rc;
-                        defaultPlanKey = String.valueOf(p.get("PLAN_KEY"));
-                    }
-                    if (rc != null && !rc.isBlank()) candidateCodes.add(rc);
-                    Map<String, Object> cfg = JsonUtils.parseMap(p.get("PLAN_CONFIG_JSON"));
-                    if (cfg.get("candidateResources") instanceof List<?> cands) {
-                        for (Object co : cands) {
-                            if (co instanceof Map<?, ?> cm && cm.get("resourceCode") != null) {
-                                String cc = cm.get("resourceCode").toString().trim();
-                                if (!cc.isBlank()) candidateCodes.add(cc);
-                            } else if (co != null && !co.toString().isBlank()) {
-                                candidateCodes.add(co.toString().trim());
-                            }
-                        }
+                String defaultResourceCode = null;
+                for (Map<String, Object> rule : rules) {
+                    if (Boolean.TRUE.equals(rule.get("isDefault"))) {
+                        defaultPlanKey = String.valueOf(rule.get("planKey"));
+                        defaultResourceCode = rule.get("resourceCode") != null ? rule.get("resourceCode").toString() : null;
+                        break;
                     }
                 }
-                List<Map<String, Object>> candidates = new ArrayList<>();
-                for (String cc : candidateCodes) {
-                    candidates.add(Map.of(
-                            "resourceCode", cc,
-                            "resourceName", resNameMap.getOrDefault(cc, cc),
-                            "isDefault", cc.equals(defaultResourceCode)
-                    ));
+                if (defaultPlanKey == null && !rules.isEmpty()) {
+                    defaultPlanKey = String.valueOf(rules.get(0).get("planKey"));
+                    defaultResourceCode = rules.get(0).get("resourceCode") != null ? rules.get(0).get("resourceCode").toString() : null;
                 }
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("tmplGid", tmplGid);
@@ -231,13 +208,13 @@ public class FetchProfileService {
                 entry.put("tmplVersionGid", verGid);
                 entry.put("versionNo", versionNo);
                 entry.put("versionState", versionState);
-                entry.put("planCount", plans.size());
-                entry.put("routable", !plans.isEmpty());
+                entry.put("planCount", rules.size());
+                entry.put("routable", !rules.isEmpty());
                 entry.put("draftPlanCount", draftPlanCount);
                 entry.put("draftVersionNo", draftVersionNo);
                 entry.put("defaultPlanKey", defaultPlanKey);
                 entry.put("defaultResourceCode", defaultResourceCode);
-                entry.put("candidateResources", candidates);
+                entry.put("rules", rules);
                 result.add(entry);
             }
         }
@@ -348,12 +325,16 @@ public class FetchProfileService {
         return Map.of("deleted", true, "profileGid", profileGid);
     }
 
+    /**
+     * 原子替换方案路由项：只接收规则编码，接口与规则名称由规则联查；规则必须存在于模板生效版本。
+     */
     private void replaceProfileItems(Long profileGid, List<Map<String, Object>> items, String user, Timestamp now) {
         jdbcTemplate.update("DELETE FROM OOS_PC_RPT_FETCH_PROFILE_ITEM WHERE PROFILE_GID = ?", profileGid);
         Set<String> dedup = new HashSet<>();
+        List<Map<String, Object>> normalized = new ArrayList<>();
         for (Map<String, Object> it : items) {
-            if (it.get("tmplGid") == null || it.get("blockKey") == null || it.get("resourceCode") == null) {
-                throw new BizException("VALIDATION_ERROR", "取数方案路由项必须包含模板(tmplGid)、数据块(blockKey)和取数接口(resourceCode)");
+            if (it.get("tmplGid") == null || it.get("blockKey") == null || it.get("planKey") == null) {
+                throw new BizException("VALIDATION_ERROR", "取数方案路由项必须包含模板(tmplGid)、数据块(blockKey)和取数规则(planKey)");
             }
             long tmplGid;
             try {
@@ -362,42 +343,124 @@ public class FetchProfileService {
                 throw new BizException("VALIDATION_ERROR", "模板 ID 格式非法: " + it.get("tmplGid"));
             }
             String blockKey = it.get("blockKey").toString().trim();
-            String resourceCode = it.get("resourceCode").toString().trim();
-            if (blockKey.isBlank() || resourceCode.isBlank()) {
-                throw new BizException("VALIDATION_ERROR", "数据块标识与取数接口编码不能为空");
+            String planKey = it.get("planKey").toString().trim();
+            if (blockKey.isBlank() || planKey.isBlank()) {
+                throw new BizException("VALIDATION_ERROR", "数据块标识与取数规则编码不能为空");
             }
             String key = tmplGid + "#" + blockKey;
             if (!dedup.add(key)) {
                 throw new BizException("DUPLICATE_ITEM", "同一取数方案内不能为相同模板数据块重复配置路由: " + key);
             }
-            Integer resExists = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(1) FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_CODE = ?", Integer.class, resourceCode);
-            if (resExists == null || resExists == 0) {
-                throw new BizException("NOT_FOUND", "取数接口资源未注册: " + resourceCode);
-            }
-            Set<String> allowedBlockResources = loadAllowedResourcesForTemplateBlock(tmplGid, blockKey);
-            if (!allowedBlockResources.contains(resourceCode)) {
+            if (findRuleInEffectiveVersion(tmplGid, blockKey, planKey) == null) {
                 throw new BizException("VALIDATION_ERROR",
-                        "接口 [" + resourceCode + "] 不在模板数据块 [" + blockKey
-                                + "] 取数规则配置的默认/候选接口范围内，请先在模板设计器中配置后再选择");
+                        "取数规则 [" + planKey + "] 不在模板 [" + tmplGid + "] 数据块 [" + blockKey
+                                + "] 的生效版本中，请先在模板设计器配置该规则并发布");
             }
-            String planKey = it.get("planKey") != null && !it.get("planKey").toString().isBlank()
-                    ? it.get("planKey").toString().trim() : null;
             Map<?, ?> extraMap = it.get("extraParams") instanceof Map<?, ?> m ? m : Map.of();
             for (Object ek : extraMap.keySet()) {
                 if (Set.of("taskGid", "dataVersionGid", "compId", "compCode").contains(String.valueOf(ek))) {
                     throw new BizException("VALIDATION_ERROR", "附加参数禁止覆盖系统保留上下文参数: " + ek);
                 }
             }
-            Object extra = extraMap;
 
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_FETCH_PROFILE_ITEM (PROFILE_ITEM_GID, PROFILE_GID, TMPL_GID, BLOCK_KEY, " +
-                    "PLAN_KEY, RESOURCE_CODE, EXTRA_PARAMS_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    idGenerator.nextId(), profileGid, tmplGid, blockKey, planKey, resourceCode,
-                    JsonUtils.toJson(extra), now, user, now, user);
+                    "PLAN_KEY, EXTRA_PARAMS_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    idGenerator.nextId(), profileGid, tmplGid, blockKey, planKey,
+                    JsonUtils.toJson(extraMap), now, user, now, user);
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("tmplGid", tmplGid);
+            item.put("blockKey", blockKey);
+            item.put("planKey", planKey);
+            normalized.add(item);
         }
+        ensureRulesExistInBoundVersions(profileGid, normalized);
+    }
+
+    /**
+     * 方案路由项必须能被已绑定该方案的每个数据版本命中：任一资料采用中的模板版本缺少对应规则即阻断。
+     */
+    private void ensureRulesExistInBoundVersions(Long profileGid, List<Map<String, Object>> items) {
+        for (Map<String, Object> item : items) {
+            long tmplGid = ((Number) item.get("tmplGid")).longValue();
+            String blockKey = String.valueOf(item.get("blockKey"));
+            String planKey = String.valueOf(item.get("planKey"));
+            List<Map<String, Object>> missing = findMissingRuleBindings(profileGid, tmplGid, blockKey, planKey);
+            if (!missing.isEmpty()) {
+                throw new BizException("FETCH_PROFILE_INCOMPATIBLE", describeMissingRuleBindings(planKey, missing));
+            }
+        }
+    }
+
+    /**
+     * 绑定/换用方案前，校验该数据版本下全部资料采用中的模板版本都包含方案路由的规则。
+     */
+    // @feature fetch @rule AT79, AT83
+    public void assertProfileCompatibleWithDataVersion(Long profileGid, Long dataVersionGid) {
+        if (profileGid == null || dataVersionGid == null) return;
+        List<Map<String, Object>> items = jdbcTemplate.queryForList(
+                "SELECT TMPL_GID, BLOCK_KEY, PLAN_KEY FROM OOS_PC_RPT_FETCH_PROFILE_ITEM WHERE PROFILE_GID = ?",
+                profileGid);
+        for (Map<String, Object> item : items) {
+            if (item.get("PLAN_KEY") == null || item.get("PLAN_KEY").toString().isBlank()) {
+                throw new BizException("FETCH_PROFILE_INCOMPATIBLE",
+                        "取数方案中的路由项未绑定取数规则（块 " + item.get("BLOCK_KEY") + "），请先在方案配置中补选规则");
+            }
+            long tmplGid = ((Number) item.get("TMPL_GID")).longValue();
+            String blockKey = String.valueOf(item.get("BLOCK_KEY"));
+            String planKey = item.get("PLAN_KEY").toString();
+            List<Map<String, Object>> missing = findMissingRuleBindingsInVersion(dataVersionGid, tmplGid, blockKey, planKey);
+            if (!missing.isEmpty()) {
+                throw new BizException("FETCH_PROFILE_INCOMPATIBLE", describeMissingRuleBindings(planKey, missing));
+            }
+        }
+    }
+
+    /** 已绑定该方案的全部数据版本中，采用版本的模板缺少指定规则的资料清单（方案保存时校验）。 */
+    private List<Map<String, Object>> findMissingRuleBindings(Long profileGid, long tmplGid, String blockKey, String planKey) {
+        return jdbcTemplate.queryForList(
+                "SELECT v.VERSION_NO, idx.PRJ_NAME, idx.COST_MONITOR_ID " +
+                "FROM OOS_PC_RPT_TASK_BINDING b " +
+                "JOIN OOS_PC_RPT_TMPL_VERSION v ON b.TMPL_VERSION_GID = v.TMPL_VERSION_GID " +
+                "LEFT JOIN OOS_PC_SOURCE_INDEX idx ON idx.SOURCE_INDEX_GID = b.SOURCE_INDEX_GID " +
+                "WHERE v.TMPL_GID = ? " +
+                "AND b.TASK_GID IN (SELECT dv.TASK_GID FROM OOS_PC_RPT_VERSION_EXT e " +
+                "  JOIN OOS_PC_AUDIT_DATA_VERSION dv ON dv.DATA_VERSION_GID = e.DATA_VERSION_GID " +
+                "  WHERE e.FETCH_PROFILE_GID = ?) " +
+                "AND NOT EXISTS (SELECT 1 FROM OOS_PC_RPT_FETCH_PLAN p " +
+                "  WHERE p.TMPL_VERSION_GID = b.TMPL_VERSION_GID AND p.BLOCK_KEY = ? AND p.PLAN_KEY = ?) " +
+                "ORDER BY v.VERSION_NO DESC",
+                tmplGid, profileGid, blockKey, planKey);
+    }
+
+    /** 指定数据版本下，采用版本的模板缺少指定规则的资料清单（绑定方案前校验）。 */
+    private List<Map<String, Object>> findMissingRuleBindingsInVersion(Long dataVersionGid, long tmplGid, String blockKey, String planKey) {
+        return jdbcTemplate.queryForList(
+                "SELECT v.VERSION_NO, idx.PRJ_NAME, idx.COST_MONITOR_ID " +
+                "FROM OOS_PC_RPT_TASK_BINDING b " +
+                "JOIN OOS_PC_RPT_TMPL_VERSION v ON b.TMPL_VERSION_GID = v.TMPL_VERSION_GID " +
+                "LEFT JOIN OOS_PC_SOURCE_INDEX idx ON idx.SOURCE_INDEX_GID = b.SOURCE_INDEX_GID " +
+                "JOIN OOS_PC_AUDIT_DATA_VERSION dv ON dv.TASK_GID = b.TASK_GID " +
+                "WHERE dv.DATA_VERSION_GID = ? AND v.TMPL_GID = ? " +
+                "AND NOT EXISTS (SELECT 1 FROM OOS_PC_RPT_FETCH_PLAN p " +
+                "  WHERE p.TMPL_VERSION_GID = b.TMPL_VERSION_GID AND p.BLOCK_KEY = ? AND p.PLAN_KEY = ?) " +
+                "ORDER BY v.VERSION_NO DESC",
+                dataVersionGid, tmplGid, blockKey, planKey);
+    }
+
+    private String describeMissingRuleBindings(String planKey, List<Map<String, Object>> missing) {
+        List<String> parts = new ArrayList<>();
+        for (Map<String, Object> m : missing) {
+            String material = m.get("PRJ_NAME") != null && !m.get("PRJ_NAME").toString().isBlank()
+                    ? m.get("PRJ_NAME").toString().trim()
+                    : (m.get("COST_MONITOR_ID") != null ? "资料 " + m.get("COST_MONITOR_ID") : "资料");
+            parts.add(material + "（模板版本 V" + m.get("VERSION_NO") + "）");
+            if (parts.size() >= 3) break;
+        }
+        return "取数规则 [" + planKey + "] 在下列资料采用中的模板版本里不存在，请先发布含该规则的版本并换版：" +
+                String.join("、", parts) + (missing.size() > 3 ? " 等 " + missing.size() + " 项" : "");
     }
 
     /**
@@ -411,8 +474,6 @@ public class FetchProfileService {
         }
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT p.PROFILE_GID, p.PROFILE_CODE, p.PROFILE_NAME, i.TMPL_GID, i.BLOCK_KEY, i.PLAN_KEY, " +
-                "i.RESOURCE_CODE, " +
-                "(SELECT r.RESOURCE_NAME FROM OOS_PC_RPT_RESOURCE r WHERE r.RESOURCE_CODE = i.RESOURCE_CODE ORDER BY r.IS_ENABLED DESC, r.RESOURCE_GID DESC LIMIT 1) AS RESOURCE_NAME, " +
                 "i.EXTRA_PARAMS_JSON " +
                 "FROM OOS_PC_RPT_VERSION_EXT ve " +
                 "JOIN OOS_PC_RPT_FETCH_PROFILE p ON ve.FETCH_PROFILE_GID = p.PROFILE_GID AND p.IS_ENABLED = 1 " +
@@ -430,8 +491,6 @@ public class FetchProfileService {
                 ((Number) r.get("TMPL_GID")).longValue(),
                 String.valueOf(r.get("BLOCK_KEY")),
                 r.get("PLAN_KEY") != null ? r.get("PLAN_KEY").toString() : null,
-                String.valueOf(r.get("RESOURCE_CODE")),
-                r.get("RESOURCE_NAME") != null ? r.get("RESOURCE_NAME").toString() : String.valueOf(r.get("RESOURCE_CODE")),
                 JsonUtils.parseMap(r.get("EXTRA_PARAMS_JSON"))
         ));
     }
@@ -444,8 +503,6 @@ public class FetchProfileService {
         if (dataVersionGid == null || tmplGid == null) return Map.of();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT p.PROFILE_GID, p.PROFILE_CODE, p.PROFILE_NAME, i.TMPL_GID, i.BLOCK_KEY, i.PLAN_KEY, " +
-                "i.RESOURCE_CODE, " +
-                "(SELECT r.RESOURCE_NAME FROM OOS_PC_RPT_RESOURCE r WHERE r.RESOURCE_CODE = i.RESOURCE_CODE ORDER BY r.IS_ENABLED DESC, r.RESOURCE_GID DESC LIMIT 1) AS RESOURCE_NAME, " +
                 "i.EXTRA_PARAMS_JSON " +
                 "FROM OOS_PC_RPT_VERSION_EXT ve " +
                 "JOIN OOS_PC_RPT_FETCH_PROFILE p ON ve.FETCH_PROFILE_GID = p.PROFILE_GID AND p.IS_ENABLED = 1 " +
@@ -461,8 +518,6 @@ public class FetchProfileService {
                     ((Number) r.get("TMPL_GID")).longValue(),
                     String.valueOf(r.get("BLOCK_KEY")),
                     r.get("PLAN_KEY") != null ? r.get("PLAN_KEY").toString() : null,
-                    String.valueOf(r.get("RESOURCE_CODE")),
-                    r.get("RESOURCE_NAME") != null ? r.get("RESOURCE_NAME").toString() : String.valueOf(r.get("RESOURCE_CODE")),
                     JsonUtils.parseMap(r.get("EXTRA_PARAMS_JSON"))
             );
             out.put(route.blockKey(), route.toMap());
@@ -477,42 +532,58 @@ public class FetchProfileService {
     }
 
     /**
-     * 解析指定模板数据块允许被取数方案路由选用的接口集合（优先读取最新已发布版本，尚无发布版时回退最新草稿版本）。
+     * 解析模板的生效版本：优先最新已发布版本，尚无发布版时回退最新版本（与方案配置页口径一致）。
      */
-    private Set<String> loadAllowedResourcesForTemplateBlock(Long tmplGid, String blockKey) {
-        List<Map<String, Object>> verRows = jdbcTemplate.queryForList(
-                "SELECT " +
-                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = ? AND v.VERSION_STATE = 'PUBLISHED') AS PUB_VER_GID, " +
-                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = ?) AS LATEST_VER_GID",
-                tmplGid, tmplGid);
-        if (verRows.isEmpty()) return Set.of();
-        Object verObj = verRows.get(0).get("PUB_VER_GID") != null ? verRows.get(0).get("PUB_VER_GID") : verRows.get(0).get("LATEST_VER_GID");
-        if (verObj == null) return Set.of();
-        long verGid = ((Number) verObj).longValue();
+    private Long resolveEffectiveVersionGid(Long tmplGid) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT COALESCE(" +
+                "  (SELECT MAX(v1.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v1 " +
+                "    WHERE v1.TMPL_GID = ? AND v1.VERSION_STATE = 'PUBLISHED'), " +
+                "  (SELECT MAX(v2.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v2 WHERE v2.TMPL_GID = ?)" +
+                ") AS VER_GID", tmplGid, tmplGid);
+        if (rows.isEmpty() || rows.get(0).get("VER_GID") == null) return null;
+        return ((Number) rows.get(0).get("VER_GID")).longValue();
+    }
 
-        List<Map<String, Object>> plans = jdbcTemplate.queryForList(
-                "SELECT r.RESOURCE_CODE, p.PLAN_CONFIG_JSON " +
-                "FROM OOS_PC_RPT_FETCH_PLAN p LEFT JOIN OOS_PC_RPT_RESOURCE r ON p.RESOURCE_GID = r.RESOURCE_GID " +
-                "WHERE p.TMPL_VERSION_GID = ? AND p.BLOCK_KEY = ?",
+    /**
+     * 查询指定模板版本下某个数据块的取数规则（含接口与默认标记），默认规则排在最前。
+     */
+    private List<Map<String, Object>> loadRulesInVersion(long verGid, String blockKey) {
+        return jdbcTemplate.query(
+                "SELECT p.PLAN_KEY, p.PLAN_NAME, p.WRITE_STRATEGY, p.IS_DEFAULT, " +
+                "r.RESOURCE_CODE, r.RESOURCE_NAME " +
+                "FROM OOS_PC_RPT_FETCH_PLAN p " +
+                "LEFT JOIN OOS_PC_RPT_RESOURCE r ON r.RESOURCE_GID = p.RESOURCE_GID " +
+                "WHERE p.TMPL_VERSION_GID = ? AND p.BLOCK_KEY = ? " +
+                "ORDER BY p.IS_DEFAULT DESC, p.FETCH_PLAN_GID",
+                (rs, i) -> {
+                    Map<String, Object> rule = new LinkedHashMap<>();
+                    rule.put("planKey", rs.getString("PLAN_KEY"));
+                    rule.put("planName", rs.getString("PLAN_NAME"));
+                    rule.put("writeStrategy", rs.getString("WRITE_STRATEGY"));
+                    rule.put("isDefault", rs.getInt("IS_DEFAULT") == 1);
+                    rule.put("resourceCode", rs.getString("RESOURCE_CODE"));
+                    rule.put("resourceName", rs.getString("RESOURCE_NAME") != null
+                            ? rs.getString("RESOURCE_NAME") : rs.getString("RESOURCE_CODE"));
+                    return rule;
+                },
                 verGid, blockKey);
-        Set<String> allowed = new LinkedHashSet<>();
-        for (Map<String, Object> pl : plans) {
-            if (pl.get("RESOURCE_CODE") != null && !pl.get("RESOURCE_CODE").toString().isBlank()) {
-                allowed.add(pl.get("RESOURCE_CODE").toString().trim());
-            }
-            Map<String, Object> cfg = JsonUtils.parseMap(pl.get("PLAN_CONFIG_JSON"));
-            if (cfg.get("candidateResources") instanceof List<?> cands) {
-                for (Object co : cands) {
-                    if (co instanceof Map<?, ?> cm && cm.get("resourceCode") != null) {
-                        String cc = cm.get("resourceCode").toString().trim();
-                        if (!cc.isBlank()) allowed.add(cc);
-                    } else if (co != null && !co.toString().isBlank()) {
-                        allowed.add(co.toString().trim());
-                    }
-                }
-            }
+    }
+
+    /**
+     * 在模板生效版本中按编码查找取数规则；找不到返回 null（用于配置校验与失效提示）。
+     */
+    private Map<String, Object> findRuleInEffectiveVersion(Long tmplGid, String blockKey, String planKey) {
+        if (tmplGid == null || blockKey == null || blockKey.isBlank() || planKey == null || planKey.isBlank()) {
+            return null;
         }
-        return allowed;
+        Long verGid = resolveEffectiveVersionGid(tmplGid);
+        if (verGid == null) return null;
+        List<Map<String, Object>> rows = loadRulesInVersion(verGid, blockKey);
+        for (Map<String, Object> rule : rows) {
+            if (planKey.equals(rule.get("planKey"))) return rule;
+        }
+        return null;
     }
 
     private boolean parseEnabled(Object raw) {

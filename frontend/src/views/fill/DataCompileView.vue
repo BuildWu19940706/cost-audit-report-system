@@ -294,17 +294,16 @@
       type="warning"
       :closable="false"
       class="dialog-alert"
-      title="将按每张资料下各数据块所选方案逐块预检并原子写入，未配置方案的块将自动跳过。"
+      title="将按每张资料下各数据块默认规则（绑定取数方案时按方案锁定规则）逐块预检并原子写入，未配置取数规则的块将自动跳过。"
     />
     <el-table :data="batchFetchChoices" border size="small" max-height="360">
       <el-table-column prop="materialName" label="资料名称" min-width="165" show-overflow-tooltip />
       <el-table-column prop="blockName" label="数据块" width="135" show-overflow-tooltip />
-      <el-table-column label="执行方案" width="230">
-        <template #default="{ row }">
-          <el-select v-model="row.planKey" size="small" style="width:100%">
-            <el-option v-for="p in row.plans" :key="p.planKey" :label="p.planName" :value="p.planKey" />
-            <el-option value="" :label="row.plans.length ? '跳过此块' : '未配置方案（跳过）'" />
-          </el-select>
+      <el-table-column label="执行规则" min-width="230">
+        <template #default>
+          <span style="font-size:12px;color:var(--el-text-color-secondary)">
+            默认规则（绑定方案时按方案锁定规则），接口由规则自带
+          </span>
         </template>
       </el-table-column>
     </el-table>
@@ -623,13 +622,12 @@ function openBatchFetch() {
   for (const r of selectedRows.value) {
     for (const b of r.blocks || []) {
       const plans = b.fetchPlans || []
+      if (!plans.length) continue
       list.push({
         relUnitGid: r.relUnitGid,
         materialName: r.materialName,
         blockKey: b.blockKey,
-        blockName: b.blockName,
-        plans,
-        planKey: plans[0]?.planKey || ''
+        blockName: b.blockName
       })
     }
   }
@@ -644,8 +642,7 @@ async function confirmBatchFetch() {
         relUnitGid: c.relUnitGid,
         materialName: c.materialName,
         blockKey: c.blockKey,
-        blockName: c.blockName,
-        planKey: c.planKey
+        blockName: c.blockName
       }))
     })
     batchResults.value = (res.results || []).map((x: any) => ({

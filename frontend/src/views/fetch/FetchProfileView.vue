@@ -95,7 +95,7 @@
       </el-form>
 
       <div class="route-header">
-        <span class="rpt-section-title">模板数据块接口路由映射（仅需配置需指定/切换接口的模板块，未配置项沿用模板默认）</span>
+        <span class="rpt-section-title">模板数据块取数规则路由映射（仅需配置需指定取数规则的模板块，未配置项沿用块默认规则）</span>
         <el-button size="small" type="primary" plain @click="addRouteRow">+ 新增路由项</el-button>
       </div>
 
@@ -123,23 +123,34 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="强制锁定取数接口" min-width="250">
+        <el-table-column label="强制锁定取数规则" min-width="250">
           <template #default="{ row }">
             <el-select
-              v-model="row.resourceCode"
+              v-model="row.planKey"
               filterable
               size="small"
               style="width: 100%"
               :disabled="!row._targetKey"
-              :placeholder="row._targetKey ? '仅限选择模板取数规则已配置接口' : '请先选择模板与数据块'"
+              :placeholder="row._targetKey ? '选择该数据块下的取数规则' : '请先选择模板与数据块'"
             >
               <el-option
-                v-for="res in candidateOptionsFor(row)"
-                :key="res.resourceCode"
-                :label="`${res.resourceName} (${res.resourceCode})${res.isDefault ? ' [模板默认]' : ''}`"
-                :value="res.resourceCode"
+                v-for="rule in ruleOptionsFor(row)"
+                :key="rule.planKey"
+                :label="`${rule.planName} (${rule.planKey})${rule.isDefault ? ' [默认]' : ''}`"
+                :value="rule.planKey"
               />
             </el-select>
+            <div v-if="row._targetKey && !ruleOptionsFor(row).length" class="route-item-warn">
+              该数据块暂无取数规则，请先在模板设计器「取数规则配置」中新增并发布
+            </div>
+            <div v-else-if="ruleInvalid(row)" class="route-item-warn">
+              该路由项未绑定有效规则（历史数据或规则已失效），请重新选择
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="取数接口（规则自带）" min-width="180">
+          <template #default="{ row }">
+            <span class="route-interface">{{ ruleInterfaceLabel(row) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="附加参数 JSON（可选）" width="210">
@@ -263,7 +274,6 @@ async function openEditor(row: any | null) {
       tmplGid: it.tmplGid,
       blockKey: it.blockKey,
       planKey: it.planKey || '',
-      resourceCode: it.resourceCode || '',
       _targetKey: `${it.tmplGid}#${it.blockKey}`,
       _extraParamsText: it.extraParams && Object.keys(it.extraParams).length ? JSON.stringify(it.extraParams) : ''
     }))
@@ -282,7 +292,6 @@ function addRouteRow() {
     tmplGid: null,
     blockKey: '',
     planKey: '',
-    resourceCode: '',
     _targetKey: '',
     _extraParamsText: ''
   })
@@ -298,17 +307,27 @@ function onPickBlock(row: any, key: string) {
   }
   row.tmplGid = tb.tmplGid
   row.blockKey = tb.blockKey
-  row.planKey = tb.defaultPlanKey || ''
-  const allowed = new Set((tb.candidateResources || []).map((c: any) => c.resourceCode))
-  if (!row.resourceCode || !allowed.has(row.resourceCode)) {
-    row.resourceCode = tb.defaultResourceCode || tb.candidateResources?.[0]?.resourceCode || ''
+  const rules = tb.rules || []
+  if (!rules.some((r: any) => r.planKey === row.planKey)) {
+    row.planKey = tb.defaultPlanKey || rules[0]?.planKey || ''
   }
 }
 
-function candidateOptionsFor(row: any) {
+function ruleOptionsFor(row: any) {
   const tb = templateBlocks.value.find((x) => `${x.tmplGid}#${x.blockKey}` === row._targetKey)
-  if (!tb?.candidateResources?.length) return []
-  return tb.candidateResources
+  return tb?.rules || []
+}
+
+function ruleInterfaceLabel(row: any) {
+  const rule = ruleOptionsFor(row).find((r: any) => r.planKey === row.planKey)
+  if (!rule) return '—'
+  return `${rule.resourceName} (${rule.resourceCode})`
+}
+
+function ruleInvalid(row: any) {
+  if (!row._targetKey) return false
+  if (!row.planKey) return true
+  return !ruleOptionsFor(row).some((r: any) => r.planKey === row.planKey)
 }
 
 async function saveProfile() {
@@ -318,8 +337,8 @@ async function saveProfile() {
   }
   const items: any[] = []
   for (const row of form.items) {
-    if (!row.tmplGid || !row.blockKey || !row.resourceCode) {
-      ElMessage.warning('请补全所有路由项的模板数据块与取数接口')
+    if (!row.tmplGid || !row.blockKey || !row.planKey) {
+      ElMessage.warning('请补全所有路由项的模板数据块与取数规则')
       return
     }
     let extraParams: Record<string, any> = {}
@@ -339,8 +358,7 @@ async function saveProfile() {
     items.push({
       tmplGid: row.tmplGid,
       blockKey: row.blockKey,
-      planKey: row.planKey || null,
-      resourceCode: row.resourceCode,
+      planKey: row.planKey,
       extraParams
     })
   }
@@ -407,5 +425,15 @@ onMounted(loadAll)
   line-height: 1.6;
   color: var(--el-text-color-secondary);
   white-space: normal;
+}
+.route-item-warn {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-color-danger);
+}
+.route-interface {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>
