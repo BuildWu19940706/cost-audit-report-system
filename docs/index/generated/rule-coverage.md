@@ -225,7 +225,7 @@
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT79 | 模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定 | data-version, fetch | 7 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
+| AT79 | 模板多候选接口共享字段映射、独立取数方案路由与数据版本强制锁定 | data-version, fetch | 8 | FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | fill-workspace | 3 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |

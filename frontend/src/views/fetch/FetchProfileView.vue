@@ -113,9 +113,13 @@
               <el-option
                 v-for="tb in templateBlocks"
                 :key="`${tb.tmplGid}#${tb.blockKey}`"
-                :label="`${tb.tmplName} · ${tb.blockName} (${tb.blockKey})`"
+                :label="blockOptionLabel(tb)"
                 :value="`${tb.tmplGid}#${tb.blockKey}`"
+                :disabled="tb.routable === false"
               />
+              <template #empty>
+                <div class="route-empty-tip">{{ emptyCandidateTip }}</div>
+              </template>
             </el-select>
           </template>
         </el-table-column>
@@ -197,6 +201,28 @@ const filteredProfiles = computed(() => {
   )
 })
 
+const routableBlocks = computed(() => templateBlocks.value.filter((tb: any) => tb.routable !== false))
+
+const emptyCandidateTip = computed(() =>
+  templateBlocks.value.length
+    ? '当前模板块均未配置取数规则：请先在模板设计器「取数规则配置」中新增规则并发布'
+    : '暂无模板块：请先在模板设计器中创建模板并添加数据块'
+)
+
+/**
+ * 候选块选项中标注真实原因：无规则 / 规则只在草稿版本（需先发布）。
+ */
+// @feature fetch @rule AT79
+function blockOptionLabel(tb: any) {
+  const base = `${tb.tmplName} · ${tb.blockName} (${tb.blockKey})`
+  if (tb.routable !== false) return base
+  if (Number(tb.draftPlanCount || 0) > 0) {
+    const ver = tb.draftVersionNo != null ? ` V${tb.draftVersionNo}` : ''
+    return `${base} — 草稿${ver} 已配置 ${tb.draftPlanCount} 条规则，需先发布`
+  }
+  return `${base} — 未配置取数规则`
+}
+
 async function loadAll() {
   loading.value = true
   try {
@@ -248,6 +274,10 @@ async function openEditor(row: any | null) {
 }
 
 function addRouteRow() {
+  if (!routableBlocks.value.length) {
+    ElMessage.warning(emptyCandidateTip.value)
+    return
+  }
   form.items.push({
     tmplGid: null,
     blockKey: '',
@@ -261,6 +291,11 @@ function addRouteRow() {
 function onPickBlock(row: any, key: string) {
   const tb = templateBlocks.value.find((x) => `${x.tmplGid}#${x.blockKey}` === key)
   if (!tb) return
+  if (tb.routable === false) {
+    row._targetKey = ''
+    ElMessage.warning(blockOptionLabel(tb))
+    return
+  }
   row.tmplGid = tb.tmplGid
   row.blockKey = tb.blockKey
   row.planKey = tb.defaultPlanKey || ''
@@ -365,5 +400,12 @@ onMounted(loadAll)
   justify-content: space-between;
   align-items: center;
   margin: var(--rpt-space-3) 0 var(--rpt-space-2);
+}
+.route-empty-tip {
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+  white-space: normal;
 }
 </style>

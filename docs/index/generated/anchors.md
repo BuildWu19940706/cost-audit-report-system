@@ -69,6 +69,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listTemplateBlockCandidates` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `resolveLockedRoute` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `updateProfile` | AT79 |
+| `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 
 ## fill-workspace
 

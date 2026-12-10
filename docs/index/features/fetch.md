@@ -33,6 +33,7 @@ rules: [AT79, AT48, AT54]
 
 ## 后端核心符号
 - `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定接口与附加参数。
+- `FetchProfileService#listTemplateBlockCandidates`：返回模板生效版本（已发布优先、无发布取最新草稿）下**全部数据块**；未配置取数规则的块以 `routable=false`、`planCount=0` 返回，若规则只在草稿版本则带 `draftPlanCount`/`draftVersionNo`，前端置灰并提示"需先发布"。禁止静默过滤，否则新建取数方案下拉只剩"无数据"且无任何原因提示。
 - `FetchExecutionService#previewFetch`：命中版本绑定方案时强制锁定 `resourceCode`，拦截任何越权覆盖请求（`FORBIDDEN`）。
 - `FetchExecutionService#previewFetch` 的 `periodMode=ROW_PERIOD` 必须由调用方显式传入期间，缺失直接 `VALIDATION_ERROR`，禁止回退到硬编码期间写错分区。
 - 取数提交写入的 `valueStates=FETCHED` 仅在值实际变化时生效：同值取数保留原 `MANUAL`/`MANUAL_OVERRIDE` 状态且不递增 `DATA_REV`，避免误动作废取数资格（A10 / T07）。
@@ -48,10 +49,12 @@ rules: [AT79, AT48, AT54]
 
 ## 测试
 - `FetchProfileRoutingTest#versionBoundFetchProfileLocksResourceCodeAndBlocksManualOverride`
+- `FetchProfileRoutingTest#blockWithoutFetchRulesStaysListedButNotRoutable`（无规则块仍出现在方案候选列表并标注不可路由）
 - `FetchExecutionSeamTest`
 - `Cr006DataIntegrityTest`（数值/前导零主键、`CLEAR_FIELDS` 跳过合成行）
 
 ## 变更历史
+- 2026-12-11 缺陷修复：取数方案候选块列表不再静默过滤未配置取数规则的块，返回 `routable`/`planCount`/`draftPlanCount` 并由前端置灰提示，修复"新建取数方案时模板与数据块下拉显示无数据"。
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：取数主键规范化、`CLEAR_FIELDS` 跳过未落库行
 
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：新增取数方案路由与版本级强制锁定接口

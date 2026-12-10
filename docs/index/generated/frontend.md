@@ -101,8 +101,8 @@
 
 ### frontend/src/views/fetch/FetchProfileView.vue
 
-- 函数：`loadAll`、`openEditor`、`addRouteRow`、`onPickBlock`、`candidateOptionsFor`、`saveProfile`、`removeProfile`
-- 计算属性：`filteredProfiles`
+- 函数：`blockOptionLabel`、`loadAll`、`openEditor`、`addRouteRow`、`onPickBlock`、`candidateOptionsFor`、`saveProfile`、`removeProfile`
+- 计算属性：`filteredProfiles`、`routableBlocks`、`emptyCandidateTip`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|

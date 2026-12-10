@@ -150,4 +150,38 @@ class FetchProfileRoutingTest {
                 .anyMatch(it -> "AT79_MAT".equals(it.get("costMonitorId")) && Boolean.TRUE.equals(it.get("virtualDrilldown")));
         assertTrue(hasVirtual, "上级单位应看到仅下级填报资料的虚拟穿透行");
     }
+
+    /**
+     * 未配置取数规则的块也必须出现在方案配置候选列表中（routable=false 并给出原因），
+     * 否则新建取数方案的「模板 · 数据块」下拉只会显示"无数据"，用户无从判断是权限、无模板还是无规则。
+     */
+    @Test
+    void blockWithoutFetchRulesStaysListedButNotRoutable() {
+        Map<String, Object> block = new LinkedHashMap<>();
+        block.put("blockKey", "BLK_NO_RULE");
+        block.put("blockName", "未配置取数规则块");
+        block.put("tableType", "DIMENSION");
+        block.put("storageMode", "DIM_JSON");
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_NR", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false)
+        ));
+        block.put("items", List.of(Map.of("itemKey", "IK_NR", "itemCode", "01", "itemName", "项目一")));
+
+        Map<String, Object> created = templateService.createTemplate(Map.of(
+                "tmplCode", "TMPL_NO_RULE", "tmplName", "无取数规则模板", "scopeType", "COMMON"
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        Map<String, Object> saved = templateService.saveDraft(verGid, Map.of(
+                "expectedDraftRev", created.get("draftRev"), "blocks", List.of(block)
+        ));
+        templateService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-NO-RULE");
+
+        Map<String, Object> entry = fetchProfileService.listTemplateBlockCandidates().stream()
+                .filter(c -> "BLK_NO_RULE".equals(c.get("blockKey")))
+                .findFirst().orElseThrow(() -> new AssertionError("未配置取数规则的块不应被静默过滤"));
+        assertEquals(Boolean.FALSE, entry.get("routable"));
+        assertEquals(0, entry.get("planCount"));
+        assertEquals(0, entry.get("draftPlanCount"));
+        assertTrue(((List<?>) entry.get("candidateResources")).isEmpty());
+    }
 }

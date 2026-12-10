@@ -140,7 +140,8 @@ public class FetchProfileService {
         List<Map<String, Object>> templates = jdbcTemplate.queryForList(
                 "SELECT t.TMPL_GID, t.TMPL_CODE, t.TMPL_NAME, " +
                 "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'PUBLISHED') AS PUB_VER_GID, " +
-                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID) AS LATEST_VER_GID " +
+                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID) AS LATEST_VER_GID, " +
+                "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'DRAFT') AS DRAFT_VER_GID " +
                 "FROM OOS_PC_RPT_TEMPLATE t ORDER BY t.TMPL_CODE");
         List<Map<String, Object>> allResources = jdbcTemplate.queryForList(
                 "SELECT RESOURCE_GID, RESOURCE_CODE, RESOURCE_NAME, RESOURCE_KIND FROM OOS_PC_RPT_RESOURCE ORDER BY RESOURCE_CODE");
@@ -155,6 +156,13 @@ public class FetchProfileService {
             if (verObj == null) continue;
             long verGid = ((Number) verObj).longValue();
             long tmplGid = ((Number) t.get("TMPL_GID")).longValue();
+            Long draftVerGid = t.get("DRAFT_VER_GID") != null ? ((Number) t.get("DRAFT_VER_GID")).longValue() : null;
+
+            List<Map<String, Object>> verRows = jdbcTemplate.queryForList(
+                    "SELECT VERSION_NO, VERSION_STATE FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?", verGid);
+            if (verRows.isEmpty()) continue;
+            String versionState = String.valueOf(verRows.get(0).get("VERSION_STATE"));
+            Object versionNo = verRows.get(0).get("VERSION_NO");
 
             List<Map<String, Object>> blocks = jdbcTemplate.queryForList(
                     "SELECT BLOCK_KEY, BLOCK_NAME, TABLE_TYPE FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ? ORDER BY SORT_NO",
@@ -166,7 +174,22 @@ public class FetchProfileService {
                         "FROM OOS_PC_RPT_FETCH_PLAN p LEFT JOIN OOS_PC_RPT_RESOURCE r ON p.RESOURCE_GID = r.RESOURCE_GID " +
                         "WHERE p.TMPL_VERSION_GID = ? AND p.BLOCK_KEY = ? ORDER BY p.FETCH_PLAN_GID",
                         verGid, blockKey);
-                if (plans.isEmpty()) continue;
+
+                // 未配置取数规则的块不再静默丢弃：仍返回并标记 routable=false，前端置灰并说明原因，
+                // 避免新建取数方案时下拉只剩"无数据"却没有任何可操作提示。
+                int draftPlanCount = 0;
+                Object draftVersionNo = null;
+                if (plans.isEmpty() && draftVerGid != null && draftVerGid != verGid) {
+                    Integer cnt = jdbcTemplate.queryForObject(
+                            "SELECT COUNT(1) FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ? AND BLOCK_KEY = ?",
+                            Integer.class, draftVerGid, blockKey);
+                    draftPlanCount = cnt != null ? cnt : 0;
+                    if (draftPlanCount > 0) {
+                        List<Map<String, Object>> draftRows = jdbcTemplate.queryForList(
+                                "SELECT VERSION_NO FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?", draftVerGid);
+                        if (!draftRows.isEmpty()) draftVersionNo = draftRows.get(0).get("VERSION_NO");
+                    }
+                }
 
                 Set<String> candidateCodes = new LinkedHashSet<>();
                 String defaultResourceCode = null;
@@ -205,6 +228,13 @@ public class FetchProfileService {
                 entry.put("blockKey", blockKey);
                 entry.put("blockName", b.get("BLOCK_NAME"));
                 entry.put("tableType", b.get("TABLE_TYPE"));
+                entry.put("tmplVersionGid", verGid);
+                entry.put("versionNo", versionNo);
+                entry.put("versionState", versionState);
+                entry.put("planCount", plans.size());
+                entry.put("routable", !plans.isEmpty());
+                entry.put("draftPlanCount", draftPlanCount);
+                entry.put("draftVersionNo", draftVersionNo);
                 entry.put("defaultPlanKey", defaultPlanKey);
                 entry.put("defaultResourceCode", defaultResourceCode);
                 entry.put("candidateResources", candidates);
