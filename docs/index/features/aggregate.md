@@ -6,6 +6,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
 rules: [AT74, AT13]
 ---
 
@@ -29,10 +30,15 @@ rules: [AT74, AT13]
 
 ## 业务规则与不变量
 - **AT74**：`unitAggregation.fields` 统一存 `fieldKey` 并兼容历史 `fieldCode`；取消空列表兜底全量数值列求和；`DETAIL` 块强制返回 `FORBIDDEN`。
+- **编报范围过滤（CR-006 4.7）**：`UnitAggregationService#loadSourceContexts` 经 `OOS_PC_RPT_TASK_BINDING` 关联 `MATERIAL_SCOPE` 且只取 `IS_ACTIVE=1`，被移出编报范围的单位不再作为汇总来源；数据本身不删，重新加入即恢复。
+- 易错点：实例表 `OOS_PC_SOURCE_IND_REL_UNIT` 没有 `BINDING_GID` 列，绑定必须按 `(TASK_GID, SOURCE_INDEX_GID)` 解析；漏掉该关联会让已移除单位继续出现在汇总候选中。
 
 ## 测试
 - `UnitAggregationSeamTest#detailBlockPhysicalAggregationIsStrictlyForbidden`
 - `UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc`
+- `Cr006ScopeArchivalTest`（移除单位后读取侧不可见、审批中拒绝移除、重新加入恢复）
 
 ## 变更历史
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：汇总来源上下文按有效编报范围过滤
+
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：废止明细物理归集并修复汇总字段映射与单元格级重算排除

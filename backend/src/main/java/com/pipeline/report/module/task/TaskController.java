@@ -91,22 +91,6 @@ public class TaskController {
         return ApiResponse.ok(taskAndVersionService.setVersionFreeze(dataVersionGid, false));
     }
 
-    @GetMapping("/tasks/{taskGid}/org-transfers")
-    public ApiResponse<List<Map<String, Object>>> listOrgTransfers(@PathVariable Long taskGid) {
-        return ApiResponse.ok(taskAndVersionService.listOrgTransfers(taskGid));
-    }
-
-    @PostMapping("/tasks/{taskGid}/org-transfers")
-    public ApiResponse<Map<String, Object>> recordOrgTransfer(
-            @PathVariable Long taskGid,
-            @RequestBody Map<String, Object> req) {
-        String compId = req.get("compId").toString();
-        String newParentCompId = req.get("newParentCompId").toString();
-        String effectiveDate = req.get("effectiveDate") != null ? req.get("effectiveDate").toString() : null;
-        String reason = req.get("reason") != null ? req.get("reason").toString() : null;
-        return ApiResponse.ok(taskAndVersionService.recordOrgTransfer(taskGid, compId, newParentCompId, effectiveDate, reason));
-    }
-
     @PostMapping("/tasks/{taskGid}/materials")
     @SuppressWarnings("unchecked")
     public ApiResponse<Map<String, Object>> registerMaterial(

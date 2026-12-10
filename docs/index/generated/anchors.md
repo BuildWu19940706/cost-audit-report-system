@@ -83,6 +83,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `validateExistingDetailRows` | AT70 |
+| `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `assertUnitsRemovable` | AT44 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `unrestrictedDetailDeleteIsScopedToCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `multiOrgOnlineSaveSupportsEditAndDeleteForbidsInsertAndGuardsFrozenUnit` | AT73 |

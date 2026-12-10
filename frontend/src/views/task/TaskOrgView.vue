@@ -28,9 +28,6 @@
         <el-descriptions-item label="范围单位数">
           <span class="rpt-num-inline">{{ scopes.length }} 家</span>
         </el-descriptions-item>
-        <el-descriptions-item label="组织调动记录">
-          <span class="rpt-num-inline">{{ transfers.length }} 条</span>
-        </el-descriptions-item>
       </el-descriptions>
     </el-card>
 
@@ -158,13 +155,13 @@
         </el-card>
       </el-col>
 
-      <!-- 右侧：当前生效组织树 + 组织调动台账 -->
+      <!-- 右侧：当前生效组织树 -->
       <el-col :span="12">
         <el-card shadow="never" class="task-card org-tree-section">
           <div class="rpt-toolbar">
             <div class="rpt-toolbar-group">
               <span class="rpt-section-title">当前生效组织关系树</span>
-              <span class="rpt-secondary">汇总按当天生效树执行</span>
+              <span class="rpt-secondary">汇总按当天生效树执行，单位变动由人工重新填报</span>
             </div>
             <div class="rpt-toolbar-group">
               <el-input
@@ -175,9 +172,6 @@
                 size="small"
                 class="tree-search-input"
               />
-              <el-button type="primary" size="small" @click="openTransferDialog">
-                + 登记组织调动
-              </el-button>
             </div>
           </div>
 
@@ -199,100 +193,15 @@
             </el-tree>
           </div>
         </el-card>
-
-        <el-card shadow="never" class="task-card">
-          <div class="rpt-toolbar">
-            <div class="rpt-toolbar-group">
-              <span class="rpt-section-title">组织调动台账</span>
-              <span class="rpt-secondary">共 <strong class="rpt-num-inline">{{ transfers.length }}</strong> 条记录</span>
-            </div>
-          </div>
-
-          <el-table
-            v-loading="loadingAll"
-            :data="transfers"
-            border
-            stripe
-            size="small"
-            class="rpt-table--compact"
-            max-height="calc(100vh - 640px)"
-          >
-            <el-table-column prop="compName" label="调动单位" width="145" show-overflow-tooltip>
-              <template #default="{ row }"><span class="org-name-text">{{ row.compName }}</span></template>
-            </el-table-column>
-            <el-table-column label="上级变更" min-width="200" show-overflow-tooltip>
-              <template #default="{ row }">
-                <span class="rpt-muted">{{ row.oldParentName || '-' }}</span>
-                <span class="transfer-arrow" aria-hidden="true">→</span>
-                <strong class="org-name-text">{{ row.newParentName }}</strong>
-              </template>
-            </el-table-column>
-            <el-table-column prop="effectiveDate" label="生效日期" width="120" align="right">
-              <template #default="{ row }"><span class="rpt-num">{{ row.effectiveDate }}</span></template>
-            </el-table-column>
-
-            <template #empty>
-              <div class="rpt-empty compact-empty">
-                <p class="rpt-empty-title">暂无组织调动记录</p>
-                <p class="rpt-empty-desc">如需调整单位直属上级关系，可点击上方「+ 登记组织调动」。</p>
-              </div>
-            </template>
-          </el-table>
-        </el-card>
       </el-col>
     </el-row>
-
-    <!-- 登记组织调动弹窗 (V-02) -->
-    <el-dialog
-      v-model="transferVisible"
-      title="登记组织调动（按生效日期变更直属关系）"
-      width="500px"
-      close-on-press-escape
-      @closed="resetTransferValidation"
-    >
-      <el-alert
-        type="info"
-        :closable="false"
-        class="dialog-alert"
-        title="若生效日期为当天或之前，将立即刷新生效组织树，后续跨单位汇总按新归属校验直属下级与上下级冲突。"
-      />
-      <el-form
-        ref="transferFormRef"
-        :model="transferForm"
-        :rules="transferRules"
-        label-width="96px"
-        size="small"
-        @submit.prevent="submitTransfer"
-      >
-        <el-form-item label="调动单位" prop="compId">
-          <el-select v-model="transferForm.compId" filterable style="width:100%" placeholder="选择需调动的下级单位">
-            <el-option v-for="s in scopes.filter((x: any) => x.parentCompId)" :key="s.sourceCompId" :label="`${s.compName} (${s.compCode})`" :value="s.sourceCompId" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="调入上级" prop="newParentCompId">
-          <el-select v-model="transferForm.newParentCompId" filterable style="width:100%" placeholder="选择调入后的新上级单位">
-            <el-option v-for="s in scopes" :key="s.sourceCompId" :label="`${s.compName} (${s.compCode})`" :value="s.sourceCompId" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="生效日期" prop="effectiveDate">
-          <el-date-picker v-model="transferForm.effectiveDate" type="date" value-format="YYYY-MM-DD" style="width:100%" placeholder="选择生效日期" />
-        </el-form-item>
-        <el-form-item label="调动原因">
-          <el-input v-model="transferForm.reason" placeholder="例如：区域管网公司重组划转" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="transferVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submittingTransfer" @click="submitTransfer">保存组织调动</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
 import { confirmAction } from '../../utils/confirmAction'
 import { useSessionStore } from '../../stores/session'
@@ -300,7 +209,6 @@ import { useSessionStore } from '../../stores/session'
 const router = useRouter()
 const session = useSessionStore()
 const scopes = ref<any[]>([])
-const transfers = ref<any[]>([])
 const loadingAll = ref(false)
 const scopeKeyword = ref('')
 const scopeFilter = ref<'ALL' | 'PUBLISHED' | 'UNPUBLISHED' | 'LOCKED'>('ALL')
@@ -345,12 +253,8 @@ watch(treeKeyword, (val) => {
 async function loadAll() {
   loadingAll.value = true
   try {
-    const [sc, tr] = await Promise.all([
-      api.get(`/tasks/${session.activeTaskGid}/scopes`),
-      api.get(`/tasks/${session.activeTaskGid}/org-transfers`)
-    ])
+    const sc = await api.get(`/tasks/${session.activeTaskGid}/scopes`)
     scopes.value = (sc as any) || []
-    transfers.value = (tr as any) || []
     await session.refreshOrgTree()
   } finally {
     loadingAll.value = false
@@ -382,57 +286,6 @@ async function toggleScope(row: any) {
     ElMessage.success(`已更新单位 ${row.compName} 任务范围状态`)
   } catch {
     await loadAll()
-  }
-}
-
-const transferVisible = ref(false)
-const submittingTransfer = ref(false)
-const transferFormRef = ref<FormInstance>()
-const transferForm = reactive({
-  compId: '',
-  newParentCompId: '',
-  effectiveDate: new Date().toISOString().slice(0, 10),
-  reason: ''
-})
-const transferRules: FormRules = {
-  compId: [{ required: true, message: '请选择需要调动的单位', trigger: 'change' }],
-  newParentCompId: [
-    { required: true, message: '请选择调入后的上级单位', trigger: 'change' },
-    {
-      validator: (_rule, value, callback) => {
-        if (value && value === transferForm.compId) callback(new Error('调入上级不能与调动单位相同'))
-        else callback()
-      },
-      trigger: 'change'
-    }
-  ],
-  effectiveDate: [{ required: true, message: '请选择调动生效日期', trigger: 'change' }]
-}
-
-function resetTransferValidation() {
-  transferFormRef.value?.clearValidate()
-}
-function openTransferDialog() {
-  const movable = scopes.value.filter((x: any) => x.parentCompId)
-  transferForm.compId = movable[0]?.sourceCompId || ''
-  transferForm.newParentCompId = scopes.value[0]?.sourceCompId || ''
-  transferForm.effectiveDate = new Date().toISOString().slice(0, 10)
-  transferForm.reason = ''
-  transferVisible.value = true
-}
-async function submitTransfer() {
-  if (transferFormRef.value) {
-    const valid = await transferFormRef.value.validate().catch(() => false)
-    if (!valid) return
-  }
-  submittingTransfer.value = true
-  try {
-    await api.post(`/tasks/${session.activeTaskGid}/org-transfers`, transferForm)
-    ElMessage.success('组织调动已登记并刷新生效组织树')
-    transferVisible.value = false
-    await loadAll()
-  } finally {
-    submittingTransfer.value = false
   }
 }
 
@@ -503,15 +356,5 @@ onMounted(loadAll)
   background: var(--rpt-bg-subtle);
   border: 1px solid var(--rpt-border-default);
   border-radius: var(--rpt-radius-sm);
-}
-.transfer-arrow {
-  margin: 0 6px;
-  color: var(--rpt-text-muted);
-}
-.compact-empty {
-  padding: var(--rpt-space-4);
-}
-.dialog-alert {
-  margin-bottom: var(--rpt-space-3);
 }
 </style>

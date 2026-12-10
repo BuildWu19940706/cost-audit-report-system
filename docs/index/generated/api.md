@@ -2,7 +2,7 @@
 
 # API 端点清单
 
-共 87 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 85 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
@@ -109,8 +109,6 @@
 | GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | `taskAndVersionService.listDataVersions` | `frontend/src/stores/session.ts#loadDataVersions` |
 | POST | `/api/v1/tasks/{taskGid}/data-versions/copy` | `TaskController#copyDataVersion` | `taskAndVersionService.copyDataVersion` | `frontend/src/views/task/DataVersionView.vue#doCopy` |
 | POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` | `taskBindingService.registerNewMaterial` | `frontend/src/views/task/BindingSettingView.vue#submitNewMaterial` |
-| GET | `/api/v1/tasks/{taskGid}/org-transfers` | `TaskController#listOrgTransfers` | `taskAndVersionService.listOrgTransfers` | `frontend/src/views/task/TaskOrgView.vue#loadAll` |
-| POST | `/api/v1/tasks/{taskGid}/org-transfers` | `TaskController#recordOrgTransfer` | `taskAndVersionService.recordOrgTransfer` | `frontend/src/views/task/TaskOrgView.vue#submitTransfer` |
 | GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` | `taskAndVersionService.listTaskScopes` | `frontend/src/views/task/BindingSettingView.vue#loadData`<br>`frontend/src/views/task/TaskOrgView.vue#loadAll` |
 | PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` | `taskAndVersionService.updateTaskScope` | `frontend/src/views/task/TaskOrgView.vue#toggleScope` |
 

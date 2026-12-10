@@ -217,6 +217,9 @@ public class UnitAggregationService {
                        u.DATA_REV, COALESCE(u.BUSINESS_STATE, 'HAS_DATA') AS BUSINESS_STATE, u.BLOCK_STATE_JSON,
                        r.ROUND_STATE, r.PROCESS_NODE
                 FROM OOS_PC_SOURCE_IND_REL_UNIT u
+                JOIN OOS_PC_RPT_TASK_BINDING b ON b.TASK_GID = u.TASK_GID AND b.SOURCE_INDEX_GID = u.SOURCE_INDEX_GID
+                JOIN OOS_PC_RPT_MATERIAL_SCOPE s ON s.BINDING_GID = b.BINDING_GID
+                  AND s.SOURCE_COMP_ID = u.SOURCE_COMP_ID AND s.IS_ACTIVE = 1
                 LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON r.ROUND_GID = u.CURRENT_ROUND_GID
                 WHERE u.TASK_GID = :task AND u.DATA_VERSION_GID = :version AND u.SOURCE_INDEX_GID = :source
                   AND u.SOURCE_COMP_ID IN (:ids)

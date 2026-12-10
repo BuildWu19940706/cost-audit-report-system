@@ -17,6 +17,7 @@ files:
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/CalcAndValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
+  - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
   - backend/src/test/java/com/pipeline/report/WriteGuardHttpSeamTest.java
 rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 ---
@@ -68,9 +69,15 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 - 取数、计算、汇总、Excel 回导走 `saveGeneratedBlockData`（`manualSave=false`），继续按系统状态放行，不受该保护影响。
 - `loadBlockRows` 为每行加显式 `saved` 标记，区分模板合成行与已落库行；`saveBlockData` 维度分支在既有行不存在且值全空时跳过写入，不递增 `DATA_REV`、不写审计。
 
+## 移除编报单位（CR-006 4.7）
+
+- 移除只把 `OOS_PC_RPT_MATERIAL_SCOPE.IS_ACTIVE` 置 0，实例与数据留存；读取侧改为经 `OOS_PC_RPT_TASK_BINDING`（实例表无 `BINDING_GID`）关联 `MATERIAL_SCOPE` 并只取 `IS_ACTIVE=1`，被移除单位不再出现在编制列表。
+- `TaskBindingService#updateMaterialScopesInternal` 在停用前做移除前置校验：被移除单位任一实例当前轮次不在 `DRAFT`/`COMPLETED` 时整次拒绝，提示"请先撤回或退回该单位资料后再移出编报范围"，避免审批中的资料轮次卡死。
+- 重新加入范围会复位 `IS_ACTIVE=1` 并递增 `SCOPE_REV`，历史数据原样回归；`Cr006ScopeArchivalTest` 覆盖移除不可见、审批中拒绝、重新加入可写三条路径。
+
 ## 变更历史
 
-- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：无业务写入互斥、明细/实体单元格写保护、维度空行兜底
+- [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：无业务写入互斥、明细/实体单元格写保护、维度空行兜底、移除编报单位软归档
 
 - [CR-005 任务绑定级“是否允许上级代填下级”开关](../../changes/CR-005-allow-proxy-fill.md)
 

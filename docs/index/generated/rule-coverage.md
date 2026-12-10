@@ -196,7 +196,7 @@
 | AT41 | 新任务需要不同年度 | ❌ | 0 | ❌ |
 | AT42 | 选择“枚举－资产类型” | ❌ | 0 | ❌ |
 | AT43 | 固定项目调整排序 | ❌ | 0 | ❌ |
-| AT44 | 同一数值列某比率格保存0.125 | fill-workspace | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT44 | 同一数值列某比率格保存0.125 | fill-workspace | 5 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT45 | 表4-3、4-16、4-9进入填报 | ❌ | 2 | ❌ |
 | AT46 | 已启用汇总的维度表选定字段 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT47 | 来源备注和目标未参与字段并存 | ❌ | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |

@@ -208,15 +208,13 @@
 
 ### frontend/src/views/task/TaskOrgView.vue
 
-- 函数：`resetScopeFilter`、`filterOrgNode`、`loadAll`、`confirmLockToggle`、`toggleScope`、`resetTransferValidation`、`openTransferDialog`、`submitTransfer`
+- 函数：`resetScopeFilter`、`filterOrgNode`、`loadAll`、`confirmLockToggle`、`toggleScope`
 - 计算属性：`activeTask`、`publishedScopeCount`、`unpublishedScopeCount`、`lockedScopeCount`、`hasScopeFilter`、`filteredScopes`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
 | `loadAll` | GET | `/tasks/${session.activeTaskGid}/scopes` | `TaskController#listScopes` |
-| `loadAll` | GET | `/tasks/${session.activeTaskGid}/org-transfers` | `TaskController#listOrgTransfers` |
 | `toggleScope` | PATCH | `/tasks/${session.activeTaskGid}/scopes/${row.sourceCompId}` | `TaskController#updateScope` |
-| `submitTransfer` | POST | `/tasks/${session.activeTaskGid}/org-transfers` | `TaskController#recordOrgTransfer` |
 
 ### frontend/src/views/template/PublishCenterView.vue
 

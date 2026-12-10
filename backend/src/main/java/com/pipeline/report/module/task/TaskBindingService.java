@@ -740,6 +740,18 @@ public class TaskBindingService {
     @SuppressWarnings("unchecked")
     private void updateMaterialScopesInternal(Long taskGid, Long bindingGid, Long sourceIndexGid, Long tmplVersionGid,
                                               int bindingRev, List<String> compIds, String user, Timestamp now) {
+        // 移除编报单位前置校验：审批中的资料移出范围会导致轮次既不能通过也不能退回（CR-006 4.7）
+        Set<String> keptComps = new LinkedHashSet<>(compIds);
+        List<String> removedComps = jdbcTemplate.queryForList(
+                        "SELECT SOURCE_COMP_ID FROM OOS_PC_RPT_MATERIAL_SCOPE WHERE BINDING_GID = ? AND IS_ACTIVE = 1",
+                        String.class, bindingGid).stream()
+                .filter(c -> !keptComps.contains(c))
+                .distinct()
+                .toList();
+        if (!removedComps.isEmpty()) {
+            assertUnitsRemovable(taskGid, sourceIndexGid, removedComps);
+        }
+
         jdbcTemplate.update("UPDATE OOS_PC_RPT_MATERIAL_SCOPE SET IS_ACTIVE = 0, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
                 now, user, bindingGid);
         Map<String, Object> tmplDef = templateService.getVersionDetail(tmplVersionGid);
@@ -774,6 +786,32 @@ public class TaskBindingService {
                 ensureInstanceExists(taskGid, dvGid, sourceIndexGid, compId, tmplVersionGid, bindingRev, blocks, user, now);
             }
         }
+    }
+
+    /**
+     * 移除编报单位前置校验：任一实例当前轮次不在 {@code DRAFT} / {@code COMPLETED}，整次拒绝并明示原因。
+     * 数据本身不删，只停用范围；重新加入范围时由 {@link #updateMaterialScopesInternal} 复位。
+     */
+    // @feature fill-workspace @rule AT44
+    private void assertUnitsRemovable(Long taskGid, Long sourceIndexGid, List<String> removedComps) {
+        String placeholders = String.join(",", Collections.nCopies(removedComps.size(), "?"));
+        List<Object> args = new ArrayList<>();
+        args.add(taskGid);
+        args.add(sourceIndexGid);
+        args.addAll(removedComps);
+        List<Map<String, Object>> blocked = jdbcTemplate.queryForList(
+                "SELECT u.SOURCE_COMP_ID, COALESCE(r.PROCESS_NODE, 'DRAFT') AS PROCESS_NODE " +
+                        "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
+                        "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON r.ROUND_GID = u.CURRENT_ROUND_GID " +
+                        "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ? AND u.SOURCE_COMP_ID IN (" + placeholders + ") " +
+                        "AND COALESCE(r.PROCESS_NODE, 'DRAFT') NOT IN ('DRAFT', 'COMPLETED')",
+                args.toArray());
+        if (blocked.isEmpty()) return;
+        Set<String> comps = new LinkedHashSet<>();
+        for (Map<String, Object> row : blocked) comps.add(String.valueOf(row.get("SOURCE_COMP_ID")));
+        throw new BizException("VALIDATION_ERROR",
+                "单位 " + String.join("、", comps) + " 存在审批中的资料（当前节点 " + blocked.get(0).get("PROCESS_NODE")
+                        + "），请先撤回或退回该单位资料后再移出编报范围");
     }
 
     public Long ensureInstanceExists(Long taskGid, Long dataVersionGid, Long sourceIndexGid, String sourceCompId,
