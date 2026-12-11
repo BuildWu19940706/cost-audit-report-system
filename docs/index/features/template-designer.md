@@ -21,7 +21,10 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
   - backend/src/test/java/com/pipeline/report/Cr016EntityCatalogSyncTest.java
   - backend/src/test/resources/entity-catalogs/sync-fixture.json
-rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89]
+  - backend/src/test/java/com/pipeline/report/Cr017AdjustVoucherEntityTest.java
+  - database/ddl/V16__audit_adj_certs_entity_table.sql
+  - backend/src/main/resources/db/h2/V16__audit_adj_certs_entity_table.sql
+rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90]
 ---
 
 # 模板设计器
@@ -105,7 +108,16 @@ rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87
 - `TemplateService#findEntityCatalogByGid` 是启用判定唯一入口：`loadEntityCatalogFields` 与 `MaterialFillService#resolveEntityTable` 都经它判断 `IS_ENABLED`，禁用目录新建/保存直接报 `ENTITY_CATALOG_DISABLED`。
 - 易错点：`columns[].deprecated=true` 的列保留但强制 `defaultVisible=false`；文件删列若仍被 `OOS_PC_RPT_BOUND_FIELD` 引用只告警并保留，引用清零后才真正删除；同一 `resourceCode` 的 `resourceGid` 被改动时该条永久 `SKIPPED`，不得静默改主键。
 
+## 调整凭证实体明细接入（CR-017 / AT90）
+
+- 第 4 个实体目录 `8004`（`ENTITY_AUDIT_ADJUST_VOUCHER`，中文名“调整凭证表”）绑定 `OOS_PC_AUDIT_ADJ_CERTS`，由 `entity-catalogs.json` 声明 81 个业务列；启动同步同时落库目录行与 `ENT_ADJ_VOUCHER` 报表类型行。
+- 物理表按业务方 89 个字段原样建表，并补齐 `REL_UNIT_GID`/`BLOCK_KEY`/`RECORD_KEY`/`PERIOD_KEY`/`ROW_REV`/`VALUE_STATE_JSON`/`LINEAGE_JSON`，唯一键为期间 + 记录键。GaussDB 交付脚本在 `database/ddl/`，H2 等价脚本为 `V16`（登记为 h2 例外）。
+- 默认可见 10 列为凭证编号、凭证日期、摘要、科目编码/名称、借方金额、贷方金额、调整类型、调整后金额、调整原因；后续只改 JSON 的 `defaultVisible` 即可调整。
+- 易错点：全新 GaussDB 环境未先执行 `database/ddl/V16__audit_adj_certs_entity_table.sql` 时，8004 会以 `SKIPPED（物理表不存在）` 出现，目录与类型行都不会写入，属预期护栏。
+
 ## 变更历史
+
+- [CR-017 调整凭证实体明细接入](../../changes/CR-017-调整凭证实体明细接入.md)：新增 8004 目录与 `OOS_PC_AUDIT_ADJ_CERTS` 建表脚本
 
 - [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：目录改由配置文件驱动、同步状态接口、废弃列与删列两阶段、实体表读取数据驱动
 

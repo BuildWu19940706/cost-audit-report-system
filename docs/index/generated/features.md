@@ -11,4 +11,4 @@
 | [excel-io](../features/excel-io.md) | 数据 Excel 导入导出 | 10 | F07, E06, AT69, AT70, AT71, AT72, AT73, AT84, AT86 |
 | [fetch](../features/fetch.md) | 接口取数与多版本取数方案路由 | 7 | AT79, AT83, AT48, AT54, AT84 |
 | [fill-workspace](../features/fill-workspace.md) | 填报工作台 | 27 | F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, S09 |
-| [template-designer](../features/template-designer.md) | 模板设计器 | 19 | M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89 |
+| [template-designer](../features/template-designer.md) | 模板设计器 | 22 | M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90 |

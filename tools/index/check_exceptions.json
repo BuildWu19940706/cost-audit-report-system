@@ -1,3 +1,5 @@
 {
-  "h2OnlyScripts": []
+  "h2OnlyScripts": [
+    "V16__audit_adj_certs_entity_table.sql"
+  ]
 }

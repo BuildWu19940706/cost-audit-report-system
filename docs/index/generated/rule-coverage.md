@@ -2,7 +2,7 @@
 
 # 规则覆盖矩阵
 
-规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 219 条。
+规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 220 条。
 
 - 卡片：在卡片 frontmatter `rules` 或代码锚点 `@rule` 中认领该编号的功能卡片
 - 代码出现：主代码中直接出现该编号的文件数（单字母前缀编号可能含误报，仅供参考）
@@ -238,3 +238,4 @@
 | AT87 | 查询匹配方式词表统一 | fill-workspace, template-designer | 1 | Cr013QueryModeTest#likeMatchesSubstringWhileEqRequiresExactValue<br>Cr013QueryModeTest#setUp<br>Cr013QueryModeTest#t1ImportAndSaveDraftNormalizeLegacyQueryModes |
 | AT88 | 计算规则查重与规则执行顺序 | calc-validate, template-designer | 2 | Cr014CalcRuleDedupTest#blankAndCurrentItemKeyNormalizeToWildcard<br>Cr014CalcRuleDedupTest#duplicateCalcTargetIsBlocking<br>Cr014CalcRuleDedupTest#duplicateRuleKeyFailsSaveWithDuplicateKey<br>Cr014CalcRuleDedupTest#overlapWarningIgnoresAggPhase<br>Cr014CalcRuleDedupTest#validateRulesAreNotDeduplicated<br>Cr014CalcRuleDedupTest#wildcardAndItemRuleOverlapIsWarning |
 | AT89 | 实体明细目录配置化同步与数据驱动接入 | binding, fill-workspace, template-designer | 4 | Cr016CatalogDataDrivenFillTest#catalogColumnMissingFromPhysicalTableStillThrowsSchemaMismatch<br>Cr016CatalogDataDrivenFillTest#disabledCatalogRejectsFillWithExplicitError<br>Cr016CatalogDataDrivenFillTest#fourthEntityTableFlowsThroughSaveCopyAndBusinessDataProbe<br>Cr016CatalogDataDrivenFillTest#normalizeKeepsUserFieldConfigAndAppliesCatalogDefaultsToNewColumns<br>Cr016CatalogDataDrivenFillTest#setUp<br>Cr016EntityCatalogSyncTest#removedColumnStillReferencedIsRetained<br>Cr016EntityCatalogSyncTest#setUp<br>Cr016EntityCatalogSyncTest#structuralErrorsAndGidChangeSkipEntryWithoutTouchingDatabase<br>Cr016EntityCatalogSyncTest#syncAppliesDeclaredCatalogsIdempotentlyAndSkipsBrokenEntry<br>Cr016EntityCatalogSyncTest#undeclaredCatalogRetainedWhenReferencedAndDisabledOtherwise |
+| AT90 | 调整凭证实体明细接入 | template-designer | 0 | Cr017AdjustVoucherEntityTest#catalogAndReportTypeAreAppliedByStartupSync<br>Cr017AdjustVoucherEntityTest#templateCanSaveAndReadAdjustVoucherRows |

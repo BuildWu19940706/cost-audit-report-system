@@ -985,6 +985,672 @@
           "defaultExportable": true
         }
       ]
+    },
+    {
+      "resourceGid": 8004,
+      "resourceCode": "ENTITY_AUDIT_ADJUST_VOUCHER",
+      "resourceName": "调整凭证表",
+      "table": "OOS_PC_AUDIT_ADJ_CERTS",
+      "pk": "AUDIT_ADJ_CERTS_GID",
+      "typeCode": "ENT_ADJ_VOUCHER",
+      "typeName": "实体明细 - 调整凭证表",
+      "description": "绑定 OOS_PC_AUDIT_ADJ_CERTS 实体物理表",
+      "columns": [
+        {
+          "code": "COMP_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 60,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "COMP_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 150,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "FISC_YEA",
+          "name": "调整凭证明细账记录表",
+          "type": "NUMBER",
+          "precision": 4,
+          "scale": 0,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "FISC_MONTH",
+          "name": "调整凭证明细账记录表",
+          "type": "NUMBER",
+          "precision": 10,
+          "scale": 0,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "DOCUMENT_NO",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 500,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "CERT_DATE",
+          "name": "调整凭证明细账记录表",
+          "type": "DATE",
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "LOAN_SIGN",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 50,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ENTRY_SUMY",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "RESP_CENTER_NO",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "RESP_CENTER_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "SUB_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "SUB_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "LEDGER_TYPE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "LEDGER_TYPE_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "LEDGER_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "LEDGER_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CON_COMP_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CON_COMP_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ACCOUNTS_TYPE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ACCOUNTS_TYPE_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ACCOUNTS_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ACCOUNTS_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "PRODUCT_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "PRODUCT_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "DPT_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "DPT_NM",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "COST_CENTER_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "COST_CEN_NAM",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CASH_FLOW_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CASH_FLOW",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ORI_DOCUMENT_NO",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 500,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ASSET_IMPAIR_PROV_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ASSET_IMPAIR_PROV",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CHANGE_REASON_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CHANGE_REASON",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "OE_CHANGE_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "OE_CHANGE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "STAFF_FORM_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "STAFF_FORM",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "TAX_SOURCE_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "TAX_SOURCE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "SECUR_CHAR_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "SECUR_CHAR",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "VA_TAX_NO",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "VA_TAX_RATE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CONTRACT_NO",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CON_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "OTH_OPE_PRJ",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "OTH_OPE_PRJ_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "FUND_FLOW_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "FUND_FLOW_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "BI_TYPE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "BI_TYPE_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "INFRA_PRJ",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "INFRA_PRJ_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "RES_PRJ",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "RES_PRJ_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "RES_INSTITUTE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "RES_INSTITUTE_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "DEBIT_AMT",
+          "name": "调整凭证明细账记录表",
+          "type": "NUMBER",
+          "precision": 19,
+          "scale": 2,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "C_AMT_INCURR",
+          "name": "调整凭证明细账记录表",
+          "type": "NUMBER",
+          "precision": 19,
+          "scale": 2,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "DEBIT_QUANTITY",
+          "name": "调整凭证明细账记录表",
+          "type": "NUMBER",
+          "precision": 19,
+          "scale": 2,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "CREDIT_QUANTITY",
+          "name": "调整凭证明细账记录表",
+          "type": "NUMBER",
+          "precision": 19,
+          "scale": 2,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "PREPARED_BY",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 500,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "REVIEWER",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 500,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "BOOK_KEEPER",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 500,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "AUDIT_PRJ_ID",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "AUDIT_PRJ_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJUST_TYPE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_RESP_CENTER_NO",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_RESP_CENTER_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_COST_CENTER_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_COST_CEN_NAM",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_SUB_CODE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_SUB_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_AUDIT_PRJ_ID",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_AUDIT_PRJ_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_BI_TYPE",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 200,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_BI_TYPE_NAME",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 2000,
+          "defaultVisible": false,
+          "defaultExportable": true
+        },
+        {
+          "code": "ADJ_AMT",
+          "name": "调整凭证明细账记录表",
+          "type": "NUMBER",
+          "precision": 19,
+          "scale": 2,
+          "defaultVisible": true,
+          "defaultExportable": true
+        },
+        {
+          "code": "REMARK",
+          "name": "调整凭证明细账记录表",
+          "type": "TEXT",
+          "maxLength": 4000,
+          "defaultVisible": true,
+          "defaultExportable": true
+        }
+      ]
     }
   ]
 }
