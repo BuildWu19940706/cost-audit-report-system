@@ -2,7 +2,7 @@
 
 # 规则覆盖矩阵
 
-规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 217 条。
+规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 218 条。
 
 - 卡片：在卡片 frontmatter `rules` 或代码锚点 `@rule` 中认领该编号的功能卡片
 - 代码出现：主代码中直接出现该编号的文件数（单字母前缀编号可能含误报，仅供参考）
@@ -236,3 +236,4 @@
 | AT85 | 实体明细字段物理化与一次性重建 | fill-workspace, template-designer | 3 | Cr012EntityCatalogTest#entityTablesRoundTripTextNumberDateAndBoolean<br>Cr012EntityCatalogTest#saveDraftAlignsToCatalogAndPublishRejectsMissingColumns<br>Cr012EntityCatalogTest#t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>Cr012RebuildTest#guardFailureAbortsWithoutDeletingAnything |
 | AT86 | 正式展示版与合并导出序号列 | excel-io, template-designer | 2 | Cr012ExportRowNoTest#mergedExportContinuesRowNoAcrossSheets<br>Cr012ExportRowNoTest#presentationExportAddsContinuousRowNoColumnAcrossBlocks<br>Cr012ExportRowNoTest#standardExportAndDimensionBlockDoNotAddRowNo |
 | AT87 | 查询匹配方式词表统一 | fill-workspace, template-designer | 1 | Cr013QueryModeTest#likeMatchesSubstringWhileEqRequiresExactValue<br>Cr013QueryModeTest#setUp<br>Cr013QueryModeTest#t1ImportAndSaveDraftNormalizeLegacyQueryModes |
+| AT88 | 计算规则查重与规则执行顺序 | calc-validate, template-designer | 2 | Cr014CalcRuleDedupTest#blankAndCurrentItemKeyNormalizeToWildcard<br>Cr014CalcRuleDedupTest#duplicateCalcTargetIsBlocking<br>Cr014CalcRuleDedupTest#duplicateRuleKeyFailsSaveWithDuplicateKey<br>Cr014CalcRuleDedupTest#overlapWarningIgnoresAggPhase<br>Cr014CalcRuleDedupTest#validateRulesAreNotDeduplicated<br>Cr014CalcRuleDedupTest#wildcardAndItemRuleOverlapIsWarning |

@@ -122,11 +122,13 @@
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` | `dryRun` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` | `execute` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `buildEntityFieldsFromT1` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `checkCalcScopeOverlap` | AT88 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `checkEntityBlockFields` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `collectPackageDependencies` | — |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `defaultQueryConfig` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `deleteTemplate` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureBuiltinCustomTypes` | M03 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureRuleKeysUniquePerBlock` | AT88 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `externalTemplateRefs` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `loadEntityCatalogFields` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `normalizeEntityFields` | AT85 |
@@ -137,4 +139,6 @@
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT84 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT86 |
+| `frontend/src/views/template/TemplateDesignerDialog.vue` | `moveRule` | AT88 |
+| `frontend/src/views/template/TemplateDesignerDialog.vue` | `ruleOrderHints` | AT88 |
 

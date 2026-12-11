@@ -897,7 +897,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 94 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 97 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -931,6 +931,9 @@
 | `boundMaterialNames` | private | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
 | `fetchProfileReferrers` | private | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
 | `fetchProfileReferrersForRebuild` | public | — | — |
+| `normalizeItemKey` | private | — | — |
+| `checkCalcScopeOverlap` | private | — | — |
+| `ensureRuleKeysUniquePerBlock` | private | — | — |
 | `ensureReferencedRuleKeysKept` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
 | `ensurePublishedVersionKeepsRoutedRules` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TMPL_BLOCK | — |
 | `summarizeRefs` | private | — | — |

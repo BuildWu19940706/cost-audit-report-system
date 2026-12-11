@@ -1049,16 +1049,48 @@
                   <el-button size="small" type="warning" plain @click="newRule('VALIDATE')">+ 校验规则</el-button>
                 </div>
               </div>
-              <el-table :data="currentBlock.rules || []" border size="small" highlight-current-row max-height="400" @row-click="selectRule">
-                <el-table-column prop="ruleName" label="规则名称" min-width="115" show-overflow-tooltip />
-                <el-table-column label="用途" width="64" align="center">
+              <div class="hint" style="margin:4px 0">
+                规则按列表顺序执行；同一字段后置规则覆盖前置规则。
+              </div>
+              <el-table
+                ref="ruleTableRef"
+                :data="currentBlock.rules || []"
+                border
+                size="small"
+                highlight-current-row
+                max-height="400"
+                @row-click="selectRule"
+              >
+                <el-table-column label="序" width="38" align="center">
+                  <template #default="{ $index }">{{ $index + 1 }}</template>
+                </el-table-column>
+                <el-table-column prop="ruleName" label="规则名称" min-width="108" show-overflow-tooltip />
+                <el-table-column label="用途" width="62" align="center">
                   <template #default="{ row }">
                     <el-tag size="small" :type="row.rulePurpose === 'CALC' ? 'primary' : 'warning'">
                       {{ row.rulePurpose === 'CALC' ? '计算' : '校验' }}
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column v-if="!editingVer.readOnly" label="删" width="46" align="center">
+                <el-table-column label="排序" width="54" align="center">
+                  <template #default="{ $index }">
+                    <el-button
+                      link
+                      size="small"
+                      title="上移"
+                      :disabled="editingVer.readOnly || $index === 0"
+                      @click.stop="moveRule($index, -1)"
+                    >↑</el-button>
+                    <el-button
+                      link
+                      size="small"
+                      title="下移"
+                      :disabled="editingVer.readOnly || $index === (currentBlock.rules?.length || 1) - 1"
+                      @click.stop="moveRule($index, 1)"
+                    >↓</el-button>
+                  </template>
+                </el-table-column>
+                <el-table-column v-if="!editingVer.readOnly" label="删" width="44" align="center">
                   <template #default="{ $index }">
                     <el-button link type="danger" size="small" @click.stop="deleteRule($index)">删</el-button>
                   </template>
@@ -1834,10 +1866,10 @@
     <!-- 发布前检查问题清单弹窗 (D-02) -->
     <el-dialog v-model="checkVisible" title="模型发布前检查结果" width="660px" append-to-body>
       <el-alert
-        :type="checkIssues.length ? 'warning' : 'success'"
+        :type="checkAlertType"
         :closable="false"
         style="margin-bottom:10px"
-        :title="checkIssues.length ? `检查发现 ${checkIssues.length} 项问题，请逐项核对处理` : '模型结构、字段编码、固定项目及依赖环检查全部通过！'"
+        :title="checkSummary"
       />
       <el-table v-if="checkIssues.length" :data="checkIssues" border size="small">
         <el-table-column label="级别" width="105" align="center">
@@ -3153,6 +3185,7 @@ function sourceFilterCount(src: any) {
 
 const ruleIdx = ref(-1)
 const ruleForm = ref<any>(null)
+const ruleTableRef = ref<any>(null)
 const expressionTokens = computed(() => [
   ...dataFields.value.filter((field: any) => field.fieldCode).map((field: any) => ({
     code: field.fieldCode, label: field.fieldName, source: false
@@ -3265,6 +3298,50 @@ function addRuleSource() {
     fieldFilters: []
   })
 }
+// @feature template-designer @rule AT88：写入前本地提示，不阻断编辑
+function normalizedItemKey(rule: any) {
+  const raw = (rule?.target?.itemKey ?? '*').toString().trim()
+  return !raw || raw === 'CURRENT' ? '*' : raw
+}
+function calcTargetKey(rule: any) {
+  return `${normalizedItemKey(rule)}::${rule?.target?.fieldKey || ''}`
+}
+// @feature template-designer @rule AT88
+function ruleOrderHints(payload: any): string[] {
+  const others = (currentBlock.value?.rules || []).filter((_r: any, i: number) => i !== ruleIdx.value)
+  const hints: string[] = []
+  const ruleKey = (payload.ruleKey || '').trim()
+  if (ruleKey && others.some((r: any) => (r.ruleKey || '').trim() === ruleKey)) {
+    hints.push(`规则编码重复：${ruleKey}（保存草稿将失败）`)
+  }
+  if (payload.rulePurpose !== 'CALC') return hints
+  const calcRules = others.filter((r: any) => (r.rulePurpose || 'CALC') === 'CALC')
+  const sameTarget = calcRules.find((r: any) => calcTargetKey(r) === calcTargetKey(payload))
+  if (sameTarget) {
+    hints.push(`同目标计算规则已存在：${sameTarget.ruleName || sameTarget.ruleKey}（发布检查将阻断）`)
+  }
+  const sameField = calcRules.filter((r: any) => r.target?.fieldKey === payload.target.fieldKey)
+  const wildcardRule = sameField.find((r: any) => normalizedItemKey(r) === '*')
+  const itemRule = sameField.find((r: any) => normalizedItemKey(r) !== '*')
+  const selfWildcard = normalizedItemKey(payload) === '*'
+  if ((selfWildcard && itemRule) || (!selfWildcard && wildcardRule)) {
+    hints.push(`字段 ${payload.target.fieldKey} 同时存在全列规则与指定项目规则，按列表顺序后置覆盖前置（发布检查将提醒）`)
+  }
+  return hints
+}
+// @feature template-designer @rule AT88
+function moveRule(idx: number, delta: number) {
+  if (editingVer.value?.readOnly) return
+  const rules = currentBlock.value?.rules
+  if (!rules) return
+  const target = idx + delta
+  if (target < 0 || target >= rules.length) return
+  const [moved] = rules.splice(idx, 1)
+  rules.splice(target, 0, moved)
+  if (ruleIdx.value === idx) ruleIdx.value = target
+  else if (ruleIdx.value === target) ruleIdx.value = idx
+  markDirty()
+}
 function saveRuleForm() {
   const f = ruleForm.value
   const targetField = currentBlock.value.fields.find((x: any) => x.fieldKey === f.targetFieldKey)
@@ -3295,13 +3372,15 @@ function saveRuleForm() {
       nullStrategy: { mulNull: f.mulNull, sumEmpty: f.sumEmpty }
     }
   }
+  const hints = ruleOrderHints(payload)
   if (ruleIdx.value >= 0) currentBlock.value.rules[ruleIdx.value] = payload
   else {
     currentBlock.value.rules.push(payload)
     ruleIdx.value = currentBlock.value.rules.length - 1
   }
   markDirty()
-  ElMessage.success('规则已写入草稿（请点击右上角保存草稿持久化）')
+  if (hints.length) ElMessage.warning('规则已写入草稿：' + hints.join('；'))
+  else ElMessage.success('规则已写入草稿（请点击右上角保存草稿持久化）')
 }
 async function deleteRule(idx: number) {
   const rule = currentBlock.value.rules[idx]
@@ -3422,19 +3501,30 @@ const previewSampleRows = computed(() => {
 // 保存 / 检查 / 发布
 const checkVisible = ref(false)
 const checkIssues = ref<any[]>([])
+const checkBlockingCount = computed(() => checkIssues.value.filter((i: any) => i.severity === 'BLOCKING').length)
+const checkWarningCount = computed(() => checkIssues.value.filter((i: any) => i.severity !== 'BLOCKING').length)
+const checkAlertType = computed(() => (checkBlockingCount.value ? 'error' : checkWarningCount.value ? 'warning' : 'success'))
+const checkSummary = computed(() => {
+  if (!checkIssues.value.length) return '模型结构、字段编码、固定项目及依赖环检查全部通过！'
+  const counts = `阻断 ${checkBlockingCount.value} 项、提醒 ${checkWarningCount.value} 项`
+  return checkBlockingCount.value
+    ? `检查发现${counts}，阻断项需处理后才可发布`
+    : `检查发现${counts}，提醒项不阻断发布`
+})
 const checkCodesByTab = {
   fields: ['NO_FIELDS', 'DUP_FIELD_KEY', 'DUP_FIELD_CODE', 'RESERVED_SYSTEM_CODE', 'MISSING_ENUM_CODE',
     'INVALID_ENUM_CODE', 'MISSING_ITEM_CODE_FIELD', 'MISSING_HEADER_GROUP_PATH'],
   items: ['DUP_ITEM_KEY', 'DUP_ITEM_CODE'],
   rules: ['INVALID_OTHER_BLOCK', 'MISSING_SOURCE_BLOCK', 'QUERY_BLOCK_SOURCE', 'MISSING_SOURCE_FIELD',
     'MISSING_EXT_TMPL', 'EXT_SELF_REF', 'EXT_NOT_PUBLISHED', 'EXT_SCOPE_FORBIDDEN', 'MISSING_EXT_BLOCK',
-    'EXT_QUERY_FORBIDDEN', 'MISSING_EXT_FIELD', 'DUP_CALC_TARGET', 'SELF_REF_RULE', 'CYCLE_RULE', 'EXT_CYCLE_RULE'],
+    'EXT_QUERY_FORBIDDEN', 'MISSING_EXT_FIELD', 'DUP_CALC_TARGET', 'CALC_SCOPE_OVERLAP', 'SELF_REF_RULE',
+    'CYCLE_RULE', 'EXT_CYCLE_RULE'],
   interface: ['MISSING_QUERY_INTERFACE', 'INVALID_QUERY_INTERFACE'],
   info: ['INVALID_FIXED_PARAM', 'DUP_FIXED_PARAM', 'INVALID_PAGE_SIZE', 'INVALID_DYNAMIC_HEADER_EXPORT',
     'MISSING_HEADER_SOURCE_ITEM', 'INVALID_HEADER_REPLACE_TARGET', 'AGG_FORBIDDEN']
 }
 
-function locateCheckIssue(issue: { blockKey?: string; code: string }) {
+function locateCheckIssue(issue: { blockKey?: string; code: string; ruleKey?: string }) {
   const blocks = editingVer.value.blocks
   const tab = Object.entries(checkCodesByTab).find(([, codes]) => codes.includes(issue.code))?.[0] || 'blocks'
   let idx = blocks.findIndex((block: any) => block.blockKey === issue.blockKey)
@@ -3443,6 +3533,13 @@ function locateCheckIssue(issue: { blockKey?: string; code: string }) {
   }
   if (idx >= 0) activeBlockIdx.value = idx
   activeTab.value = tab
+  if (issue.ruleKey) {
+    const rule = (currentBlock.value?.rules || []).find((r: any) => r.ruleKey === issue.ruleKey)
+    if (rule) {
+      selectRule(rule)
+      ruleTableRef.value?.setCurrentRow(rule)
+    }
+  }
   checkVisible.value = false
   if (issue.code === 'NO_BLOCKS') addBlockVisible.value = true
 }

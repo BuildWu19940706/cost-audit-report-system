@@ -9,7 +9,8 @@ files:
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
-rules: [AT75, AT76, AT77, AT78, AT81, AT84]
+  - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
+rules: [AT75, AT76, AT77, AT78, AT81, AT84, AT88]
 ---
 
 # 计算与校验引擎及溯源预览
@@ -65,7 +66,16 @@ rules: [AT75, AT76, AT77, AT78, AT81, AT84]
 - 计算时把来源实例/块/期间/`DATA_REV` 写入块状态 `lineage`（`LINEAGE_JSON` 口径的落地位置），校验比对后对变化来源追加 `LINEAGE_STALE` WARNING，不自动重算。
 - 拓扑排序扩为“块 × 期间”：`validateCrossPeriodCycles` 在常规块级排序前检出跨期环并定位到具体 `块@期间`。
 
+## 执行顺序与查重边界（CR-014 / AT88）
+
+- 块内 `CalcAndValidateService#topoOrderRulesInBlock` 只按“表达式引用的字段 + 行范围相交”建边，目标字段相同不建边；无依赖的规则按规则列表顺序（`SORT_NO`）执行，同目标后置规则覆盖前置规则。
+- 同字段“通配范围 + 指定项目”的覆盖顺序由列表顺序决定，发布检查以 `CALC_SCOPE_OVERLAP`（WARNING）提示，不阻断发布，运行时不改语义。
+- `VALIDATE` 不查重且相互独立，重复配置只会重复产出 `RECONCILE_MISMATCH`，不改写数据；`CALC` 与 `VALIDATE` 同格亦不报。
+- 跨单位汇总：整列 `RECALCULATE` 目标会被 `UnitAggregationService` 排除求和，因此“指定行 `SOURCE_SUM` + 全列 `RECALCULATE`”不是互不干扰的两个阶段，仍按覆盖处理。
+
 ## 变更历史
+- [CR-014 计算规则查重与规则执行顺序显式化](../../changes/CR-014-计算规则查重与规则执行顺序显式化.md)：同目标阻断、范围重叠警告、规则列表顺序即执行顺序
+
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：全部期间校验、来源变量相对周期与全周期、跨期环检测
 
 - [CR-007 基本情况表利润链合计计算与校验](../../changes/CR-007-basic-info-profit-chain-rules.md)：表 1-1 新增 12 条规则，营业总成本/利润总额 CALC、营业利润/净利润 VALIDATE

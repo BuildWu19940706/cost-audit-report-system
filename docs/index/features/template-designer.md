@@ -15,7 +15,8 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr012RebuildTest.java
   - backend/src/test/java/com/pipeline/report/Cr012RebuildRollbackTest.java
   - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
-rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87]
+  - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
+rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88]
 ---
 
 # 模板设计器
@@ -78,11 +79,22 @@ rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87
 - `TemplateService#normalizeQueryMode` 在 T1 导入（普通块与实体块）与草稿保存落库时统一映射：`FUZZY→LIKE`、`EXACT/PERIOD→EQ`、非法值→`EQ`；V15 把既有三张字段表的历史值一次性归一。
 - 易错点：旧 T1 里的 `FUZZY` 曾按精确相等执行；归一后行为变为包含匹配，属已确认的行为变化。
 
+## 计算规则查重与执行顺序（CR-014 / AT88）
+
+- `TemplateService#checkDraft` 对同一数据块内的 `CALC` 规则按 `blockKey:itemKey:fieldKey` 判重，`itemKey` 空白或 `CURRENT` 归一为 `*`；命中报 `DUP_CALC_TARGET`（BLOCKING），问题项带 `ruleKey`/`ruleName` 供前端定位。
+- 同块同字段同时存在 `itemKey='*'` 的 `CALC` 与指定项目 `CALC` 时，另报 `CALC_SCOPE_OVERLAP`（WARNING），不区分 `aggPhase`，不阻断发布：汇总阶段会把整列 `RECALCULATE` 目标排除求和，阶段差异不能隔离两者。该告警只对非 `QUERY` 块生效，`QUERY` 规则不参与计算。
+- `VALIDATE` 不做重复校验，`CALC` 与 `VALIDATE` 同格也不报；重复的校验规则只会让整表校验结果出现重复问题。
+- 规则列表顺序即执行顺序（`SORT_NO`），同目标后置规则覆盖前置规则。规则表提供执行序号与「上移/下移」（只读版本按钮禁用），规则目录上方提示覆盖方向；`TemplateDesignerDialog.vue#saveRuleForm` 写入前本地提示同目标、范围重叠与 `ruleKey` 重复（比较前去首尾空格），但不阻断编辑。
+- `TemplateService#saveDraft` 落库前按块检查非空 `ruleKey` 重复，命中抛 `DUPLICATE_KEY`，避免唯一索引冲突落成 `INTERNAL_ERROR`。
+- 易错点：判重只看目标，不看公式是否相同；重叠告警不得按 `aggPhase` 分组；`CALC_SCOPE_OVERLAP` 必须登记进 `checkCodesByTab.rules` 并填 `ruleKey`，否则弹窗分组与定位会落空。
+
 ## 报表信息配置：导出序号列（CR-012 / AT86）
 
 - `TemplateDesignerDialog.vue` 的「报表信息与操作配置」页签对明细块提供 `reportInfo.exportOptions.showRowNo`（默认关闭），文案注明仅正式展示版与合并导出生效。
 
 ## 变更历史
+
+- [CR-014 计算规则查重与规则执行顺序显式化](../../changes/CR-014-计算规则查重与规则执行顺序显式化.md)：CALC 同目标阻断、范围重叠警告、规则序号与上移/下移、ruleKey 重复前置拦截
 
 - [CR-013 查询匹配方式词表统一](../../changes/CR-013-查询匹配方式词表统一.md)：FUZZY→LIKE、EXACT/PERIOD→EQ，导入/保存/V15 三处一致
 

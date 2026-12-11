@@ -841,6 +841,70 @@ public class TemplateService {
         return fetchProfileReferrers(tmplGid);
     }
 
+    /** 项目范围归一：空白与 CURRENT 视为整列通配。 */
+    private static String normalizeItemKey(Object raw) {
+        String value = raw != null ? raw.toString().trim() : "";
+        return value.isEmpty() || "CURRENT".equals(value) ? "*" : value;
+    }
+
+    /**
+     * 同字段同时存在通配范围与指定项目的 CALC 规则时给 WARNING。
+     * 不按 aggPhase 分组：汇总阶段会把整列 RECALCULATE 目标排除求和，阶段差异无法隔离两条规则。
+     */
+    // @feature template-designer @rule AT88
+    private void checkCalcScopeOverlap(String blockKey, List<Map<String, Object>> fields,
+                                       Map<String, List<Map<String, Object>>> calcRulesByField,
+                                       List<ValidationIssue> issues) {
+        for (Map.Entry<String, List<Map<String, Object>>> fieldEntry : calcRulesByField.entrySet()) {
+            List<Map<String, Object>> fieldRules = fieldEntry.getValue();
+            List<String> wildcardNames = new ArrayList<>();
+            List<String> itemNames = new ArrayList<>();
+            for (Map<String, Object> tracked : fieldRules) {
+                String label = String.valueOf(tracked.get("ruleName"));
+                if ("*".equals(tracked.get("itemKey"))) {
+                    wildcardNames.add(label);
+                } else {
+                    itemNames.add(label);
+                }
+            }
+            if (wildcardNames.isEmpty() || itemNames.isEmpty()) continue;
+            Map<String, Object> latestRule = fieldRules.get(fieldRules.size() - 1);
+            String fieldLabel = fields.stream()
+                    .filter(fd -> fieldEntry.getKey().equals(String.valueOf(fd.get("fieldKey"))))
+                    .map(fd -> String.valueOf(fd.getOrDefault("fieldName", fd.get("fieldCode"))))
+                    .findFirst().orElse(fieldEntry.getKey());
+            issues.add(ValidationIssue.builder().severity("WARNING").code("CALC_SCOPE_OVERLAP").blockKey(blockKey)
+                    .fieldKey(fieldEntry.getKey())
+                    .ruleKey(latestRule.get("ruleKey") != null ? latestRule.get("ruleKey").toString() : null)
+                    .ruleName(String.valueOf(latestRule.get("ruleName")))
+                    .message("字段 [" + fieldLabel + "] 同时存在全列计算规则 [" + String.join("、", wildcardNames)
+                            + "] 与指定项目计算规则 [" + String.join("、", itemNames)
+                            + "]，按规则列表顺序后者覆盖前置，请确认覆盖方向").build());
+        }
+    }
+
+    /**
+     * 保存草稿前拦截同块规则编码重复，避免数据库唯一索引冲突被兜底成 INTERNAL_ERROR。
+     * 规则编码为空时由落库逻辑自动生成，不参与判重。
+     */
+    // @feature template-designer @rule AT88
+    private void ensureRuleKeysUniquePerBlock(List<Map<String, Object>> blocks) {
+        for (Map<String, Object> b : blocks) {
+            if (!(b.get("rules") instanceof List<?> rules)) continue;
+            String blockKey = b.get("blockKey") != null ? b.get("blockKey").toString().trim() : "";
+            String blockLabel = blockKey.isEmpty() ? "当前数据块" : blockKey;
+            Set<String> seen = new HashSet<>();
+            for (Object ro : rules) {
+                if (!(ro instanceof Map<?, ?> rule) || rule.get("ruleKey") == null) continue;
+                String ruleKey = rule.get("ruleKey").toString().trim();
+                if (ruleKey.isEmpty()) continue;
+                if (!seen.add(ruleKey)) {
+                    throw new BizException("DUPLICATE_KEY", "同一数据块内规则编码重复: " + blockLabel + " / " + ruleKey);
+                }
+            }
+        }
+    }
+
     /**
      * 保存草稿前拦截"被取数方案引用的规则编码消失"（改名与删除都表现为旧编码消失）。
      * 未配置取数方案的模板不受影响；换版/发布另有目标版本预检兜底。
@@ -1231,6 +1295,7 @@ public class TemplateService {
                 throw new BizException("VALIDATION_ERROR", "模板至少需要保留一个数据块");
             }
             // Clear and rewrite draft child definitions atomically (keeping stable keys)
+            ensureRuleKeysUniquePerBlock(blocks);
             ensureReferencedRuleKeysKept(tmplVersionGid, ((Number) verRow.get("TMPL_GID")).longValue(), blocks);
             deleteVersionContent(tmplVersionGid);
 
@@ -1539,6 +1604,8 @@ public class TemplateService {
             List<Map<String, Object>> rules = (List<Map<String, Object>>) b.get("rules");
             if (rules != null) {
                 Set<String> calcTargets = new HashSet<>();
+                Map<String, String> calcTargetRuleNames = new HashMap<>();
+                Map<String, List<Map<String, Object>>> calcRulesByField = new LinkedHashMap<>();
                 for (Map<String, Object> r : rules) {
                     String rName = String.valueOf(r.getOrDefault("ruleName", r.get("ruleKey")));
                     Map<String, Object> expr = (Map<String, Object>) r.get("expression");
@@ -1685,12 +1752,26 @@ public class TemplateService {
                                     .message("计算规则 [" + rName + "] 设置为「直接汇总来源值」，但其目标字段未勾选进「参与汇总字段」，跨单位汇总将漏算").build());
                         }
                     }
-                    String tgtItemRaw = target.get("itemKey") != null ? target.get("itemKey").toString().trim() : "*";
-                    String tgtItemNorm = (tgtItemRaw.isEmpty() || "CURRENT".equals(tgtItemRaw)) ? "*" : tgtItemRaw;
+                    String tgtItemNorm = normalizeItemKey(target.get("itemKey"));
                     String tNode = bk + ":" + tgtItemNorm + ":" + target.get("fieldKey");
                     if (!calcTargets.add(tNode)) {
+                        String firstLabel = calcTargetRuleNames.getOrDefault(tNode, "未知规则");
                         issues.add(ValidationIssue.builder().severity("BLOCKING").code("DUP_CALC_TARGET").blockKey(bk)
-                                .message("存在重复计算目标: " + tNode).build());
+                                .itemKey(tgtItemNorm).fieldKey(String.valueOf(target.get("fieldKey")))
+                                .ruleKey(r.get("ruleKey") != null ? r.get("ruleKey").toString() : null)
+                                .ruleName(rName)
+                                .message("存在重复计算目标: " + tNode + "（规则 [" + firstLabel + "] 与 [" + rName + "] 写同一单元格，按列表顺序后者覆盖前者）").build());
+                    } else {
+                        calcTargetRuleNames.put(tNode, rName);
+                    }
+                    // 汇总阶段按整列排除求和，故范围重叠不按 aggPhase 分组
+                    String calcFieldKey = target.get("fieldKey") != null ? target.get("fieldKey").toString() : "";
+                    if (!"QUERY".equals(tableType) && !calcFieldKey.isBlank()) {
+                        Map<String, Object> tracked = new LinkedHashMap<>();
+                        tracked.put("itemKey", tgtItemNorm);
+                        tracked.put("ruleKey", r.get("ruleKey"));
+                        tracked.put("ruleName", rName);
+                        calcRulesByField.computeIfAbsent(calcFieldKey, k -> new ArrayList<>()).add(tracked);
                     }
                     Set<String> deps = extractRuleDeps(bk, expr, blockByKey);
                     if (deps.contains(tNode)) {
@@ -1699,6 +1780,8 @@ public class TemplateService {
                     }
                     wholeTemplateDepGraph.computeIfAbsent(tNode, k -> new HashSet<>()).addAll(deps);
                 }
+                // @feature template-designer @rule AT88：同字段通配规则与指定项目规则范围相交，只提醒不阻断
+                checkCalcScopeOverlap(bk, fields, calcRulesByField, issues);
             }
         }
 
@@ -2997,8 +3080,7 @@ public class TemplateService {
             }
         } else if ("FIELD_REF".equals(type)) {
             String bk = expr.get("blockKey") != null ? expr.get("blockKey").toString() : defaultBlock;
-            String ik = expr.get("itemKey") != null ? expr.get("itemKey").toString() : "*";
-            if ("CURRENT".equals(ik) || ik.isBlank()) ik = "*";
+            String ik = normalizeItemKey(expr.get("itemKey"));
             String fk = String.valueOf(expr.get("fieldKey"));
             deps.add(bk + ":" + ik + ":" + fk);
         } else if ("BIN_OP".equals(type)) {
