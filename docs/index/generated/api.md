@@ -2,9 +2,17 @@
 
 # API 端点清单
 
-共 87 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 88 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
+
+## EntityCatalogController
+
+文件：`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/entity-catalogs/sync-status` | `EntityCatalogController#syncStatus` | `syncService.lastSyncResult` | — |
 
 ## ExcelController
 

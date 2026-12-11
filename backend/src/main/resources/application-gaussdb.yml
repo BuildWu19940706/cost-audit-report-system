@@ -10,3 +10,4 @@ spring:
 report:
   db-dialect: gaussdb
   t1-template-path: ${REPORT_T1_TEMPLATE_PATH:../docs/requirements/03_模板与样例/成本调查表_T1模板配置_20261115.json}
+  entity-catalog-path: ${REPORT_ENTITY_CATALOG_PATH:}

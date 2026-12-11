@@ -26,7 +26,10 @@ files:
   - backend/src/test/java/com/pipeline/report/VirtualDrilldownRowOrderTest.java
   - backend/src/test/java/com/pipeline/report/Cr012EntityCatalogTest.java
   - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
-rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, S09]
+  - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
+  - backend/src/main/resources/entity-catalogs.json
+  - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
+rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, S09]
 ---
 
 # 填报工作台
@@ -110,7 +113,16 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84,
 - 旧 `FUZZY` 字段经 V15 归一为 `LIKE` 后，填报页筛选从全等变为包含；`EXACT`/`PERIOD` 归一为 `EQ`。
 - 易错点：填报页过滤暂不支持 `IN`（查询报表支持），设计器仍提供该选项时按全等处理。
 
+## 实体表数据驱动与目录禁用（CR-016 / AT89）
+
+- `MaterialFillService#resolveEntityTable` 不再使用 `ALLOWED_ENTITY_TABLES`：按 `resourceGid` 读目录 `IMPLEMENTATION_REF`，校验表名格式、`INFORMATION_SCHEMA` 存在性与 `IS_ENABLED=1`；目录行缺失时保留 8001～8003 与 `businessType` 兜底。`#resolveEntityPk` 从目录 `CONTRACT_JSON.pk` 读取。
+- `#hasAnyBusinessData` 遍历全部 `ENTITY_CATALOG`（忽略 `IS_ENABLED`）统计实体行，新增目录表无需改代码；`TaskBindingService#businessDataTables` 与 `TaskAndVersionService#copyDataVersion` 共用同一声明来源。
+- 目录被禁用后保存/填报直接报 `ENTITY_CATALOG_DISABLED`，不会静默回退到旧表；目录声明的列不在物理表时仍由保存期 `SCHEMA_MISMATCH` 兜底。
+- 易错点：目录表名来自配置文件，所有动态 SQL 拼接前必须过 `^OOS_PC_[A-Z0-9_]+$` 校验；数据完整性扫描不能只看启用目录，否则历史数据会漏检。
+
 ## 变更历史
+
+- [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：实体表/主键改由目录驱动，禁用目录明确报错，业务数据探测遍历全部目录
 
 - [CR-015 未启用跨单位汇总的块不再显示“待更新”](../../changes/CR-015-未启用汇总的块不显示待更新.md)：详情与列表按块汇总能力过滤遗留标记
 

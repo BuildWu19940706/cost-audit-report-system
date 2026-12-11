@@ -36,6 +36,9 @@ public class TemplateService {
     /** 系统预置查询模板编码（{@link #ensureDefaultQueryTemplate()} 缺省时自动补建），不参与删除。 */
     private static final String DEFAULT_QUERY_TMPL_CODE = "QRY_TRUST_REVENUE";
 
+    /** CR-016：实体目录声明的物理表名格式（拒绝拼接任意表名）。 */
+    private static final java.util.regex.Pattern ENTITY_TABLE_NAME = java.util.regex.Pattern.compile("^OOS_PC_[A-Z0-9_]+$");
+
     /**
      * 内置报表类型兜底定义，与 V5 迁移种子保持一致（CR-008）。
      * <p>历史库若未执行 V5 种子插入，新建模板时「报表类型」下拉将无数据可选，启动或查询时按编码幂等补录。
@@ -2440,6 +2443,64 @@ public class TemplateService {
         }
     }
 
+    // @feature template-designer @rule AT89
+    /**
+     * CR-016：实体目录清单（按物理表去重），供保存/复制/探测/重建统一取表。
+     * <p>默认遍历全部 ENTITY_CATALOG（忽略 IS_ENABLED），避免历史数据因目录禁用而漏检；
+     * 需要“仅启用目录”的场景调用 {@link #findEntityCatalogByGid(Long)} 判断 IS_ENABLED。
+     */
+    public List<Map<String, Object>> listEntityDataCatalogs() {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT RESOURCE_GID, RESOURCE_CODE, IMPLEMENTATION_REF, CONTRACT_JSON, IS_ENABLED " +
+                        "FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_KIND = 'ENTITY_CATALOG' ORDER BY RESOURCE_GID");
+        Map<String, Map<String, Object>> byTable = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> catalog = toEntityCatalog(row);
+            if (catalog == null || !ENTITY_TABLE_NAME.matcher(String.valueOf(catalog.get("table"))).matches()) continue;
+            byTable.putIfAbsent(String.valueOf(catalog.get("table")), catalog);
+        }
+        return new ArrayList<>(byTable.values());
+    }
+
+    // @feature template-designer @rule AT89
+    /** 按资源号取实体目录（含 IS_ENABLED），不存在返回 null。 */
+    public Map<String, Object> findEntityCatalogByGid(Long resourceGid) {
+        if (resourceGid == null) return null;
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT RESOURCE_GID, RESOURCE_CODE, IMPLEMENTATION_REF, CONTRACT_JSON, IS_ENABLED " +
+                        "FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ? AND RESOURCE_KIND = 'ENTITY_CATALOG'",
+                resourceGid);
+        return rows.isEmpty() ? null : toEntityCatalog(rows.get(0));
+    }
+
+    // @feature template-designer @rule AT89
+    /** 按物理表名取实体目录（优先启用行），不存在返回 null。 */
+    public Map<String, Object> findEntityCatalogByTable(String table) {
+        if (table == null || table.isBlank()) return null;
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT RESOURCE_GID, RESOURCE_CODE, IMPLEMENTATION_REF, CONTRACT_JSON, IS_ENABLED " +
+                        "FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_KIND = 'ENTITY_CATALOG' " +
+                        "AND UPPER(IMPLEMENTATION_REF) = ? ORDER BY IS_ENABLED DESC, RESOURCE_GID ASC LIMIT 1",
+                table.trim().toUpperCase(Locale.ROOT));
+        return rows.isEmpty() ? null : toEntityCatalog(rows.get(0));
+    }
+
+    private Map<String, Object> toEntityCatalog(Map<String, Object> row) {
+        String table = String.valueOf(row.get("IMPLEMENTATION_REF") == null ? "" : row.get("IMPLEMENTATION_REF"))
+                .trim().toUpperCase(Locale.ROOT);
+        Map<String, Object> contract = JsonUtils.parseMap(row.get("CONTRACT_JSON"));
+        Object pk = contract.get("pk");
+        Map<String, Object> catalog = new LinkedHashMap<>();
+        catalog.put("resourceGid", ((Number) row.get("RESOURCE_GID")).longValue());
+        catalog.put("resourceCode", String.valueOf(row.get("RESOURCE_CODE")));
+        catalog.put("table", table);
+        catalog.put("pk", pk == null ? null : String.valueOf(pk).trim().toUpperCase(Locale.ROOT));
+        catalog.put("enabled", row.get("IS_ENABLED") != null && ((Number) row.get("IS_ENABLED")).intValue() == 1);
+        Object columns = contract.get("columns");
+        catalog.put("columns", columns instanceof List<?> l ? l : List.of());
+        return catalog;
+    }
+
     // @feature template-designer @rule AT85
     /**
      * 按实体目录（OOS_PC_RPT_RESOURCE.CONTRACT_JSON）展开物理业务列。
@@ -2457,13 +2518,15 @@ public class TemplateService {
         if (catalogGid == null) {
             throw new BizException("CONTEXT_MISMATCH", "实体数据块未绑定实体目录（resourceGid/businessType 均未识别）");
         }
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ? AND IS_ENABLED = 1", catalogGid);
-        if (rows.isEmpty()) {
-            throw new BizException("CONTEXT_MISMATCH", "实体目录不存在或未启用: " + catalogGid);
+        // CR-016：目录存在性与启用状态统一由 findEntityCatalogByGid 判定（唯一判定入口）
+        Map<String, Object> catalog = findEntityCatalogByGid(catalogGid);
+        if (catalog == null) {
+            throw new BizException("CONTEXT_MISMATCH", "实体目录不存在: " + catalogGid);
         }
-        Map<String, Object> contract = JsonUtils.parseMap(rows.get(0).get("CONTRACT_JSON"));
-        List<Map<String, Object>> cols = (List<Map<String, Object>>) contract.getOrDefault("columns", List.of());
+        if (!Boolean.TRUE.equals(catalog.get("enabled"))) {
+            throw new BizException("ENTITY_CATALOG_DISABLED", "实体目录已禁用（IS_ENABLED=0），不可新建模板或保存: " + catalogGid);
+        }
+        List<Map<String, Object>> cols = (List<Map<String, Object>>) catalog.getOrDefault("columns", List.of());
         List<Map<String, Object>> fields = new ArrayList<>();
         for (Map<String, Object> c : cols) {
             String code = String.valueOf(c.get("code")).toUpperCase();
@@ -2550,7 +2613,7 @@ public class TemplateService {
             f.put("saveScale", rf.getOrDefault("saveScale", 6));
             out.add(f);
         }
-        appendMissingCatalogFields(catalog, used, out);
+        appendMissingCatalogFields(catalog, used, out, false);
         return out;
     }
 
@@ -2563,14 +2626,25 @@ public class TemplateService {
         return byCode;
     }
 
-    /** 目录中草稿未出现的列追加到末尾并默认隐藏。 */
+    /** 目录中草稿未出现的列追加到末尾；T1 构建时默认隐藏（保持 T1 可见列口径）。 */
     private void appendMissingCatalogFields(List<Map<String, Object>> catalog, Set<String> used,
                                             List<Map<String, Object>> out) {
+        appendMissingCatalogFields(catalog, used, out, false);
+    }
+
+    /**
+     * CR-016：目录新增列在保存时套用目录默认可见性（{@code useCatalogVisibility=true}）；
+     * T1 构建路径仍强制隐藏，避免改变已交付模板的可见列。
+     */
+    private void appendMissingCatalogFields(List<Map<String, Object>> catalog, Set<String> used,
+                                            List<Map<String, Object>> out, boolean useCatalogVisibility) {
         for (Map<String, Object> c : catalog) {
             String code = String.valueOf(c.get("fieldCode")).toUpperCase();
             if (used.contains(code)) continue;
             Map<String, Object> f = new LinkedHashMap<>(c);
-            f.put("visible", false);
+            if (!useCatalogVisibility) {
+                f.put("visible", false);
+            }
             f.put("headerPath", "");
             f.put("queryable", false);
             f.put("queryMode", "EQ");
@@ -2617,11 +2691,13 @@ public class TemplateService {
             }
             merged.put("editable", c.get("editable"));
             merged.put("readonly", !Boolean.TRUE.equals(c.get("editable")));
-            merged.put("required", false);
-            merged.put("displayFormat", "PLAIN");
-            merged.put("displayScale", "NUMBER".equals(c.get("dataType")) && c.get("scale") != null ? c.get("scale") : 2);
-            merged.put("saveScale", 6);
-            merged.put("unit", "");
+            // CR-016：已存在列只校正 dataType/storagePath/catalogCode，用户改过的展示与保存配置原样保留
+            merged.put("required", f.get("required") != null ? f.get("required") : false);
+            merged.put("displayFormat", f.get("displayFormat") != null ? f.get("displayFormat") : "PLAIN");
+            merged.put("displayScale", f.get("displayScale") != null ? f.get("displayScale")
+                    : ("NUMBER".equals(c.get("dataType")) && c.get("scale") != null ? c.get("scale") : 2));
+            merged.put("saveScale", f.get("saveScale") != null ? f.get("saveScale") : 6);
+            merged.put("unit", f.get("unit") != null ? f.get("unit") : "");
             merged.putIfAbsent("visible", true);
             merged.putIfAbsent("exportable", c.get("exportable"));
             merged.putIfAbsent("queryable", false);
@@ -2631,7 +2707,7 @@ public class TemplateService {
         if (!unknown.isEmpty()) {
             throw new BizException("ENTITY_FIELD_UNKNOWN", "实体字段编码不在目录物理列中: " + String.join(", ", unknown));
         }
-        appendMissingCatalogFields(catalog, used, out);
+        appendMissingCatalogFields(catalog, used, out, true);
         return out;
     }
 

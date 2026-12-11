@@ -89,12 +89,15 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `blockSupportsAggregation` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `enforceCellWriteProtection` | AT44 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `hasAnyBusinessData` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `hasIncomingDataValues` | AT65 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `insertByCostMonitorId` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateStaleManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `rawAggregationEnabled` | — |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `resolveEntityPk` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `resolveEntityTable` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
@@ -119,6 +122,10 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java` | `EntityCatalogController` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `applyEntry` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `sync` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `validateStructure` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `deleteTemplate` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `rebuildEntityTemplates` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` | `dryRun` | AT85 |
@@ -132,6 +139,9 @@
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureBuiltinCustomTypes` | M03 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureRuleKeysUniquePerBlock` | AT88 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `externalTemplateRefs` | M33 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByGid` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByTable` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `listEntityDataCatalogs` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `loadEntityCatalogFields` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `normalizeEntityFields` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `normalizeQueryMode` | AT87 |

@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.fetch.FetchProfileService;
 import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ public class TaskAndVersionService {
     private final MenuAuthAdapter authAdapter;
     private final AuditLogService auditLogService;
     private final FetchProfileService fetchProfileService;
+    private final TemplateService templateService;
 
     public List<Map<String, Object>> listTasks() {
         return jdbcTemplate.query(
@@ -402,10 +404,13 @@ public class TaskAndVersionService {
                 copiedRows++;
             }
 
-            // 3. 复制三类实体明细（生成新物理主键，映射新 DATA_VERSION_GID 和 REL_UNIT_GID）
-            copiedRows += copyEntityTable("OOS_PC_ACCOUNT_ENTITY_REL", "ACC_ENT_REL_GID", oldRelGid, newRelGid, newVerGid, user, now);
-            copiedRows += copyEntityTable("OOS_PC_SPEC_ASSET_CARD", "SPEC_ASSET_CARD_GID", oldRelGid, newRelGid, newVerGid, user, now);
-            copiedRows += copyEntityTable("OOS_PC_AUDIT_SPEC_CERTS", "AUDIT_SPEC_CERTS_GID", oldRelGid, newRelGid, newVerGid, user, now);
+            // 3. 复制实体明细（CR-016：表清单与主键统一从实体目录读取，遍历全部 ENTITY_CATALOG）
+            for (Map<String, Object> catalog : templateService.listEntityDataCatalogs()) {
+                String table = String.valueOf(catalog.get("table"));
+                Object pk = catalog.get("pk");
+                if (pk == null || String.valueOf(pk).isBlank()) continue;
+                copiedRows += copyEntityTable(table, String.valueOf(pk), oldRelGid, newRelGid, newVerGid, user, now);
+            }
             copiedInstances++;
         }
 

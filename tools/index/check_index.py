@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -129,10 +130,26 @@ def check_rules(rep: Report, cards: List[L.Card]) -> None:
                 rep.warn("卡片引用了规则清单中未登记的编号（请先在追踪矩阵 CSV 中登记）", f"{c.id}: {r}")
 
 
+EXCEPTION_FILE = L.ROOT / "tools/index/check_exceptions.json"
+
+
+def load_exceptions() -> Dict[str, List[str]]:
+    """读取人工例外清单（不存在的文件视为空清单）。"""
+    if not EXCEPTION_FILE.exists():
+        return {}
+    try:
+        data = json.loads(EXCEPTION_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError as exc:
+        print(f"[index] 例外清单 JSON 解析失败，按空清单处理: {exc}")
+        return {}
+
+
 def check_sql_mirrors(rep: Report) -> None:
     g = {p.name: L.read(p) for p in L.SQL_GAUSS.glob("V*.sql")}
     d = {p.name: L.read(p) for p in L.SQL_DEPLOY.glob("V*.sql")}
     h = {p.name for p in L.SQL_H2.glob("V*.sql")}
+    h2_only = set(load_exceptions().get("h2OnlyScripts", []))
     for name in sorted(set(g) | set(d)):
         if name not in d:
             rep.warn("SQL 镜像不一致", f"database/gaussdb 缺少 {name}")
@@ -141,6 +158,8 @@ def check_sql_mirrors(rep: Report) -> None:
         elif g[name] != d[name]:
             rep.warn("SQL 镜像不一致", f"{name} 在 database/gaussdb 与 backend/.../db/gaussdb 内容不同")
     for name in sorted(set(g) ^ h):
+        if name in h2_only and name in h:
+            continue
         rep.warn("SQL 镜像不一致", f"{name} 仅存在于 {'gaussdb' if name in g else 'h2'} 目录")
 
 

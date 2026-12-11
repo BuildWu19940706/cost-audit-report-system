@@ -38,15 +38,24 @@ public class TemplateRebuildService {
     /** 表4-13 已废弃：只删除、不重建、不再登记资料。 */
     private static final List<String> DISCARD_SUFFIXES = List.of("S29");
 
-    private static final List<String> DATA_TABLES = List.of(
-            "OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA",
-            "OOS_PC_ACCOUNT_ENTITY_REL", "OOS_PC_SPEC_ASSET_CARD", "OOS_PC_AUDIT_SPEC_CERTS");
+    /** CR-016：固定数据表；实体表由目录动态拼接（{@link #dataTables()}）。 */
+    private static final List<String> FIXED_DATA_TABLES = List.of(
+            "OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA");
 
     private final JdbcTemplate jdbcTemplate;
     private final MenuAuthAdapter authAdapter;
     private final TemplateService templateService;
     private final TaskBindingService taskBindingService;
     private final AuditLogService auditLogService;
+
+    /** CR-016：固定表 + 实体目录表动态拼接，避免目录新增表被重建守卫漏检。 */
+    private List<String> dataTables() {
+        List<String> tables = new ArrayList<>(FIXED_DATA_TABLES);
+        for (Map<String, Object> catalog : templateService.listEntityDataCatalogs()) {
+            tables.add(String.valueOf(catalog.get("table")));
+        }
+        return tables;
+    }
 
     @Value("${report.rebuild-backup-dir:target/rebuild-backup}")
     private String backupDir;
@@ -190,7 +199,7 @@ public class TemplateRebuildService {
         plan.roundGids = roundGids;
 
         plan.dataRowCounts = new LinkedHashMap<>();
-        for (String table : DATA_TABLES) {
+        for (String table : dataTables()) {
             int cnt = 0;
             if (!plan.instanceGids.isEmpty()) {
                 Integer c = jdbcTemplate.queryForObject(
@@ -325,7 +334,7 @@ public class TemplateRebuildService {
                     instIds.toArray());
             jdbcTemplate.update("DELETE FROM OOS_PC_RPT_APPROVAL_ROUND WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
                     instIds.toArray());
-            for (String table : DATA_TABLES) {
+            for (String table : dataTables()) {
                 jdbcTemplate.update("DELETE FROM " + table + " WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
                         instIds.toArray());
             }

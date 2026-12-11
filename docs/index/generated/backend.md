@@ -554,7 +554,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 65 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 68 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -584,7 +584,7 @@
 | `setBusinessState` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `setSingleFreeze` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `reopenCompleted` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `hasAnyBusinessData` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SPEC_ASSET_CARD | — |
+| `hasAnyBusinessData` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `templateService.listEntityDataCatalogs` |
 | `bumpInstanceRevisionAndNotifyParents` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `markDependentParentsStale` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `loadBlockRows` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
@@ -593,8 +593,11 @@
 | `readColumnIgnoreCase` | private | — | — |
 | `saveEntityRows` | private | — | `auditLogService.record` |
 | `entityValuesEqual` | private | — | — |
-| `resolveEntityTable` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_RESOURCE, OOS_PC_SPEC_ASSET_CARD | — |
-| `resolveEntityPk` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
+| `resolveEntityTable` | public | — | `templateService.findEntityCatalogByGid` |
+| `requireEntityTable` | private | — | — |
+| `legacyEntityTableByGid` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
+| `legacyEntityTableByBusinessType` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
+| `resolveEntityPk` | public | — | `templateService.findEntityCatalogByTable` |
 | `convertEntityColumnValue` | private | — | — |
 | `parseBooleanFlag` | private | — | — |
 | `itemsByKey` | public | — | — |
@@ -732,18 +735,19 @@
 | `setVersionFreeze` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `bindFetchProfile` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu`, `fetchProfileService.assertProfileCompatibleWithDataVersion` |
 | `copyDataVersion` | public | — | — |
-| `copyDataVersion (重载2)` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | `auditLogService.record`, `authAdapter.requireMenu` |
+| `copyDataVersion (重载2)` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.listEntityDataCatalogs` |
 | `copyEntityTable` | private | — | — |
 
 ### TaskBindingService
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 24 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 25 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `ensureDefaultQueryMaterial` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX | `templateService.ensureDefaultQueryTemplate` |
 | `listTaskBindings` | public | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu` |
-| `hasBusinessData` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | — |
+| `hasBusinessData` | private | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `businessDataTables` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `templateService.listEntityDataCatalogs` |
 | `registerNewMaterial` | public | — | — |
 | `registerNewMaterial (重载2)` | public | OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
 | `createInitialBinding` | public | — | — |
@@ -751,7 +755,7 @@
 | `updateBindingConfig` | public | — | — |
 | `updateBindingConfig (重载2)` | public | — | — |
 | `updateBindingConfig (重载3)` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
-| `applyIsComAnnSwitch` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | `auditLogService.record`, `periodResolver.defaultPeriod`, `periodResolver.resolveByTaskAndIndex` |
+| `applyIsComAnnSwitch` | private | OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `periodResolver.defaultPeriod`, `periodResolver.resolveByTaskAndIndex` |
 | `currentIsComAnn` | private | OOS_PC_SOURCE_INDEX | — |
 | `updateDisplayOrder` | public | OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu` |
 | `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
@@ -791,6 +795,45 @@
 | `adoptRebind` | public | — | `taskBindingService.adoptMigration` |
 
 ## com.pipeline.report.module.template
+
+### EntityCatalogController
+
+`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java` · class · @RestController · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `syncStatus` | public | — | `syncService.lastSyncResult` |
+
+### EntityCatalogSyncService
+
+`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` · class · @Service · 24 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `run` | public | — | — |
+| `lastSyncResult` | public | — | — |
+| `sync` | public | OOS_PC_RPT_RESOURCE | — |
+| `resolveFilePath` | private | — | — |
+| `readCatalogFile` | private | — | — |
+| `validateStructure` | private | — | — |
+| `applyEntry` | private | OOS_PC_RPT_RESOURCE | — |
+| `skip` | private | — | — |
+| `insertResource` | private | OOS_PC_RPT_RESOURCE | — |
+| `upsertCustomType` | private | OOS_PC_RPT_CUSTOM_TYPE | — |
+| `setEnabled` | private | OOS_PC_RPT_RESOURCE | — |
+| `probeTable` | private | — | — |
+| `validateSoft` | private | OOS_PC_RPT_RESOURCE | — |
+| `familyOf` | private | — | — |
+| `normalizeColumn` | private | — | — |
+| `putIfPresent` | private | — | — |
+| `catalogRefs` | private | OOS_PC_RPT_CUSTOM_TYPE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `columnRefs` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `recordAudit` | private | — | `auditLogService.record` |
+| `castList` | private | — | — |
+| `str` | private | — | — |
+| `longOrNull` | private | — | — |
+| `intOrNull` | private | — | — |
+| `ColumnInfo` | private | — | — |
 
 ### HeaderAssembler
 
@@ -869,10 +912,11 @@
 
 ### TemplateRebuildService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` · class · @Service · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` · class · @Service · 11 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `dataTables` | private | — | `templateService.listEntityDataCatalogs` |
 | `dryRun` | public | — | — |
 | `execute` | public | — | `auditLogService.record`, `templateService.importT1Templates` |
 | `requireAdmin` | private | — | `authAdapter.requireMenu` |
@@ -900,7 +944,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 97 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 102 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -957,12 +1001,17 @@
 | `resolveExcelImportPolicy` | public | — | — |
 | `normalizeDetailQueryConfig` | private | — | — |
 | `initBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
+| `listEntityDataCatalogs` | public | OOS_PC_RPT_RESOURCE | — |
+| `findEntityCatalogByGid` | public | OOS_PC_RPT_RESOURCE | — |
+| `findEntityCatalogByTable` | public | OOS_PC_RPT_RESOURCE | — |
+| `toEntityCatalog` | private | — | — |
 | `loadEntityCatalogFields` | private | — | — |
-| `loadEntityCatalogFields (重载2)` | private | OOS_PC_RPT_RESOURCE | — |
+| `loadEntityCatalogFields (重载2)` | private | — | — |
 | `resolveEntityCatalogGid` | private | — | — |
 | `buildEntityFieldsFromT1` | private | — | — |
 | `entityCatalogByCode` | private | — | — |
 | `appendMissingCatalogFields` | private | — | — |
+| `appendMissingCatalogFields (重载2)` | private | — | — |
 | `normalizeEntityFields` | private | — | — |
 | `checkEntityBlockFields` | private | — | — |
 | `normalizeQueryMode` | private | — | — |

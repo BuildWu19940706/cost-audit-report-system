@@ -148,8 +148,7 @@ public class TaskBindingService {
 
     /** 该资料在当前任务下任一单位任一期间是否存在业务数据（分份开关切换阻断依据）。 */
     private boolean hasBusinessData(Long taskGid, Long sourceIndexGid) {
-        for (String table : List.of("OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA",
-                "OOS_PC_ACCOUNT_ENTITY_REL", "OOS_PC_SPEC_ASSET_CARD", "OOS_PC_AUDIT_SPEC_CERTS")) {
+        for (String table : businessDataTables()) {
             Integer count = jdbcTemplate.queryForObject(
                     "SELECT COUNT(1) FROM " + table + " t JOIN OOS_PC_SOURCE_IND_REL_UNIT u ON u.REL_UNIT_GID = t.REL_UNIT_GID " +
                             "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ?",
@@ -157,6 +156,15 @@ public class TaskBindingService {
             if (count != null && count > 0) return true;
         }
         return false;
+    }
+
+    /** CR-016：业务数据表清单 = 维度/明细固定表 + 实体目录声明的物理表（与填报、复制共用同一来源）。 */
+    private List<String> businessDataTables() {
+        List<String> tables = new ArrayList<>(List.of("OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA"));
+        for (Map<String, Object> catalog : templateService.listEntityDataCatalogs()) {
+            tables.add(String.valueOf(catalog.get("table")));
+        }
+        return tables;
     }
 
     /**
@@ -317,8 +325,7 @@ public class TaskBindingService {
         if (!newValue) {
             // 分份→整期：存在非末年业务数据则阻断，避免数据失去归属期间
             String lastPeriod = periodResolver.defaultPeriod(mp);
-            for (String table : List.of("OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA",
-                    "OOS_PC_ACCOUNT_ENTITY_REL", "OOS_PC_SPEC_ASSET_CARD", "OOS_PC_AUDIT_SPEC_CERTS")) {
+            for (String table : businessDataTables()) {
                 Integer count = jdbcTemplate.queryForObject(
                         "SELECT COUNT(1) FROM " + table + " t JOIN OOS_PC_SOURCE_IND_REL_UNIT u ON u.REL_UNIT_GID = t.REL_UNIT_GID " +
                                 "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ? AND COALESCE(t.PERIOD_KEY, ?) <> ?",

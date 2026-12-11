@@ -24,6 +24,9 @@ import java.util.*;
 @RequiredArgsConstructor
 public class MaterialFillService {
 
+    /** CR-016：实体物理表名白名单格式（目录 IMPLEMENTATION_REF 不得拼接任意表名）。 */
+    private static final java.util.regex.Pattern ENTITY_TABLE_RE = java.util.regex.Pattern.compile("^OOS_PC_[A-Z0-9_]+$");
+
     private final JdbcTemplate jdbcTemplate;
     private final SnowflakeIdGenerator idGenerator;
     private final WriteGuardService writeGuard;
@@ -1311,6 +1314,7 @@ public class MaterialFillService {
         );
     }
 
+    // @feature fill-workspace @rule AT89
     public boolean hasAnyBusinessData(Long relUnitGid) {
         Integer c1 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
         if (c1 != null && c1 > 0) {
@@ -1324,12 +1328,13 @@ public class MaterialFillService {
         }
         Integer c2 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
         if (c2 != null && c2 > 0) return true;
-        Integer c3 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_ACCOUNT_ENTITY_REL WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
-        if (c3 != null && c3 > 0) return true;
-        Integer c4 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
-        if (c4 != null && c4 > 0) return true;
-        Integer c5 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_AUDIT_SPEC_CERTS WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
-        return c5 != null && c5 > 0;
+        // CR-016：实体表清单统一来自实体目录（遍历全部 ENTITY_CATALOG，忽略 IS_ENABLED，避免漏检历史数据）
+        for (Map<String, Object> catalog : templateService.listEntityDataCatalogs()) {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM " + catalog.get("table") + " WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
+            if (count != null && count > 0) return true;
+        }
+        return false;
     }
 
     @SuppressWarnings("unchecked")
@@ -1722,43 +1727,73 @@ public class MaterialFillService {
         return String.valueOf(a).equals(String.valueOf(b));
     }
 
-    private static final Set<String> ALLOWED_ENTITY_TABLES = Set.of(
-            "OOS_PC_ACCOUNT_ENTITY_REL",
-            "OOS_PC_SPEC_ASSET_CARD",
-            "OOS_PC_AUDIT_SPEC_CERTS"
-    );
-
+    // @feature fill-workspace @rule AT89
+    /**
+     * CR-016：实体块 → 物理表改为读目录 IMPLEMENTATION_REF。
+     * <p>校验表名格式、information_schema 存在性与 IS_ENABLED=1；目录行缺失时保留 8001~8003
+     * 与 businessType 兜底以兼容历史块。目录被禁用时直接报错，不再静默回退。
+     */
     public String resolveEntityTable(Map<String, Object> block) {
         Object resGidObj = block.get("resourceGid");
         if (resGidObj != null && !resGidObj.toString().isBlank()) {
             long gid = Long.parseLong(resGidObj.toString());
-            List<String> refs = jdbcTemplate.queryForList(
-                    "SELECT IMPLEMENTATION_REF FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ? AND RESOURCE_KIND = 'ENTITY_CATALOG'",
-                    String.class, gid);
-            if (!refs.isEmpty() && refs.get(0) != null) {
-                String ref = refs.get(0).trim().toUpperCase();
-                if (ALLOWED_ENTITY_TABLES.contains(ref)) {
-                    return ref;
+            Map<String, Object> catalog = templateService.findEntityCatalogByGid(gid);
+            if (catalog != null) {
+                if (!Boolean.TRUE.equals(catalog.get("enabled"))) {
+                    throw new BizException("ENTITY_CATALOG_DISABLED",
+                            "实体目录 [" + gid + "] 已禁用（IS_ENABLED=0），该数据块不可填报、保存或发布");
                 }
+                return requireEntityTable(String.valueOf(catalog.get("table")));
             }
-            if (gid == 8001L) return "OOS_PC_ACCOUNT_ENTITY_REL";
-            if (gid == 8002L) return "OOS_PC_SPEC_ASSET_CARD";
-            if (gid == 8003L) return "OOS_PC_AUDIT_SPEC_CERTS";
+            String legacy = legacyEntityTableByGid(gid);
+            if (legacy != null) return requireEntityTable(legacy);
         }
         String bt = String.valueOf(block.getOrDefault("businessType", ""));
-        if ("ACCOUNT_ENTITY".equalsIgnoreCase(bt)) return "OOS_PC_ACCOUNT_ENTITY_REL";
-        if ("SPECIAL_ASSET".equalsIgnoreCase(bt)) return "OOS_PC_SPEC_ASSET_CARD";
-        if ("SPECIAL_VOUCHER".equalsIgnoreCase(bt)) return "OOS_PC_AUDIT_SPEC_CERTS";
+        String legacy = legacyEntityTableByBusinessType(bt);
+        if (legacy != null) return requireEntityTable(legacy);
         throw new BizException("CONTEXT_MISMATCH", "无法识别实体数据块对应的物理表，请检查 resourceGid/businessType 配置: " + bt);
     }
 
+    /** 表名格式 + information_schema 存在性校验，拒绝任何非目录登记的物理表。 */
+    private String requireEntityTable(String table) {
+        String normalized = table == null ? "" : table.trim().toUpperCase(Locale.ROOT);
+        if (!ENTITY_TABLE_RE.matcher(normalized).matches()) {
+            throw new BizException("CONTEXT_MISMATCH", "实体目录表名不合法: " + table);
+        }
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(1) FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) = LOWER(?)",
+                Integer.class, normalized);
+        if (exists == null || exists == 0) {
+            throw new BizException("CONTEXT_MISMATCH", "实体物理表不存在: " + normalized);
+        }
+        return normalized;
+    }
+
+    private static String legacyEntityTableByGid(long gid) {
+        if (gid == 8001L) return "OOS_PC_ACCOUNT_ENTITY_REL";
+        if (gid == 8002L) return "OOS_PC_SPEC_ASSET_CARD";
+        if (gid == 8003L) return "OOS_PC_AUDIT_SPEC_CERTS";
+        return null;
+    }
+
+    private static String legacyEntityTableByBusinessType(String businessType) {
+        String bt = businessType == null ? "" : businessType.trim();
+        if ("ACCOUNT_ENTITY".equalsIgnoreCase(bt)) return "OOS_PC_ACCOUNT_ENTITY_REL";
+        if ("SPECIAL_ASSET".equalsIgnoreCase(bt)) return "OOS_PC_SPEC_ASSET_CARD";
+        if ("SPECIAL_VOUCHER".equalsIgnoreCase(bt)) return "OOS_PC_AUDIT_SPEC_CERTS";
+        return null;
+    }
+
+    // @feature fill-workspace @rule AT89
+    /** CR-016：实体主键从目录 CONTRACT_JSON.pk 读取，未登记则报明确错误。 */
     public String resolveEntityPk(String table) {
-        return switch (table) {
-            case "OOS_PC_ACCOUNT_ENTITY_REL" -> "ACC_ENT_REL_GID";
-            case "OOS_PC_SPEC_ASSET_CARD" -> "SPEC_ASSET_CARD_GID";
-            case "OOS_PC_AUDIT_SPEC_CERTS" -> "AUDIT_SPEC_CERTS_GID";
-            default -> throw new BizException("CONTEXT_MISMATCH", "未知实体表: " + table);
-        };
+        Map<String, Object> catalog = templateService.findEntityCatalogByTable(table);
+        Object pk = catalog == null ? null : catalog.get("pk");
+        if (pk == null || String.valueOf(pk).isBlank()) {
+            throw new BizException("CONTEXT_MISMATCH",
+                    "实体表 [" + table + "] 未登记实体目录或目录缺少主键 pk，无法定位物理主键");
+        }
+        return String.valueOf(pk).trim().toUpperCase(Locale.ROOT);
     }
 
     private Object convertEntityColumnValue(Map<String, Object> field, Object raw, String columnTypeName) {

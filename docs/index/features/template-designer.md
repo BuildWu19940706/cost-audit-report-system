@@ -11,12 +11,17 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
   - backend/src/test/java/com/pipeline/report/Cr008TemplateDeleteTest.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java
+  - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
+  - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java
+  - backend/src/main/resources/entity-catalogs.json
   - backend/src/test/java/com/pipeline/report/Cr012EntityCatalogTest.java
   - backend/src/test/java/com/pipeline/report/Cr012RebuildTest.java
   - backend/src/test/java/com/pipeline/report/Cr012RebuildRollbackTest.java
   - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
   - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
-rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88]
+  - backend/src/test/java/com/pipeline/report/Cr016EntityCatalogSyncTest.java
+  - backend/src/test/resources/entity-catalogs/sync-fixture.json
+rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89]
 ---
 
 # 模板设计器
@@ -92,7 +97,17 @@ rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87
 
 - `TemplateDesignerDialog.vue` 的「报表信息与操作配置」页签对明细块提供 `reportInfo.exportOptions.showRowNo`（默认关闭），文案注明仅正式展示版与合并导出生效。
 
+## 实体目录配置化同步（CR-016 / AT89）
+
+- 权威来源为 `backend/src/main/resources/entity-catalogs.json`（`report.entity-catalog-path` 可覆盖外部文件）。`EntityCatalogSyncService#run` 在容器启动完成后执行 `#sync`，按 `RESOURCE_CODE` 原地 upsert `OOS_PC_RPT_RESOURCE`（`RESOURCE_VERSION` 固定 `1.0`）与 `OOS_PC_RPT_CUSTOM_TYPE`；`CONTENT_HASH` 为规范化 JSON 的 SHA-256，`LS_MODIFIER='catalog-sync'`，内容未变化不写库。
+- 文件即全集：未被文件声明且无模板/报表类型引用的目录置 `IS_ENABLED=0`；仍被引用则保留启用并在状态接口列入 `retained`。结构错误与物理表/列/主键缺失整条跳过，目录行与类型行一起不落库；类型族、长度、精度、`dictCode` 不一致只告警。
+- `GET /api/v1/entity-catalogs/sync-status`（`EntityCatalogController#syncStatus`）返回最近同步时间、filePath、每条目录 `APPLIED/SKIPPED` 与 reason/warnings、`retained`（含引用方 `TMPL_CODE@V版本`）、`disabled` 与 `missingInFile/extraInFile`；结果仅在内存，另写 `ENTITY_CATALOG_SYNC` 审计日志。
+- `TemplateService#findEntityCatalogByGid` 是启用判定唯一入口：`loadEntityCatalogFields` 与 `MaterialFillService#resolveEntityTable` 都经它判断 `IS_ENABLED`，禁用目录新建/保存直接报 `ENTITY_CATALOG_DISABLED`。
+- 易错点：`columns[].deprecated=true` 的列保留但强制 `defaultVisible=false`；文件删列若仍被 `OOS_PC_RPT_BOUND_FIELD` 引用只告警并保留，引用清零后才真正删除；同一 `resourceCode` 的 `resourceGid` 被改动时该条永久 `SKIPPED`，不得静默改主键。
+
 ## 变更历史
+
+- [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：目录改由配置文件驱动、同步状态接口、废弃列与删列两阶段、实体表读取数据驱动
 
 - [CR-014 计算规则查重与规则执行顺序显式化](../../changes/CR-014-计算规则查重与规则执行顺序显式化.md)：CALC 同目标阻断、范围重叠警告、规则序号与上移/下移、ruleKey 重复前置拦截
 

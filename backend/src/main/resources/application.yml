@@ -19,6 +19,7 @@ spring:
 report:
   async-threshold-rows: 5000
   t1-template-path: ../docs/requirements/03_模板与样例/成本调查表_T1模板配置_20261115.json
+  entity-catalog-path:
   original-excel-path: ../docs/requirements/03_模板与样例/xxx公司天然气管道运输定价成本监审调查表.xlsx
   security:
     allow-demo-fallback: false

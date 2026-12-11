@@ -1,0 +1,86 @@
+---
+id: binding
+title: 报送设置绑定与换版
+files:
+  - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
+  - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
+  - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
+  - frontend/src/views/task/BindingSettingView.vue
+  - backend/src/test/java/com/pipeline/report/BindingAndVersionSeamTest.java
+  - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
+rules: [S04, S05, S06, V04, AT80, AT89]
+---
+
+# 报送设置绑定与换版
+
+## 职责
+
+把监审任务的一级资料目录（`OOS_PC_SOURCE_INDEX`）绑定到模板具体已发布版本，维护编报范围、校验开关、上级代填与分份开关；模板发布新版后由管理员决定是否换版并迁移既有数据。边界：只做“资料 ↔ 模板版本 + 单位范围”的配置与迁移，不写业务数据。
+
+## 入口
+
+- 前端页面：`/bindings` → `BindingSettingView.vue`
+- 关键后端入口：`TaskController#listBindings`、`TaskController#createBinding`、`TaskController#updateBinding`、`TaskController#previewRebind`、`TaskController#adoptRebind`
+
+## API
+
+| HTTP | 路径 | 处理方法 |
+|---|---|---|
+| GET | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#listBindings` |
+| POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` |
+| POST | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#createBinding` |
+| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` |
+| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` |
+| POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` |
+| POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` |
+
+完整调用方见 [api.md](../generated/api.md)。
+
+## 后端核心符号
+
+- `TaskBindingService#registerNewMaterial`：新增资料目录项并绑定已发布模板，同时为编报单位创建实例。
+- `TaskBindingService#createInitialBinding`：已有资料首次绑定模板版本。
+- `TaskBindingService#updateBindingConfig`：更新编报范围、校验开关、上级代填（`allowProxyFill`）与分份（`isComAnn`）；不递增换版修订。
+- `TaskBindingService#previewRebind` / `#adoptMigration`：换版影响预检与实际迁移，按受影响数据版本与单位逐块保留/新增/删除。
+- `TaskBindingService#businessDataTables`：业务数据表清单 = 维度/明细固定表 + 实体目录声明的物理表，供分份切换与业务数据判定共用。
+- `TaskAndVersionService#copyDataVersion`：复制数据版本时遍历实体目录逐表深拷贝。
+
+## 数据表
+
+- `OOS_PC_RPT_TASK_BINDING`：任务 × 资料 × 模板版本绑定，`BINDING_REV` 为换版修订。
+- `OOS_PC_RPT_MATERIAL_SCOPE`：编报单位范围，`IS_ACTIVE=0` 为移除（软归档），`SCOPE_REV` 记录范围修订。
+- `OOS_PC_RPT_MIGRATION` / `OOS_PC_RPT_MIGRATION_STAGE`：换版迁移单与逐块迁移状态。
+- `OOS_PC_RPT_RESOURCE`：实体目录来源；表名与主键来自 `IMPLEMENTATION_REF` 与 `CONTRACT_JSON.pk`。
+
+## 业务规则与不变量
+
+- **S04**：同任务同报表全部数据版本、全部适用单位使用同一具体模板版本；新数据版本沿用绑定。
+- **S05**：主动换版只接受目标模板最新已发布版；旧绑定继续可用，确认前又发布新版需重新选择。
+- **S06**：换版确认前列明受影响数据版本、单位、数据块与保留/新增/删除/清空项及重审、冻结影响。
+- **V04**：换版影响该任务该报表全部数据版本与单位，各自迁移重审；不影响其他任务。
+- **AT80**：`allowProxyFill` 只拦上级对下级的数据填写类写入，提报/撤回/冻结/汇总放行；开关切换不递增 `BINDING_REV`。
+- **AT89**：业务数据表清单统一来自实体目录，分份切换与“是否已有业务数据”判定不得再硬编码实体表名；目录表名需过 `^OOS_PC_[A-Z0-9_]+$` 校验。
+
+## 易错点 / 改动注意
+
+- 分份 → 整期切换前用 `#businessDataTables` 扫描非末年数据；漏掉目录新增的实体表会放过“数据失去期间归属”的风险。
+- 实体目录禁用后，已绑定实例仍在列表中；填报/保存由 `MaterialFillService#resolveEntityTable` 明确报 `ENTITY_CATALOG_DISABLED`，不要在绑定侧另行判断启用状态，避免出现第二套口径。
+- 移除编报单位是软归档（`IS_ACTIVE=0`），不得删除实例与业务数据；重新加入恢复 `IS_ACTIVE=1` 并递增 `SCOPE_REV`。
+- 换版预检与迁移必须使用同一份数据表清单，否则预检数量与实际迁移行数会不一致。
+
+## 关联卡片
+
+- 上游：[template-designer](template-designer.md)（模板发布与实体目录配置）
+- 下游：[fill-workspace](fill-workspace.md)（实例与填报数据）、[data-version](data-version.md)（版本复制与迁移）
+
+## 测试
+
+- `BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions`：版本复制深拷贝实体行与审批隔离。
+- `Cr016CatalogDataDrivenFillTest`：新增目录表参与保存、复制、探测与禁用报错。
+- `Cr010PeriodSplitTest`：分份开关切换与业务数据阻断。
+
+## 变更历史
+
+- [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：业务数据表清单收敛到实体目录，换版与分份判定不再硬编码实体表
+- [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：分份开关与期间归属
+- [CR-005 任务绑定级“是否允许上级代填下级”开关](../../changes/CR-005-allow-proxy-fill.md)：`allowProxyFill` 配置与守卫
