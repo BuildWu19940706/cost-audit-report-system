@@ -86,6 +86,7 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` | `requireWritable` | AT80 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `saveMultiOrgBlock` | AT73 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `blockSupportsAggregation` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `enforceCellWriteProtection` | AT44 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `hasIncomingDataValues` | AT65 |
@@ -93,6 +94,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateStaleManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `rawAggregationEnabled` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |

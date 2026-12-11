@@ -2,10 +2,12 @@ package com.pipeline.report;
 
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
+import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.aggregate.UnitAggregationService;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +34,7 @@ class UnitAggregationSeamTest {
     @Autowired private MaterialFillService fill;
     @Autowired private ApprovalService approval;
     @Autowired private UnitAggregationService aggregation;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void loginAdmin() {
@@ -248,6 +252,47 @@ class UnitAggregationSeamTest {
         assertTrue(codes.contains("SOURCE_SUM_NOT_IN_AGG_FIELDS"), "SOURCE_SUM 目标字段未入汇总字段应阻断");
         assertTrue(codes.contains("INVALID_FORMULA_SYNTAX"), "末尾缺操作数公式 'amtA +' 应阻断");
         assertTrue(codes.contains("DETAIL_AGG_FORBIDDEN"), "明细块开启跨单位汇总应阻断");
+    }
+
+    // 覆盖规则：AT64 / CR-015（未启用跨单位汇总的块不展示历史遗留待更新）
+    @Test
+    @SuppressWarnings("unchecked")
+    void staleFlagIsIgnoredWhenBlockHasNoUnitAggregation() {
+        Map<String, Object> dimBlock = new LinkedHashMap<>();
+        dimBlock.put("blockKey", "BLK_DIM");
+        dimBlock.put("blockName", "未启用汇总块");
+        dimBlock.put("tableType", "DIMENSION");
+        dimBlock.put("storageMode", "DIM_JSON");
+        dimBlock.put("unitAggregation", Map.of("enabled", false, "fields", List.of()));
+        dimBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_C", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_N", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "costAmt", "fieldName", "成本金额", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        dimBlock.put("items", List.of(Map.of("itemKey", "IK_BASE", "itemCode", "01", "itemName", "运维成本")));
+
+        Map<String, Long> rels = createAndBind("AGG_STALE_NO_AGG", List.of(dimBlock), List.of("ORG_HQ", "ORG_EAST"));
+        long hqRel = rels.get("ORG_HQ");
+
+        Map<String, Object> detail = fill.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 100);
+        String periodKey = String.valueOf(detail.get("periodKey"));
+        // 模拟历史汇总遗留：块曾被标记待更新，但当前模板该块未启用跨单位汇总
+        jdbcTemplate.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
+                JsonUtils.toJson(Map.of(PeriodResolver.scopedBlockKey("BLK_DIM", periodKey),
+                        Map.of("dependencyStale", true))), hqRel);
+
+        Map<String, Object> reloaded = fill.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 100);
+        Map<String, Object> blockState = (Map<String, Object>)
+                ((Map<String, Object>) reloaded.get("blockStates")).get("BLK_DIM");
+        assertFalse(Boolean.TRUE.equals(blockState.get("dependencyStale")), "未启用汇总的块不应下发待更新");
+
+        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_HQ"));
+        Map<String, Object> hqRow = ((List<Map<String, Object>>) listed.get("items")).stream()
+                .filter(item -> "AGG_STALE_NO_AGG".equals(item.get("costMonitorId")))
+                .filter(item -> "ORG_HQ".equals(item.get("sourceCompId")))
+                .filter(item -> !Boolean.TRUE.equals(item.get("virtualDrilldown")))
+                .findFirst().orElseThrow();
+        assertFalse(Boolean.TRUE.equals(hqRow.get("dependencyStale")), "编制列表不应为未启用汇总的块显示待更新");
     }
 
     private void qualifyByMgmtReview(long relUnitGid, String filler, String reviewer, String reqPrefix) {

@@ -58,6 +58,7 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84,
 - 维度表保存时，`MaterialFillService#invalidateStaleManualOverrides` 与 `invalidateCrossRowManualOverrides` 监测规范值发生变化的输入字段，按同行链式传递依赖与跨行合计依赖自动清除受影响公式目标格过期的 `MANUAL_OVERRIDE` 状态（兼容 `FIELD_REF`/`BIN_OP`/`FUNC`/`EXPR_TEXT` 与 `AGG_RANGE`），使后续重算覆盖过期人工值；改无关字段保持覆盖值不变。
 - `MaterialController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`。
 - `BLOCK_STATE_JSON` 更新（含下级改数标记 `dependencyStale`）前统一使用 `SELECT ... FOR UPDATE` 行锁防并发覆盖；`MaterialFillService#bumpInstanceRevisionAndNotifyParents` 升级修订前先加锁重读，避免请求开始时的快照覆盖汇总写入的 `completeness`。
+- “待更新”只对仍启用跨单位汇总的块展示（CR-015）：详情 `effectiveBlockStates` 与编制列表 `hasDependencyStale` 按块 `unitAggregation.enabled` / 预置表标记过滤，未启用汇总块的历史标记不下发；库内标记不清理，页面刷新即不再显示，重新启用并汇总后由汇总动作清除。
 - 明细/实体行（`DTL_JSON`、`ENTITY`）的删除与存在性判定统一按 `REL_UNIT_GID + BLOCK_KEY + PERIOD_KEY + RECORD_KEY` 限定本期（F04），跨期间主键不得删除或覆盖本期数据。
 - 公式人工覆盖权限（C11）仅在本次确实新产生或改写 `MANUAL_OVERRIDE` 值时校验 `OVERRIDE_FORMULA`；原样回传历史覆盖状态不再要求普通填报人具备该菜单。
 - 冻结/解冻与已办结重开（A12 / AT66 / G01）在 `requireReadable` 之后追加 `WriteGuardService#requireTaskAndBindingActive`，任务归档、范围锁定或换版迁移中的资料不得变更状态。
@@ -110,6 +111,8 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84,
 - 易错点：填报页过滤暂不支持 `IN`（查询报表支持），设计器仍提供该选项时按全等处理。
 
 ## 变更历史
+
+- [CR-015 未启用跨单位汇总的块不再显示“待更新”](../../changes/CR-015-未启用汇总的块不显示待更新.md)：详情与列表按块汇总能力过滤遗留标记
 
 - [CR-013 查询匹配方式词表统一](../../changes/CR-013-查询匹配方式词表统一.md)：LIKE/EQ 语义明确，历史 FUZZY/EXACT/PERIOD 归一
 

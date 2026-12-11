@@ -554,7 +554,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 62 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 65 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -617,6 +617,9 @@
 | `cellEnumCode` | private | — | — |
 | `loadAllowedEnumValues` | private | OOS_PC_RPT_RESOURCE | — |
 | `effectiveBlockStates` | private | — | — |
+| `blockSupportsAggregation` | private | — | — |
+| `rawAggregationEnabled` | private | — | — |
+| `aggregatableBlockKeys` | private | — | — |
 | `summarizePeriodCompleteness` | private | — | `periodResolver.allowedPeriods` |
 | `hasDependencyStale` | private | — | — |
 | `hasIncompleteBlock` | private | — | — |

@@ -169,7 +169,7 @@ public class MaterialFillService {
             ApprovalService.QualificationResult qual = qualifications.get(ctx.relUnitGid());
             m.put("qualified", !queryOnly && qual.isQualified());
             m.put("qualificationReason", queryOnly ? "只读查询" : qual.getReason());
-            m.put("dependencyStale", !queryOnly && hasDependencyStale(ctx.blockState()));
+            m.put("dependencyStale", !queryOnly && hasDependencyStale(ctx.blockState(), aggregatableBlockKeys(blocks.blocks())));
             m.put("incomplete", !queryOnly && hasIncompleteBlock(ctx.blockState()));
             m.put("virtualDrilldown", false);
             rows.add(m);
@@ -372,7 +372,8 @@ public class MaterialFillService {
         });
         Map<Long, List<Map<String, Object>>> byVersion = new HashMap<>();
         BatchQuery.forEach(jdbcTemplate, """
-                SELECT TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, TABLE_TYPE FROM OOS_PC_RPT_TMPL_BLOCK
+                SELECT TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, TABLE_TYPE, AGG_CONFIG_JSON, BLOCK_CONFIG_JSON
+                FROM OOS_PC_RPT_TMPL_BLOCK
                 WHERE TMPL_VERSION_GID IN (:ids) ORDER BY TMPL_VERSION_GID, SORT_NO
                 """, versionIds, Map.of(), rs -> {
             long version = rs.getLong("TMPL_VERSION_GID");
@@ -382,6 +383,8 @@ public class MaterialFillService {
             block.put("blockName", rs.getString("BLOCK_NAME"));
             block.put("tableType", rs.getString("TABLE_TYPE"));
             block.put("fetchPlans", plans.getOrDefault(new BlockId(version, key), List.of()));
+            block.put("unitAggregationEnabled", rawAggregationEnabled(rs.getString("TABLE_TYPE"),
+                    rs.getString("AGG_CONFIG_JSON"), rs.getString("BLOCK_CONFIG_JSON")));
             byVersion.computeIfAbsent(version, k -> new ArrayList<>()).add(block);
         });
         Map<Long, MaterialBlocks> result = new HashMap<>();
@@ -2359,9 +2362,43 @@ public class MaterialFillService {
         for (Map<String, Object> b : blocks) {
             String bk = String.valueOf(b.get("blockKey"));
             Map<String, Object> st = PeriodResolver.readBlockState(rawStates, bk, periodKey, defaultPeriodKey);
-            if (!st.isEmpty()) out.put(bk, st);
+            if (st.isEmpty()) continue;
+            // CR-015：未启用跨单位汇总的块不存在“汇总待更新”语义，历史遗留标记不再下发
+            if (Boolean.TRUE.equals(st.get("dependencyStale")) && !blockSupportsAggregation(b)) {
+                st = new LinkedHashMap<>(st);
+                st.put("dependencyStale", false);
+            }
+            out.put(bk, st);
         }
         return out;
+    }
+
+    /** CR-015：块当前配置是否真正支持跨单位汇总（维度表 + 已启用 + 非预置表）。 */
+    // @feature fill-workspace
+    private static boolean blockSupportsAggregation(Map<String, Object> block) {
+        Object listFlag = block.get("unitAggregationEnabled");
+        if (listFlag != null) return Boolean.TRUE.equals(listFlag);
+        if (!"DIMENSION".equals(String.valueOf(block.get("tableType")))) return false;
+        if (!(block.get("unitAggregation") instanceof Map<?, ?> agg)) return false;
+        if (!Boolean.TRUE.equals(agg.get("enabled")) || Boolean.TRUE.equals(agg.get("forbidden"))) return false;
+        return !(block.get("reportInfo") instanceof Map<?, ?> info && Boolean.TRUE.equals(info.get("presetTable")));
+    }
+
+    /** 列表场景直接从模板块配置列读取，避免为每个实例再查一次模板详情。 */
+    // @feature fill-workspace
+    private static boolean rawAggregationEnabled(String tableType, String aggJson, String blockJson) {
+        if (!"DIMENSION".equals(tableType)) return false;
+        if (!Boolean.TRUE.equals(JsonUtils.parseMap(aggJson).get("enabled"))) return false;
+        Object reportInfo = JsonUtils.parseMap(blockJson).get("reportInfo");
+        return !(reportInfo instanceof Map<?, ?> info && Boolean.TRUE.equals(info.get("presetTable")));
+    }
+
+    private static Set<String> aggregatableBlockKeys(List<Map<String, Object>> blocks) {
+        Set<String> keys = new HashSet<>();
+        for (Map<String, Object> b : blocks) {
+            if (blockSupportsAggregation(b)) keys.add(String.valueOf(b.get("blockKey")));
+        }
+        return keys;
     }
 
     /** 列表页按各期间展示完成度：任一块不完整即 INCOMPLETE，全部有状态为 COMPLETE，否则 EMPTY。 */
@@ -2383,9 +2420,14 @@ public class MaterialFillService {
     }
 
     @SuppressWarnings("unchecked")
-    private boolean hasDependencyStale(Map<String, Object> bState) {
-        for (Object v : bState.values()) {
-            if (v instanceof Map<?, ?> m && Boolean.TRUE.equals(((Map<String, Object>) m).get("dependencyStale"))) {
+    private boolean hasDependencyStale(Map<String, Object> bState, Set<String> aggregatableBlockKeys) {
+        for (Map.Entry<String, Object> entry : bState.entrySet()) {
+            String stateKey = entry.getKey();
+            int scopeAt = stateKey.indexOf(PeriodResolver.SCOPE_SEPARATOR);
+            String blockKey = scopeAt > 0 ? stateKey.substring(0, scopeAt) : stateKey;
+            // CR-015：只有当前仍支持跨单位汇总的块才读取待更新标记
+            if (!aggregatableBlockKeys.contains(blockKey)) continue;
+            if (entry.getValue() instanceof Map<?, ?> m && Boolean.TRUE.equals(((Map<String, Object>) m).get("dependencyStale"))) {
                 return true;
             }
         }

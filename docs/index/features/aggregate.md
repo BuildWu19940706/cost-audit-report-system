@@ -31,12 +31,14 @@ rules: [AT74, AT13, AT84]
 
 ## 业务规则与不变量
 - **AT74**：`unitAggregation.fields` 统一存 `fieldKey` 并兼容历史 `fieldCode`；取消空列表兜底全量数值列求和；`DETAIL` 块强制返回 `FORBIDDEN`。
+- **待更新范围（CR-015）**：`dependencyStale` 只在块为 `DIMENSION`、`unitAggregation.enabled=true` 且非预置表时下发；未启用汇总的块即使库内残留旧标记，详情与编制列表也不显示“待更新”。读取侧过滤而不改写块状态。
 - **编报范围过滤（CR-006 4.7）**：`UnitAggregationService#loadSourceContexts` 经 `OOS_PC_RPT_TASK_BINDING` 关联 `MATERIAL_SCOPE` 且只取 `IS_ACTIVE=1`，被移出编报范围的单位不再作为汇总来源；数据本身不删，重新加入即恢复。
 - 易错点：实例表 `OOS_PC_SOURCE_IND_REL_UNIT` 没有 `BINDING_GID` 列，绑定必须按 `(TASK_GID, SOURCE_INDEX_GID)` 解析；漏掉该关联会让已移除单位继续出现在汇总候选中。
 
 ## 测试
 - `UnitAggregationSeamTest#detailBlockPhysicalAggregationIsStrictlyForbidden`
 - `UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc`
+- `UnitAggregationSeamTest#staleFlagIsIgnoredWhenBlockHasNoUnitAggregation`（未启用汇总块不显示遗留待更新）
 - `Cr006ScopeArchivalTest`（移除单位后读取侧不可见、审批中拒绝移除、重新加入恢复）
 
 ## 完整性按期间（CR-010）
@@ -45,6 +47,7 @@ rules: [AT74, AT13, AT84]
 - 汇总 `EXECUTION` 写入 `PERIOD_KEY`，执行幂等键含期间。
 
 ## 变更历史
+- [CR-015 未启用跨单位汇总的块不再显示“待更新”](../../changes/CR-015-未启用汇总的块不显示待更新.md)：待更新标记按块汇总能力过滤
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：汇总完整性按期间记录
 
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：汇总来源上下文按有效编报范围过滤
