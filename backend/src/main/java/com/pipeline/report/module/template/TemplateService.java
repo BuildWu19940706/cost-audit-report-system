@@ -836,6 +836,11 @@ public class TemplateService {
                 }, tmplGid);
     }
 
+    /** CR-012：供一次性重建做守卫检查——引用该模板的取数方案路由描述。 */
+    public List<String> fetchProfileReferrersForRebuild(Long tmplGid) {
+        return fetchProfileReferrers(tmplGid);
+    }
+
     /**
      * 保存草稿前拦截"被取数方案引用的规则编码消失"（改名与删除都表现为旧编码消失）。
      * 未配置取数方案的模板不受影响；换版/发布另有目标版本预检兜底。
@@ -1283,7 +1288,7 @@ public class TemplateService {
                 );
 
                 List<Map<String, Object>> fields = (List<Map<String, Object>>) b.getOrDefault("fields", List.of());
-                saveBlockFields(tmplVersionGid, blockKey, tableType, storageMode, resourceGid, fields, user, now);
+                saveBlockFields(tmplVersionGid, blockKey, tableType, storageMode, resourceGid, businessType, fields, user, now);
 
                 if ("DIMENSION".equals(tableType)) {
                     List<Map<String, Object>> items = (List<Map<String, Object>>) b.getOrDefault("items", List.of());
@@ -1473,6 +1478,11 @@ public class TemplateService {
                                 .message("枚举字段 [" + f.get("fieldName") + "] 绑定的枚举字典不存在或未启用: " + ec).build());
                     }
                 }
+            }
+
+            // CR-012：实体块发布前严格校验目录全列、物理列编码与类型/存储路径
+            if ("ENTITY".equals(storageMode)) {
+                checkEntityBlockFields(bk, b, fields, issues);
             }
 
             Set<String> resolvedAggFieldKeys = new HashSet<>();
@@ -1978,7 +1988,12 @@ public class TemplateService {
         }
 
         Map<String, String> fieldCodeByKey = new LinkedHashMap<>();
-        for (Map<String, Object> rf : rawFields) {
+        // CR-012：实体明细块不再沿用 T1 的 COL_* 列编码，统一按实体目录物理列生成
+        if ("ENTITY".equals(storageMode)) {
+            fields.addAll(buildEntityFieldsFromT1(resourceGid, rawReportType, rawFields));
+        }
+        List<Map<String, Object>> loopFields = "ENTITY".equals(storageMode) ? List.of() : rawFields;
+        for (Map<String, Object> rf : loopFields) {
             String fCode = rf.get("code") != null ? rf.get("code").toString().trim() : ("col_" + fIdx);
             if (fCode.isEmpty() || Set.of("REL_UNIT_GID", "TASK_GID", "DATA_VERSION_GID", "RECORD_KEY").contains(fCode.toUpperCase())) {
                 fCode = "biz_" + fCode + "_" + fIdx;
@@ -2342,37 +2357,281 @@ public class TemplateService {
         }
     }
 
+    // @feature template-designer @rule AT85
+    /**
+     * 按实体目录（OOS_PC_RPT_RESOURCE.CONTRACT_JSON）展开物理业务列。
+     * <p>CR-012：目录编码统一为大写物理列名，可见/可导出默认值由契约的
+     * {@code defaultVisible}/{@code defaultExportable} 决定；目录缺失时按实体业务类型兜底到 8001/8002/8003。
+     */
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> loadEntityCatalogFields(Long resourceGid) {
-        String contractJson = jdbcTemplate.queryForObject(
-                "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ?",
-                String.class, resourceGid);
-        Map<String, Object> contract = JsonUtils.parseMap(contractJson);
+        return loadEntityCatalogFields(resourceGid, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> loadEntityCatalogFields(Long resourceGid, String businessType) {
+        Long catalogGid = resolveEntityCatalogGid(resourceGid, businessType);
+        if (catalogGid == null) {
+            throw new BizException("CONTEXT_MISMATCH", "实体数据块未绑定实体目录（resourceGid/businessType 均未识别）");
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ? AND IS_ENABLED = 1", catalogGid);
+        if (rows.isEmpty()) {
+            throw new BizException("CONTEXT_MISMATCH", "实体目录不存在或未启用: " + catalogGid);
+        }
+        Map<String, Object> contract = JsonUtils.parseMap(rows.get(0).get("CONTRACT_JSON"));
         List<Map<String, Object>> cols = (List<Map<String, Object>>) contract.getOrDefault("columns", List.of());
         List<Map<String, Object>> fields = new ArrayList<>();
         for (Map<String, Object> c : cols) {
-            String code = String.valueOf(c.get("code"));
+            String code = String.valueOf(c.get("code")).toUpperCase();
+            boolean visible = c.get("defaultVisible") == null || Boolean.TRUE.equals(c.get("defaultVisible"));
+            boolean exportable = c.get("defaultExportable") == null || Boolean.TRUE.equals(c.get("defaultExportable"));
             Map<String, Object> f = new LinkedHashMap<>();
             f.put("fieldKey", "FK_ENT_" + code);
             f.put("fieldCode", code);
             f.put("fieldName", c.getOrDefault("name", code));
             f.put("dataType", c.getOrDefault("type", "TEXT"));
             f.put("storagePath", code);
+            f.put("catalogCode", code);
             f.put("dictCode", c.get("dictCode"));
             f.put("maxLength", c.get("maxLength"));
             f.put("precision", c.get("precision"));
             f.put("scale", c.get("scale"));
-            f.put("visible", true);
+            f.put("visible", visible);
             f.put("editable", true);
-            f.put("exportable", true);
+            f.put("exportable", exportable);
             f.put("physicalLocked", true);
             fields.add(f);
         }
         return fields;
     }
 
+    /** 实体业务块 → 实体目录资源号（缺省按业务类型兜底）。 */
+    private Long resolveEntityCatalogGid(Long resourceGid, String businessType) {
+        if (resourceGid != null) return resourceGid;
+        String bt = businessType == null ? "" : businessType.trim();
+        if ("ACCOUNT_ENTITY".equalsIgnoreCase(bt)) return 8001L;
+        if ("SPECIAL_ASSET".equalsIgnoreCase(bt)) return 8002L;
+        if ("SPECIAL_VOUCHER".equalsIgnoreCase(bt)) return 8003L;
+        return null;
+    }
+
+    /**
+     * CR-012：T1 实体明细块按 T1 字段顺序生成，字段编码取目录物理列；
+     * 目录中 T1 未出现的列追加到末尾并默认隐藏。
+     */
+    // @feature template-designer @rule AT85
+    private List<Map<String, Object>> buildEntityFieldsFromT1(Long resourceGid, String businessType,
+                                                              List<Map<String, Object>> rawFields) {
+        List<Map<String, Object>> catalog = loadEntityCatalogFields(resourceGid, businessType);
+        Map<String, Map<String, Object>> catalogByCode = entityCatalogByCode(catalog);
+        List<Map<String, Object>> out = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        for (Map<String, Object> rf : rawFields) {
+            String rawCode = rf.get("catalogCode") != null && !rf.get("catalogCode").toString().isBlank()
+                    ? rf.get("catalogCode").toString()
+                    : (rf.get("code") != null ? rf.get("code").toString() : "");
+            String code = rawCode.trim().toUpperCase();
+            Map<String, Object> c = catalogByCode.get(code);
+            if (c == null) {
+                throw new BizException("ENTITY_FIELD_UNKNOWN",
+                        "T1 实体字段编码 [" + rawCode + "] 不在实体目录物理列中，请先核对目录映射");
+            }
+            if (!used.add(code)) {
+                throw new BizException("ENTITY_FIELD_DUPLICATE", "T1 实体字段编码重复: " + code);
+            }
+            String fKey = rf.get("fieldKey") != null && !rf.get("fieldKey").toString().isBlank()
+                    ? rf.get("fieldKey").toString() : ("FK_ENT_" + code);
+            Map<String, Object> f = new LinkedHashMap<>();
+            f.put("fieldKey", fKey);
+            f.put("fieldCode", code);
+            f.put("fieldName", rf.get("name") != null ? rf.get("name") : c.get("fieldName"));
+            f.put("dataType", c.get("dataType"));
+            f.put("storagePath", code);
+            f.put("catalogCode", code);
+            f.put("dictCode", c.get("dictCode"));
+            f.put("maxLength", c.get("maxLength"));
+            f.put("precision", c.get("precision"));
+            f.put("scale", c.get("scale"));
+            f.put("headerPath", rf.getOrDefault("headerPath", ""));
+            f.put("visible", rf.getOrDefault("visible", Boolean.TRUE.equals(c.get("visible"))));
+            f.put("editable", c.get("editable"));
+            f.put("readonly", !Boolean.TRUE.equals(c.get("editable")));
+            f.put("required", rf.getOrDefault("required", false));
+            f.put("exportable", rf.getOrDefault("exportable", c.get("exportable")));
+            f.put("queryable", rf.getOrDefault("queryable", false));
+            f.put("queryMode", normalizeQueryMode(rf.get("queryMode")));
+            f.put("displayFormat", rf.getOrDefault("displayFormat", "PLAIN"));
+            f.put("displayScale", rf.get("displayScale") != null ? rf.get("displayScale")
+                    : ("NUMBER".equals(c.get("dataType")) && c.get("scale") != null ? c.get("scale") : 2));
+            f.put("saveScale", rf.getOrDefault("saveScale", 6));
+            out.add(f);
+        }
+        appendMissingCatalogFields(catalog, used, out);
+        return out;
+    }
+
+    /** 实体目录按物理列编码索引。 */
+    private Map<String, Map<String, Object>> entityCatalogByCode(List<Map<String, Object>> catalog) {
+        Map<String, Map<String, Object>> byCode = new LinkedHashMap<>();
+        for (Map<String, Object> c : catalog) {
+            byCode.put(String.valueOf(c.get("fieldCode")).toUpperCase(), c);
+        }
+        return byCode;
+    }
+
+    /** 目录中草稿未出现的列追加到末尾并默认隐藏。 */
+    private void appendMissingCatalogFields(List<Map<String, Object>> catalog, Set<String> used,
+                                            List<Map<String, Object>> out) {
+        for (Map<String, Object> c : catalog) {
+            String code = String.valueOf(c.get("fieldCode")).toUpperCase();
+            if (used.contains(code)) continue;
+            Map<String, Object> f = new LinkedHashMap<>(c);
+            f.put("visible", false);
+            f.put("headerPath", "");
+            f.put("queryable", false);
+            f.put("queryMode", "EQ");
+            f.put("required", false);
+            out.add(f);
+        }
+    }
+
+    /**
+     * CR-012：实体块字段保存时严格对齐目录——编码必须是目录物理列，类型/storagePath 以目录为准，
+     * 只允许改显示名、显示/导出、顺序与查询条件；未知编码报错，缺列自动补到末尾并隐藏。
+     */
+    // @feature template-designer @rule AT85
+    private List<Map<String, Object>> normalizeEntityFields(Long resourceGid, String businessType,
+                                                            List<Map<String, Object>> fields) {
+        List<Map<String, Object>> catalog = loadEntityCatalogFields(resourceGid, businessType);
+        Map<String, Map<String, Object>> catalogByCode = entityCatalogByCode(catalog);
+        List<Map<String, Object>> out = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        List<String> unknown = new ArrayList<>();
+        for (Map<String, Object> f : fields) {
+            String code = String.valueOf(f.get("fieldCode") == null ? "" : f.get("fieldCode")).trim().toUpperCase();
+            Map<String, Object> c = catalogByCode.get(code);
+            if (c == null) {
+                unknown.add(code);
+                continue;
+            }
+            if (!used.add(code)) {
+                throw new BizException("ENTITY_FIELD_DUPLICATE", "实体字段编码重复: " + code);
+            }
+            Map<String, Object> merged = new LinkedHashMap<>();
+            merged.put("fieldKey", f.get("fieldKey"));
+            merged.put("fieldCode", code);
+            merged.put("fieldName", f.get("fieldName") != null ? f.get("fieldName") : c.get("fieldName"));
+            merged.put("dataType", c.get("dataType"));
+            merged.put("storagePath", code);
+            merged.put("catalogCode", code);
+            merged.put("dictCode", c.get("dictCode"));
+            merged.put("maxLength", c.get("maxLength"));
+            merged.put("precision", c.get("precision"));
+            merged.put("scale", c.get("scale"));
+            for (String key : List.of("headerPath", "visible", "exportable", "queryable", "queryMode")) {
+                if (f.containsKey(key)) merged.put(key, f.get(key));
+            }
+            merged.put("editable", c.get("editable"));
+            merged.put("readonly", !Boolean.TRUE.equals(c.get("editable")));
+            merged.put("required", false);
+            merged.put("displayFormat", "PLAIN");
+            merged.put("displayScale", "NUMBER".equals(c.get("dataType")) && c.get("scale") != null ? c.get("scale") : 2);
+            merged.put("saveScale", 6);
+            merged.put("unit", "");
+            merged.putIfAbsent("visible", true);
+            merged.putIfAbsent("exportable", c.get("exportable"));
+            merged.putIfAbsent("queryable", false);
+            merged.put("queryMode", normalizeQueryMode(merged.get("queryMode")));
+            out.add(merged);
+        }
+        if (!unknown.isEmpty()) {
+            throw new BizException("ENTITY_FIELD_UNKNOWN", "实体字段编码不在目录物理列中: " + String.join(", ", unknown));
+        }
+        appendMissingCatalogFields(catalog, used, out);
+        return out;
+    }
+
+    /**
+     * CR-012：发布前实体块严格校验——必须包含目录全部列、编码为目录物理列、
+     * 类型与 storagePath 与目录一致（只允许改显示名、显示/导出、顺序与查询条件）。
+     */
+    // @feature template-designer @rule AT85
+    private void checkEntityBlockFields(String blockKey, Map<String, Object> block,
+                                        List<Map<String, Object>> fields, List<ValidationIssue> issues) {
+        Long resourceGid = block.get("resourceGid") instanceof Number n ? n.longValue() : null;
+        String businessType = block.get("businessType") == null ? null : block.get("businessType").toString();
+        List<Map<String, Object>> catalog;
+        try {
+            catalog = loadEntityCatalogFields(resourceGid, businessType);
+        } catch (BizException e) {
+            issues.add(ValidationIssue.builder().severity("BLOCKING").code("ENTITY_CATALOG_MISSING").blockKey(blockKey)
+                    .message("实体块未绑定可用实体目录: " + e.getMessage()).build());
+            return;
+        }
+        Map<String, Map<String, Object>> catalogByCode = new LinkedHashMap<>();
+        for (Map<String, Object> c : catalog) {
+            catalogByCode.put(String.valueOf(c.get("fieldCode")).toUpperCase(), c);
+        }
+        Set<String> fieldCodes = new LinkedHashSet<>();
+        for (Map<String, Object> f : fields) {
+            String code = String.valueOf(f.get("fieldCode") == null ? "" : f.get("fieldCode")).trim().toUpperCase();
+            String fieldKey = String.valueOf(f.get("fieldKey"));
+            Map<String, Object> c = catalogByCode.get(code);
+            if (c == null) {
+                issues.add(ValidationIssue.builder().severity("BLOCKING").code("ENTITY_FIELD_UNKNOWN").blockKey(blockKey)
+                        .fieldKey(fieldKey).message("实体字段编码不是目录物理列: " + f.get("fieldCode")).build());
+                continue;
+            }
+            fieldCodes.add(code);
+            String expectType = String.valueOf(c.get("dataType"));
+            String actualType = String.valueOf(f.get("dataType"));
+            if (!expectType.equalsIgnoreCase(actualType)) {
+                issues.add(ValidationIssue.builder().severity("BLOCKING").code("ENTITY_TYPE_MISMATCH").blockKey(blockKey)
+                        .fieldKey(fieldKey).message("实体字段 [" + code + "] 类型必须以目录为准（应为 " + expectType
+                                + "，当前 " + actualType + "）").build());
+            }
+            String storagePath = String.valueOf(f.get("storagePath") == null ? "" : f.get("storagePath")).toUpperCase();
+            if (!code.equals(storagePath)) {
+                issues.add(ValidationIssue.builder().severity("BLOCKING").code("ENTITY_STORAGE_MISMATCH").blockKey(blockKey)
+                        .fieldKey(fieldKey).message("实体字段 [" + code + "] 存储路径必须是同名物理列，当前为 " + storagePath).build());
+            }
+        }
+        for (String code : catalogByCode.keySet()) {
+            if (!fieldCodes.contains(code)) {
+                issues.add(ValidationIssue.builder().severity("BLOCKING").code("ENTITY_COLUMNS_MISSING").blockKey(blockKey)
+                        .message("实体块缺少目录物理列: " + code).build());
+            }
+        }
+    }
+
+    // @feature template-designer @rule AT87
+    /**
+     * 查询匹配方式词表统一（CR-013）：兼容 T1/历史数据的 FUZZY、EXACT、PERIOD。
+     * <p>FUZZY → LIKE（包含匹配），EXACT / PERIOD → EQ（精确），非法值回落 EQ。
+     */
+    private static String normalizeQueryMode(Object raw) {
+        String mode = raw == null ? "" : raw.toString().trim().toUpperCase(Locale.ROOT);
+        return switch (mode) {
+            case "LIKE", "FUZZY" -> "LIKE";
+            case "RANGE" -> "RANGE";
+            case "IN" -> "IN";
+            case "NONE" -> "NONE";
+            default -> "EQ";
+        };
+    }
+
     private void saveBlockFields(Long verGid, String blockKey, String tableType, String storageMode, Long resourceGid,
                                  List<Map<String, Object>> fields, String user, Timestamp now) {
+        saveBlockFields(verGid, blockKey, tableType, storageMode, resourceGid, null, fields, user, now);
+    }
+
+    private void saveBlockFields(Long verGid, String blockKey, String tableType, String storageMode, Long resourceGid,
+                                 String businessType, List<Map<String, Object>> fields, String user, Timestamp now) {
+        // CR-012：实体块字段落库前严格对齐实体目录（编码/类型/storagePath 以目录为准，缺列补末尾隐藏）
+        if ("ENTITY".equals(storageMode)) {
+            fields = normalizeEntityFields(resourceGid, businessType, fields);
+        }
         int sortNo = 1;
         for (Map<String, Object> f : fields) {
             String fieldKey = f.get("fieldKey") != null && !f.get("fieldKey").toString().isBlank()
@@ -2404,7 +2663,7 @@ public class TemplateService {
             display.put("readonly", f.getOrDefault("readonly", Boolean.FALSE.equals(f.get("editable"))));
             display.put("exportable", f.getOrDefault("exportable", true));
             display.put("queryable", f.getOrDefault("queryable", false));
-            display.put("queryMode", f.getOrDefault("queryMode", "EQ"));
+            display.put("queryMode", normalizeQueryMode(f.get("queryMode")));
             display.put("displayFormat", f.getOrDefault("displayFormat", "PLAIN"));
             display.put("displayScale", f.getOrDefault("displayScale", 2));
             display.put("unit", f.getOrDefault("unit", ""));

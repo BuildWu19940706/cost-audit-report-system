@@ -41,6 +41,9 @@ public class ExcelService {
     private static final int MAX_IMPORT_BYTES = 20 * 1024 * 1024;
     private static final String SINGLE_BLOCK_IMPORT_MESSAGE =
             "当前数据块仅支持回导由本块导出的单块标准 Excel，请先在本块导出标准 Excel 后再回导";
+    /** CR-012：导出序号列的合成字段标识（不入模板字段、不影响标准回导列索引）。 */
+    private static final String ROW_NO_FIELD_KEY = "__ROW_NO__";
+    private static final String ROW_NO_FIELD_NAME = "序号";
 
     private final JdbcTemplate jdbcTemplate;
     private final SnowflakeIdGenerator idGenerator;
@@ -239,8 +242,10 @@ public class ExcelService {
             String title = sanitizeSheetName(String.valueOf(tmplDef.getOrDefault("tmplName", "报表导出")));
             if (multiOrg && !multiOrgUpdateOnlyReimportable && MULTI_ORG_META_SHEET.equalsIgnoreCase(title)) title += "_2";
             Sheet sheet = wb.createSheet(uniqueSheetName(wb, title));
+            // CR-012：正式展示版序号列编号在同一工作簿内跨块连续
+            int[] seqNo = {0};
             List<Map<String, Object>> blocks = renderMaterialSheet(sheet, ctx, tmplDef, exportBlocks, period,
-                    presentation, mergedRows, multiOrg, singleBlock, blankTemplate, multiOrgUpdateOnlyReimportable);
+                    presentation, mergedRows, multiOrg, singleBlock, blankTemplate, multiOrgUpdateOnlyReimportable, seqNo);
             Map<String, Object> meta = new LinkedHashMap<>();
             meta.put("format", presentation ? "PIPELINE_PRESENTATION_EXCEL_V1" : "PIPELINE_STANDARD_EXCEL_V1");
             meta.put("exportMode", exportMode);
@@ -289,13 +294,16 @@ public class ExcelService {
         }
         String period = periodResolver.normalizeForRead(contexts.get(0).getRelUnitGid(), periodKey);
         return writeExport("生成合并报表 Excel 失败", wb -> {
+            // CR-012：合并导出序号在同一工作簿内跨多资料、多 sheet 连续
+            int[] seqNo = {0};
             for (WriteGuardService.InstanceContext ctx : contexts) {
                 String materialName = jdbcTemplate.queryForObject(
                         "SELECT PRJ_NAME FROM OOS_PC_SOURCE_INDEX WHERE SOURCE_INDEX_GID = ?",
                         String.class, ctx.getSourceIndexGid());
                 Sheet sheet = wb.createSheet(uniqueSheetName(wb, materialName));
                 Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
-                renderMaterialSheet(sheet, ctx, tmplDef, templateBlocksByKey(tmplDef).values(), period, true, Map.of(), false, false, false, false);
+                renderMaterialSheet(sheet, ctx, tmplDef, templateBlocksByKey(tmplDef).values(), period, true, Map.of(),
+                        false, false, false, false, seqNo);
             }
             writeMetadata(wb, Map.of("format", "PIPELINE_PRESENTATION_EXCEL_V1", "exportMode", "PRESENTATION",
                     "merged", true, "reimportable", false));
@@ -473,12 +481,21 @@ public class ExcelService {
     }
 
     @SuppressWarnings("unchecked")
+    // @feature excel-io @rule AT86
+    /** CR-012：序号列仅由块配置 reportInfo.exportOptions.showRowNo 开启，默认关闭。 */
+    private static boolean isRowNoEnabled(Map<String, Object> reportInfo) {
+        if (reportInfo == null) return false;
+        Object opts = reportInfo.get("exportOptions");
+        if (!(opts instanceof Map<?, ?> optMap)) return false;
+        return Boolean.TRUE.equals(optMap.get("showRowNo"));
+    }
+
     private List<Map<String, Object>> renderMaterialSheet(Sheet sheet, WriteGuardService.InstanceContext ctx,
                                                            Map<String, Object> tmplDef, Collection<Map<String, Object>> blocks,
                                                            String effPeriod, boolean presentation,
                                                            Map<String, List<Map<String, Object>>> mergedRows,
                                                            boolean multiOrg, boolean singleBlock, boolean blankTemplate,
-                                                           boolean multiOrgUpdateOnlyReimportable) {
+                                                           boolean multiOrgUpdateOnlyReimportable, int[] seqNo) {
         Workbook wb = sheet.getWorkbook();
         Long relUnitGid = ctx.getRelUnitGid();
         Map<String, Object> manifest = (Map<String, Object>) tmplDef.getOrDefault("manifest", Map.of());
@@ -524,6 +541,22 @@ public class ExcelService {
                 var resolved = DynamicHeaderExportResolver.resolve(block, exportFields, dataRows);
                 exportFields = resolved.resolvedFields();
                 dataRows = resolved.resolvedRows();
+            }
+            // CR-012：正式展示版/合并导出按块配置在最前追加“序号”列（仅明细块，编号跨块跨 sheet 连续）
+            boolean showRowNo = presentation && "DETAIL".equals(tableType) && isRowNoEnabled(reportInfo);
+            if (showRowNo) {
+                List<Map<String, Object>> withRowNo = new ArrayList<>();
+                Map<String, Object> rowNoField = new LinkedHashMap<>();
+                rowNoField.put("fieldKey", ROW_NO_FIELD_KEY);
+                rowNoField.put("fieldCode", ROW_NO_FIELD_KEY);
+                rowNoField.put("fieldName", ROW_NO_FIELD_NAME);
+                rowNoField.put("dataType", "NUMBER");
+                rowNoField.put("role", "ROW_NO");
+                rowNoField.put("exportable", true);
+                rowNoField.put("headerPath", "");
+                withRowNo.add(rowNoField);
+                withRowNo.addAll(exportFields);
+                exportFields = withRowNo;
             }
             int colCount = Math.max(exportFields.size(), 1);
             if (colCount > maxColCount) maxColCount = colCount;
@@ -586,6 +619,12 @@ public class ExcelService {
                 Map<String, Object> vals = (Map<String, Object>) dr.getOrDefault("values", Map.of());
                 for (int c = 0; c < exportFields.size(); c++) {
                     Map<String, Object> f = exportFields.get(c);
+                    if ("ROW_NO".equals(String.valueOf(f.get("role")))) {
+                        Cell noCell = xRow.createCell(c);
+                        noCell.setCellValue(++seqNo[0]);
+                        noCell.setCellStyle(textStyle);
+                        continue;
+                    }
                     String fc = String.valueOf(f.get("fieldCode"));
                     String role = f.get("role") != null ? f.get("role").toString() : "";
                     Object rawVal;

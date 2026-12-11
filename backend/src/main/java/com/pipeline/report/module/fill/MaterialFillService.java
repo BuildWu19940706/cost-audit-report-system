@@ -1580,18 +1580,19 @@ public class MaterialFillService {
             }
         }
 
-        // 获取实体表实际物理列集合（必须使用 ResultSetExtractor，否则 WHERE 1=0 返回 0 行时 RowCallbackHandler 不会执行）
-        Set<String> physicalCols = jdbcTemplate.query("SELECT * FROM " + table + " WHERE 1=0", rs -> {
-            Set<String> cols = new HashSet<>();
+        // 获取实体表实际物理列集合与列类型（必须使用 ResultSetExtractor，否则 WHERE 1=0 返回 0 行时 RowCallbackHandler 不会执行）
+        Map<String, String> physicalColTypes = jdbcTemplate.query("SELECT * FROM " + table + " WHERE 1=0", rs -> {
+            Map<String, String> cols = new LinkedHashMap<>();
             int cc = rs.getMetaData().getColumnCount();
             for (int i = 1; i <= cc; i++) {
-                cols.add(rs.getMetaData().getColumnName(i).toUpperCase());
+                cols.put(rs.getMetaData().getColumnName(i).toUpperCase(), rs.getMetaData().getColumnTypeName(i).toUpperCase());
             }
             return cols;
         });
-        if (physicalCols == null) {
-            physicalCols = Set.of();
+        if (physicalColTypes == null) {
+            physicalColTypes = Map.of();
         }
+        Set<String> physicalCols = physicalColTypes.keySet();
         Set<String> sysCols = Set.of("REL_UNIT_GID", "TASK_GID", "TASK_ID", "DATA_VERSION_GID", "RECORD_KEY", "BLOCK_KEY", "PERIOD_KEY",
                 "ROW_REV", "VALUE_STATE_JSON", "LINEAGE_JSON", "CRE_TIME", "FOUNDER", "LAST_UP_TIME", "LS_MODIFIER", pkCol);
 
@@ -1610,7 +1611,7 @@ public class MaterialFillService {
                     throw new BizException("SCHEMA_MISMATCH",
                             "实体表 [" + table + "] 不存在物理列 [" + phys + "]（字段 " + code + "），已阻止静默丢数，请核对实体目录映射");
                 }
-                colVals.put(phys, convertEntityColumnValue(f, values.get(code)));
+                colVals.put(phys, convertEntityColumnValue(f, values.get(code), physicalColTypes.get(phys)));
             }
 
             List<Map<String, Object>> existed = jdbcTemplate.queryForList(
@@ -1757,12 +1758,31 @@ public class MaterialFillService {
         };
     }
 
-    private Object convertEntityColumnValue(Map<String, Object> field, Object raw) {
+    private Object convertEntityColumnValue(Map<String, Object> field, Object raw, String columnTypeName) {
         if (raw == null || raw.toString().isBlank()) return null;
         String type = String.valueOf(field.getOrDefault("dataType", "TEXT"));
         if ("NUMBER".equals(type)) return DecimalUtils.parse(raw);
-        if ("BOOLEAN".equals(type)) return Boolean.parseBoolean(raw.toString()) ? 1 : 0;
+        if ("BOOLEAN".equals(type)) {
+            // CR-012：布尔统一按“1 是 / 0 否”落库；字符型物理列存 '1'/'0'，数值型存 1/0
+            boolean yes = parseBooleanFlag(raw);
+            boolean characterColumn = columnTypeName != null
+                    && (columnTypeName.contains("CHAR") || columnTypeName.contains("TEXT") || columnTypeName.contains("CLOB"));
+            if (characterColumn) return yes ? "1" : "0";
+            return yes ? 1 : 0;
+        }
         return raw.toString();
+    }
+
+    /** 布尔入参兼容 true/false、1/0、是/否（前端下拉提交 true/false，目录口径按 1 是 0 否）。 */
+    private static boolean parseBooleanFlag(Object raw) {
+        if (raw instanceof Boolean b) return b;
+        if (raw instanceof Number n) return n.intValue() != 0;
+        String s = raw.toString().trim();
+        if (s.isEmpty()) return false;
+        if ("1".equals(s) || "true".equalsIgnoreCase(s) || "是".equals(s)) return true;
+        if ("0".equals(s) || "false".equalsIgnoreCase(s) || "否".equals(s)) return false;
+        if (s.matches("-?\\d+(\\.\\d+)?")) return new java.math.BigDecimal(s).compareTo(java.math.BigDecimal.ZERO) != 0;
+        return Boolean.parseBoolean(s);
     }
 
     @SuppressWarnings("unchecked")

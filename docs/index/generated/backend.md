@@ -410,7 +410,7 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 38 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 39 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -435,6 +435,7 @@
 | `writeMetadata` | private | — | — |
 | `editableRowHash` | private | — | — |
 | `normalizeForHash` | private | — | — |
+| `isRowNoEnabled` | private | — | — |
 | `renderMaterialSheet` | private | — | `fillService.loadBlockRows` |
 | `previewImport` | public | — | — |
 | `previewImport (重载2)` | public | — | — |
@@ -553,7 +554,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 61 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 62 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -595,6 +596,7 @@
 | `resolveEntityTable` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_RESOURCE, OOS_PC_SPEC_ASSET_CARD | — |
 | `resolveEntityPk` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
 | `convertEntityColumnValue` | private | — | — |
+| `parseBooleanFlag` | private | — | — |
 | `itemsByKey` | public | — | — |
 | `cellConfigOf` | public | — | — |
 | `cellDataType` | public | — | — |
@@ -807,7 +809,7 @@
 
 ### TemplateController
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 22 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 23 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -820,6 +822,7 @@
 | `create` | public | — | `templateService.createTemplate` |
 | `deleteTemplate` | public | — | `templateService.deleteTemplate` |
 | `importT1` | public | — | `templateService.importT1Templates` |
+| `rebuildEntityTemplates` | public | — | `rebuildService.dryRun`, `rebuildService.execute` |
 | `exportConfigBundle` | public | — | `templateService.exportConfigBundle` |
 | `getSampleConfigBundle` | public | — | `templateService.getSampleConfigBundle` |
 | `previewConfigBundle` | public | — | `templateService.previewConfigBundleImport` |
@@ -861,9 +864,40 @@
 | `writeDataRows` | private | — | — |
 | `addDropdownValidation` | private | — | — |
 
+### TemplateRebuildService
+
+`backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` · class · @Service · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `dryRun` | public | — | — |
+| `execute` | public | — | `auditLogService.record`, `templateService.importT1Templates` |
+| `requireAdmin` | private | — | `authAdapter.requireMenu` |
+| `analyze` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_RULE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.fetchProfileReferrersForRebuild` |
+| `templateLabel` | private | OOS_PC_RPT_TEMPLATE | — |
+| `deleteMaterialsAndTemplates` | private | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_ASYNC_JOB, OOS_PC_RPT_CHANGE_LOG, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_RPT_EXEC_STAGE, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.deleteTemplate` |
+| `restoreBindings` | private | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `taskBindingService.registerNewMaterial` |
+| `writeBackup` | private | — | — |
+| `suffixOf` | private | — | — |
+| `placeholders` | private | — | — |
+
+### TemplateRebuildService.RebuildPlan
+
+`backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` · class · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `allCodes` | package | — | — |
+| `dataRows` | package | — | — |
+| `failedGuards` | package | — | — |
+| `buildGuards` | package | — | — |
+| `addGuard` | private | — | — |
+| `deleteCounts` | package | — | — |
+| `toReport` | package | — | — |
+
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 84 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 94 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -896,6 +930,7 @@
 | `deleteTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
 | `boundMaterialNames` | private | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
 | `fetchProfileReferrers` | private | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `fetchProfileReferrersForRebuild` | public | — | — |
 | `ensureReferencedRuleKeysKept` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
 | `ensurePublishedVersionKeepsRoutedRules` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TMPL_BLOCK | — |
 | `summarizeRefs` | private | — | — |
@@ -916,8 +951,17 @@
 | `resolveExcelImportPolicy` | public | — | — |
 | `normalizeDetailQueryConfig` | private | — | — |
 | `initBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
-| `loadEntityCatalogFields` | private | OOS_PC_RPT_RESOURCE | — |
-| `saveBlockFields` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
+| `loadEntityCatalogFields` | private | — | — |
+| `loadEntityCatalogFields (重载2)` | private | OOS_PC_RPT_RESOURCE | — |
+| `resolveEntityCatalogGid` | private | — | — |
+| `buildEntityFieldsFromT1` | private | — | — |
+| `entityCatalogByCode` | private | — | — |
+| `appendMissingCatalogFields` | private | — | — |
+| `normalizeEntityFields` | private | — | — |
+| `checkEntityBlockFields` | private | — | — |
+| `normalizeQueryMode` | private | — | — |
+| `saveBlockFields` | private | — | — |
+| `saveBlockFields (重载2)` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
 | `saveDimItems` | private | OOS_PC_RPT_DIM_ITEM | — |
 | `saveRules` | private | OOS_PC_RPT_RULE | — |
 | `saveFetchPlans` | private | OOS_PC_RPT_FETCH_PLAN | — |

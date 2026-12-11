@@ -24,7 +24,9 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr010PeriodResolverTest.java
   - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
   - backend/src/test/java/com/pipeline/report/VirtualDrilldownRowOrderTest.java
-rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84, S09]
+  - backend/src/test/java/com/pipeline/report/Cr012EntityCatalogTest.java
+  - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
+rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, S09]
 ---
 
 # 填报工作台
@@ -95,7 +97,23 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84,
 - 无业务声明维持整表单值：任一块、任一期有数据即有业务。
 - 块状态 `completeness`/`fillStatus`/`dependencyStale`/`validatedDataRev` 按 `块@期间` 存，末年同时镜像旧扁平键供兼容读取；`bumpInstanceRevisionAndNotifyParents` 与 `markDependentParentsStale` 均按块×期间写入，避免 2023 保存覆盖末年状态。
 
+## 实体明细字段物理化（CR-012 / AT85）
+
+- 实体块字段编码即实体表物理列名，`storagePath` 与编码一致；不再出现 `COL_*` 与“序号”字段。T1 未出现的目录列由模板导入追加到末尾并默认隐藏。
+- `MaterialFillService#convertEntityColumnValue` 布尔按“1 是 / 0 否”落库：字符型物理列写 `'1'/'0'`，数值型写 `1/0`，入参兼容 `true/false`、`1/0`、`是/否`；读取按物理值原样返回，前端 `formatCellDisplay` 统一显示为“是/否”。
+- 保存时仍以 `OOS_PC_RPT_BOUND_FIELD.STORAGE_PATH` 对应物理列；目录外列由发布前校验拦截，运行期保留 `SCHEMA_MISMATCH` 兜底。
+
+## 查询筛选语义（CR-013 / AT87）
+
+- `MaterialFillService#matchesFilters`：`LIKE` 按忽略大小写的包含匹配，`RANGE` 按 `字段_min`/`字段_max` 数值区间，其余（`EQ` 及历史值）按全等匹配。
+- 旧 `FUZZY` 字段经 V15 归一为 `LIKE` 后，填报页筛选从全等变为包含；`EXACT`/`PERIOD` 归一为 `EQ`。
+- 易错点：填报页过滤暂不支持 `IN`（查询报表支持），设计器仍提供该选项时按全等处理。
+
 ## 变更历史
+
+- [CR-013 查询匹配方式词表统一](../../changes/CR-013-查询匹配方式词表统一.md)：LIKE/EQ 语义明确，历史 FUZZY/EXACT/PERIOD 归一
+
+- [CR-012 实体明细字段物理化、一次性重建与导出序号列](../../changes/CR-012-实体明细字段物理化与导出序号列.md)：实体块字段改用物理列，布尔按 1 是 0 否
 
 - [CR-011 数据编制虚拟穿透行按表号并入正常排序](../../changes/CR-011-virtual-drilldown-row-order.md)：虚拟行不再固定追加在列表末尾
 

@@ -307,9 +307,9 @@ class ReportSystemAcceptanceTest {
         List<Map<String, Object>> hqV2Rows = (List<Map<String, Object>>) ((Map<String, Object>) hqAfterV2.get("data")).get("rows");
         assertEquals("400", ((Map<String, Object>) hqV2Rows.get(0).get("values")).get("totalAssetAmt"));
 
-        // 13. 验证一键导入交接包 36 张真实 T1 成本调查表模板配置（含 37 个数据块）
+        // 13. 验证一键导入交接包 35 张真实 T1 成本调查表模板配置（含 36 个数据块；表4-13/S29 已废弃）
         Map<String, Object> t1Res = templateService.importT1Templates(true);
-        assertEquals(36, ((Number) t1Res.get("imported")).intValue());
+        assertEquals(35, ((Number) t1Res.get("imported")).intValue());
     }
 
     @Test

@@ -137,7 +137,7 @@ class RouteAHardeningTest {
         List<Map<String, Object>> entityLogs = auditLogService.queryLogs(1001L, relGid, "ENTITY_SAVE", null, 20);
         assertFalse(entityLogs.isEmpty());
 
-        // 4. 验证不存在的物理列显式抛 SCHEMA_MISMATCH，杜绝静默丢数
+        // 4. 验证目录外编码/物理列在保存阶段即显式拒绝（CR-012：实体字段必须是目录物理列，杜绝静默丢数）
         login("admin");
         Map<String, Object> badTmpl = templateService.createTemplate(Map.of(
                 "tmplCode", "RA_BAD_ENTITY_COL",
@@ -154,17 +154,9 @@ class RouteAHardeningTest {
         badFields.add(Map.of("fieldKey", "FK_GHOST", "fieldCode", "GHOST_AMT", "fieldName", "幽灵列",
                 "dataType", "NUMBER", "storagePath", "NON_EXISTENT_COL_XYZ", "visible", true, "editable", true));
         badBlocks.get(0).put("fields", badFields);
-        Map<String, Object> badSaved = templateService.saveDraft(badVerGid, Map.of("blocks", badBlocks));
-        templateService.publishDraft(badVerGid, ((Number) badSaved.get("draftRev")).intValue(), "PUB-BAD-COL");
-        Map<String, Object> badReg = taskBindingService.registerNewMaterial(
-                1001L, "RA-BAD-01", "错配实体资料", "", badVerGid, List.of("ORG_EAST"), false);
-        Long badRelGid = findInstanceGid(1001L, 2001L, ((Number) badReg.get("sourceIndexGid")).longValue(), "ORG_EAST");
-        login("east_filler");
-        BizException schemaEx = assertThrows(BizException.class, () -> fillService.saveBlockData(badRelGid, "BLK_BAD", Map.of(
-                "periodKey", "TASK_PERIOD",
-                "rows", List.of(Map.of("values", Map.of("GHOST_AMT", "100")))
-        )));
-        assertEquals("SCHEMA_MISMATCH", schemaEx.getCode());
+        BizException schemaEx = assertThrows(BizException.class,
+                () -> templateService.saveDraft(badVerGid, Map.of("blocks", badBlocks)));
+        assertEquals("ENTITY_FIELD_UNKNOWN", schemaEx.getCode());
     }
 
     @Test

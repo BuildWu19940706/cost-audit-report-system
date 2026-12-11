@@ -2,7 +2,7 @@
 
 # API 端点清单
 
-共 86 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 87 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
@@ -130,6 +130,7 @@
 | GET | `/api/v1/templates/import-excel/standard-template` | `TemplateController#downloadStandardImportTemplate` | `excelImportService.generateStandardTemplateWorkbook` | `frontend/src/views/template/TemplateCenterView.vue#downloadStandardExcelTemplate` |
 | POST | `/api/v1/templates/import-t1` | `TemplateController#importT1` | `templateService.importT1Templates` | `frontend/src/views/template/TemplateCenterView.vue#onImportT1` |
 | GET | `/api/v1/templates/publish-overview` | `TemplateController#publishOverview` | `templateService.getPublishOverview` | `frontend/src/views/template/PublishCenterView.vue#loadOverview` |
+| POST | `/api/v1/templates/rebuild-entity-templates` | `TemplateController#rebuildEntityTemplates` | `rebuildService.dryRun`<br>`rebuildService.execute` | — |
 | GET | `/api/v1/templates/types` | `TemplateController#listTypes` | `templateService.listCustomTypes` | `frontend/src/views/template/TemplateCenterView.vue#loadReportTypes` |
 | POST | `/api/v1/templates/types` | `TemplateController#createType` | `templateService.createCustomType` | `frontend/src/views/template/TemplateCenterView.vue#addReportType` |
 | DELETE | `/api/v1/templates/types/{typeGid}` | `TemplateController#deleteType` | `templateService.deleteCustomType` | `frontend/src/views/template/TemplateCenterView.vue#delReportType` |

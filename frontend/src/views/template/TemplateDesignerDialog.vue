@@ -157,6 +157,17 @@
                         完整导入支持下载空白模板及新增/覆盖/追加；仅覆盖更新按隐藏主键匹配已有行（禁新增、不删未出现行、仅改可编辑列）；禁止导入将隐藏回导入口。
                       </div>
                     </el-form-item>
+                    <!-- @feature template-designer @rule AT86 -->
+                    <el-form-item label="导出时增加序号列">
+                      <el-switch
+                        :model-value="!!(currentBlock.reportInfo.exportOptions && currentBlock.reportInfo.exportOptions.showRowNo)"
+                        :disabled="editingVer.readOnly"
+                        @change="onToggleExportRowNo"
+                      />
+                      <div class="hint" style="line-height:1.5;margin-top:4px">
+                        仅对「正式展示版 Excel」与「合并导出 Excel」生效：明细块最前增加“序号”列，编号跨块、跨表连续；标准 Excel（可回导）与 CSV 不受影响。
+                      </div>
+                    </el-form-item>
                   </template>
                   <template v-if="currentBlock.tableType === 'DIMENSION'">
                     <el-form-item label="是否为预置表（预置列）">
@@ -2508,6 +2519,16 @@ function onExcelImportPolicyChange(policy: string) {
   if (currentBlock.value?.queryConfig) {
     currentBlock.value.queryConfig.allowExcelImport = policy !== 'DISABLED'
   }
+  markDirty()
+}
+
+/** CR-012：正式展示版/合并导出序号列开关（默认关闭，仅明细块）。 */
+function onToggleExportRowNo(val: any) {
+  const block = currentBlock.value
+  if (!block) return
+  if (!block.reportInfo) block.reportInfo = {}
+  const info = block.reportInfo
+  info.exportOptions = { ...(info.exportOptions || {}), showRowNo: !!val }
   markDirty()
 }
 

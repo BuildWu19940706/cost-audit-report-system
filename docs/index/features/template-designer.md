@@ -10,7 +10,12 @@ files:
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
   - backend/src/test/java/com/pipeline/report/Cr008TemplateDeleteTest.java
-rules: [M03, M16, M33, AT08, AT68, AT70, AT72, AT82, AT84]
+  - backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java
+  - backend/src/test/java/com/pipeline/report/Cr012EntityCatalogTest.java
+  - backend/src/test/java/com/pipeline/report/Cr012RebuildTest.java
+  - backend/src/test/java/com/pipeline/report/Cr012RebuildRollbackTest.java
+  - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
+rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87]
 ---
 
 # 模板设计器
@@ -60,7 +65,28 @@ rules: [M03, M16, M33, AT08, AT68, AT70, AT72, AT82, AT84]
 - 来源变量新增可选 `sourcePeriod`（`CURRENT`/`LAST`/`FIRST`/`OFFSET:n`/`ALL`），界面提供上年 `OFFSET:-1`；`ALL` 仅 `SUM`/`COUNT` 并在悬停提示存量类字段双计风险。
 - 服务端约束：相对周期与全周期仅允许整期资料引用分份来源，违者 `VALIDATION_ERROR`。
 
+## 实体目录物理化与一次性重建（CR-012 / AT85）
+
+- 三个实体目录（8001 会计主体、8002 特殊资产、8003 特殊凭证）改为“业务列并集”：来源 T1 的 S04、S09～S16、S26、S27，表4-13（S29）废弃；目录编码统一为大写物理列名，类型/长度/精度以物理列为准，`defaultVisible` 仅原 7 个核心列（8001 保留 `COST_RELA`）。
+- `TemplateService#loadEntityCatalogFields` 读取契约中的 `defaultVisible/defaultExportable`；`#buildEntityFieldsFromT1` 按 T1 顺序生成实体块字段，T1 未出现的目录列追加末尾并隐藏；`#normalizeEntityFields` 在保存时强制“编码∈目录、类型/storagePath 以目录为准”，只允许改显示名、显示/导出、顺序与查询条件；`#checkEntityBlockFields` 在发布前阻断未知编码、类型/路径不一致与缺列（`ENTITY_FIELD_UNKNOWN` / `ENTITY_TYPE_MISMATCH` / `ENTITY_STORAGE_MISMATCH` / `ENTITY_COLUMNS_MISSING`）。
+- `TemplateRebuildService#dryRun/execute`（`POST /api/v1/templates/rebuild-entity-templates?dryRun=`）：白名单 11 张重建、S29 只删；守卫为实例当前轮次 DRAFT、维度/JSON/实体三表 0 行、无外部规则与取数方案引用、数据版本未冻结；执行前写 JSON 备份到 `report.rebuild-backup-dir`，单事务删除→重导 T1（仅重建的 11 张重新创建，其余 24 张跳过，最终仍 35 张）→按快照恢复 11 张资料绑定；守卫失败整体中止。
+- 易错点：目录只覆盖业务列并集，物理表其余列不可填报；实体字段布尔按“1 是 / 0 否”落库（字符列存 `'1'/'0'`），旧目录的 `COL_*` 与“序号”不得再出现。
+
+## 查询匹配方式词表统一（CR-013 / AT87）
+
+- 字段「查询条件 / 匹配方式」只保留 `EQ` 精确、`LIKE` 模糊（包含）、`RANGE` 区间、`IN` 多值；关闭查询后可存 `NONE`。
+- `TemplateService#normalizeQueryMode` 在 T1 导入（普通块与实体块）与草稿保存落库时统一映射：`FUZZY→LIKE`、`EXACT/PERIOD→EQ`、非法值→`EQ`；V15 把既有三张字段表的历史值一次性归一。
+- 易错点：旧 T1 里的 `FUZZY` 曾按精确相等执行；归一后行为变为包含匹配，属已确认的行为变化。
+
+## 报表信息配置：导出序号列（CR-012 / AT86）
+
+- `TemplateDesignerDialog.vue` 的「报表信息与操作配置」页签对明细块提供 `reportInfo.exportOptions.showRowNo`（默认关闭），文案注明仅正式展示版与合并导出生效。
+
 ## 变更历史
+
+- [CR-013 查询匹配方式词表统一](../../changes/CR-013-查询匹配方式词表统一.md)：FUZZY→LIKE、EXACT/PERIOD→EQ，导入/保存/V15 三处一致
+
+- [CR-012 实体明细字段物理化、一次性重建与导出序号列](../../changes/CR-012-实体明细字段物理化与导出序号列.md)：目录改为业务列并集、实体字段物理化、一次性重建入口、导出序号开关
 
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：来源变量期间选项与全周期 SUM/COUNT 提示
 

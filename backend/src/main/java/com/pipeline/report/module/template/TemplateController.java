@@ -21,6 +21,7 @@ public class TemplateController {
 
     private final TemplateService templateService;
     private final TemplateExcelImportService excelImportService;
+    private final TemplateRebuildService rebuildService;
 
     @GetMapping
     public ApiResponse<List<Map<String, Object>>> list(
@@ -74,6 +75,17 @@ public class TemplateController {
     @PostMapping("/import-t1")
     public ApiResponse<Map<String, Object>> importT1(@RequestParam(defaultValue = "false") boolean autoPublish) {
         return ApiResponse.ok(templateService.importT1Templates(autoPublish));
+    }
+
+    /**
+     * CR-012 一次性重建实体明细模板与 11 张资料绑定。
+     * <p>{@code dryRun=true}（默认）只输出计数、守卫与快照，不写库；显式传 false 才在单事务内执行。
+     */
+    // @feature template-designer @rule AT85
+    @PostMapping("/rebuild-entity-templates")
+    public ApiResponse<Map<String, Object>> rebuildEntityTemplates(
+            @RequestParam(defaultValue = "true") boolean dryRun) {
+        return ApiResponse.ok(dryRun ? rebuildService.dryRun() : rebuildService.execute());
     }
 
     /**

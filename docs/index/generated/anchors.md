@@ -40,6 +40,7 @@
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT69 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT72 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `isRowNoEnabled` | AT86 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `previewImport` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `requireFillBlock` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `resolveExcelImportPolicy` | AT72 |
@@ -117,14 +118,23 @@
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `deleteTemplate` | M33 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `rebuildEntityTemplates` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` | `dryRun` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` | `execute` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `buildEntityFieldsFromT1` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `checkEntityBlockFields` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `collectPackageDependencies` | — |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `defaultQueryConfig` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `deleteTemplate` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureBuiltinCustomTypes` | M03 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `externalTemplateRefs` | M33 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `loadEntityCatalogFields` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `normalizeEntityFields` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `normalizeQueryMode` | AT87 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `resolveExcelImportPolicy` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `sortTemplatesByDependency` | — |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `validateCopySource` | — |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT84 |
+| `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT86 |
 

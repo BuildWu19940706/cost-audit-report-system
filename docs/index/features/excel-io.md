@@ -11,7 +11,8 @@ files:
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
   - backend/src/test/java/com/pipeline/report/Cr006ExcelImportGuardTest.java
-rules: [F07, E06, AT69, AT70, AT71, AT72, AT73, AT84]
+  - backend/src/test/java/com/pipeline/report/Cr012ExportRowNoTest.java
+rules: [F07, E06, AT69, AT70, AT71, AT72, AT73, AT84, AT86]
 ---
 
 # 数据 Excel 导入导出
@@ -52,7 +53,17 @@ rules: [F07, E06, AT69, AT70, AT71, AT72, AT73, AT84]
 - 回导期间由 `PeriodResolver` 解析：导出写入当前期间元数据；回导要求文件期间等于当前工作台期间，不一致拒绝；整期资料只有末年，分份资料必须显式传 `periodKey`。
 - 回导 `EXECUTION` 写入 `PERIOD_KEY`，提交按该期间落库；旧文件中的 `TASK_PERIOD` 仅按末年别名兼容。
 
+## 导出序号列（CR-012 / AT86）
+
+- 块级开关 `reportInfo.exportOptions.showRowNo`（模板设计器「报表信息与操作配置」，默认关闭）。
+- `ExcelService#renderMaterialSheet` 仅在 `presentation=true` 且 `tableType=DETAIL` 时，在动态表头解析之后、列数计算之前向 `exportFields` 头部插入合成列 `__ROW_NO__`（表头“序号”、`role=ROW_NO`）；表头按无 `headerPath` 列在全部表头行纵向合并。
+- 编号由 `exportMaterial` / `exportMergedPresentation` 传入的同一计数器累加：同一工作簿内跨块连续，合并导出跨多 sheet 连续。
+- 标准 Excel（可回导）不插入序号列，隐藏主键列索引与 `__RPT_META__` 不变；CSV 由前端 `headerTree.ts#exportRowsToCsv` 生成，不加序号。
+- 易错点：序号列必须在 `DynamicHeaderExportResolver` 之后插入，否则会被 `HIDE_EMPTY_COLUMNS` 当作空列剔除；计数器必须定义在 sheet 循环之外，否则每张表从 1 重开。
+
 ## 变更历史
+
+- [CR-012 实体明细字段物理化、一次性重建与导出序号列](../../changes/CR-012-实体明细字段物理化与导出序号列.md)：正式展示版与合并导出新增可选序号列
 
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：回导期间改为与当前期间双校验
 
