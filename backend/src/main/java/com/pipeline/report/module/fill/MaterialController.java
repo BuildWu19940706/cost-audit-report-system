@@ -3,10 +3,12 @@ package com.pipeline.report.module.fill;
 import com.pipeline.report.common.ApiResponse;
 import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.BizException;
+import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.aggregate.UnitAggregationService;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fetch.FetchExecutionService;
+import com.pipeline.report.module.job.AsyncJobService;
 import com.pipeline.report.module.query.QueryReportService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,7 @@ public class MaterialController {
     private final FetchExecutionService fetchService;
     private final UnitAggregationService aggregationService;
     private final QueryReportService queryReportService;
+    private final AsyncJobService asyncJobService;
 
     @GetMapping("/materials")
     public ApiResponse<Map<String, Object>> listMaterials(
@@ -177,6 +180,7 @@ public class MaterialController {
     }
 
     /** 预检并暂存外部接口取数结果（AT79：规则缺省回退默认规则或方案锁定规则）。 */
+    // @feature fetch @rule AT84
     @PostMapping("/materials/{relUnitGid}/fetch/preview")
     @SuppressWarnings("unchecked")
     public ApiResponse<Map<String, Object>> previewFetch(
@@ -192,7 +196,27 @@ public class MaterialController {
         String periodKey = req.get("periodKey") != null ? req.get("periodKey").toString() : null;
         Map<String, Object> params = (Map<String, Object>) req.getOrDefault("params", Map.of());
         String resourceCode = req.get("resourceCode") != null ? req.get("resourceCode").toString() : null;
-        return ApiResponse.ok(fetchService.previewFetch(relUnitGid, blockKey, planKey, periodKey, params, resourceCode));
+        Map<String, Object> preview = fetchService.previewFetch(relUnitGid, blockKey, planKey, periodKey, params, resourceCode);
+        // CR-010 K23：维度块预览后确认；明细块直接原子提交，超过 5000 行转异步作业
+        boolean directCommit = Boolean.TRUE.equals(req.get("directCommit")) && "DETAIL".equals(preview.get("tableType"));
+        if (!directCommit) {
+            return ApiResponse.ok(preview);
+        }
+        long execGid = ((Number) preview.get("execGid")).longValue();
+        String requestId = req.get("requestId") != null ? req.get("requestId").toString() : "DIRECT-" + execGid;
+        int sourceRows = preview.get("sourceRowCount") != null ? ((Number) preview.get("sourceRowCount")).intValue() : 0;
+        if (sourceRows > 5000) {
+            long jobGid = asyncJobService.createJob(((Number) preview.get("taskGid")).longValue(), relUnitGid,
+                    "FETCH_COMMIT", sourceRows, Map.of("execGid", execGid, "blockKey", blockKey, "periodKey", String.valueOf(preview.get("rowPeriodKey"))));
+            asyncJobService.runAsync(jobGid, UserContext.require(), () -> fetchService.commitFetch(execGid, requestId));
+            preview.put("status", "ASYNC");
+            preview.put("asyncJobGid", jobGid);
+        } else {
+            Map<String, Object> committed = fetchService.commitFetch(execGid, requestId);
+            preview.put("status", "COMMITTED");
+            preview.put("saveResult", committed.get("saveResult"));
+        }
+        return ApiResponse.ok(preview);
     }
 
     @PostMapping("/executions/{execGid}/commit")

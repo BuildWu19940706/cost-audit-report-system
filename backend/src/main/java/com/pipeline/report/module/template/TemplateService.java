@@ -2521,7 +2521,7 @@ public class TemplateService {
             Long resourceGid = p.get("resourceGid") != null && !p.get("resourceGid").toString().isBlank()
                     ? Long.parseLong(p.get("resourceGid").toString()) : 8201L;
             Map<String, Object> planCfg = new LinkedHashMap<>();
-            planCfg.put("periodMode", p.getOrDefault("periodMode", "TASK_WIDE"));
+            // CR-010 K23：periodMode 停用，期间由资料形态与传入期间决定
             planCfg.put("sourceType", p.getOrDefault("sourceType", "MID_API"));
             planCfg.put("pageSize", p.getOrDefault("pageSize", 500));
             planCfg.put("paramMappings", p.getOrDefault("paramMappings", List.of()));
@@ -2636,7 +2636,6 @@ public class TemplateService {
                     m.put("resourceName", rs.getString("RESOURCE_NAME"));
                     m.put("writeStrategy", rs.getString("WRITE_STRATEGY"));
                     m.put("emptyPolicy", rs.getString("EMPTY_POLICY"));
-                    m.put("periodMode", planCfg.getOrDefault("periodMode", "TASK_WIDE"));
                     m.put("sourceType", planCfg.getOrDefault("sourceType", "MID_API"));
                     m.put("pageSize", planCfg.getOrDefault("pageSize", 500));
                     m.put("paramMappings", planCfg.getOrDefault("paramMappings", List.of()));

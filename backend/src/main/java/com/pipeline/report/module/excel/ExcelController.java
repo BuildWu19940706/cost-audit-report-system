@@ -75,8 +75,9 @@ public class ExcelController {
             @RequestPart("file") MultipartFile file,
             @RequestParam(required = false) String detailImportMode,
             @RequestParam(required = false) List<String> keyFields,
-            @RequestParam(required = false) String targetBlockKey) throws Exception {
-        return ApiResponse.ok(excelService.previewImport(relUnitGid, file.getBytes(), detailImportMode, keyFields, targetBlockKey));
+            @RequestParam(required = false) String targetBlockKey,
+            @RequestParam(required = false) String periodKey) throws Exception {
+        return ApiResponse.ok(excelService.previewImport(relUnitGid, file.getBytes(), detailImportMode, keyFields, targetBlockKey, periodKey));
     }
 
     @PostMapping("/import-executions/{execGid}/commit")

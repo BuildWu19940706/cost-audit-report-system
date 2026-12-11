@@ -238,9 +238,9 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listAggregationCandidates` | public | — | `approvalService.evaluateQualifications`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
-| `previewAggregate` | public | OOS_PC_AUDIT_TASK_SCOPE | `approvalService.evaluateQualifications`, `orgAdapter.detectAncestorDescendantConflicts`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `previewAggregate` | public | OOS_PC_AUDIT_TASK_SCOPE | `approvalService.evaluateQualifications`, `orgAdapter.detectAncestorDescendantConflicts`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
 | `loadSourceContexts` | private | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `executeAggregate` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `calcService.executeCalculate`, `templateService.getVersionDetail` |
+| `executeAggregate` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `calcService.executeCalculate`, `periodResolver.defaultPeriod`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `aggregateDimensionBlock` | private | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData` |
 
 ## com.pipeline.report.module.approval
@@ -256,7 +256,7 @@
 | `PassAction` | private | — | — |
 | `evaluateQualifications` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
 | `evaluateQualification (重载2)` | private | — | — |
-| `submit` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
+| `submit` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `review` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.checkReviewerExclusion`, `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
 | `withdraw` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
 | `listApprovalHistory` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND | — |
@@ -270,16 +270,17 @@
 
 ### CalcAndValidateService
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 31 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 43 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `executeCalculate` | public | — | — |
-| `executeCalculate (重载2)` | public | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData`, `templateService.getVersionDetail` |
+| `executeCalculate (重载2)` | public | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData`, `periodResolver.allowedPeriods`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
+| `persistBlockLineage` | private | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `InBlockDep` | private | — | — |
 | `topoOrderRulesInBlock` | private | — | — |
 | `extractInBlockDeps` | private | — | — |
-| `validateMaterial` | public | OOS_PC_SOURCE_IND_REL_UNIT | `templateService.getVersionDetail` |
+| `validateMaterial` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `isBlockingSeverity` | private | — | — |
 | `BlockRowsKey` | private | — | — |
 | `ExternalSource` | private | — | — |
@@ -291,15 +292,26 @@
 | `isCurrentRow` | private | — | — |
 | `evalAst` | private | — | — |
 | `evalAst (重载2)` | private | — | — |
+| `PeriodSourceRef` | private | — | — |
+| `validateCrossPeriodCycles` | private | — | — |
+| `visitPeriodNode` | private | — | — |
+| `nodeKey` | private | — | — |
+| `resolveRelativePeriods` | private | — | — |
+| `collectPeriodSourceRefs` | private | — | — |
 | `topoOrderBlocks` | private | — | — |
 | `collectCrossBlockDeps` | private | — | — |
 | `visitBlockTopo` | private | — | — |
 | `buildSourceTrace` | private | — | — |
 | `resolveFieldName` | private | — | — |
 | `resolveEffectiveFieldCode` | private | — | — |
+| `resolveSourcePeriodMode` | private | — | — |
+| `aggregateOverPeriods` | private | — | — |
+| `aggregateOverInstancesAndPeriods` | private | — | — |
+| `emptyAggregate` | private | — | — |
+| `foldAggregates` | private | — | — |
 | `aggregateAcrossInstances` | private | — | — |
 | `aggregateScopedDetailSql` | private | OOS_PC_RPT_DTL_DATA | `fillService.loadBlockRows`, `fillService.resolveEntityTable` |
-| `previewValidationSource` | public | — | `fillService.loadBlockRows`, `templateService.getVersionDetail` |
+| `previewValidationSource` | public | — | `fillService.loadBlockRows`, `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
 | `validateDeclaredValidationSource` | private | — | — |
 | `safeParseInt` | private | — | — |
 | `safeParseLong` | private | — | — |
@@ -308,20 +320,24 @@
 
 ### CalcAndValidateService.CalcContextCache
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · 14 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `recordLineage` | package | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `unverifiedChildrenList` | package | — | — |
 | `subtree` | package | — | `orgAdapter.listSelfAndDescendants` |
 | `resolveTargetCompIds` | package | — | — |
 | `loadExternalBinding` | package | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `templateService.getVersionDetail` |
 | `resolveScopedInstances` | package | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualifications` |
-| `rows` | package | — | `fillService.loadBlockRows` |
-| `invalidate` | package | — | — |
+| `rows` | package | — | — |
+| `rows (重载2)` | package | — | `fillService.loadBlockRows` |
+| `sourcePeriods` | package | — | `periodResolver.allowedPeriods`, `periodResolver.resolve` |
+| `requireRelativePeriodAllowed` | package | — | `periodResolver.resolve` |
+| `loadSavedRows` | package | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
 | `loadExternalSource` | package | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.getVersionDetail` |
 | `loadSourceInstance` | package | OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `loadSavedRows` | package | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
+| `invalidate` | package | — | — |
 
 ### FormulaExpressionEngine
 
@@ -394,7 +410,7 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 37 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 38 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -404,8 +420,8 @@
 | `exportMaterial` | public | — | — |
 | `exportMaterial (重载2)` | public | — | — |
 | `exportMaterial (重载3)` | public | — | — |
-| `exportMaterial (重载4)` | public | — | `fillService.loadMultiOrgFilteredRows`, `templateService.getVersionDetail` |
-| `exportMergedPresentation` | public | OOS_PC_SOURCE_INDEX | `templateService.getVersionDetail` |
+| `exportMaterial (重载4)` | public | — | `fillService.loadMultiOrgFilteredRows`, `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
+| `exportMergedPresentation` | public | OOS_PC_SOURCE_INDEX | `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
 | `writeExport` | private | — | — |
 | `effectivePeriod` | private | — | — |
 | `templateBlocksByKey` | private | — | — |
@@ -421,7 +437,8 @@
 | `normalizeForHash` | private | — | — |
 | `renderMaterialSheet` | private | — | `fillService.loadBlockRows` |
 | `previewImport` | public | — | — |
-| `previewImport (重载2)` | public | OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `previewImport (重载2)` | public | — | — |
+| `previewImport (重载3)` | public | OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `buildCompositeBizKey` | private | — | — |
 | `commitImport` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData`, `templateService.getVersionDetail` |
 | `writeTypedCell` | private | — | — |
@@ -440,13 +457,15 @@
 
 ### FetchExecutionService
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 12 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `previewFetch` | public | — | — |
-| `previewFetch (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fetchProfileService.resolveLockedRoute`, `fillService.loadBlockRows`, `orgAdapter.getOrg`, `templateService.getVersionDetail` |
-| `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData` |
+| `previewFetch (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fetchProfileService.resolveLockedRoute`, `fillService.loadBlockRows`, `orgAdapter.getOrg`, `periodResolver.normalizeForWrite`, `templateService.getVersionDetail` |
+| `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData`, `periodResolver.normalizeForWrite` |
+| `applyPeriodPlaceholders` | private | — | — |
+| `replacePeriodPlaceholderValue` | private | — | — |
 | `applyMappings` | private | — | — |
 | `resolveDimFieldRole` | private | — | — |
 | `normalizeKeyPart` | private | — | — |
@@ -520,7 +539,7 @@
 | `calculate` | public | — | `calcService.executeCalculate` |
 | `validate` | public | — | `calcService.validateMaterial` |
 | `previewValidationSource` | public | — | `calcService.previewValidationSource` |
-| `previewFetch` | public | — | `fetchService.previewFetch` |
+| `previewFetch` | public | — | `asyncJobService.createJob`, `asyncJobService.runAsync`, `fetchService.commitFetch`, `fetchService.previewFetch` |
 | `commitFetch` | public | — | `fetchService.commitFetch` |
 | `previewAggregate` | public | — | `aggregationService.previewAggregate` |
 | `executeAggregate` | public | — | `aggregationService.executeAggregate` |
@@ -534,37 +553,40 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 56 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 61 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listMaterials` | public | — | — |
-| `listMaterials (重载2)` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualifications`, `orgAdapter.listSelfAndDescendants`, `taskBindingService.ensureDefaultQueryMaterial` |
+| `listMaterials (重载2)` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualifications`, `orgAdapter.listSelfAndDescendants`, `periodResolver.describe`, `periodResolver.resolve`, `taskBindingService.ensureDefaultQueryMaterial` |
+| `insertByCostMonitorId` | private | — | — |
+| `compareCostMonitorId` | private | — | — |
+| `leadingNumber` | private | — | — |
 | `MaterialBlocks` | private | — | — |
 | `loadMaterialBlocks` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TMPL_BLOCK | — |
 | `latestReject` | private | OOS_PC_RPT_APPROVAL_ACTION | — |
-| `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `fetchProfileService.listLockedRoutesForTemplate`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `fetchProfileService.listLockedRoutesForTemplate`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `periodResolver.defaultPeriod`, `periodResolver.describe`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `getMultiOrgBlockData` | public | — | — |
 | `getMultiOrgBlockData (重载2)` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `saveMultiOrgBlockData` | public | — | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `saveMultiOrgBlockData` | public | — | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalizeForWrite`, `templateService.getVersionDetail` |
 | `loadMultiOrgFilteredRows` | public | — | — |
 | `selectedCompanies` | private | — | — |
-| `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `matchesFilters` | private | — | — |
 | `getAllBlocksPreview` | public | — | — |
 | `reviewCopiedAggregation` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `saveBlockData` | public | — | — |
 | `saveGeneratedBlockData` | public | — | — |
-| `saveBlockData (重载2)` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail` |
+| `saveBlockData (重载2)` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record`, `authAdapter.requireMenu`, `periodResolver.normalizeForWrite`, `templateService.getVersionDetail` |
 | `validateExistingDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `insertDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `setBusinessState` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `setSingleFreeze` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `reopenCompleted` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
 | `hasAnyBusinessData` | public | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SPEC_ASSET_CARD | — |
-| `bumpInstanceRevisionAndNotifyParents` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `bumpInstanceRevisionAndNotifyParents` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `markDependentParentsStale` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `loadBlockRows` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
+| `loadBlockRows` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `countBlockRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `loadEntityRows` | private | — | — |
 | `readColumnIgnoreCase` | private | — | — |
@@ -592,6 +614,8 @@
 | `isValidDateText` | private | — | — |
 | `cellEnumCode` | private | — | — |
 | `loadAllowedEnumValues` | private | OOS_PC_RPT_RESOURCE | — |
+| `effectiveBlockStates` | private | — | — |
+| `summarizePeriodCompleteness` | private | — | `periodResolver.allowedPeriods` |
 | `hasDependencyStale` | private | — | — |
 | `hasIncompleteBlock` | private | — | — |
 
@@ -614,11 +638,12 @@
 
 ### AuditLogService
 
-`backend/src/main/java/com/pipeline/report/module/job/AuditLogService.java` · class · @Service · 3 个方法
+`backend/src/main/java/com/pipeline/report/module/job/AuditLogService.java` · class · @Service · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `record` | public | OOS_PC_RPT_CHANGE_LOG | — |
+| `record` | public | — | — |
+| `record (重载2)` | public | OOS_PC_RPT_CHANGE_LOG | — |
 | `queryLogs` | public | OOS_PC_RPT_CHANGE_LOG, OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants` |
 | `queryLogs (重载2)` | public | — | — |
 
@@ -666,6 +691,29 @@
 
 ## com.pipeline.report.module.task
 
+### PeriodResolver
+
+`backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java` · class · @Service · 16 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `MaterialPeriod` | public | — | — |
+| `resolve` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `resolveByTaskAndIndex` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX | — |
+| `build` | private | — | — |
+| `allowedPeriods` | public | — | — |
+| `defaultPeriod` | public | — | — |
+| `normalize` | public | — | — |
+| `normalizeForWrite` | public | — | — |
+| `normalizeForRead` | public | — | — |
+| `describe` | public | — | — |
+| `periodKeyOf` | public | — | — |
+| `yearOf` | public | — | — |
+| `resolveRelativePeriods` | public | — | — |
+| `scopedBlockKey` | public | — | — |
+| `readBlockState` | public | — | — |
+| `writeBlockState` | public | — | — |
+
 ### TaskAndVersionService
 
 `backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` · class · @Service · 9 个方法
@@ -684,18 +732,22 @@
 
 ### TaskBindingService
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 20 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 24 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `ensureDefaultQueryMaterial` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX | `templateService.ensureDefaultQueryTemplate` |
 | `listTaskBindings` | public | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu` |
+| `hasBusinessData` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | — |
 | `registerNewMaterial` | public | — | — |
 | `registerNewMaterial (重载2)` | public | OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
 | `createInitialBinding` | public | — | — |
 | `createInitialBinding (重载2)` | public | OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
 | `updateBindingConfig` | public | — | — |
-| `updateBindingConfig (重载2)` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `updateBindingConfig (重载2)` | public | — | — |
+| `updateBindingConfig (重载3)` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `applyIsComAnnSwitch` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT, OOS_PC_SPEC_ASSET_CARD | `auditLogService.record`, `periodResolver.defaultPeriod`, `periodResolver.resolveByTaskAndIndex` |
+| `currentIsComAnn` | private | OOS_PC_SOURCE_INDEX | — |
 | `updateDisplayOrder` | public | OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu` |
 | `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `adoptMigration` | public | OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |

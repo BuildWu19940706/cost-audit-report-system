@@ -5,9 +5,10 @@ files:
   - backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
+  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
-rules: [AT74, AT13]
+rules: [AT74, AT13, AT84]
 ---
 
 # 跨单位维度汇总
@@ -38,7 +39,14 @@ rules: [AT74, AT13]
 - `UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc`
 - `Cr006ScopeArchivalTest`（移除单位后读取侧不可见、审批中拒绝移除、重新加入恢复）
 
+## 完整性按期间（CR-010）
+
+- 汇总完整性 `completeness`、`missingSources`、`lastAggExecGid` 写入 `块@期间` 状态；后一期成功不覆盖前一期，末年同时镜像旧扁平键。
+- 汇总 `EXECUTION` 写入 `PERIOD_KEY`，执行幂等键含期间。
+
 ## 变更历史
+- [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：汇总完整性按期间记录
+
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：汇总来源上下文按有效编报范围过滤
 
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：废止明细物理归集并修复汇总字段映射与单元格级重算排除

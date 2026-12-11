@@ -1291,6 +1291,25 @@
                         </el-select>
                       </template>
                     </el-table-column>
+                    <!-- @feature template-designer @rule AT84 -->
+                    <el-table-column label="来源期间" width="118">
+                      <template #default="{ row }">
+                        <el-select
+                          v-if="row.sourceKind !== 'CURRENT_RECORD'"
+                          v-model="row.sourcePeriod"
+                          size="small"
+                          style="width:100%"
+                          :title="row.sourcePeriod === 'ALL' ? '全周期仅支持 SUM/COUNT，且仅适用于流量类字段' : '相对当前期间读取来源已保存值，不触发跨期重算'"
+                        >
+                          <el-option value="CURRENT" label="同期间" />
+                          <el-option value="LAST" label="末年" />
+                          <el-option value="FIRST" label="首年" />
+                          <el-option value="OFFSET:-1" label="上一年" />
+                          <el-option value="ALL" label="全周期" />
+                        </el-select>
+                        <span v-else class="hint">同行</span>
+                      </template>
+                    </el-table-column>
                     <el-table-column label="取值单位范围" width="136">
                       <template #default="{ row }">
                         <el-select
@@ -3151,6 +3170,7 @@ async function selectRule(row: any) {
   const srcs = JSON.parse(JSON.stringify(row.expression?.sources || [])).map((s: any) => ({
     aggMode: s.sourceKind === 'CURRENT_RECORD' ? 'SINGLE' : 'SUM',
     orgScope: s.orgScope || 'SELF',
+    sourcePeriod: s.sourcePeriod || 'CURRENT',
     itemKeys: [],
     fieldFilters: [],
     ...s,
@@ -3219,6 +3239,7 @@ function addRuleSource() {
     fieldCode: f0?.fieldCode || '',
     orgScope: 'SELF',
     aggMode: 'SUM',
+    sourcePeriod: 'CURRENT',
     itemKeys: [],
     fieldFilters: []
   })
@@ -3288,7 +3309,6 @@ function newFetchPlan() {
     sourceType: 'MID_API',
     writeStrategy: 'FIELD_UPDATE',
     emptyPolicy: 'KEEP',
-    periodMode: 'TASK_WIDE',
     isDefault: !(currentBlock.value.fetchPlans || []).length,
     keyFields: currentBlock.value.tableType === 'DIMENSION' ? ['itemCode'] : [],
     mappings: [],

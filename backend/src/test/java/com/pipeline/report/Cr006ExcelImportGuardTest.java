@@ -85,11 +85,11 @@ class Cr006ExcelImportGuardTest {
 
     @Test
     void periodMismatchIsRejected() {
-        byte[] file = rewriteMeta(export(), json -> json.replace("\"periodKey\":\"TASK_PERIOD\"", "\"periodKey\":\"2025-01\""));
+        byte[] file = rewriteMeta(export(), json -> json.replace("\"periodKey\":\"YEAR:2025\"", "\"periodKey\":\"2025-01\""));
         BizException ex = assertThrows(BizException.class,
                 () -> excel.previewImport(rel, file, "SYNC_KEYS", List.of(), "BLK_DTL"));
         assertEquals("CONTEXT_MISMATCH", ex.getCode());
-        assertTrue(ex.getMessage().contains("2025-01") && ex.getMessage().contains("TASK_PERIOD"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("2025-01"), ex.getMessage());
     }
 
     @Test

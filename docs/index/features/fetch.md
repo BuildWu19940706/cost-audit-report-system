@@ -7,8 +7,9 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java
   - frontend/src/views/fetch/FetchProfileView.vue
   - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
-rules: [AT79, AT83, AT48, AT54]
+rules: [AT79, AT83, AT48, AT54, AT84]
 ---
 
 # 接口取数与按规则的取数方案路由
@@ -57,7 +58,16 @@ rules: [AT79, AT83, AT48, AT54]
 - `FetchExecutionSeamTest`
 - `Cr006DataIntegrityTest`（数值/前导零主键、`CLEAR_FIELDS` 跳过合成行）
 
+## 期间参数为准（CR-010）
+
+- `periodMode` 停用：`FetchExecutionService` 不再读取该配置，目标期间一律按 `PeriodResolver` 校验资料合法集合；旧方案中的值被忽略，模板保存不再写回。
+- 服务端注入 `periodKey`/`periodYear`，方案 `PARAMS_JSON` 的键或值可用 `{{periodKey}}`/`{{periodYear}}` 占位符接接口参数。
+- 维度块预览确认写入；明细块 `directCommit=true` 时由 `MaterialController` 直接原子提交，超过 5000 行创建 `ASYNC_JOB` 异步提交。
+- `EXECUTION` 写入 `PERIOD_KEY`，`STAGE_HASH`/`REQUEST_HASH` 纳入期间，同一请求内容跨期不共用幂等结果。
+
 ## 变更历史
+- [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：periodMode 停用、期间注入与占位符、明细直存
+
 - [CR-009 取数方案改为按取数规则路由](../../changes/CR-009-fetch-rule-routing.md)：删除候选切换接口、路由改绑规则、默认规则、接口列删除与三层引用保护
 - 2026-12-11 缺陷修复：取数方案候选块列表不再静默过滤未配置取数规则的块，返回 `routable`/`planCount`/`draftPlanCount` 并由前端置灰提示，修复"新建取数方案时模板与数据块下拉显示无数据"。
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：取数主键规范化、`CLEAR_FIELDS` 跳过未落库行

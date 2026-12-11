@@ -9,6 +9,7 @@
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `BizException` | AT74 |
+| `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `resolve` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `toString` | AT74 |
 
 ## calc-validate
@@ -18,6 +19,7 @@
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `isCurrentRow` | C11 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `matchesCompareOperator` | AT77 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `validateCrossPeriodCycles` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `collectIdentifiers` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `evaluateNumeric` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `validateSyntax` | AT76 |
@@ -38,6 +40,7 @@
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT69 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT72 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `previewImport` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `requireFillBlock` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `resolveExcelImportPolicy` | AT72 |
 | `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `commitRechecksImportSwitchBeforeWriting` | AT70 |
@@ -70,6 +73,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listTemplateBlockCandidates` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `resolveLockedRoute` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `updateProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewFetch` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `previewRebind` | AT83 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensurePublishedVersionKeepsRoutedRules` | AT83 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureReferencedRuleKeysKept` | AT83 |
@@ -84,6 +88,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `enforceCellWriteProtection` | AT44 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `hasIncomingDataValues` | AT65 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `insertByCostMonitorId` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateStaleManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
@@ -91,15 +96,21 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `validateExistingDetailRows` | AT70 |
+| `backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java` | `PeriodResolver` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `assertUnitsRemovable` | AT44 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `unrestrictedDetailDeleteIsScopedToCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `multiOrgOnlineSaveSupportsEditAndDeleteForbidsInsertAndGuardsFrozenUnit` | AT73 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `filterAndPageAcrossUnits` | AT68 |
+| `backend/src/test/java/com/pipeline/report/VirtualDrilldownRowOrderTest.java` | `virtualDrilldownRowSortsByCostMonitorIdWithNormalRows` | AT75 |
+| `frontend/src/views/fill/DataCompileView.vue` | `periodCompletenessHint` | AT84 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `?` | AT84 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `computed` | AT80 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onPeriodChange` | AT84 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onSelectBlockChange` | AT71 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onWorkspaceOrgMultiChange` | AT68 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `persistCurrentBlock` | AT73 |
+| `frontend/src/views/task/BindingSettingView.vue` | `?` | AT84 |
 
 ## template-designer
 
@@ -115,4 +126,5 @@
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `sortTemplatesByDependency` | — |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `validateCopySource` | — |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
+| `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT84 |
 

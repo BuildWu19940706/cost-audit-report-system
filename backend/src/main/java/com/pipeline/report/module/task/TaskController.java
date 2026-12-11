@@ -132,7 +132,8 @@ public class TaskController {
         List<String> scopeCompIds = (List<String>) req.get("scopeCompIds");
         Boolean requireValidation = req.get("requireValidation") != null ? Boolean.valueOf(req.get("requireValidation").toString()) : null;
         Boolean allowProxyFill = req.get("allowProxyFill") != null ? Boolean.valueOf(req.get("allowProxyFill").toString()) : null;
-        return ApiResponse.ok(taskBindingService.updateBindingConfig(bindingGid, scopeCompIds, requireValidation, allowProxyFill));
+        Boolean isComAnn = req.get("isComAnn") != null ? Boolean.valueOf(req.get("isComAnn").toString()) : null;
+        return ApiResponse.ok(taskBindingService.updateBindingConfig(bindingGid, scopeCompIds, requireValidation, allowProxyFill, isComAnn));
     }
 
     @PatchMapping("/bindings/{bindingGid}/display-order")

@@ -8,23 +8,23 @@
 
 | 表 | 说明 | 引入版本 | 列数 | 引用的 Java 类 |
 |---|---|---|---|---|
-| [OOS_PC_ACCOUNT_ENTITY_REL](#oos_pc_account_entity_rel) | 监审会计主体相关性设置表 | V1 | 41 | MaterialFillService, TaskAndVersionService, TemplateService |
+| [OOS_PC_ACCOUNT_ENTITY_REL](#oos_pc_account_entity_rel) | 监审会计主体相关性设置表 | V1 | 41 | MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService |
 | [OOS_PC_AUDIT_DATA_VERSION](#oos_pc_audit_data_version) | 监审数据版本表 | V1 | 18 | FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService |
-| [OOS_PC_AUDIT_SPEC_CERTS](#oos_pc_audit_spec_certs) | 特殊凭证明细账记录表 | V1 | 96 | MaterialFillService, TaskAndVersionService, TemplateService |
-| [OOS_PC_AUDIT_TASKS](#oos_pc_audit_tasks) | 监审任务 | V1 | 17 | TaskAndVersionService, TaskBindingService, WriteGuardService |
+| [OOS_PC_AUDIT_SPEC_CERTS](#oos_pc_audit_spec_certs) | 特殊凭证明细账记录表 | V1 | 96 | MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService |
+| [OOS_PC_AUDIT_TASKS](#oos_pc_audit_tasks) | 监审任务 | V1 | 18 | PeriodResolver, TaskAndVersionService, TaskBindingService, WriteGuardService |
 | [OOS_PC_AUDIT_TASK_SCOPE](#oos_pc_audit_task_scope) | 监审任务范围 | V1 | 13 | TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_RPT_APPROVAL_ACTION](#oos_pc_rpt_approval_action) | 审批动作事实 | V3 | 13 | ApprovalService, MaterialFillService |
 | [OOS_PC_RPT_APPROVAL_ROUND](#oos_pc_rpt_approval_round) | 资料统一审批轮次 | V3 | 13 | ApprovalService, CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_RPT_ASYNC_JOB](#oos_pc_rpt_async_job) | 大明细异步作业表（导入/导出/取数/汇总进度追踪与结果回查） | V3 | 18 | AsyncJobService |
 | [OOS_PC_RPT_BOUND_FIELD](#oos_pc_rpt_bound_field) | 实体及查询字段快照 | V3 | 15 | TemplateService |
-| [OOS_PC_RPT_CHANGE_LOG](#oos_pc_rpt_change_log) | 业务及配置变更审计 | V3 | 14 | AuditLogService |
+| [OOS_PC_RPT_CHANGE_LOG](#oos_pc_rpt_change_log) | 业务及配置变更审计 | V3 | 15 | AuditLogService |
 | [OOS_PC_RPT_CUSTOM_TYPE](#oos_pc_rpt_custom_type) |  | V5 | 10 | TemplateService |
 | [OOS_PC_RPT_DIM_DATA](#oos_pc_rpt_dim_data) | 公共维度业务行 | V3 | 16 | CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService |
 | [OOS_PC_RPT_DIM_FIELD](#oos_pc_rpt_dim_field) | 公共维度字段定义 | V3 | 14 | TemplateService |
 | [OOS_PC_RPT_DIM_ITEM](#oos_pc_rpt_dim_item) | 公共维度固定项目定义 | V3 | 12 | TemplateService |
 | [OOS_PC_RPT_DTL_DATA](#oos_pc_rpt_dtl_data) | 公共明细业务行 | V3 | 14 | CalcAndValidateService, ExcelService, MaterialFillService, TaskAndVersionService, TaskBindingService |
 | [OOS_PC_RPT_DTL_FIELD](#oos_pc_rpt_dtl_field) | 公共明细字段定义 | V3 | 13 | TemplateService |
-| [OOS_PC_RPT_EXECUTION](#oos_pc_rpt_execution) | 统一执行记录 | V3 | 19 | ExcelService, FetchExecutionService, MaterialFillService, TaskAndVersionService, UnitAggregationService |
+| [OOS_PC_RPT_EXECUTION](#oos_pc_rpt_execution) | 统一执行记录 | V3 | 20 | ExcelService, FetchExecutionService, MaterialFillService, TaskAndVersionService, UnitAggregationService |
 | [OOS_PC_RPT_EXEC_SOURCE](#oos_pc_rpt_exec_source) | 执行来源及完整性 | V3 | 12 | MaterialFillService, UnitAggregationService |
 | [OOS_PC_RPT_EXEC_STAGE](#oos_pc_rpt_exec_stage) | 执行暂存行 | V3 | 14 | ExcelService, FetchExecutionService |
 | [OOS_PC_RPT_FETCH_PLAN](#oos_pc_rpt_fetch_plan) | 接口取数方案 | V3 | 18 | FetchProfileService, MaterialFillService, TaskBindingService, TemplateService |
@@ -39,9 +39,9 @@
 | [OOS_PC_RPT_TMPL_BLOCK](#oos_pc_rpt_tmpl_block) | 模板数据块定义 | V3 | 16 | ApprovalService, FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService, WriteGuardService |
 | [OOS_PC_RPT_TMPL_VERSION](#oos_pc_rpt_tmpl_version) | 模板完整版本 | V3 | 16 | CalcAndValidateService, FetchProfileService, MaterialFillService, TaskBindingService, TemplateService |
 | [OOS_PC_RPT_VERSION_EXT](#oos_pc_rpt_version_ext) | 监审数据版本扩展 | V3 | 11 | FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, WriteGuardService |
-| [OOS_PC_SOURCE_INDEX](#oos_pc_source_index) | 监审成本调查表目录设置表 | V1 | 24 | CalcAndValidateService, ExcelService, FetchProfileService, MaterialFillService, QueryReportService, TaskBindingService, TemplateService |
-| [OOS_PC_SOURCE_IND_REL_UNIT](#oos_pc_source_ind_rel_unit) | 监审成本调查表上报状态记录表 | V1 | 27 | ApprovalService, AsyncJobService, AuditLogService, CalcAndValidateService, MaterialFillService, TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
-| [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TaskAndVersionService, TemplateService |
+| [OOS_PC_SOURCE_INDEX](#oos_pc_source_index) | 监审成本调查表目录设置表 | V1 | 24 | CalcAndValidateService, ExcelService, FetchProfileService, MaterialFillService, PeriodResolver, QueryReportService, TaskBindingService, TemplateService |
+| [OOS_PC_SOURCE_IND_REL_UNIT](#oos_pc_source_ind_rel_unit) | 监审成本调查表上报状态记录表 | V1 | 27 | ApprovalService, AsyncJobService, AuditLogService, CalcAndValidateService, MaterialFillService, PeriodResolver, TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
+| [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateService |
 | [SYS_MOCK_ORG](#sys_mock_org) | 模拟组织机构树（支持汇总当天关系、上下级混选拦截与上级代填下级校验） | V1 | 10 | MockOrgAdapter, TaskAndVersionService, TaskBindingService |
 | [SYS_MOCK_ORG_TRANSFER](#sys_mock_org_transfer) |  | V5 | 9 | — |
 | [SYS_MOCK_USER](#sys_mock_user) | 模拟用户、所属单位、岗位角色(FILLER/AUDITOR/REVIEWER)及菜单访问权限 | V1 | 7 | MockMenuAuthAdapter |
@@ -53,7 +53,7 @@
 监审会计主体相关性设置表 - 保留会计主体及账套业务列 按资料实例保存独立申报记录
 
 - 主键：`ACC_ENT_REL_GID`
-- 索引：`UNIQUE UK_ACC_ENT_RECORD(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_ACC_ENT_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)`
+- 索引：`UNIQUE UK_ACC_ENT_RECORD(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_ACC_ENT_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)`；`UNIQUE UK_ACC_ENT_RECORD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY,RECORD_KEY)`
 
 | 列 | 类型 | 引入 | 说明 |
 |---|---|---|---|
@@ -131,7 +131,7 @@
 特殊凭证明细账记录表 - 保留特殊凭证物理业务列 不用凭证号作为跨资料全局记录键
 
 - 主键：`AUDIT_SPEC_CERTS_GID`
-- 索引：`UNIQUE UK_SPEC_CERTS_RECORD(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_SPEC_CERTS_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)`；`IDX_SPEC_CERTS_DOCNO(REL_UNIT_GID,BLOCK_KEY,DOCUMENT_NO)`
+- 索引：`UNIQUE UK_SPEC_CERTS_RECORD(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_SPEC_CERTS_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)`；`IDX_SPEC_CERTS_DOCNO(REL_UNIT_GID,BLOCK_KEY,DOCUMENT_NO)`；`UNIQUE UK_SPEC_CERTS_RECORD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY,RECORD_KEY)`
 
 | 列 | 类型 | 引入 | 说明 |
 |---|---|---|---|
@@ -257,6 +257,7 @@
 | `FOUNDER` | VARCHAR(50) | V1 | 原记录创建账号 与审批实际办理账号职责不同 |
 | `LS_MODIFIER` | VARCHAR(50) | V1 | 原最后修改账号 逐次修改仍记CHANGE_LOG |
 | `LAST_UP_TIME` | TIMESTAMPTZ | V1 | 原最后修改时间 不代替DATA_REV和ROW_REV并发协议 |
+| `PERIOD_TYPE` | VARCHAR(16) | V13 | 任务周期类型 YEAR=年度（本期唯一开放值），QUARTER/MONTH 仅枚举预留；解析器对非 YEAR 报错不回退 |
 
 ### OOS_PC_AUDIT_TASK_SCOPE
 
@@ -402,6 +403,7 @@
 | `ACTOR` | VARCHAR(50) | V3 | 实际操作账号 |
 | `ACTED_AT` | TIMESTAMPTZ | V3 | 操作服务端时间 |
 | `REASON` | VARCHAR(2000) | V3 | 覆盖或受控操作依据 |
+| `PERIOD_KEY` | VARCHAR(64) | V13 | 业务变更所属期间；配置类事件可为空 |
 
 ### OOS_PC_RPT_CUSTOM_TYPE
 
@@ -498,7 +500,7 @@
 公共明细业务行 - 保存模板可配置业务字段 每条明细独立稳定身份 可按能力增删
 
 - 主键：`DTL_DATA_GID`
-- 索引：`UNIQUE UK_RPT_DTL_DATA_REC(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_RPT_DTL_DATA_SCOPE_SORT(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY,SORT_NO)`
+- 索引：`UNIQUE UK_RPT_DTL_DATA_REC(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_RPT_DTL_DATA_SCOPE_SORT(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY,SORT_NO)`；`UNIQUE UK_RPT_DTL_DATA_REC(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY,RECORD_KEY)`；`IDX_RPT_DTL_DATA_PERIOD_KEY(PERIOD_KEY)`
 
 | 列 | 类型 | 引入 | 说明 |
 |---|---|---|---|
@@ -545,7 +547,7 @@
 统一执行记录 - 跟踪取数 计算 汇总 导入 导出 复制及迁移 执行成功不等于审批通过
 
 - 主键：`EXEC_GID`
-- 索引：`UNIQUE UK_RPT_EXEC_REQ(TASK_GID,REQUEST_ID)`；`IDX_RPT_EXEC_REL_UNIT(REL_UNIT_GID,EXEC_KIND,EXEC_STATE)`；`IDX_RPT_EXEC_REL_KIND_TIME(REL_UNIT_GID,EXEC_KIND,EXEC_STATE,LAST_UP_TIMEDESC)`
+- 索引：`UNIQUE UK_RPT_EXEC_REQ(TASK_GID,REQUEST_ID)`；`IDX_RPT_EXEC_REL_UNIT(REL_UNIT_GID,EXEC_KIND,EXEC_STATE)`；`IDX_RPT_EXEC_REL_KIND_TIME(REL_UNIT_GID,EXEC_KIND,EXEC_STATE,LAST_UP_TIMEDESC)`；`UNIQUE UK_RPT_EXEC_REQ(TASK_GID,REQUEST_ID,PERIOD_KEY)`；`IDX_RPT_EXEC_PERIOD(TASK_GID,PERIOD_KEY)`
 
 | 列 | 类型 | 引入 | 说明 |
 |---|---|---|---|
@@ -568,6 +570,7 @@
 | `FOUNDER` | VARCHAR(50) | V3 | 创建人账号 不混用现有NUMERIC办理人字段 |
 | `LAST_UP_TIME` | TIMESTAMPTZ | V3 | 最近修改时间 用于运维排查 不代替业务修订 |
 | `LS_MODIFIER` | VARCHAR(50) | V3 | 最近修改账号 与逐次操作日志配合 |
+| `PERIOD_KEY` | VARCHAR(64) | V13 | 执行目标期间；整版本复制等任务级执行可为空 |
 
 ### OOS_PC_RPT_EXEC_SOURCE
 
@@ -963,7 +966,7 @@
 特殊资产卡片明细记录表 - 保留特殊资产物理业务列 按实例块独立复制 不改源资产主档
 
 - 主键：`SPEC_ASSET_CARD_GID`
-- 索引：`UNIQUE UK_SPEC_ASSET_RECORD(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_SPEC_ASSET_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)`；`IDX_SPEC_ASSET_CODE(REL_UNIT_GID,BLOCK_KEY,ASSET_CODE)`
+- 索引：`UNIQUE UK_SPEC_ASSET_RECORD(REL_UNIT_GID,BLOCK_KEY,RECORD_KEY)`；`IDX_SPEC_ASSET_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)`；`IDX_SPEC_ASSET_CODE(REL_UNIT_GID,BLOCK_KEY,ASSET_CODE)`；`UNIQUE UK_SPEC_ASSET_RECORD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY,RECORD_KEY)`
 
 | 列 | 类型 | 引入 | 说明 |
 |---|---|---|---|

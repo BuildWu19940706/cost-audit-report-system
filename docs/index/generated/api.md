@@ -64,7 +64,7 @@
 | PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}/multi-org-save` | `MaterialController#saveMultiOrgBlock` | `fillService.saveMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#persistCurrentBlock` |
 | POST | `/api/v1/materials/{relUnitGid}/business-state` | `MaterialController#setBusinessState` | `fillService.setBusinessState` | `frontend/src/views/fill/MaterialWorkspaceView.vue#toggleNoBusiness` |
 | POST | `/api/v1/materials/{relUnitGid}/calculate` | `MaterialController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
-| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` | `fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
+| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` | `asyncJobService.createJob`<br>`asyncJobService.runAsync`<br>`fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
 | POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialController#freeze` | `fillService.setSingleFreeze` | `frontend/src/views/fill/DataCompileView.vue#freezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
 | GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `MaterialController#getMultiOrgData` | `fillService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#fetchMergedPage` |
 | POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
@@ -96,7 +96,7 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | `taskBindingService.updateBindingConfig` | `frontend/src/views/task/BindingSettingView.vue#saveScopeEdit`<br>`frontend/src/views/task/BindingSettingView.vue#toggleProxyFill`<br>`frontend/src/views/task/BindingSettingView.vue#toggleValidation` |
+| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | `taskBindingService.updateBindingConfig` | `frontend/src/views/task/BindingSettingView.vue#saveScopeEdit`<br>`frontend/src/views/task/BindingSettingView.vue#toggleIsComAnn`<br>`frontend/src/views/task/BindingSettingView.vue#toggleProxyFill`<br>`frontend/src/views/task/BindingSettingView.vue#toggleValidation` |
 | POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | `taskBindingService.adoptMigration` | `frontend/src/views/task/BindingSettingView.vue#confirmAdopt` |
 | PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | `taskBindingService.updateDisplayOrder` | — |
 | POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | `taskBindingService.previewRebind` | `frontend/src/views/task/BindingSettingView.vue#runPreview` |

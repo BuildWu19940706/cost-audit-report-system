@@ -163,6 +163,19 @@
             <span v-else class="rpt-muted">-</span>
           </template>
         </el-table-column>
+        <!-- @feature fill-workspace @rule AT84 -->
+        <el-table-column label="按周期分份" width="105" align="center">
+          <template #default="{ row }">
+            <el-switch
+              v-if="row.bindingGid && !row.queryOnly"
+              v-model="row.isComAnn"
+              size="small"
+              :aria-label="`切换 ${row.materialName} 按周期分份`"
+              @change="toggleIsComAnn(row)"
+            />
+            <span v-else class="rpt-muted">-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="办理边界" width="105" align="center">
           <template #default="{ row }">
             <span v-if="row.queryOnly" class="rpt-badge rpt-badge--normal">只读查询</span>
@@ -617,6 +630,29 @@ async function toggleProxyFill(row: any) {
     ElMessage.success(nextVal ? '已允许上级代填下级数据' : '已禁止上级代填下级数据')
   } catch {
     row.allowProxyFill = !nextVal
+  }
+}
+
+async function toggleIsComAnn(row: any) {
+  const nextVal = row.isComAnn
+  if (nextVal && row.hasBusinessData) {
+    try {
+      await ElMessageBox.confirm(
+        '切换为按周期分份后，现有数据将原地保留为末年（2025）数据，之后可按年份分别填报。确认继续？',
+        '确认按周期分份',
+        { type: 'warning', confirmButtonText: '确认切换', cancelButtonText: '取消' }
+      )
+    } catch {
+      row.isComAnn = !nextVal
+      return
+    }
+  }
+  try {
+    await api.patch(`/bindings/${row.bindingGid}`, { isComAnn: nextVal })
+    ElMessage.success(nextVal ? '已切换为按周期分份' : '已切换为整期一份')
+  } catch (error: any) {
+    row.isComAnn = !nextVal
+    ElMessage.error(error?.message || '切换失败')
   }
 }
 

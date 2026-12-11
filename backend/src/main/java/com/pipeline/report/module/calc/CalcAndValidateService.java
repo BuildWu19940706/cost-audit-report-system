@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,6 +34,7 @@ public class CalcAndValidateService {
     private final MaterialFillService fillService;
     private final OrgAdapter orgAdapter;
     private final ApprovalService approvalService;
+    private final PeriodResolver periodResolver;
 
     /**
      * 执行本表/跨行/同单位跨表公式计算（C01～C13 / AT04～AT09）。
@@ -62,9 +64,12 @@ public class CalcAndValidateService {
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, null);
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
-        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
+        PeriodResolver.MaterialPeriod periodContext = periodResolver.resolve(relUnitGid);
+        String effPeriod = periodResolver.normalize(periodContext, periodKey, false);
         CalcContextCache cache = new CalcContextCache(ctx, effPeriod);
 
+        // CR-010 K21：拓扑节点扩为“块 × 期间”，跨期引用同样检出环（先于块级排序，优先给出期间定位）
+        validateCrossPeriodCycles(blocks, periodResolver.allowedPeriods(periodContext));
         List<Map<String, Object>> targetBlocks = (blockKey != null && !blockKey.isBlank())
                 ? blocks.stream().filter(b -> blockKey.equals(b.get("blockKey"))).toList()
                 : topoOrderBlocks(blocks);
@@ -175,6 +180,9 @@ public class CalcAndValidateService {
                 cache.invalidate(relUnitGid, bk);
                 anyChanged = true;
             }
+            if (!cache.lineage.isEmpty()) {
+                persistBlockLineage(relUnitGid, bk, effPeriod, cache.lineage.values());
+            }
         }
 
         WriteGuardService.InstanceContext after = writeGuard.loadContext(relUnitGid);
@@ -187,6 +195,25 @@ public class CalcAndValidateService {
         ret.put("unverifiedChildCount", cache.unverifiedChildren.size());
         ret.put("unverifiedChildren", cache.unverifiedChildrenList());
         return ret;
+    }
+
+    /** 把本次计算引用的来源期间修订写入块状态 lineage（CR-010 K20），不递增 DATA_REV。 */
+    @SuppressWarnings("unchecked")
+    private void persistBlockLineage(Long relUnitGid, String blockKey, String periodKey, Collection<Map<String, Object>> refs) {
+        List<String> locked = jdbcTemplate.queryForList(
+                "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
+                String.class, relUnitGid);
+        Map<String, Object> allStates = new LinkedHashMap<>(
+                locked.isEmpty() ? Map.of() : JsonUtils.parseMap(locked.get(0)));
+        PeriodResolver.MaterialPeriod mp = periodResolver.resolve(relUnitGid);
+        String defaultPeriod = periodResolver.defaultPeriod(mp);
+        Map<String, Object> bs = new LinkedHashMap<>(
+                (Map<String, Object>) PeriodResolver.readBlockState(allStates, blockKey, periodKey, defaultPeriod));
+        bs.put("lineage", new ArrayList<>(refs));
+        PeriodResolver.writeBlockState(allStates, blockKey, periodKey, bs, defaultPeriod);
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                JsonUtils.toJson(allStates), Timestamp.from(Instant.now()), UserContext.require().getUsername(), relUnitGid);
     }
 
     private record InBlockDep(String fieldCode, Set<String> itemKeys, boolean recordSet) {}
@@ -366,8 +393,11 @@ public class CalcAndValidateService {
         }
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
-        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
-        CalcContextCache cache = new CalcContextCache(ctx, effPeriod);
+        // CR-010 K12：整表校验遍历资料全部合法期间（整期仅末年，分份全部年份）
+        PeriodResolver.MaterialPeriod periodContext = periodResolver.resolve(relUnitGid);
+        List<String> periods = periodResolver.allowedPeriods(periodContext);
+        String defaultPeriod = periodResolver.defaultPeriod(periodContext);
+        CalcContextCache cache = null;
 
         Map<String, Map<String, Object>> allBlocksMap = new LinkedHashMap<>();
         for (Map<String, Object> ab : blocks) {
@@ -376,6 +406,8 @@ public class CalcAndValidateService {
         List<ValidationIssue> allIssues = new ArrayList<>();
         Map<String, Object> blockStates = new LinkedHashMap<>(ctx.getBlockState());
 
+        for (String effPeriod : periods) {
+        cache = new CalcContextCache(ctx, effPeriod);
         for (Map<String, Object> block : blocks) {
             String bk = String.valueOf(block.get("blockKey"));
             String tableType = String.valueOf(block.get("tableType"));
@@ -500,14 +532,33 @@ public class CalcAndValidateService {
                 }
             }
 
+            Map<String, Object> bs = new LinkedHashMap<>(
+                    (Map<String, Object>) PeriodResolver.readBlockState(blockStates, bk, effPeriod, defaultPeriod));
+            // CR-010 K20：来源期间修订变化时提示过期，但不阻断（只读已保存值，不自动跨期重算）
+            if (bs.get("lineage") instanceof List<?> lineageRefs) {
+                for (Object o : lineageRefs) {
+                    if (!(o instanceof Map<?, ?> ref) || ref.get("sourceRelUnitGid") == null) continue;
+                    long srcRel = ((Number) ref.get("sourceRelUnitGid")).longValue();
+                    Integer curRev = jdbcTemplate.queryForObject(
+                            "SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?", Integer.class, srcRel);
+                    int recorded = ref.get("dataRev") != null ? ((Number) ref.get("dataRev")).intValue() : 0;
+                    if (curRev != null && curRev != recorded) {
+                        blockIssues.add(ValidationIssue.builder()
+                                .severity("WARNING").code("LINEAGE_STALE")
+                                .blockKey(bk).periodKey(effPeriod)
+                                .message("来源资料（实例 " + srcRel + "，块 " + ref.get("blockKey")
+                                        + "，期间 " + ref.get("periodKey") + "）已变更，建议重算")
+                                .build());
+                    }
+                }
+            }
             allIssues.addAll(blockIssues);
             boolean blockPassed = blockIssues.stream().noneMatch(i -> isBlockingSeverity(i.getSeverity()));
-            Map<String, Object> bs = blockStates.get(bk) instanceof Map<?, ?> m
-                    ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
             bs.put("validationStatus", blockPassed ? "PASSED" : "FAILED");
             bs.put("validatedDataRev", ctx.getDataRev());
             bs.put("issueCount", blockIssues.size());
-            blockStates.put(bk, bs);
+            PeriodResolver.writeBlockState(blockStates, bk, effPeriod, bs, defaultPeriod);
+        }
         }
 
         long blockingCount = allIssues.stream().filter(i -> isBlockingSeverity(i.getSeverity())).count();
@@ -531,11 +582,19 @@ public class CalcAndValidateService {
                         String.class, relUnitGid);
                 Map<String, Object> latestStates = new LinkedHashMap<>(
                         lockedBs.isEmpty() ? Map.of() : JsonUtils.parseMap(lockedBs.get(0)));
+                List<String> validationKeys = List.of("validatedDataRev", "validationStatus", "blockingCount", "warningCount");
                 for (Map.Entry<String, Object> entry : blockStates.entrySet()) {
                     if (entry.getValue() instanceof Map<?, ?> computedBs) {
-                        Map<String, Object> mergedBs = latestStates.get(entry.getKey()) instanceof Map<?, ?> curBs
-                                ? new LinkedHashMap<>((Map<String, Object>) curBs) : new LinkedHashMap<>();
-                        for (String key : List.of("validatedDataRev", "validationStatus", "blockingCount", "warningCount")) {
+                        // 以计算态为底，保留最新并发写入的非校验字段（completeness/dependencyStale/fillStatus）
+                        Map<String, Object> mergedBs = new LinkedHashMap<>((Map<String, Object>) computedBs);
+                        if (latestStates.get(entry.getKey()) instanceof Map<?, ?> curBs) {
+                            for (Map.Entry<?, ?> cur : curBs.entrySet()) {
+                                if (!validationKeys.contains(String.valueOf(cur.getKey()))) {
+                                    mergedBs.put(String.valueOf(cur.getKey()), cur.getValue());
+                                }
+                            }
+                        }
+                        for (String key : validationKeys) {
                             if (computedBs.containsKey(key)) {
                                 mergedBs.put(key, computedBs.get(key));
                             }
@@ -571,7 +630,7 @@ public class CalcAndValidateService {
         return "BLOCKING".equals(s) || "ERROR".equals(s);
     }
 
-    private record BlockRowsKey(long relGid, String blockKey) {}
+    private record BlockRowsKey(long relGid, String blockKey, String periodKey) {}
     private record ExternalSource(long relGid, Map<String, Object> definition, boolean noBusiness) {}
     private record ExternalBinding(long sourceIndexGid, long latestVerGid, String prjName, Map<String, Object> definition) {}
     private record ScopedInstance(long relGid, String compId, String compName, long tmplVersionGid, boolean noBusiness, boolean qualified) {}
@@ -643,7 +702,20 @@ public class CalcAndValidateService {
         private final Map<Long, ExternalBinding> externalBindings = new HashMap<>();
         private final Map<Long, Long> sourceInstances = new HashMap<>();
         private final Map<String, String> unverifiedChildren = new LinkedHashMap<>();
+        private final Map<String, Map<String, Object>> lineage = new LinkedHashMap<>();
         private List<OrgAdapter.OrgNode> subtreeCache;
+
+        /** 记录来源期间修订，供 LINEAGE_JSON（块状态内）新鲜度比对（CR-010 K20）。 */
+        void recordLineage(long sourceRelGid, String blockKey, String sourcePeriod) {
+            Integer rev = jdbcTemplate.queryForObject(
+                    "SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?", Integer.class, sourceRelGid);
+            Map<String, Object> ref = new LinkedHashMap<>();
+            ref.put("sourceRelUnitGid", sourceRelGid);
+            ref.put("blockKey", blockKey);
+            ref.put("periodKey", sourcePeriod);
+            ref.put("dataRev", rev == null ? 0 : rev);
+            lineage.put(sourceRelGid + "|" + blockKey + "|" + sourcePeriod, ref);
+        }
 
         List<Map<String, Object>> unverifiedChildrenList() {
             List<Map<String, Object>> list = new ArrayList<>();
@@ -758,15 +830,59 @@ public class CalcAndValidateService {
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows(long relGid, Map<String, Object> block) {
-            BlockRowsKey key = new BlockRowsKey(relGid, String.valueOf(block.get("blockKey")));
-            return blockRows.computeIfAbsent(key, k -> (List<Map<String, Object>>)
-                    fillService.loadBlockRows(relGid, block, periodKey, 1, 50000).get("rows"));
+            return rows(relGid, block, periodKey);
         }
 
-        void invalidate(long relGid, String blockKey) {
-            BlockRowsKey key = new BlockRowsKey(relGid, blockKey);
-            blockRows.remove(key);
-            savedRows.remove(key);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows(long relGid, Map<String, Object> block, String readPeriod) {
+            BlockRowsKey key = new BlockRowsKey(relGid, String.valueOf(block.get("blockKey")), readPeriod);
+            return blockRows.computeIfAbsent(key, k -> (List<Map<String, Object>>)
+                    fillService.loadBlockRows(relGid, block, readPeriod, 1, 50000).get("rows"));
+        }
+
+        /**
+         * 按来源相对周期解析读取期间（CR-010 K18/K19）。
+         * CURRENT 为当前期间；LAST/FIRST/OFFSET:n 相对当前期间在来源资料合法集合中的位置；
+         * ALL 返回全部合法期间，仅允许 SUM/COUNT。来源为整期而当前非末年时返回当前期间以读取空值（K17）。
+         */
+        List<String> sourcePeriods(long sourceRelGid, String mode) {
+            PeriodResolver.MaterialPeriod sourcePeriod = periodResolver.resolve(sourceRelGid);
+            List<String> allowed = periodResolver.allowedPeriods(sourcePeriod);
+            return PeriodResolver.resolveRelativePeriods(allowed, periodKey, mode);
+        }
+
+        /**
+         * CR-010 K17/K18：相对周期与全周期仅允许“整期资料引用分份来源”；
+         * 分份→分份、分份→整期严格同期间。
+         */
+        void requireRelativePeriodAllowed(long sourceRelGid, String mode) {
+            if (mode == null || mode.isBlank() || "CURRENT".equalsIgnoreCase(mode.trim())) return;
+            PeriodResolver.MaterialPeriod target = periodResolver.resolve(ctx.getRelUnitGid());
+            PeriodResolver.MaterialPeriod source = periodResolver.resolve(sourceRelGid);
+            if (target.split() || !source.split()) {
+                throw new BizException("VALIDATION_ERROR",
+                        "来源期间 [" + mode + "] 仅允许整期资料引用分份来源；分份资料之间及分份引用整期必须同期间");
+            }
+        }
+
+        List<Map<String, Object>> loadSavedRows(BlockRowsKey key) {
+            // 读取来源表维度或明细已保存行
+            List<Map<String, Object>> candidateRows = new ArrayList<>();
+            jdbcTemplate.query(
+                    "SELECT ITEM_KEY, DATA_JSON FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
+                    rs -> {
+                        Map<String, Object> r = JsonUtils.parseMap(rs.getString("DATA_JSON"));
+                        r.put("__itemKey", rs.getString("ITEM_KEY"));
+                        candidateRows.add(r);
+                    }, key.relGid(), key.blockKey(), key.periodKey());
+            jdbcTemplate.query(
+                    "SELECT RECORD_KEY, DATA_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
+                    rs -> {
+                        Map<String, Object> r = JsonUtils.parseMap(rs.getString("DATA_JSON"));
+                        r.put("__recordKey", rs.getString("RECORD_KEY"));
+                        candidateRows.add(r);
+                    }, key.relGid(), key.blockKey(), key.periodKey());
+            return candidateRows;
         }
 
         ExternalSource loadExternalSource(long extTmplGid, String extTmplName) {
@@ -812,24 +928,10 @@ public class CalcAndValidateService {
             return srcRels.get(0);
         }
 
-        List<Map<String, Object>> loadSavedRows(BlockRowsKey key) {
-            // 读取来源表维度或明细已保存行
-            List<Map<String, Object>> candidateRows = new ArrayList<>();
-            jdbcTemplate.query(
-                    "SELECT ITEM_KEY, DATA_JSON FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
-                    rs -> {
-                        Map<String, Object> r = JsonUtils.parseMap(rs.getString("DATA_JSON"));
-                        r.put("__itemKey", rs.getString("ITEM_KEY"));
-                        candidateRows.add(r);
-                    }, key.relGid(), key.blockKey(), periodKey);
-            jdbcTemplate.query(
-                    "SELECT RECORD_KEY, DATA_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
-                    rs -> {
-                        Map<String, Object> r = JsonUtils.parseMap(rs.getString("DATA_JSON"));
-                        r.put("__recordKey", rs.getString("RECORD_KEY"));
-                        candidateRows.add(r);
-                    }, key.relGid(), key.blockKey(), periodKey);
-            return candidateRows;
+        void invalidate(long relGid, String blockKey) {
+            BlockRowsKey key = new BlockRowsKey(relGid, blockKey, periodKey);
+            blockRows.remove(key);
+            savedRows.remove(key);
         }
     }
 
@@ -944,7 +1046,7 @@ public class CalcAndValidateService {
                                     compIds = List.of(cache.ctx.getSourceCompId());
                                 } else {
                                     List<ScopedInstance> insts = cache.resolveScopedInstances(cache.ctx.getSourceIndexGid(), orgScope);
-                                    res = aggregateAcrossInstances(insts, curBlock, cache, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias);
+                                    res = aggregateAcrossInstances(insts, curBlock, cache, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias, cache.periodKey);
                                     compIds = insts.stream().map(ScopedInstance::compId).toList();
                                 }
                                 env.put(alias, res.value());
@@ -961,15 +1063,22 @@ public class CalcAndValidateService {
                                 if (otherBlk == null) {
                                     throw new BizException("NOT_FOUND", "计算来源本表其他数据块不存在: " + srcBk);
                                 }
+                                String sourcePeriodMode = resolveSourcePeriodMode(sm);
+                                cache.requireRelativePeriodAllowed(cache.ctx.getRelUnitGid(), sourcePeriodMode);
+                                if ("ALL".equals(sourcePeriodMode) && !Set.of("SUM", "COUNT").contains(aggMode.toUpperCase(Locale.ROOT))) {
+                                    throw new BizException("VALIDATION_ERROR", "来源变量 [" + alias + "] 使用全周期 ALL 时仅支持 SUM/COUNT 汇总");
+                                }
                                 AggResult res;
                                 List<String> compIds;
                                 if ("SELF".equals(orgScope)) {
-                                    List<Map<String, Object>> otherRows = cache.rows(cache.ctx.getRelUnitGid(), otherBlk);
-                                    res = aggregateSourceRowsWithCount(otherRows, otherBlk, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias);
+                                    List<String> srcPeriods = cache.sourcePeriods(cache.ctx.getRelUnitGid(), sourcePeriodMode);
+                                    res = aggregateOverPeriods(cache.ctx.getRelUnitGid(), srcPeriods, otherBlk, cache, fieldKey, fieldCode, itemKeys,
+                                            fieldFilters, aggMode, nullStrategy, alias, "SELF".equals(orgScope) ? null : orgScope);
                                     compIds = List.of(cache.ctx.getSourceCompId());
                                 } else {
                                     List<ScopedInstance> insts = cache.resolveScopedInstances(cache.ctx.getSourceIndexGid(), orgScope);
-                                    res = aggregateAcrossInstances(insts, otherBlk, cache, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias);
+                                    res = aggregateOverInstancesAndPeriods(insts, otherBlk, cache, fieldKey, fieldCode, itemKeys,
+                                            fieldFilters, aggMode, nullStrategy, alias, sourcePeriodMode);
                                     compIds = insts.stream().map(ScopedInstance::compId).toList();
                                 }
                                 env.put(alias, res.value());
@@ -992,18 +1101,24 @@ public class CalcAndValidateService {
                                 AggResult res;
                                 List<String> compIds;
                                 Map<String, Object> extBlk;
+                                String sourcePeriodMode = resolveSourcePeriodMode(sm);
+                                if ("ALL".equals(sourcePeriodMode) && !Set.of("SUM", "COUNT").contains(aggMode.toUpperCase(Locale.ROOT))) {
+                                    throw new BizException("VALIDATION_ERROR", "来源变量 [" + alias + "] 使用全周期 ALL 时仅支持 SUM/COUNT 汇总");
+                                }
                                 if ("SELF".equals(orgScope)) {
                                     ExternalSource source = cache.externalSources.computeIfAbsent(extTmplGid,
                                             gid -> cache.loadExternalSource(gid, extTmplName));
+                                    cache.requireRelativePeriodAllowed(source.relGid(), sourcePeriodMode);
                                     Map<String, Object> extDef = source.definition();
                                     List<Map<String, Object>> extBlocks = (List<Map<String, Object>>) extDef.getOrDefault("blocks", List.of());
                                     extBlk = extBlocks.stream()
                                             .filter(eb -> srcBk.isBlank() || srcBk.equals(eb.get("blockKey")))
                                             .findFirst()
                                             .orElseThrow(() -> new BizException("NOT_FOUND", "外部表 [" + extTmplName + "] 缺少数据块: " + srcBk));
-                                    List<Map<String, Object>> extRows = source.noBusiness()
-                                            ? List.of() : cache.rows(source.relGid(), extBlk);
-                                    res = aggregateSourceRowsWithCount(extRows, extBlk, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias);
+                                    List<String> srcPeriods = source.noBusiness()
+                                            ? List.of() : cache.sourcePeriods(source.relGid(), sourcePeriodMode);
+                                    res = aggregateOverPeriods(source.relGid(), srcPeriods, extBlk, cache, fieldKey, fieldCode, itemKeys,
+                                            fieldFilters, aggMode, nullStrategy, alias, null);
                                     compIds = List.of(cache.ctx.getSourceCompId());
                                 } else {
                                     // 跨单位穿透：本级无需拥有外部表实例，直接按任务绑定穿透下辖实例（AT75）
@@ -1014,7 +1129,8 @@ public class CalcAndValidateService {
                                             .findFirst()
                                             .orElseThrow(() -> new BizException("NOT_FOUND", "外部表 [" + extTmplName + "] 缺少数据块: " + srcBk));
                                     List<ScopedInstance> insts = cache.resolveScopedInstances(binding.sourceIndexGid(), orgScope);
-                                    res = aggregateAcrossInstances(insts, extBlk, cache, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias);
+                                    res = aggregateOverInstancesAndPeriods(insts, extBlk, cache, fieldKey, fieldCode, itemKeys,
+                                            fieldFilters, aggMode, nullStrategy, alias, sourcePeriodMode);
                                     compIds = insts.stream().map(ScopedInstance::compId).toList();
                                 }
                                 env.put(alias, res.value());
@@ -1055,7 +1171,7 @@ public class CalcAndValidateService {
                         ? (List<Map<String, Object>>) l : List.of();
 
                 long srcRelGid = cache.sourceInstances.computeIfAbsent(sourceIndexGid, cache::loadSourceInstance);
-                BlockRowsKey sourceKey = new BlockRowsKey(srcRelGid, srcBlockKey);
+                BlockRowsKey sourceKey = new BlockRowsKey(srcRelGid, srcBlockKey, cache.periodKey);
                 List<Map<String, Object>> candidateRows = cache.savedRows.computeIfAbsent(sourceKey, cache::loadSavedRows);
 
                 List<BigDecimal> matched = new ArrayList<>();
@@ -1148,6 +1264,92 @@ public class CalcAndValidateService {
     /**
      * 按本模板内跨块依赖（同时覆盖 EXPR_TEXT.sources 与 AST FIELD_REF/BIN_OP/FUNC 节点）对数据块做拓扑排序，确保被依赖块先计算。
      */
+    private record PeriodSourceRef(String blockKey, String sourcePeriod) {}
+
+    /**
+     * 块 × 期间拓扑环检测（CR-010 K21）。节点为 {@code blockKey@YEAR:yyyy}，
+     * 每个期间的块依赖本块规则引用的其他块；相对周期先解析为具体期间，再参与环检测。
+     */
+    // @feature calc-validate @rule AT84
+    @SuppressWarnings("unchecked")
+    private void validateCrossPeriodCycles(List<Map<String, Object>> blocks, List<String> periods) {
+        if (periods.isEmpty()) return;
+        Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
+        for (Map<String, Object> b : blocks) {
+            byKey.put(String.valueOf(b.get("blockKey")), b);
+        }
+        Map<String, Set<String>> deps = new LinkedHashMap<>();
+        for (Map<String, Object> b : blocks) {
+            String bk = String.valueOf(b.get("blockKey"));
+            if ("QUERY".equals(String.valueOf(b.get("tableType")))) continue;
+            List<PeriodSourceRef> refs = new ArrayList<>();
+            for (Map<String, Object> r : (List<Map<String, Object>>) b.getOrDefault("rules", List.of())) {
+                if (!"CALC".equals(r.get("rulePurpose"))) continue;
+                collectPeriodSourceRefs((Map<String, Object>) r.get("expression"), refs);
+            }
+            for (PeriodSourceRef ref : refs) {
+                if (ref.blockKey() == null || ref.blockKey().isBlank() || ref.blockKey().equals(bk)) continue;
+                if (!byKey.containsKey(ref.blockKey())) continue;
+                for (String targetPeriod : periods) {
+                    for (String sourcePeriod : PeriodResolver.resolveRelativePeriods(periods, targetPeriod, ref.sourcePeriod())) {
+                        deps.computeIfAbsent(nodeKey(bk, targetPeriod), k -> new LinkedHashSet<>())
+                                .add(nodeKey(ref.blockKey(), sourcePeriod));
+                    }
+                }
+            }
+        }
+        Set<String> visited = new HashSet<>();
+        Set<String> visiting = new LinkedHashSet<>();
+        for (String node : deps.keySet()) {
+            visitPeriodNode(node, deps, visited, visiting);
+        }
+    }
+
+    private void visitPeriodNode(String node, Map<String, Set<String>> deps, Set<String> visited, Set<String> visiting) {
+        if (visited.contains(node)) return;
+        if (visiting.contains(node)) {
+            throw new BizException("CIRCULAR_DEPENDENCY", "检出跨期循环依赖（块 × 期间）：" + String.join(" → ", visiting) + " → " + node);
+        }
+        visiting.add(node);
+        for (String dep : deps.getOrDefault(node, Set.of())) {
+            visitPeriodNode(dep, deps, visited, visiting);
+        }
+        visiting.remove(node);
+        visited.add(node);
+    }
+
+    private static String nodeKey(String blockKey, String periodKey) {
+        return blockKey + "@" + periodKey;
+    }
+
+    private static List<String> resolveRelativePeriods(List<String> periods, String current, String mode) {
+        return PeriodResolver.resolveRelativePeriods(periods, current, mode);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void collectPeriodSourceRefs(Map<String, Object> expr, List<PeriodSourceRef> out) {
+        if (expr == null) return;
+        String type = String.valueOf(expr.getOrDefault("type", ""));
+        if ("EXPR_TEXT".equals(type) && expr.get("sources") instanceof List<?> srcs) {
+            for (Object sObj : srcs) {
+                if (sObj instanceof Map<?, ?> sm && "OTHER_BLOCK".equals(sm.get("sourceKind"))
+                        && sm.get("sourceBlockKey") != null) {
+                    String mode = sm.get("sourcePeriod") != null ? sm.get("sourcePeriod").toString() : "CURRENT";
+                    out.add(new PeriodSourceRef(sm.get("sourceBlockKey").toString(), mode));
+                }
+            }
+        } else if ("FIELD_REF".equals(type) && expr.get("blockKey") != null) {
+            out.add(new PeriodSourceRef(expr.get("blockKey").toString(), "CURRENT"));
+        } else if ("BIN_OP".equals(type)) {
+            collectPeriodSourceRefs((Map<String, Object>) expr.get("left"), out);
+            collectPeriodSourceRefs((Map<String, Object>) expr.get("right"), out);
+        } else if ("FUNC".equals(type) && expr.get("args") instanceof List<?> args) {
+            for (Object a : args) {
+                if (a instanceof Map<?, ?> m) collectPeriodSourceRefs((Map<String, Object>) m, out);
+            }
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> topoOrderBlocks(List<Map<String, Object>> blocks) {
         Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
@@ -1283,10 +1485,79 @@ public class CalcAndValidateService {
      * 跨单位聚合取数（AT75）：对明细块 SUM / COUNT 下推至数据库 SQL 聚合或流式聚合，避免大明细全量拉内存。
      */
     @SuppressWarnings("unchecked")
+    /** 读取来源变量配置的期间模式：CURRENT/LAST/FIRST/OFFSET:n/ALL，缺省 CURRENT（CR-010 K18/K19）。 */
+    private static String resolveSourcePeriodMode(Map<?, ?> sourceSpec) {
+        Object raw = sourceSpec.get("sourcePeriod");
+        if (raw == null || raw.toString().isBlank()) return "CURRENT";
+        String mode = raw.toString().trim().toUpperCase(Locale.ROOT);
+        if (mode.startsWith("OFFSET")) return "OFFSET:" + mode.substring("OFFSET".length()).replace(":", "").trim();
+        return mode;
+    }
+
+    private AggResult aggregateOverPeriods(long sourceRelGid, List<String> periods, Map<String, Object> blockDef,
+                                           CalcContextCache cache, String fieldKey, String fieldCode,
+                                           List<String> itemKeys, List<Map<String, Object>> fieldFilters,
+                                           String aggMode, Map<String, Object> nullStrategy, String alias, String orgScope) {
+        if (periods.isEmpty()) return emptyAggregate(aggMode, nullStrategy);
+        List<AggResult> parts = new ArrayList<>();
+        for (String p : periods) {
+            cache.recordLineage(sourceRelGid, String.valueOf(blockDef.get("blockKey")), p);
+            parts.add(aggregateSourceRowsWithCount(cache.rows(sourceRelGid, blockDef, p),
+                    blockDef, fieldKey, fieldCode, itemKeys, fieldFilters, aggMode, nullStrategy, alias));
+        }
+        return foldAggregates(parts, aggMode, nullStrategy);
+    }
+
+    private AggResult aggregateOverInstancesAndPeriods(List<ScopedInstance> instances, Map<String, Object> blockDef,
+                                                       CalcContextCache cache, String fieldKey, String fieldCode,
+                                                       List<String> itemKeys, List<Map<String, Object>> fieldFilters,
+                                                       String aggMode, Map<String, Object> nullStrategy,
+                                                       String alias, String sourcePeriodMode) {
+        if (instances.isEmpty()) return emptyAggregate(aggMode, nullStrategy);
+        cache.requireRelativePeriodAllowed(instances.get(0).relGid(), sourcePeriodMode);
+        // 以来源资料首个实例解析合法期间集合；同模板同资料形态的实例集合一致
+        List<String> periods = cache.sourcePeriods(instances.get(0).relGid(), sourcePeriodMode);
+        if (periods.isEmpty()) return emptyAggregate(aggMode, nullStrategy);
+        List<AggResult> parts = new ArrayList<>();
+        for (String p : periods) {
+            for (ScopedInstance inst : instances) {
+                cache.recordLineage(inst.relGid(), String.valueOf(blockDef.get("blockKey")), p);
+            }
+            parts.add(aggregateAcrossInstances(instances, blockDef, cache, fieldKey, fieldCode, itemKeys,
+                    fieldFilters, aggMode, nullStrategy, alias, p));
+        }
+        return foldAggregates(parts, aggMode, nullStrategy);
+    }
+
+    private AggResult emptyAggregate(String aggMode, Map<String, Object> nullStrategy) {
+        String mode = aggMode != null ? aggMode.toUpperCase(Locale.ROOT) : "SUM";
+        if ("COUNT".equals(mode)) return new AggResult(BigDecimal.ZERO, 0);
+        BigDecimal emptyVal = "ZERO".equalsIgnoreCase(String.valueOf(nullStrategy.getOrDefault("sumEmpty", "NULL")))
+                ? BigDecimal.ZERO : null;
+        return new AggResult(emptyVal, 0);
+    }
+
+    private AggResult foldAggregates(List<AggResult> parts, String aggMode, Map<String, Object> nullStrategy) {
+        String mode = aggMode != null ? aggMode.toUpperCase(Locale.ROOT) : "SUM";
+        if ("COUNT".equals(mode)) {
+            long count = parts.stream().mapToLong(AggResult::matchedRowCount).sum();
+            return new AggResult(BigDecimal.valueOf(count), (int) Math.min(count, Integer.MAX_VALUE));
+        }
+        BigDecimal sum = null;
+        int matched = 0;
+        for (AggResult part : parts) {
+            matched += part.matchedRowCount();
+            if (part.value() != null) sum = sum == null ? part.value() : sum.add(part.value());
+        }
+        if (sum == null) return emptyAggregate(mode, nullStrategy);
+        return new AggResult(sum, matched);
+    }
+
     private AggResult aggregateAcrossInstances(List<ScopedInstance> instances, Map<String, Object> blockDef,
                                                CalcContextCache cache, String fieldKey, String fieldCode,
                                                List<String> itemKeys, List<Map<String, Object>> fieldFilters,
-                                               String aggMode, Map<String, Object> nullStrategy, String alias) {
+                                               String aggMode, Map<String, Object> nullStrategy, String alias,
+                                               String readPeriod) {
         List<ScopedInstance> active = instances.stream().filter(i -> !i.noBusiness()).toList();
         String mode = aggMode != null ? aggMode.toUpperCase(Locale.ROOT) : "SUM";
         if (active.isEmpty()) {
@@ -1298,12 +1569,12 @@ public class CalcAndValidateService {
 
         // 大明细跨单位 SUM / COUNT 下推数据库 SQL / 流式聚合（AT75）
         if ("DETAIL".equals(blockDef.get("tableType")) && ("SUM".equals(mode) || "COUNT".equals(mode))) {
-            return aggregateScopedDetailSql(active, blockDef, cache.periodKey, fieldKey, fieldCode, fieldFilters, mode, nullStrategy);
+            return aggregateScopedDetailSql(active, blockDef, readPeriod, fieldKey, fieldCode, fieldFilters, mode, nullStrategy);
         }
 
         List<Map<String, Object>> allRows = new ArrayList<>();
         for (ScopedInstance inst : active) {
-            allRows.addAll(cache.rows(inst.relGid(), blockDef));
+            allRows.addAll(cache.rows(inst.relGid(), blockDef, readPeriod));
         }
         return aggregateSourceRowsWithCount(allRows, blockDef, fieldKey, fieldCode, itemKeys, fieldFilters, mode, nullStrategy, alias);
     }
@@ -1482,7 +1753,8 @@ public class CalcAndValidateService {
                 ? (Map<String, Object>) m : body;
 
         String effPeriod = body.get("periodKey") != null && !body.get("periodKey").toString().isBlank()
-                ? body.get("periodKey").toString().trim() : "TASK_PERIOD";
+                ? periodResolver.normalizeForRead(relUnitGid, body.get("periodKey").toString().trim())
+                : periodResolver.normalizeForRead(relUnitGid, null);
         String sourceKind = srcMap.get("sourceKind") != null && !srcMap.get("sourceKind").toString().isBlank()
                 ? srcMap.get("sourceKind").toString().trim() : "RECORD_SET";
         String orgScope = srcMap.get("orgScope") != null && !srcMap.get("orgScope").toString().isBlank()

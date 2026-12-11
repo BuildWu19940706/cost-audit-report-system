@@ -6,8 +6,10 @@ files:
   - backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java
   - backend/src/main/java/com/pipeline/report/common/ValidationIssue.java
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
+  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
-rules: [AT75, AT76, AT77, AT78, AT81]
+  - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
+rules: [AT75, AT76, AT77, AT78, AT81, AT84]
 ---
 
 # 计算与校验引擎及溯源预览
@@ -56,7 +58,16 @@ rules: [AT75, AT76, AT77, AT78, AT81]
 - `RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules`：T1 导入后表 1-1 为 30 条规则，校验利润链 4 条规则键的 CALC/VALIDATE 归属（CR-007）
 - `RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate`：CALC 目标格写保护、营业利润勾稽命中、计算后合计与复校验通过（CR-007）
 
+## 期间与跨形态来源（CR-010）
+
+- 提报/整表校验遍历资料全部合法期间；块级计算/校验只跑当前期间。
+- 来源变量支持 `sourcePeriod`：`CURRENT`/`LAST`/`FIRST`/`OFFSET:n`/`ALL`（`ALL` 仅 `SUM`/`COUNT`），只读已保存值不触发跨期重算；相对周期仅允许整期资料引用分份来源，分份→整期、分份→分份严格同期间；缓存键 `BlockRowsKey` 含期间。
+- 计算时把来源实例/块/期间/`DATA_REV` 写入块状态 `lineage`（`LINEAGE_JSON` 口径的落地位置），校验比对后对变化来源追加 `LINEAGE_STALE` WARNING，不自动重算。
+- 拓扑排序扩为“块 × 期间”：`validateCrossPeriodCycles` 在常规块级排序前检出跨期环并定位到具体 `块@期间`。
+
 ## 变更历史
+- [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：全部期间校验、来源变量相对周期与全周期、跨期环检测
+
 - [CR-007 基本情况表利润链合计计算与校验](../../changes/CR-007-basic-info-profit-chain-rules.md)：表 1-1 新增 12 条规则，营业总成本/利润总额 CALC、营业利润/净利润 VALIDATE
 
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：CALC 纵向汇总排除本行、VALIDATE 保持含本行、公式未声明标识符阻断发布

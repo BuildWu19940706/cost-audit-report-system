@@ -12,6 +12,7 @@ files:
   - backend/src/main/java/com/pipeline/report/common/JsonUtils.java
   - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
+  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
   - frontend/src/views/task/BindingSettingView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
@@ -20,7 +21,10 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
   - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
   - backend/src/test/java/com/pipeline/report/WriteGuardHttpSeamTest.java
-rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
+  - backend/src/test/java/com/pipeline/report/Cr010PeriodResolverTest.java
+  - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
+  - backend/src/test/java/com/pipeline/report/VirtualDrilldownRowOrderTest.java
+rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84, S09]
 ---
 
 # 填报工作台
@@ -30,6 +34,12 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 - 在 `/materials/:relUnitGid` 打开主单位资料。单选块切换整个实例，多选块按块保存查看单位，首次进入全选可管辖实例。
 - `MaterialWorkspaceView.vue#onWorkspaceOrgMultiChange` 先处理未保存修改。仅本级恢复单单位数据，单选下级跳转该实例，多选按页加载合并行。
 - 多选锁定本块写操作。整表办理始终使用标题所示主单位。数据块顺序由绑定决定，工作台仅提供切换入口。
+
+## 数据编制虚拟穿透行（CR-011 / AT75）
+
+- 上级单位不在某份资料编报范围内、且下级已有实例时，`MaterialFillService#listMaterials` 生成 `virtualDrilldown` 行；该行不创建上级实例，`relUnitGid` 复用下级实例，仅用于穿透查看。
+- 虚拟行按 `costMonitorId` 并入普通实例行排序：`insertByCostMonitorId` 将其插入首个表号更大的行之前；表号数字前缀按数值比较，无数字前缀按字典序比较。普通行相对顺序不变；多单位视图不生成虚拟行。
+- `DataCompileView.vue` 按后端返回顺序渲染，不做二次排序；虚拟行不可勾选、不参与提报/冻结，操作仅“穿透查看”。
 
 ## API 与测试
 
@@ -78,7 +88,18 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80]
 - `TaskBindingService#updateMaterialScopesInternal` 在停用前做移除前置校验：被移除单位任一实例当前轮次不在 `DRAFT`/`COMPLETED` 时整次拒绝，提示"请先撤回或退回该单位资料后再移出编报范围"，避免审批中的资料轮次卡死。
 - 重新加入范围会复位 `IS_ACTIVE=1` 并递增 `SCOPE_REV`，历史数据原样回归；`Cr006ScopeArchivalTest` 覆盖移除不可见、审批中拒绝、重新加入可写三条路径。
 
+## 监审任务周期类型与按周期分份（CR-010）
+
+- 工作台顶部新增期间下拉：整期资料一项「整期（末年）」，分份资料列任务各年、默认末个周期；切换沿用未保存确认。
+- 保存/读取/取数/计算/校验/汇总/导出/回导一律带当前期间；期间由 `PeriodResolver` 按任务周期类型 + 起止年 + `IS_COM_ANN` 解析（整期=末个周期，分份=各年）。非 `YEAR` 周期类型、非法期间直接报错；旧 `TASK_PERIOD` 入参仅按末年别名兼容读取，不再写入新数据。
+- 无业务声明维持整表单值：任一块、任一期有数据即有业务。
+- 块状态 `completeness`/`fillStatus`/`dependencyStale`/`validatedDataRev` 按 `块@期间` 存，末年同时镜像旧扁平键供兼容读取；`bumpInstanceRevisionAndNotifyParents` 与 `markDependentParentsStale` 均按块×期间写入，避免 2023 保存覆盖末年状态。
+
 ## 变更历史
+
+- [CR-011 数据编制虚拟穿透行按表号并入正常排序](../../changes/CR-011-virtual-drilldown-row-order.md)：虚拟行不再固定追加在列表末尾
+
+- [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：期间下拉、按期间保存/校验/导出、块状态按期间、无业务整表口径
 
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：无业务写入互斥、明细/实体单元格写保护、维度空行兜底、移除编报单位软归档
 

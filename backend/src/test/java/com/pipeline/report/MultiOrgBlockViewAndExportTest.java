@@ -115,18 +115,19 @@ class MultiOrgBlockViewAndExportTest {
 
     @Test
     void readPastLegacyFiveThousandRowLimit() throws Exception {
+        jdbc.update("DELETE FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID IN (?, ?) AND BLOCK_KEY = 'B' AND PERIOD_KEY = 'YEAR:2025'", east, north);
         jdbc.update("""
                 INSERT INTO OOS_PC_RPT_DTL_DATA
                     (DTL_DATA_GID, REL_UNIT_GID, BLOCK_KEY, RECORD_KEY, PERIOD_KEY, SORT_NO, DATA_JSON,
                      VALUE_STATE_JSON, LINEAGE_JSON, FOUNDER, LS_MODIFIER)
-                SELECT -X, ?, 'B', CONCAT('R', X), 'LARGE', X, '{}', '{}', '{}', 'test', 'test'
+                SELECT -(2000000 + X), ?, 'B', CONCAT('R', X), 'YEAR:2025', X, '{}', '{}', '{}', 'test', 'test'
                 FROM SYSTEM_RANGE(1, 5001)
                 """, east);
-        var legacy = fill.getMultiOrgBlockData(east, "B", "LARGE", List.of(EAST, NORTH));
+        var legacy = fill.getMultiOrgBlockData(east, "B", "YEAR:2025", List.of(EAST, NORTH));
         assertEquals(5001, legacy.get("total"));
         assertEquals(5000, ((List<?>) legacy.get("rows")).size());
         mvc.perform(get(url + "/multi-org-data").param("blockKey", "B").param("compIds", EAST, NORTH)
-                        .param("periodKey", "LARGE").param("pageNum", "2").param("pageSize", "5000"))
+                        .param("periodKey", "YEAR:2025").param("pageNum", "2").param("pageSize", "5000"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(5001))
                 .andExpect(jsonPath("$.data.rows.length()").value(1))
                 .andExpect(jsonPath("$.data.rows[0].recordKey").value("R5001"));

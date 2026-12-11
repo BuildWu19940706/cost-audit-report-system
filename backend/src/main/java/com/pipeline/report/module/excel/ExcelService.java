@@ -5,6 +5,7 @@ import com.pipeline.report.common.*;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.query.QueryReportService;
+import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.template.HeaderAssembler;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +50,7 @@ public class ExcelService {
     private final AuditLogService auditLogService;
     private final QueryReportService queryReportService;
     private final OrgAdapter orgAdapter;
+    private final PeriodResolver periodResolver;
 
     /**
      * 导出查询报表原版式 Excel（含多级合并表头、千分位/百分比数值格式；支持多单位首列补编报单位及 exportAll 全量/当前页策略）。
@@ -208,7 +210,7 @@ public class ExcelService {
             if (blockKey != null) throw new BizException("VALIDATION_ERROR", "查询块不支持单块标准 Excel");
             return exportQueryReport(relUnitGid, null, null, Map.of(), 1, 500);
         }
-        String period = effectivePeriod(periodKey);
+        String period = periodResolver.normalizeForRead(relUnitGid, periodKey);
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         Map<String, Map<String, Object>> blockByKey = templateBlocksByKey(tmplDef);
         Map<String, Object> targetBlock = !presentation && blockKey != null ? requireFillBlock(blockByKey, blockKey) : null;
@@ -285,7 +287,7 @@ public class ExcelService {
             }
             contexts.add(ctx);
         }
-        String period = effectivePeriod(periodKey);
+        String period = periodResolver.normalizeForRead(contexts.get(0).getRelUnitGid(), periodKey);
         return writeExport("生成合并报表 Excel 失败", wb -> {
             for (WriteGuardService.InstanceContext ctx : contexts) {
                 String materialName = jdbcTemplate.queryForObject(
@@ -675,14 +677,21 @@ public class ExcelService {
      */
     @Transactional
     public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode, List<String> keyFields) {
-        return previewImport(relUnitGid, excelBytes, detailImportMode, keyFields, null);
+        return previewImport(relUnitGid, excelBytes, detailImportMode, keyFields, null, null);
     }
 
     // @feature excel-io @rule AT71 @rule AT72
     @Transactional
-    @SuppressWarnings("unchecked")
     public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode,
                                              List<String> keyFields, String targetBlockKey) {
+        return previewImport(relUnitGid, excelBytes, detailImportMode, keyFields, targetBlockKey, null);
+    }
+
+    // @feature excel-io @rule AT84
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode,
+                                             List<String> keyFields, String targetBlockKey, String currentPeriodKey) {
         WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
         if (detailImportMode == null || detailImportMode.isBlank()) {
             throw new BizException("VALIDATION_ERROR", "必须显式指定回导模式");
@@ -760,14 +769,22 @@ public class ExcelService {
                             "该 Excel 导出自其他编报单位 (" + fileCompId + ")，禁止跨单位误导入至当前单位 (" + ctx.getSourceCompId() + ")");
                 }
             }
-            // 期间严格取 TASK_PERIOD：系统没有"资料当前期间"持久状态，多期间只来自计算规则，不属回导场景
+            // 期间按资料形态解析：整期只收末年，分份要求文件期间与当前期间严格一致（CR-010 K24）
+            PeriodResolver.MaterialPeriod importPeriod = periodResolver.resolve(relUnitGid);
+            String periodKey = periodResolver.normalize(importPeriod, currentPeriodKey, true);
             Object rawFilePeriod = meta.get("periodKey");
-            String filePeriod = effectivePeriod(rawFilePeriod == null ? null : rawFilePeriod.toString());
-            if (!"TASK_PERIOD".equals(filePeriod)) {
+            String filePeriod;
+            try {
+                filePeriod = periodResolver.normalize(importPeriod,
+                        rawFilePeriod == null ? null : rawFilePeriod.toString(), false);
+            } catch (BizException invalidPeriod) {
                 throw new BizException("CONTEXT_MISMATCH",
-                        "文件期间 " + filePeriod + "，当前期间 TASK_PERIOD，拒绝对当前期间资料执行回导");
+                        "文件期间 " + rawFilePeriod + " 非法或不属于当前任务周期，拒绝回导");
             }
-            String periodKey = "TASK_PERIOD";
+            if (!periodKey.equals(filePeriod)) {
+                throw new BizException("CONTEXT_MISMATCH",
+                        "文件期间 " + filePeriod + "，当前期间 " + periodKey + "，拒绝对非当前期间资料执行回导");
+            }
             Sheet dataSheet = wb.getSheetAt(0);
             List<Map<String, Object>> metaBlocks = (List<Map<String, Object>>) meta.get("blocks");
             validateImportBlocks(tmplBlockByKey, metaBlocks, targetBlockKey, effDetailMode);
@@ -1270,14 +1287,14 @@ public class ExcelService {
 
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_EXECUTION (EXEC_GID, TASK_GID, REL_UNIT_GID, EXEC_KIND, REQUEST_ID, REQUEST_HASH, " +
-                    "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, STAGE_HASH, EXPIRES_AT, RESULT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                    "VALUES (?, ?, ?, 'IMPORT', ?, ?, 'PREVIEWED', ?, '{}', ?, ?, ?, ?, ?, ?, ?)",
+                    "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, STAGE_HASH, EXPIRES_AT, RESULT_JSON, PERIOD_KEY, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, 'IMPORT', ?, ?, 'PREVIEWED', ?, '{}', ?, ?, ?, ?, ?, ?, ?, ?)",
                     execGid, ctx.getTaskGid(), relUnitGid, "IMP_" + execGid, JsonUtils.sha256(ctxPayload),
                     JsonUtils.toJson(ctxPayload), stageHash, expiresAt,
                     JsonUtils.toJson(Map.of("totalRows", totalRows, "insertCount", totalInsert,
                             "updateCount", totalUpdate, "deleteCount", totalDelete, "unchangedCount", totalUnchanged,
                             "detailImportMode", effDetailMode, "multiOrgUpdateOnly", multiOrgUpdateOnly)),
-                    now, user, now, user);
+                    periodKey, now, user, now, user);
 
             if (!stageBatchArgs.isEmpty()) {
                 jdbcTemplate.batchUpdate(
@@ -1433,7 +1450,7 @@ public class ExcelService {
                 auditLogService.record(ctx.getTaskGid(), targetUnitGid, execGid, "EXCEL_IMPORT", String.valueOf(execGid),
                         null, null, null,
                         Map.of("detailImportMode", detailMode, "multiOrgUpdateOnly", true, "totalUpserted", unitUpserted),
-                        "多单位覆盖更新Excel回导提交");
+                        "多单位覆盖更新Excel回导提交", periodKey);
             }
             return Map.of("execGid", execGid, "status", "COMMITTED",
                     "totalUpserted", totalUpserted, "totalDeleted", 0,
@@ -1482,7 +1499,7 @@ public class ExcelService {
         auditLogService.record(ctx.getTaskGid(), relUnitGid, execGid, "EXCEL_IMPORT", String.valueOf(execGid),
                 null, null, null,
                 Map.of("detailImportMode", detailMode, "totalUpserted", totalUpserted, "totalDeleted", totalDeleted),
-                "标准Excel回导提交");
+                "标准Excel回导提交", periodKey);
         return Map.of("execGid", execGid, "status", "COMMITTED",
                 "totalUpserted", totalUpserted, "totalDeleted", totalDeleted,
                 "dataRev", writeGuard.loadContext(relUnitGid).getDataRev());

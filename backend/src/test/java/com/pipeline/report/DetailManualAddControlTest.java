@@ -77,27 +77,30 @@ class DetailManualAddControlTest {
         var saved = templates.saveDraft(version, Map.of("blocks", blocks));
         templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), storage + "_MANUAL_PUB");
         var material = bindings.registerNewMaterial(1001L, storage + "_MAT", "明细手动新增控制", "", version, List.of("ORG_EAST", "ORG_NORTH"), false);
+        // 本用例验证跨期间隔离，需将资料切换为按周期分份（CR-010）
+        jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE SOURCE_INDEX_GID = ?", material.get("sourceIndexGid"));
         String relSql = "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?";
         long rel = jdbc.queryForObject(relSql, Long.class, material.get("sourceIndexGid"), "ORG_EAST");
         long north = jdbc.queryForObject(relSql, Long.class, material.get("sourceIndexGid"), "ORG_NORTH");
 
         // 历史配置仍允许手动新增，受限块可以接收系统生成的业务行。
-        fill.saveBlockData(rel, "LEGACY", Map.of("rows", List.of(row("OTHER_BLOCK", "其他块"))));
-        fill.saveGeneratedBlockData(rel, "LOCKED", Map.of("rows", List.of(row("EDIT", "原值"), row("DELETE", "待删除"))));
-        fill.saveGeneratedBlockData(rel, "LOCKED", Map.of("periodKey", "OTHER", "rows", List.of(row("OTHER_PERIOD", "其他期间"))));
-        fill.saveGeneratedBlockData(north, "LOCKED", Map.of("rows", List.of(row("OTHER_UNIT", "其他单位"))));
+        fill.saveBlockData(rel, "LEGACY", Map.of("periodKey", "YEAR:2025", "rows", List.of(row("OTHER_BLOCK", "其他块"))));
+        fill.saveGeneratedBlockData(rel, "LOCKED", Map.of("periodKey", "YEAR:2025", "rows", List.of(row("EDIT", "原值"), row("DELETE", "待删除"))));
+        fill.saveGeneratedBlockData(rel, "LOCKED", Map.of("periodKey", "YEAR:2024", "rows", List.of(row("OTHER_PERIOD", "其他期间"))));
+        fill.saveGeneratedBlockData(north, "LOCKED", Map.of("periodKey", "YEAR:2025", "rows", List.of(row("OTHER_UNIT", "其他单位"))));
 
         Map<String, Object> original = fill.loadBlockRows(rel, blocks.get(0), "TASK_PERIOD", 1, 20);
         Integer originalRevision = revision(rel);
         for (String key : Arrays.asList(null, "  ", "UNKNOWN", "OTHER_BLOCK", "OTHER_PERIOD", "OTHER_UNIT", "DELETE")) {
             BizException ex = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "LOCKED", Map.of(
+                    "periodKey", "YEAR:2025",
                     "rows", List.of(row("EDIT", "编辑"), row(key, "尝试新增")), "deleteRecordKeys", List.of("DELETE"))));
             assertEquals("VALIDATION_ERROR", ex.getCode());
             assertEquals("模板已禁止该明细块手动新增明细行", ex.getMessage());
             assertEquals(original, fill.loadBlockRows(rel, blocks.get(0), "TASK_PERIOD", 1, 20));
             assertEquals(originalRevision, revision(rel));
         }
-        var result = fill.saveBlockData(rel, "LOCKED", Map.of("rows", List.of(row("EDIT", "编辑")),
+        var result = fill.saveBlockData(rel, "LOCKED", Map.of("periodKey", "YEAR:2025", "rows", List.of(row("EDIT", "编辑")),
                 "deleteRecordKeys", List.of("DELETE", "OTHER_PERIOD")));
         assertEquals(1, result.get("deletedCount"));
         assertEquals(1, result.get("upsertedCount"));
@@ -105,7 +108,7 @@ class DetailManualAddControlTest {
         assertEquals(1, remaining.size());
         assertEquals("EDIT", remaining.get(0).get("recordKey"));
         assertEquals("编辑", ((Map<?, ?>) remaining.get(0).get("values")).get("ASSET_NAME"));
-        assertEquals(1, fill.loadBlockRows(rel, blocks.get(0), "OTHER", 1, 20).get("total"));
+        assertEquals(1, fill.loadBlockRows(rel, blocks.get(0), "YEAR:2024", 1, 20).get("total"));
     }
 
     private Integer revision(long rel) {
@@ -128,17 +131,18 @@ class DetailManualAddControlTest {
         var saved = templates.saveDraft(version, Map.of("blocks", blocks));
         templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "DTL_PERIOD_SCOPE_PUB");
         var material = bindings.registerNewMaterial(1001L, "DTL_PERIOD_SCOPE_MAT", "明细期间隔离", "", version, List.of("ORG_EAST"), false);
+        jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE SOURCE_INDEX_GID = ?", material.get("sourceIndexGid"));
         long rel = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'",
                 Long.class, material.get("sourceIndexGid"));
 
         fill.saveBlockData(rel, "OPEN", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(row(null, "本期合同"))));
         String key = jdbc.queryForObject(
-                "SELECT RECORD_KEY FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = 'OPEN' AND PERIOD_KEY = 'TASK_PERIOD'",
+                "SELECT RECORD_KEY FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = 'OPEN' AND PERIOD_KEY = 'YEAR:2025'",
                 String.class, rel);
 
         // F04：在其他期间按本期主键删除时，不得跨期间删掉本期明细行
-        var result = fill.saveBlockData(rel, "OPEN", Map.of("periodKey", "OTHER", "deleteRecordKeys", List.of(key)));
+        var result = fill.saveBlockData(rel, "OPEN", Map.of("periodKey", "YEAR:2024", "deleteRecordKeys", List.of(key)));
         assertEquals(0, result.get("deletedCount"));
         assertEquals(1, fill.loadBlockRows(rel, blocks.get(0), "TASK_PERIOD", 1, 20).get("total"));
     }

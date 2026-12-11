@@ -35,6 +35,23 @@
               :label="`${b.blockName} (${detail.blockRowCounts?.[b.blockKey] ?? 0} 行)`"
             />
           </el-select>
+          <!-- @feature fill-workspace @rule AT84 -->
+          <el-select
+            v-if="detail.periods?.length"
+            :model-value="activePeriodKey"
+            size="small"
+            aria-label="切换期间"
+            class="ws-block-select"
+            :disabled="detail.periods.length === 1"
+            @change="onPeriodChange"
+          >
+            <el-option
+              v-for="p in detail.periods"
+              :key="p.periodKey"
+              :value="p.periodKey"
+              :label="p.label"
+            />
+          </el-select>
           <span class="ws-rev-meta rpt-num-inline">V{{ detail.template?.versionNo }} · 修订#{{ detail.dataRev }}</span>
         </div>
 
@@ -756,6 +773,7 @@ let retryParams: [string?, number?, number?] = []
 let detailRequest = 0
 let disposed = false
 const activeBlockKey = ref('')
+const activePeriodKey = ref('')
 const tableRows = ref<any[]>([])
 const deletedKeys = ref<string[]>([])
 const dirty = ref(false)
@@ -1070,6 +1088,7 @@ async function fetchDetail(gid: string, isCurrent: () => boolean, blockKey?: str
   let res: any = await api.get(`/materials/${gid}`, {
     params: {
       blockKey: reqBlockKey,
+      periodKey: activePeriodKey.value || undefined,
       pageNum: reqPageNum,
       pageSize: reqPageSize
     }
@@ -1084,6 +1103,7 @@ async function fetchDetail(gid: string, isCurrent: () => boolean, blockKey?: str
       res = await api.get(`/materials/${gid}`, {
         params: {
           blockKey: res.activeBlockKey,
+          periodKey: activePeriodKey.value || res.periodKey || undefined,
           pageNum: reqPageNum,
           pageSize: desiredSize
         }
@@ -1093,6 +1113,7 @@ async function fetchDetail(gid: string, isCurrent: () => boolean, blockKey?: str
   }
   detail.value = res
   activeBlockKey.value = res.activeBlockKey
+  activePeriodKey.value = res.periodKey
   const remembered = blockOrgSelections.value[res.activeBlockKey]
   const available = siblingCompIds.value
   let defaultMultiIds = available
@@ -1214,6 +1235,15 @@ async function onSelectBlockChange(nextBlockKey: string) {
   if (dirty.value && !await session.confirmDiscardIfDirty('切换数据块')) return
   clearDetailFilters()
   await loadDetail(nextBlockKey)
+}
+
+// @feature fill-workspace @rule AT84
+async function onPeriodChange(nextPeriodKey: string) {
+  if (!nextPeriodKey || nextPeriodKey === activePeriodKey.value) return
+  if (!await session.confirmDiscardIfDirty('切换期间')) return
+  activePeriodKey.value = nextPeriodKey
+  clearDetailFilters()
+  await loadDetail(activeBlockKey.value, 1)
 }
 
 function onCellChange(payload?: any) {
@@ -1620,11 +1650,18 @@ function openFetchDialog() {
   fetchVisible.value = true
 }
 async function runFetchPreview() {
-  fetchPreview.value = (await api.post(`/materials/${relUnitGid.value}/fetch/preview`, {
+  const res: any = await api.post(`/materials/${relUnitGid.value}/fetch/preview`, {
     blockKey: activeBlockKey.value,
     periodKey: detail.value.periodKey,
-    params: { mockScenario: fetchMockScenario.value }
-  })) as any
+    params: { mockScenario: fetchMockScenario.value },
+    directCommit: activeBlock.value?.tableType === 'DETAIL'
+  })
+  fetchPreview.value = res
+  if (res.status === 'COMMITTED' || res.status === 'ASYNC') {
+    fetchVisible.value = false
+    ElMessage.success(res.status === 'ASYNC' ? '明细取数超过 5000 行，已转异步提交，完成后请刷新查看' : '接口取数已原子提交')
+    await loadDetail(activeBlockKey.value)
+  }
 }
 async function commitFetch() {
   if (!canEdit.value || !fetchPreview.value) return
@@ -1805,6 +1842,7 @@ async function onFileSelect(ev: Event) {
   fd.append('file', file)
   const qs = new URLSearchParams({ targetBlockKey: activeBlockKey.value })
   qs.append('detailImportMode', detailImportMode.value)
+  if (detail.value?.periodKey) qs.append('periodKey', detail.value.periodKey)
   if (detailImportMode.value === 'SYNC_KEYS' && importKeyFields.value.length) {
     importKeyFields.value.forEach((kf) => qs.append('keyFields', kf))
   }

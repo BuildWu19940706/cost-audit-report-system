@@ -151,7 +151,7 @@ class DetailBlockControlAndSingleExportTest {
     }
 
     private Object storedName(String key) {
-        var json = jdbc.queryForObject("SELECT DATA_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND BLOCK_KEY=? AND PERIOD_KEY='TASK_PERIOD'",
+        var json = jdbc.queryForObject("SELECT DATA_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND BLOCK_KEY=? AND PERIOD_KEY='YEAR:2025'",
                 String.class, rel, key);
         return JsonUtils.parseMap(json).get("name");
     }

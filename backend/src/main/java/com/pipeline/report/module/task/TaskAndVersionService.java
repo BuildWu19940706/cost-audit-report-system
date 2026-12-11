@@ -25,7 +25,7 @@ public class TaskAndVersionService {
 
     public List<Map<String, Object>> listTasks() {
         return jdbcTemplate.query(
-                "SELECT TASK_GID, TASK_TITLE, START_YEAR, END_YEAR, IS_ENABLED, ARCHIVAL_STATUS, STOP_DATE " +
+                "SELECT TASK_GID, TASK_TITLE, START_YEAR, END_YEAR, COALESCE(PERIOD_TYPE, 'YEAR') AS PERIOD_TYPE, IS_ENABLED, ARCHIVAL_STATUS, STOP_DATE " +
                 "FROM OOS_PC_AUDIT_TASKS WHERE IS_DELETE = 0 ORDER BY TASK_GID",
                 (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -33,6 +33,7 @@ public class TaskAndVersionService {
                     m.put("taskTitle", rs.getString("TASK_TITLE"));
                     m.put("startYear", rs.getInt("START_YEAR"));
                     m.put("endYear", rs.getInt("END_YEAR"));
+                    m.put("periodType", rs.getString("PERIOD_TYPE"));
                     m.put("enabled", rs.getInt("IS_ENABLED") == 1);
                     m.put("archived", rs.getInt("ARCHIVAL_STATUS") == 1);
                     m.put("stopDate", rs.getTimestamp("STOP_DATE") != null ? rs.getTimestamp("STOP_DATE").toInstant() : null);

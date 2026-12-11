@@ -6,6 +6,7 @@ import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,6 +37,7 @@ public class FetchExecutionService {
     private final OrgAdapter orgAdapter;
     private final AuditLogService auditLogService;
     private final FetchProfileService fetchProfileService;
+    private final PeriodResolver periodResolver;
 
     private static final int MAX_FETCH_PAGES = 200;
     private static final int MAX_FETCH_ROWS = 100_000;
@@ -136,17 +138,9 @@ public class FetchExecutionService {
         String storageMode = String.valueOf(block.get("storageMode"));
         String writeStrategy = String.valueOf(plan.get("writeStrategy"));
         String emptyPolicy = String.valueOf(plan.get("emptyPolicy"));
-        String periodMode = String.valueOf(plan.getOrDefault("periodMode", "TASK_WIDE"));
-        // T02/T09：按行期间模式必须由调用方明确期间，禁止回退到硬编码期间，否则会把数据写进错误分区
-        String rowPeriodKey;
-        if ("ROW_PERIOD".equals(periodMode)) {
-            if (periodKey == null || periodKey.isBlank()) {
-                throw new BizException("VALIDATION_ERROR", "该取数方案为按行期间(ROW_PERIOD)模式，取数时必须明确期间");
-            }
-            rowPeriodKey = periodKey;
-        } else {
-            rowPeriodKey = "TASK_PERIOD";
-        }
+        // CR-010 K23：periodMode 停用，期间一律以传入期间为准并按资料形态校验合法集合，不再回退硬编码哨兵
+        String rowPeriodKey = periodResolver.normalizeForWrite(relUnitGid, periodKey);
+        int periodYear = PeriodResolver.yearOf(rowPeriodKey);
 
         if ("DIMENSION".equals(tableType) && Set.of("CLEAR_DATA_WRITE", "SYNC_KEYS").contains(writeStrategy)) {
             throw new BizException("VALIDATION_ERROR", "维度表禁止使用删除记录类写入策略: " + writeStrategy);
@@ -175,18 +169,24 @@ public class FetchExecutionService {
         callParams.put("dataVersionGid", ctx.getDataVersionGid());
         callParams.put("compId", ctx.getSourceCompId());
         callParams.put("compCode", org.getCompCode());
+        // CR-010 K23：服务端注入期间上下文，方案参数可用 {{periodKey}} / {{periodYear}} 占位符接接口键
+        callParams.put("periodKey", rowPeriodKey);
+        callParams.put("periodYear", periodYear);
 
         // 方案附加参数在合入时严格跳过系统保留上下文键（AT79）
         if (lockedRoute != null && lockedRoute.extraParams() != null && !lockedRoute.extraParams().isEmpty()) {
             Map<String, Object> merged = new LinkedHashMap<>(callParams);
             lockedRoute.extraParams().forEach((k, v) -> {
-                if (!Set.of("taskGid", "dataVersionGid", "compId", "compCode").contains(k)) {
+                if (!Set.of("taskGid", "dataVersionGid", "compId", "compCode", "periodKey", "periodYear").contains(k)) {
                     merged.put(k, v);
                 }
             });
             callParams.clear();
             callParams.putAll(merged);
         }
+        Map<String, Object> resolvedParams = applyPeriodPlaceholders(callParams, rowPeriodKey, periodYear);
+        callParams.clear();
+        callParams.putAll(resolvedParams);
 
         // 1. 完整分页拉取接口数据（校验失败/分页中断/缺少应有字段，绝不把错误当成功空集 AT54 / AT59）
         List<Map<String, Object>> sourceRows = new ArrayList<>();
@@ -395,7 +395,8 @@ public class FetchExecutionService {
         long execGid = idGenerator.nextId();
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
-        String stageHash = JsonUtils.sha256(stageActions);
+        // CR-010 K28：REQUEST_HASH 纳入期间，同一请求内容跨期不得共用幂等结果
+        String stageHash = JsonUtils.sha256(Map.of("periodKey", rowPeriodKey, "actions", stageActions));
 
         Map<String, Object> previewContext = new LinkedHashMap<>();
         previewContext.put("planKey", effectivePlanKey);
@@ -414,6 +415,8 @@ public class FetchExecutionService {
         previewContext.put("writeStrategy", writeStrategy);
         previewContext.put("emptyPolicy", emptyPolicy);
         previewContext.put("rowPeriodKey", rowPeriodKey);
+        previewContext.put("tableType", tableType);
+        previewContext.put("taskGid", ctx.getTaskGid());
         previewContext.put("expectedDataRev", ctx.getDataRev());
         previewContext.put("expectedBindingRev", ctx.getBindingRev());
         previewContext.put("stageHash", stageHash);
@@ -438,10 +441,10 @@ public class FetchExecutionService {
         transactionTemplate.executeWithoutResult(status -> {
             jdbcTemplate.update(
                     "INSERT INTO OOS_PC_RPT_EXECUTION (EXEC_GID, TASK_GID, REL_UNIT_GID, BLOCK_KEY, EXEC_KIND, REQUEST_ID, REQUEST_HASH, " +
-                    "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, STAGE_HASH, RESULT_JSON, EXPIRES_AT, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                    "VALUES (?, ?, ?, ?, 'FETCH', ?, ?, 'PREVIEWED', ?, '{}', ?, ?, ?, ?, ?, ?, ?)",
+                    "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, STAGE_HASH, RESULT_JSON, EXPIRES_AT, PERIOD_KEY, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, 'FETCH', ?, ?, 'PREVIEWED', ?, '{}', ?, ?, ?, ?, ?, ?, ?, ?)",
                     execGid, ctx.getTaskGid(), relUnitGid, blockKey, "PRE_" + execGid, stageHash,
-                    contextJson, stageHash, contextJson, expiresAt, now, user, now, user);
+                    contextJson, stageHash, contextJson, expiresAt, rowPeriodKey, now, user, now, user);
 
             for (int start = 0; start < stageArgs.size(); start += 500) {
                 jdbcTemplate.batchUpdate(
@@ -495,6 +498,8 @@ public class FetchExecutionService {
         Map<String, Object> pCtx = JsonUtils.parseMap(exec.get("EXPECTED_CONTEXT_JSON"));
         Integer expDataRev = ((Number) pCtx.get("expectedDataRev")).intValue();
         Integer expBindingRev = ((Number) pCtx.get("expectedBindingRev")).intValue();
+        String rowPeriodKey = periodResolver.normalizeForWrite(relUnitGid,
+                pCtx.get("rowPeriodKey") != null ? pCtx.get("rowPeriodKey").toString() : null);
 
         // AT11 冲突复核：预览后若其他人保存或换版，此处直接抛 REV_CONFLICT / BINDING_CHANGED
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", expDataRev, expBindingRev, true);
@@ -529,7 +534,9 @@ public class FetchExecutionService {
             }
         }
         String storedStageHash = exec.get("STAGE_HASH") != null ? exec.get("STAGE_HASH").toString() : "";
-        if (!storedStageHash.isBlank() && !storedStageHash.equals(JsonUtils.sha256(stagePayloads))) {
+        String execPeriod = exec.get("PERIOD_KEY") != null ? exec.get("PERIOD_KEY").toString() : rowPeriodKey;
+        if (!storedStageHash.isBlank()
+                && !storedStageHash.equals(JsonUtils.sha256(Map.of("periodKey", execPeriod, "actions", stagePayloads)))) {
             throw new BizException("STAGE_CORRUPTED", "取数暂存明细校验和与预览批次不一致，已拒绝提交以防数据篡改");
         }
 
@@ -546,7 +553,7 @@ public class FetchExecutionService {
         Map<String, Object> saveResult = Map.of("changed", false, "dataRev", ctx.getDataRev());
         if (!upsertRows.isEmpty() || !deleteKeys.isEmpty()) {
             Map<String, Object> saveReq = new LinkedHashMap<>();
-            saveReq.put("periodKey", pCtx.get("rowPeriodKey"));
+            saveReq.put("periodKey", rowPeriodKey);
             saveReq.put("expectedDataRev", expDataRev);
             saveReq.put("expectedBindingRev", expBindingRev);
             saveReq.put("rows", upsertRows);
@@ -555,8 +562,41 @@ public class FetchExecutionService {
         }
 
         auditLogService.record(ctx.getTaskGid(), relUnitGid, execGid, "FETCH_COMMIT", String.valueOf(execGid),
-                blockKey, null, null, pCtx, "接口取数原子提交");
+                blockKey, null, null, pCtx, "接口取数原子提交", rowPeriodKey);
         return Map.of("execGid", execGid, "status", "COMMITTED", "saveResult", saveResult);
+    }
+
+    /**
+     * 将方案参数中的 {{periodKey}} / {{periodYear}} 占位符替换为服务端注入的期间值（CR-010 K23）。
+     * 同时处理参数键，避免接口按年份拼参数名。
+     */
+    private static Map<String, Object> applyPeriodPlaceholders(Map<String, Object> params, String periodKey, int periodYear) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : params.entrySet()) {
+            String key = e.getKey()
+                    .replace("{{periodKey}}", periodKey)
+                    .replace("{{periodYear}}", String.valueOf(periodYear));
+            out.put(key, replacePeriodPlaceholderValue(e.getValue(), periodKey, periodYear));
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object replacePeriodPlaceholderValue(Object value, String periodKey, int periodYear) {
+        if (value instanceof String s) {
+            return s.replace("{{periodKey}}", periodKey).replace("{{periodYear}}", String.valueOf(periodYear));
+        }
+        if (value instanceof Map<?, ?> m) {
+            Map<String, Object> nested = new LinkedHashMap<>();
+            m.forEach((k, v) -> nested.put(String.valueOf(k), replacePeriodPlaceholderValue(v, periodKey, periodYear)));
+            return nested;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> nested = new ArrayList<>(list.size());
+            for (Object item : list) nested.add(replacePeriodPlaceholderValue(item, periodKey, periodYear));
+            return nested;
+        }
+        return value;
     }
 
     private Map<String, Object> applyMappings(Map<String, Object> sr, List<Map<String, Object>> mappings, List<String> keyFields) {

@@ -24,12 +24,19 @@ public class AuditLogService {
 
     public void record(Long taskGid, Long relUnitGid, Long execGid, String objectType, String objectKey,
                        String blockKey, String fieldKey, Object beforeVal, Object afterVal, String reason) {
+        record(taskGid, relUnitGid, execGid, objectType, objectKey, blockKey, fieldKey, beforeVal, afterVal, reason, null);
+    }
+
+    /** 带期间的业务审计（CR-010 K28）：配置类事件可传 null。 */
+    public void record(Long taskGid, Long relUnitGid, Long execGid, String objectType, String objectKey,
+                       String blockKey, String fieldKey, Object beforeVal, Object afterVal, String reason,
+                       String periodKey) {
         String actor = UserContext.get() != null ? UserContext.get().getUsername() : "system";
         Timestamp now = Timestamp.from(Instant.now());
         jdbcTemplate.update(
                 "INSERT INTO OOS_PC_RPT_CHANGE_LOG (CHANGE_GID, TASK_GID, REL_UNIT_GID, EXEC_GID, OBJECT_TYPE, OBJECT_KEY, " +
-                "BLOCK_KEY, FIELD_KEY, CHANGE_TYPE, BEFORE_JSON, AFTER_JSON, ACTOR, ACTED_AT, REASON) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "BLOCK_KEY, FIELD_KEY, CHANGE_TYPE, BEFORE_JSON, AFTER_JSON, ACTOR, ACTED_AT, REASON, PERIOD_KEY) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 idGenerator.nextId(),
                 taskGid != null ? taskGid : 0L,
                 relUnitGid,
@@ -43,7 +50,8 @@ public class AuditLogService {
                 afterVal != null ? JsonUtils.toJson(afterVal) : null,
                 actor,
                 now,
-                reason
+                reason,
+                periodKey
         );
     }
 

@@ -10,7 +10,7 @@ files:
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
   - backend/src/test/java/com/pipeline/report/Cr008TemplateDeleteTest.java
-rules: [M03, M16, M33, AT08, AT68, AT70, AT72, AT82]
+rules: [M03, M16, M33, AT08, AT68, AT70, AT72, AT82, AT84]
 ---
 
 # 模板设计器
@@ -55,7 +55,14 @@ rules: [M03, M16, M33, AT08, AT68, AT70, AT72, AT82]
 - `TemplateService#ensureReferencedRuleKeysKept`：保存草稿前比对旧规则编码，被取数方案引用的 `(模板, 块, 规则编码)` 消失（改名或删除均表现为旧编码消失）→ `FETCH_PLAN_REFERENCED` 并列出引用方案，需先在取数方案中改选规则。
 - `TemplateService#ensurePublishedVersionKeepsRoutedRules`：发布前校验方案引用的数据块与规则在待发布版本存在，缺失 → `FETCH_PLAN_MISSING` 硬阻断，避免"最新已发布版取不到数"。
 
+## 来源变量期间选项（CR-010）
+
+- 来源变量新增可选 `sourcePeriod`（`CURRENT`/`LAST`/`FIRST`/`OFFSET:n`/`ALL`），界面提供上年 `OFFSET:-1`；`ALL` 仅 `SUM`/`COUNT` 并在悬停提示存量类字段双计风险。
+- 服务端约束：相对周期与全周期仅允许整期资料引用分份来源，违者 `VALIDATION_ERROR`。
+
 ## 变更历史
+
+- [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：来源变量期间选项与全周期 SUM/COUNT 提示
 
 - [CR-009 取数方案改为按取数规则路由](../../changes/CR-009-fetch-rule-routing.md)：删除候选切换接口、默认规则单选、被引用规则改名删除拦截与发布预检
 - [CR-008 模板删除与报表类型可选兜底](../../changes/CR-008-template-delete-and-type-fallback.md)：未被引用的模板可删除、引用校验、内置报表类型自愈

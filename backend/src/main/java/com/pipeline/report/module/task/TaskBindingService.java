@@ -23,6 +23,7 @@ public class TaskBindingService {
     private final MenuAuthAdapter authAdapter;
     private final TemplateService templateService;
     private final AuditLogService auditLogService;
+    private final PeriodResolver periodResolver;
 
     /**
      * 确保默认监审任务(1001)下自动登记一条内置的「受托运维收入查询」资料（表号 Q-01），开箱即可穿透体验。
@@ -74,7 +75,7 @@ public class TaskBindingService {
         authAdapter.requireMenu("TASK_SETTING");
         ensureDefaultQueryMaterial(taskGid);
         List<Map<String, Object>> bindings = jdbcTemplate.query(
-                "SELECT idx.SOURCE_INDEX_GID, idx.COST_MONITOR_ID, idx.PRJ_NAME, idx.LABEL_NAME, idx.CLOSE_DATE, idx.IS_NOT_CLCT, " +
+                "SELECT idx.SOURCE_INDEX_GID, idx.COST_MONITOR_ID, idx.PRJ_NAME, idx.LABEL_NAME, idx.CLOSE_DATE, idx.IS_NOT_CLCT, idx.IS_COM_ANN, " +
                 "b.BINDING_GID, b.TMPL_VERSION_GID, b.BINDING_REV, b.BINDING_STATE, b.REQUIRE_VALIDATION, b.ALLOW_PROXY_FILL, b.SOURCE_POLICY_JSON, " +
                 "v.TMPL_GID, v.VERSION_NO, t.TMPL_CODE, t.TMPL_NAME, t.LATEST_VERSION_GID, " +
                 "(SELECT lv.VERSION_NO FROM OOS_PC_RPT_TMPL_VERSION lv WHERE lv.TMPL_VERSION_GID = t.LATEST_VERSION_GID) AS LATEST_VER_NO " +
@@ -106,6 +107,7 @@ public class TaskBindingService {
                     m.put("requireValidation", rs.getInt("REQUIRE_VALIDATION") == 1);
                     m.put("allowProxyFill", rs.getObject("ALLOW_PROXY_FILL") == null || rs.getInt("ALLOW_PROXY_FILL") == 1);
                     m.put("sourcePolicy", JsonUtils.parseMap(rs.getString("SOURCE_POLICY_JSON")));
+                    m.put("isComAnn", rs.getObject("IS_COM_ANN") != null && rs.getInt("IS_COM_ANN") == 1);
                     return m;
                 },
                 taskGid
@@ -135,8 +137,26 @@ public class TaskBindingService {
             binding.put("scopeCompIds", scopes.getOrDefault(binding.get("bindingGid"), List.of()));
             binding.put("blockNames", blockNames);
             binding.put("blockCount", blockNames.size());
+            if (binding.get("bindingGid") != null) {
+                binding.put("hasBusinessData", hasBusinessData(taskGid, (Long) binding.get("sourceIndexGid")));
+            } else {
+                binding.put("hasBusinessData", false);
+            }
         }
         return bindings;
+    }
+
+    /** 该资料在当前任务下任一单位任一期间是否存在业务数据（分份开关切换阻断依据）。 */
+    private boolean hasBusinessData(Long taskGid, Long sourceIndexGid) {
+        for (String table : List.of("OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA",
+                "OOS_PC_ACCOUNT_ENTITY_REL", "OOS_PC_SPEC_ASSET_CARD", "OOS_PC_AUDIT_SPEC_CERTS")) {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(1) FROM " + table + " t JOIN OOS_PC_SOURCE_IND_REL_UNIT u ON u.REL_UNIT_GID = t.REL_UNIT_GID " +
+                            "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ?",
+                    Integer.class, taskGid, sourceIndexGid);
+            if (count != null && count > 0) return true;
+        }
+        return false;
     }
 
     /**
@@ -239,6 +259,16 @@ public class TaskBindingService {
 
     @Transactional
     public Map<String, Object> updateBindingConfig(Long bindingGid, List<String> scopeCompIds, Boolean requireValidation, Boolean allowProxyFill) {
+        return updateBindingConfig(bindingGid, scopeCompIds, requireValidation, allowProxyFill, null);
+    }
+
+    /**
+     * 报送设置变更（CR-010 K10/K27）：除既有开关外支持资料级 {@code IS_COM_ANN} 非对称切换。
+     * 整期→分份允许（末年数据原地作为末年份，前端二次确认）；分份→整期存在非末年数据则阻断。
+     */
+    @Transactional
+    public Map<String, Object> updateBindingConfig(Long bindingGid, List<String> scopeCompIds, Boolean requireValidation,
+                                                   Boolean allowProxyFill, Boolean isComAnn) {
         authAdapter.requireMenu("TASK_SETTING");
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
@@ -269,10 +299,49 @@ public class TaskBindingService {
                     allowProxyFill ? 1 : 0, now, user, bindingGid
             );
         }
+        if (isComAnn != null) {
+            applyIsComAnnSwitch(taskGid, sourceIndexGid, isComAnn, user, now);
+        }
         if (scopeCompIds != null) {
             updateMaterialScopesInternal(taskGid, bindingGid, sourceIndexGid, tmplVersionGid, bindingRev, scopeCompIds, user, now);
         }
-        return Map.of("bindingGid", bindingGid, "updated", true, "queryOnly", queryOnly);
+        return Map.of("bindingGid", bindingGid, "updated", true, "queryOnly", queryOnly,
+                "isComAnn", currentIsComAnn(sourceIndexGid));
+    }
+
+    /** 资料级“是否按周期分份”非对称切换（CR-010 K10）。 */
+    private void applyIsComAnnSwitch(Long taskGid, Long sourceIndexGid, boolean newValue, String user, Timestamp now) {
+        boolean current = currentIsComAnn(sourceIndexGid);
+        if (current == newValue) return;
+        PeriodResolver.MaterialPeriod mp = periodResolver.resolveByTaskAndIndex(taskGid, sourceIndexGid);
+        if (!newValue) {
+            // 分份→整期：存在非末年业务数据则阻断，避免数据失去归属期间
+            String lastPeriod = periodResolver.defaultPeriod(mp);
+            for (String table : List.of("OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA",
+                    "OOS_PC_ACCOUNT_ENTITY_REL", "OOS_PC_SPEC_ASSET_CARD", "OOS_PC_AUDIT_SPEC_CERTS")) {
+                Integer count = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(1) FROM " + table + " t JOIN OOS_PC_SOURCE_IND_REL_UNIT u ON u.REL_UNIT_GID = t.REL_UNIT_GID " +
+                                "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ? AND COALESCE(t.PERIOD_KEY, ?) <> ?",
+                        Integer.class, taskGid, sourceIndexGid, lastPeriod, lastPeriod);
+                if (count != null && count > 0) {
+                    throw new BizException("PERIOD_SPLIT_BLOCKED",
+                            "该资料在非末年期间已存在业务数据，不能切回整期；请先清空非末年数据或保持按周期分份");
+                }
+            }
+        }
+        jdbcTemplate.update(
+                "UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE SOURCE_INDEX_GID = ?",
+                newValue ? 1 : 0, now, user, sourceIndexGid);
+        // K27：不递增 BINDING_REV，仅记审计
+        auditLogService.record(taskGid, null, null, "IS_COM_ANN", String.valueOf(sourceIndexGid), null, null,
+                Map.of("isComAnn", current), Map.of("isComAnn", newValue),
+                newValue ? "整期切换为按周期分份（末年数据原地保留为末年份）" : "按周期分份切换为整期");
+    }
+
+    private boolean currentIsComAnn(Long sourceIndexGid) {
+        List<Integer> flags = jdbcTemplate.queryForList(
+                "SELECT IS_COM_ANN FROM OOS_PC_SOURCE_INDEX WHERE SOURCE_INDEX_GID = ?", Integer.class, sourceIndexGid);
+        return !flags.isEmpty() && flags.get(0) != null && flags.get(0) == 1;
     }
 
     /**

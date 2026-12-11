@@ -40,6 +40,7 @@ S05,最新版重新绑定,5 报送设置及任务采用,TASK_BINDING MATERIAL_SC
 S06,换版影响预检,5 报送设置及任务采用,TASK_BINDING MATERIAL_SCOPE MIGRATION EXEC_STAGE,切换前列明全部受影响数据版本、单位、数据块及数据保留／新增／删除／清空项，以及重审和冻结影响。,设计覆盖；按原型测试及实库验收边界验证
 S07,兼容数据迁移,5 报送设置及任务采用,TASK_BINDING MATERIAL_SCOPE MIGRATION EXEC_STAGE,各数据版本分别复用自身数据；同义同类型保留，新增初始化，删除字段删除当前值并留审计，类型变化清空；语义变化／项目拆并须明确映射，不凭同名猜测。所有受影响实例重新填报审核。,设计覆盖；按原型测试及实库验收边界验证
 S08,完整生效与历史兼容,5 报送设置及任务采用,TASK_BINDING MATERIAL_SCOPE MIGRATION EXEC_STAGE,建议全部准备并复核后统一切换，失败保留原配置与完整数据；旧结构化资料和附件资料沿用既有入口，接入新链路的资料缺配置时明确提示。,设计覆盖；按原型测试及实库验收边界验证
+S09,任务周期类型与数据分份,规格书第4节及CR-010,OOS_PC_AUDIT_TASKS与OOS_PC_SOURCE_INDEX及数据表PERIOD_KEY,监审任务维护周期类型默认并仅支持年度（枚举预留季度/月份）；报送数据设置按资料目录IS_COM_ANN判断该资料整期一份还是按周期分份；分份按任务起止年展开YEAR:<年份>；整期一份取任务周期类型最后一个周期；工作台按期间切换；明细与实体表唯一键含PERIOD_KEY。,服务与工作台验收
 F01,列表与穿透,6 资料进入 保存及业务声明,SOURCE_IND_REL_UNIT DIM_DATA DTL_DATA及三类ENTITY CHANGE_LOG,数据编制按任务、监审数据版本、单位展示资料；点击资料名称携带当前上下文进入填报，不回退默认版本或登录单位。顶部下拉框显示块名和行数，单位选择器位于块工具栏。,设计覆盖；按原型测试及实库验收边界验证
 F02,信息与状态展示,6 资料进入 保存及业务声明,SOURCE_IND_REL_UNIT DIM_DATA DTL_DATA及三类ENTITY CHANGE_LOG,显示资料、当前块及类型、任务、数据版本、编报单位、模板版本、期间和整表统一审批状态；块级只展示填报、计算及校验状态。,设计覆盖；按原型测试及实库验收边界验证
 F03,维度表填报,6 资料进入 保存及业务声明,SOURCE_IND_REL_UNIT DIM_DATA DTL_DATA及三类ENTITY CHANGE_LOG,按固定项目与年度／期间填值；同名项目分别保存；普通填报不得随意新增不在模板内的项目。,设计覆盖；按原型测试及实库验收边界验证
@@ -201,7 +202,7 @@ AT71,工作台块切换与单块标准文件回导,规格书第5及12及14节与
 AT72,明细块三态Excel导入策略与隐藏主键覆盖更新,规格书第5及14节与CR-003,工作簿末尾隐藏主键列与导入预检,明细块支持FULL/UPDATE_ONLY/DISABLED三态策略；单单位标准导出在明细行末尾内置隐藏recordKey列；UPDATE_ONLY仅覆盖可编辑列且拦截新增、重复与无效主键；FULL支持空白导入模板下载；回导必须显式指定模式，文件期间须为TASK_PERIOD；REPLACE_PERIOD仅写入可编辑列，预检明示将被清空的列并由前端二次确认。,工作簿自动化及工作台交互验收
 AT73,多单位协同修改删除与统一覆盖回导,规格书第6及14节与CR-003,多单位保存接口与行级指纹回导,多单位视图支持在线修改与删除已有行并按涉改单位原子保存（严禁新增，任一涉改单位不可写整次拦截）；FULL与UPDATE_ONLY块在多单位态下统一支持行级指纹覆盖回导（禁导入新增）；启用隐藏主键列时__RPT_META__不再重复存rows。,接口与工作簿自动化及工作台验收
 AT74,维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集,CR-004及规格书第5与8节,TMPL_BLOCK与UnitAggregationService,维度汇总按fieldKey映射并兼容历史fieldCode；指定行RECALCULATE仅跳过目标单元格；启用汇总强制至少选1字段且与SOURCE_SUM联动校验；明细块强制禁止H04物理归集落库。,服务与工作台验收
-AT75,多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口,CR-004及规格书第6与9节,OOS_PC_RPT_RULE与CalcAndValidateService,规则来源支持SELF/SELF_AND_DESCENDANTS/DIRECT_CHILDREN(严格物理直属不跳级)/LEAF_DESCENDANTS；跨单位取数采用方案A实时穿透并返回未审核下级提示；大明细SUM/COUNT下推SQL或流式聚合；数据编制列表为仅下级填报资料生成虚拟穿透行。,服务与工作台验收
+AT75,多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口,CR-004及规格书第6与9节,OOS_PC_RPT_RULE与CalcAndValidateService,规则来源支持SELF/SELF_AND_DESCENDANTS/DIRECT_CHILDREN(严格物理直属不跳级)/LEAF_DESCENDANTS；跨单位取数采用方案A实时穿透并返回未审核下级提示；大明细SUM/COUNT下推SQL或流式聚合；数据编制列表为仅下级填报资料生成虚拟穿透行，虚拟行按表号并入普通实例行排序。,服务与工作台验收
 AT76,受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检,CR-004及规格书第9节,FormulaExpressionEngine与TemplateService,计算与校验公式支持IF嵌套、比较符、AND/OR/NOT/&&/||、ISNULL/NVL/ABS/ROUND/MAX/MIN及文本枚举判断；模板发布前checkDraft执行公式语法校验，并采集公式标识符，引用未声明的变量（非规则变量别名、非本块字段编码）按UNDECLARED_IDENTIFIER阻断发布。,单元测试与发布预检验收
 AT77,校验规则支持多比较符与自定义容差,CR-004及规格书第9节,OOS_PC_RPT_RULE与CalcAndValidateService,校验规则支持=/!=/>/>=/</<=六种比较关系及自定义容差(默认0.01)，不改写企业原值。,服务与工作台验收
 AT78,整表校验不通过结果公式拆解与涉及报表数据联查预览,CR-004及规格书第9与14节,ValidationIssue与source-preview接口,校验不通过返回实际值、核对值、比较符、差额与来源变量溯源元数据，工作台支持点击查看涉及数据分Tab分页预览命中的本块、跨块、外部表及下级单位数据。,接口与工作台验收
@@ -210,3 +211,4 @@ AT80,任务绑定级是否允许上级代填下级数据开关,CR-005及V10迁�
 AT81,基本情况表利润链四行合计计算与勾稽,规格书第7节C02与CR-007,TMPL_VERSION规则与DIM_DATA,营业总成本与利润总额按直接下级合计自动计算并标记为计算值；营业利润按13个分项、净利润按利润总额减所得税只做一致性校验且不改写企业值；2023至2025三个年度列各一套共12条规则，导入后表1-1共30条表达式规则。,服务与模板导入自动化
 AT82,未被引用的模板删除与被引用模板拒删,规格书第3节M33与CR-008,TEMPLATE TMPL_VERSION TMPL_BLOCK DIM_FIELD DIM_ITEM DTL_FIELD BOUND_FIELD RULE FETCH_PLAN,未被引用的模板可删除并级联清理全部版本及版本下定义；被任务资料绑定、取数方案路由或外部模板规则引用时返回TMPL_REFERENCED并提示引用方；内置报表类型种子缺失时查询接口幂等补录，新建模板的报表类型下拉始终可选。,服务自动化及模板库交互验收
 AT83,取数规则引用保护与版本兼容预检,CR-009,FETCH_PROFILE_ITEM与TASK_BINDING,被取数方案引用的规则编码在模板草稿保存时不得改名或删除（FETCH_PLAN_REFERENCED）；发布版本缺少被引用规则时硬阻断（FETCH_PLAN_MISSING）；绑定方案或保存路由项时已采用资料的模板版本必须包含对应规则，缺失阻断并列出资料与版本（FETCH_PROFILE_INCOMPATIBLE）；换版预检将缺失规则列为阻断项。,集成测试与换版验收
+AT84,监审任务周期类型与按周期分份,CR-010及V13迁移脚本,OOS_PC_AUDIT_TASKS与OOS_PC_SOURCE_INDEX及数据表与唯一索引,任务周期类型默认并仅支持YEAR且非法值报错；IS_COM_ANN=1按任务起止年展开期间（YEAR:<年份>）并强制传期间，=0整期取末个周期；同一实例内按PERIOD_KEY分区且明细与实体唯一键含期间；取数按传入期间并注入periodKey/periodYear；整表校验跑全部期间；无业务任一块任一期有数即有业务；跨形态来源变量支持相对周期与ALL的SUM/COUNT；提报资格仍整表。,服务与工作台验收

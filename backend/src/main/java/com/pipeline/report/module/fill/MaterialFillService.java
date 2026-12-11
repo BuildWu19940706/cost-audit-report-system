@@ -7,6 +7,7 @@ import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.approval.ApprovalService.QualificationContext;
 import com.pipeline.report.module.fetch.FetchProfileService;
 import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class MaterialFillService {
     private final AuditLogService auditLogService;
     private final TaskBindingService taskBindingService;
     private final FetchProfileService fetchProfileService;
+    private final PeriodResolver periodResolver;
 
     /**
      * 数据编制列表（F01 / Q14：支持选择本单位及下级单位，多单位筛选时返回 multiCompReadOnly=true）。
@@ -145,6 +147,15 @@ public class MaterialFillService {
             m.put("blockCount", blocks.blocks().size());
             m.put("blocks", blocks.blocks());
             m.put("hasFetchPlan", blocks.hasFetchPlan());
+            if (!queryOnly) {
+                PeriodResolver.MaterialPeriod mp = periodResolver.resolve(ctx.relUnitGid());
+                Map<String, Object> periodInfo = periodResolver.describe(mp);
+                m.put("isComAnn", periodInfo.get("isComAnn"));
+                m.put("periodType", periodInfo.get("periodType"));
+                m.put("periods", periodInfo.get("periods"));
+                m.put("defaultPeriodKey", periodInfo.get("defaultPeriodKey"));
+                m.put("periodCompleteness", summarizePeriodCompleteness(mp, ctx.blockState()));
+            }
             if (queryOnly) {
                 m.put("processNode", "QUERY_ONLY");
                 m.put("reportBasis", null);
@@ -167,6 +178,7 @@ public class MaterialFillService {
         // CR-004 / AT75：仅在单选上级单位时生成虚拟穿透行（避免多选下级时与真实下级行重复）。
         // 虚拟行不创建本级物理实例，relUnitGid 复用首个下级实例以便进入工作台多单位合看，
         // 前端凭 virtualDrilldown=true 禁用本级批量提报/冻结并展示下级审核进度。
+        // CR-011：虚拟行按表号并入普通实例行的排序位置，避免固定追加在列表末尾造成误解。
         if (targetComps.size() == 1) {
             String selectedComp = targetComps.get(0);
             List<String> strictDescendants = orgAdapter.listSelfAndDescendants(selectedComp).stream()
@@ -291,7 +303,7 @@ public class MaterialFillService {
                         vm.put("qualificationReason", "下级填报（已审核 " + childQualified + "/" + childTotal + " 家）");
                         vm.put("dependencyStale", false);
                         vm.put("incomplete", false);
-                        rows.add(vm);
+                        insertByCostMonitorId(rows, vm);
                     }
                 }
             }
@@ -302,6 +314,45 @@ public class MaterialFillService {
                 "selectedCompIds", targetComps,
                 "items", rows
         );
+    }
+
+    // @feature fill-workspace @rule AT75
+    private void insertByCostMonitorId(List<Map<String, Object>> rows, Map<String, Object> row) {
+        Object rawCode = row.get("costMonitorId");
+        if (rawCode == null || rawCode.toString().isBlank()) {
+            rows.add(row);
+            return;
+        }
+        String code = rawCode.toString();
+        for (int i = 0; i < rows.size(); i++) {
+            Object current = rows.get(i).get("costMonitorId");
+            if (current == null || current.toString().isBlank()) continue;
+            if (compareCostMonitorId(current.toString(), code) > 0) {
+                rows.add(i, row);
+                return;
+            }
+        }
+        rows.add(row);
+    }
+
+    private static int compareCostMonitorId(String left, String right) {
+        Long leftNo = leadingNumber(left);
+        Long rightNo = leadingNumber(right);
+        if (leftNo != null && rightNo != null && !leftNo.equals(rightNo)) {
+            return Long.compare(leftNo, rightNo);
+        }
+        return left.compareToIgnoreCase(right);
+    }
+
+    private static Long leadingNumber(String code) {
+        int end = 0;
+        while (end < code.length() && Character.isDigit(code.charAt(end))) end++;
+        if (end == 0) return null;
+        try {
+            return Long.parseLong(code.substring(0, end));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private record MaterialBlocks(List<Map<String, Object>> blocks, boolean queryOnly, boolean hasFetchPlan) {
@@ -392,7 +443,8 @@ public class MaterialFillService {
                 .filter(b -> Objects.equals(b.get("blockKey"), activeBlockKey))
                 .findFirst().orElse(blocks.isEmpty() ? null : blocks.get(0));
 
-        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
+        PeriodResolver.MaterialPeriod periodContext = periodResolver.resolve(relUnitGid);
+        String effPeriod = periodResolver.normalize(periodContext, periodKey, false);
         boolean queryOnly = ctx.isQueryOnly();
         Map<String, Object> blockRows = (!queryOnly && activeBlock != null)
                 ? loadBlockRows(relUnitGid, activeBlock, effPeriod, page, pageSize)
@@ -446,10 +498,18 @@ public class MaterialFillService {
             }
         }
         res.put("lockedFetchRoutes", lockedFetchRoutes);
-        res.put("blockStates", ctx.getBlockState());
+        res.put("blockStates", effectiveBlockStates(ctx.getBlockState(), blocks, effPeriod,
+                periodResolver.defaultPeriod(periodContext)));
+        res.put("periodBlockStates", ctx.getBlockState());
         res.put("template", tmplDef);
         res.put("activeBlockKey", activeBlockKey);
         res.put("periodKey", effPeriod);
+        Map<String, Object> periodInfo = periodResolver.describe(periodContext);
+        res.put("period", periodInfo);
+        res.put("periodType", periodInfo.get("periodType"));
+        res.put("isComAnn", periodInfo.get("isComAnn"));
+        res.put("periods", periodInfo.get("periods"));
+        res.put("defaultPeriodKey", periodInfo.get("defaultPeriodKey"));
         res.put("data", blockRows);
 
         // 页签行数统计（F-07，查询类由实时查询接口返回条数）
@@ -570,8 +630,8 @@ public class MaterialFillService {
             allowedNames.put(o.getCompId(), o.getCompName());
         }
 
-        String periodKey = req.get("periodKey") != null && !req.get("periodKey").toString().isBlank()
-                ? req.get("periodKey").toString() : "TASK_PERIOD";
+        String periodKey = periodResolver.normalizeForWrite(rootCtx.getRelUnitGid(),
+                req.get("periodKey") != null ? req.get("periodKey").toString() : null);
         List<Map<String, Object>> units = req.get("units") instanceof List<?> list
                 ? (List<Map<String, Object>>) list : List.of();
         record ValidatedUnitSave(long targetUnitGid, String compName, Map<String, Object> savePayload) {}
@@ -676,7 +736,7 @@ public class MaterialFillService {
                 throw new BizException("FORBIDDEN", "无权查看非管辖单位数据: " + c);
             }
         }
-        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
+        String effPeriod = periodResolver.normalize(periodResolver.resolve(ctx.getRelUnitGid()), periodKey, false);
         List<Map<String, Object>> mergedRows = new ArrayList<>();
         var fields = (List<Map<String, Object>>) block.getOrDefault("fields", List.of());
         for (String cid : targetComps) {
@@ -736,7 +796,7 @@ public class MaterialFillService {
         Map<String, Object> detail = getMaterialDetail(relUnitGid, null, periodKey, 1, 200);
         Map<String, Object> tmplDef = (Map<String, Object>) detail.get("template");
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
-        String effPeriod = (periodKey != null && !periodKey.isBlank()) ? periodKey : "TASK_PERIOD";
+        String effPeriod = String.valueOf(detail.get("periodKey"));
         Map<String, Object> blockDataMap = new LinkedHashMap<>();
         for (Map<String, Object> b : blocks) {
             String bk = String.valueOf(b.get("blockKey"));
@@ -801,8 +861,8 @@ public class MaterialFillService {
             throw new BizException("FORBIDDEN", "查询块为只读视图，禁止写入");
         }
 
-        String periodKey = req.get("periodKey") != null && !req.get("periodKey").toString().isBlank()
-                ? req.get("periodKey").toString() : "TASK_PERIOD";
+        String periodKey = periodResolver.normalizeForWrite(relUnitGid,
+                req.get("periodKey") != null ? req.get("periodKey").toString() : null);
         List<Map<String, Object>> fields = (List<Map<String, Object>>) block.get("fields");
         Map<String, Map<String, Object>> fieldByCode = new LinkedHashMap<>();
         for (Map<String, Object> f : fields) {
@@ -893,7 +953,7 @@ public class MaterialFillService {
                     changedFieldsByItem.computeIfAbsent(itemKey, k -> new LinkedHashSet<>()).addAll(incomingValues.keySet());
                     anyChanged = true;
                     upsertedCount++;
-                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, incomingValues, "维度填报新增");
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, incomingValues, "维度填报新增", periodKey);
                 } else {
                     Map<String, Object> ex = existed.get(0);
                     Map<String, Object> oldData = JsonUtils.parseMap(ex.get("DATA_JSON"));
@@ -949,7 +1009,7 @@ public class MaterialFillService {
                         anyChanged = true;
                         upsertedCount++;
                         auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE",
-                                String.valueOf(ex.get("RECORD_KEY")), blockKey, null, oldData, mergedData, "维度填报修改");
+                                String.valueOf(ex.get("RECORD_KEY")), blockKey, null, oldData, mergedData, "维度填报修改", periodKey);
                     }
                 }
             }
@@ -965,7 +1025,7 @@ public class MaterialFillService {
                 if (del > 0) {
                     anyChanged = true;
                     deletedCount += del;
-                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_DELETE", delKey, blockKey, null, null, null, "删除明细行");
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_DELETE", delKey, blockKey, null, null, null, "删除明细行", periodKey);
                 }
             }
             Integer maxSort = jdbcTemplate.queryForObject(
@@ -1012,7 +1072,7 @@ public class MaterialFillService {
                     }
                     anyChanged = true;
                     upsertedCount++;
-                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, null, incomingValues, "明细填报新增");
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, null, incomingValues, "明细填报新增", periodKey);
                 } else {
                     Map<String, Object> oldData = JsonUtils.parseMap(row.dataJson());
                     Map<String, Object> merged = new LinkedHashMap<>(oldData);
@@ -1043,7 +1103,7 @@ public class MaterialFillService {
                         existing.put(recKey, new DetailRow(row.id(), JsonUtils.toJson(merged), row.statesJson()));
                         anyChanged = true;
                         upsertedCount++;
-                        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, oldData, merged, "明细填报修改");
+                        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, oldData, merged, "明细填报修改", periodKey);
                     }
                 }
             }
@@ -1058,7 +1118,7 @@ public class MaterialFillService {
 
         int newDataRev = ctx.getDataRev();
         if (anyChanged) {
-            newDataRev = bumpInstanceRevisionAndNotifyParents(ctx, blockKey, user, now);
+            newDataRev = bumpInstanceRevisionAndNotifyParents(ctx, blockKey, periodKey, user, now);
         }
         return Map.of(
                 "relUnitGid", relUnitGid,
@@ -1270,7 +1330,8 @@ public class MaterialFillService {
     }
 
     @SuppressWarnings("unchecked")
-    public int bumpInstanceRevisionAndNotifyParents(WriteGuardService.InstanceContext ctx, String blockKey, String user, Timestamp now) {
+    public int bumpInstanceRevisionAndNotifyParents(WriteGuardService.InstanceContext ctx, String blockKey,
+                                                    String periodKey, String user, Timestamp now) {
         // BLOCK_STATE_JSON 为读-改-写结构：先加行锁重读，避免用请求开始时的快照覆盖并发写入的
         // completeness（汇总）、dependencyStale（下级改数）与校验状态
         List<String> lockedStates = jdbcTemplate.queryForList(
@@ -1278,13 +1339,14 @@ public class MaterialFillService {
                 String.class, ctx.getRelUnitGid());
         Map<String, Object> bStates = new LinkedHashMap<>(
                 lockedStates.isEmpty() ? ctx.getBlockState() : JsonUtils.parseMap(lockedStates.get(0)));
-        Map<String, Object> bs = bStates.get(blockKey) instanceof Map<?, ?> m
-                ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
+        String defaultPeriod = periodResolver.defaultPeriod(periodResolver.resolve(ctx.getRelUnitGid()));
+        Map<String, Object> bs = new LinkedHashMap<>(
+                (Map<String, Object>) PeriodResolver.readBlockState(bStates, blockKey, periodKey, defaultPeriod));
         int bRev = bs.get("dataRev") != null ? Integer.parseInt(bs.get("dataRev").toString()) + 1 : 2;
         bs.put("dataRev", bRev);
         bs.put("fillStatus", "IN_PROGRESS");
         bs.put("validationStatus", "UNKNOWN");
-        bStates.put(blockKey, bs);
+        PeriodResolver.writeBlockState(bStates, blockKey, periodKey, bs, defaultPeriod);
 
         int newDataRev = ctx.getDataRev() + 1;
         int updated = jdbcTemplate.update(
@@ -1319,13 +1381,15 @@ public class MaterialFillService {
                 Map<String, Object> sub = new LinkedHashMap<>((Map<String, Object>) m);
                 sub.put("dependencyStale", true);
                 bStates.put(bk, sub);
-            } else {
-                for (Map.Entry<String, Object> entry : bStates.entrySet()) {
-                    if (entry.getValue() instanceof Map<?, ?> m) {
-                        Map<String, Object> sub = new LinkedHashMap<>((Map<String, Object>) m);
-                        sub.put("dependencyStale", true);
-                        bStates.put(entry.getKey(), sub);
-                    }
+            }
+            // CR-010 K15：块状态按块×期间存，标记需同时覆盖该块全部期间键，避免只改旧扁平键导致读不到
+            for (Map.Entry<String, Object> entry : new ArrayList<>(bStates.entrySet())) {
+                String key = entry.getKey();
+                if (bk != null && !key.equals(bk) && !key.startsWith(bk + PeriodResolver.SCOPE_SEPARATOR)) continue;
+                if (entry.getValue() instanceof Map<?, ?> m) {
+                    Map<String, Object> sub = new LinkedHashMap<>((Map<String, Object>) m);
+                    sub.put("dependencyStale", true);
+                    bStates.put(key, sub);
                 }
             }
             // 注意：不递增上级 DATA_REV，从而严格落实 AT64（保留上级原汇总值、人工调整及已有审批资格）
@@ -1337,6 +1401,10 @@ public class MaterialFillService {
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> loadBlockRows(Long relUnitGid, Map<String, Object> block, String periodKey, int page, int pageSize) {
+        // 旧 TASK_PERIOD 入参按末年别名读取；显式年份期间原样读取，非本年期间自然为空
+        if (periodKey == null || periodKey.isBlank() || PeriodResolver.LEGACY_PERIOD_KEY.equalsIgnoreCase(periodKey)) {
+            periodKey = periodResolver.defaultPeriod(periodResolver.resolve(relUnitGid));
+        }
         String bk = String.valueOf(block.get("blockKey"));
         String tableType = String.valueOf(block.get("tableType"));
         String storageMode = String.valueOf(block.get("storageMode"));
@@ -1508,7 +1576,7 @@ public class MaterialFillService {
             if (del > 0) {
                 deleted += del;
                 auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_DELETE", delKey, bk, null,
-                        Map.of("table", table, "recordKey", delKey), null, "删除实体明细行");
+                        Map.of("table", table, "recordKey", delKey), null, "删除实体明细行", periodKey);
             }
         }
 
@@ -1592,7 +1660,7 @@ public class MaterialFillService {
                         cols.stream().map(ins::get).toArray());
                 upserted++;
                 auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
-                        null, colVals, "实体明细新增");
+                        null, colVals, "实体明细新增", periodKey);
             } else if (!colVals.isEmpty()) {
                 Map<String, Object> curRow = existed.get(0);
                 Map<String, Object> oldSubset = new LinkedHashMap<>();
@@ -1633,7 +1701,7 @@ public class MaterialFillService {
                 }
                 upserted++;
                 auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
-                        oldSubset, colVals, "实体明细修改");
+                        oldSubset, colVals, "实体明细修改", periodKey);
             }
         }
         return new int[]{upserted, deleted};
@@ -2262,6 +2330,36 @@ public class MaterialFillService {
             }
         }
         return allowed;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> effectiveBlockStates(Map<String, Object> rawStates, List<Map<String, Object>> blocks,
+                                                     String periodKey, String defaultPeriodKey) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map<String, Object> b : blocks) {
+            String bk = String.valueOf(b.get("blockKey"));
+            Map<String, Object> st = PeriodResolver.readBlockState(rawStates, bk, periodKey, defaultPeriodKey);
+            if (!st.isEmpty()) out.put(bk, st);
+        }
+        return out;
+    }
+
+    /** 列表页按各期间展示完成度：任一块不完整即 INCOMPLETE，全部有状态为 COMPLETE，否则 EMPTY。 */
+    private Map<String, String> summarizePeriodCompleteness(PeriodResolver.MaterialPeriod mp, Map<String, Object> rawStates) {
+        Map<String, String> summary = new LinkedHashMap<>();
+        for (String period : periodResolver.allowedPeriods(mp)) {
+            boolean incomplete = false;
+            boolean anyState = false;
+            for (Map.Entry<String, Object> entry : rawStates.entrySet()) {
+                if (!entry.getKey().endsWith(PeriodResolver.scopedBlockKey("", period).substring(1))) continue;
+                if (entry.getValue() instanceof Map<?, ?> m) {
+                    anyState = true;
+                    if ("INCOMPLETE".equals(String.valueOf(m.get("completeness")))) incomplete = true;
+                }
+            }
+            summary.put(period, incomplete ? "INCOMPLETE" : (anyState ? "COMPLETE" : "EMPTY"));
+        }
+        return summary;
     }
 
     @SuppressWarnings("unchecked")

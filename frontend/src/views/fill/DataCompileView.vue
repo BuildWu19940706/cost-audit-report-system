@@ -184,6 +184,11 @@
             <el-tag v-if="row.delegatedFill && !row.virtualDrilldown" size="small" type="info" effect="plain" class="inline-tag">
               {{ row.queryOnly ? '下级单位' : '代填下级' }}
             </el-tag>
+            <!-- @feature fill-workspace @rule AT84 -->
+            <el-tag v-if="row.isComAnn" size="small" type="warning" effect="plain" class="inline-tag">按周期分份</el-tag>
+            <span v-if="row.isComAnn && row.periodCompleteness" class="rpt-muted inline-tag" :title="periodCompletenessHint(row)">
+              {{ periodCompletenessSummary(row) }}
+            </span>
           </template>
         </el-table-column>
         <el-table-column label="数据块" width="96" align="center">
@@ -491,6 +496,16 @@ async function loadMaterials() {
   }
 }
 
+function periodCompletenessSummary(row: any) {
+  const entries = Object.entries(row.periodCompleteness || {})
+  if (!entries.length) return ''
+  return entries.map(([period, state]) => `${String(period).replace('YEAR:', '')}:${state === 'COMPLETE' ? '完整' : state === 'INCOMPLETE' ? '不完整' : '无状态'}`).join(' / ')
+}
+
+function periodCompletenessHint(row: any) {
+  return periodCompletenessSummary(row) || '各期间完成度'
+}
+
 function onSelectOrg(node: any) {
   selectedCompId.value = node.compId
   loadMaterials()
@@ -507,7 +522,7 @@ async function exportMerged() {
   try {
     const response = await api.post<Blob>('/materials/export-merged', {
       relUnitGids: selectedRows.value.map((row) => row.relUnitGid),
-      periodKey: 'TASK_PERIOD'
+      periodKey: selectedRows.value[0]?.defaultPeriodKey || 'TASK_PERIOD'
     }, { responseType: 'blob' })
     const url = URL.createObjectURL(response.data)
     const link = document.createElement('a')

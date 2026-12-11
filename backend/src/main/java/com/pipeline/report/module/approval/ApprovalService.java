@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.task.PeriodResolver;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -28,6 +29,7 @@ public class ApprovalService {
     private final MenuAuthAdapter authAdapter;
     private final OrgAdapter orgAdapter;
     private final AuditLogService auditLogService;
+    private final PeriodResolver periodResolver;
 
     @Data
     @Builder
@@ -179,17 +181,21 @@ public class ApprovalService {
             List<String> requiredBlocks = jdbcTemplate.queryForList(
                     "SELECT BLOCK_KEY FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ? AND TABLE_TYPE <> 'QUERY'",
                     String.class, ctx.getTmplVersionGid());
+            PeriodResolver.MaterialPeriod mp = periodResolver.resolve(relUnitGid);
+            String defaultPeriod = periodResolver.defaultPeriod(mp);
             for (String bk : requiredBlocks) {
-                Object bsObj = ctx.getBlockState().get(bk);
-                if (!(bsObj instanceof Map<?, ?> m)) {
-                    throw new BizException("VALIDATION_ERROR",
-                            "本报表已开启提报前强校验，请先对当前已保存数据执行整表校验并全部通过后再提报");
-                }
-                String vs = String.valueOf(((Map<String, Object>) m).getOrDefault("validationStatus", "UNKNOWN"));
-                Object vRev = ((Map<String, Object>) m).get("validatedDataRev");
-                if (!"PASSED".equals(vs) || vRev == null || Integer.parseInt(vRev.toString()) != ctx.getDataRev()) {
-                    throw new BizException("VALIDATION_ERROR",
-                            "本报表已开启提报前强校验，请先对当前已保存数据执行整表校验并全部通过后再提报");
+                for (String period : periodResolver.allowedPeriods(mp)) {
+                    Map<String, Object> m = PeriodResolver.readBlockState(ctx.getBlockState(), bk, period, defaultPeriod);
+                    if (m.isEmpty()) {
+                        throw new BizException("VALIDATION_ERROR",
+                                "本报表已开启提报前强校验，请先对期间 [" + period + "] 数据块 [" + bk + "] 执行整表校验并全部通过后再提报");
+                    }
+                    String vs = String.valueOf(m.getOrDefault("validationStatus", "UNKNOWN"));
+                    Object vRev = m.get("validatedDataRev");
+                    if (!"PASSED".equals(vs) || vRev == null || Integer.parseInt(vRev.toString()) != ctx.getDataRev()) {
+                        throw new BizException("VALIDATION_ERROR",
+                                "本报表已开启提报前强校验，请先对期间 [" + period + "] 数据块 [" + bk + "] 执行整表校验并全部通过后再提报");
+                    }
                 }
             }
         }

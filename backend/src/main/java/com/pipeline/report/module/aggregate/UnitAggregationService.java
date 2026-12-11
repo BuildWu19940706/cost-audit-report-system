@@ -7,6 +7,7 @@ import com.pipeline.report.module.approval.ApprovalService.QualificationContext;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,6 +35,7 @@ public class UnitAggregationService {
     private final CalcAndValidateService calcService;
     private final OrgAdapter orgAdapter;
     private final AuditLogService auditLogService;
+    private final PeriodResolver periodResolver;
 
     /**
      * 列出当前汇总单位的候选下级单位及其实时取数资格（F-08）。
@@ -102,6 +104,7 @@ public class UnitAggregationService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewAggregate(Long targetRelUnitGid, String blockKey, String periodKey, List<String> selectedCompIds) {
         WriteGuardService.InstanceContext targetCtx = writeGuard.requireWritable(targetRelUnitGid, "AGGREGATE_EXEC", null, null);
+        periodKey = periodResolver.normalizeForRead(targetRelUnitGid, periodKey);
         Map<String, Object> tmplDef = templateService.getVersionDetail(targetCtx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
         Map<String, Object> block = blocks.stream()
@@ -308,11 +311,11 @@ public class UnitAggregationService {
         // 登记执行记录与全部来源（含合格与缺失），供后续下级改数时触发 AT64 依赖待更新
         jdbcTemplate.update(
                 "INSERT INTO OOS_PC_RPT_EXECUTION (EXEC_GID, TASK_GID, REL_UNIT_GID, BLOCK_KEY, EXEC_KIND, REQUEST_ID, REQUEST_HASH, " +
-                "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, RESULT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                "VALUES (?, ?, ?, ?, 'AGGREGATE', ?, ?, 'COMMITTED', ?, '{}', ?, ?, ?, ?, ?)",
+                "EXEC_STATE, EXPECTED_CONTEXT_JSON, RUN_CONFIG_JSON, RESULT_JSON, PERIOD_KEY, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                "VALUES (?, ?, ?, ?, 'AGGREGATE', ?, ?, 'COMMITTED', ?, '{}', ?, ?, ?, ?, ?, ?)",
                 execGid, targetCtx.getTaskGid(), targetRelUnitGid, blockKey, reqId, requestHash,
                 JsonUtils.toJson(preview), JsonUtils.toJson(Map.of("writtenRows", writtenRows, "complete", complete)),
-                now, user, now, user);
+                effPeriod, now, user, now, user);
 
         for (Map<String, Object> es : eligibleSources) {
             jdbcTemplate.update(
@@ -338,13 +341,16 @@ public class UnitAggregationService {
                 String.class, targetRelUnitGid);
         Map<String, Object> bStates = new LinkedHashMap<>(
                 lockedBsList.isEmpty() ? Map.of() : JsonUtils.parseMap(lockedBsList.get(0)));
-        Map<String, Object> bs = bStates.get(blockKey) instanceof Map<?, ?> m
-                ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
+        // @feature aggregate @rule AT84
+        PeriodResolver.MaterialPeriod aggregatePeriod = periodResolver.resolve(targetRelUnitGid);
+        String defaultPeriod = periodResolver.defaultPeriod(aggregatePeriod);
+        Map<String, Object> bs = new LinkedHashMap<>(
+                (Map<String, Object>) PeriodResolver.readBlockState(bStates, blockKey, effPeriod, defaultPeriod));
         bs.put("completeness", complete ? "COMPLETE" : "INCOMPLETE");
         bs.put("dependencyStale", false);
         bs.put("lastAggExecGid", String.valueOf(execGid));
         bs.put("missingSources", missingSources);
-        bStates.put(blockKey, bs);
+        PeriodResolver.writeBlockState(bStates, blockKey, effPeriod, bs, defaultPeriod);
         jdbcTemplate.update(
                 "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
                 JsonUtils.toJson(bStates), now, user, targetRelUnitGid);
@@ -356,7 +362,7 @@ public class UnitAggregationService {
 
         auditLogService.record(targetCtx.getTaskGid(), targetRelUnitGid, execGid, "UNIT_AGGREGATE", String.valueOf(execGid),
                 blockKey, null, null, Map.of("complete", complete, "included", eligibleSources.size(), "missing", missingSources.size()),
-                complete ? "跨单位完整汇总" : "跨单位不完整汇总(草稿)");
+                complete ? "跨单位完整汇总" : "跨单位不完整汇总(草稿)", effPeriod);
 
         return Map.of(
                 "execGid", execGid,

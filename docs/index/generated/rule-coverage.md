@@ -2,7 +2,7 @@
 
 # 规则覆盖矩阵
 
-规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 211 条。
+规则来源：`docs/requirements/02_详细设计与数据字典/需求与验收追踪矩阵.csv`（活文档，新增规则在此续编号）。共 213 条。
 
 - 卡片：在卡片 frontmatter `rules` 或代码锚点 `@rule` 中认领该编号的功能卡片
 - 代码出现：主代码中直接出现该编号的文件数（单字母前缀编号可能含误报，仅供参考）
@@ -60,6 +60,7 @@
 | S06 | 换版影响预检 | ❌ | 1 | ❌ |
 | S07 | 兼容数据迁移 | ❌ | 1 | ❌ |
 | S08 | 完整生效与历史兼容 | ❌ | 1 | ❌ |
+| S09 | 任务周期类型与数据分份 | fill-workspace | 1 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
 | F01 | 列表与穿透 | fill-workspace | 2 | ❌ |
 | F02 | 信息与状态展示 | ❌ | 2 | ❌ |
 | F03 | 维度表填报 | ❌ | 1 | ❌ |
@@ -88,7 +89,7 @@
 | C13 | 计算来源与解释 | ❌ | 1 | ❌ |
 | C14 | 提报前计算检查 | ❌ | 1 | ❌ |
 | T01 | 预置接口与版本化方案 | ❌ | 1 | ❌ |
-| T02 | 单位及期间映射 | ❌ | 1 | ❌ |
+| T02 | 单位及期间映射 | ❌ | 0 | ❌ |
 | T03 | 可配置匹配与项目定位 | ❌ | 0 | ❌ |
 | T04 | 取数预检与预览 | ❌ | 0 | ❌ |
 | T05 | 四种写入方式 | ❌ | 0 | ❌ |
@@ -149,7 +150,7 @@
 | R64 | 可视化来源数据筛选 | ❌ | 0 | ❌ |
 | R65 | 内部稳定身份自动维护 | ❌ | 0 | ❌ |
 | DQ01 | “清空取数结果字段后写入”遇到新业务主键，公共明细和ENTITY明细新增记录；维度固定项目不通过取数临时新增。 | ❌ | 0 | ❌ |
-| DQ02 | 依据监审任务、监审数据版本、编报单位、期间及当前资料／数据块条件，删除或清空对应数据块数据；其他上下文及块保留。版本指监审数据版本，不是模板版本；范围由可信上下文及接口参数定位。 | ❌ | 0 | FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
+| DQ02 | 依据监审任务、监审数据版本、编报单位、期间及当前资料／数据块条件，删除或清空对应数据块数据；其他上下文及块保留。版本指监审数据版本，不是模板版本；范围由可信上下文及接口参数定位。 | ❌ | 0 | FetchExecutionSeamTest#createDetailMaterial<br>FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
 | DQ03 | 业务主键支持单个字段，也支持多个字段组合；字段组合在模板／取数方案设计时配置。同一操作范围内组合唯一，不能用显示行号替代。 | ❌ | 0 | ❌ |
 | DQ04 | 来源映射字段返回null或空白时清空目标旧值。0和否是有效值，不清空；缺少应有字段继续按错误处理。零条结果仍由空集策略处理。 | ❌ | 0 | FetchExecutionSeamTest#fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse |
 | DQ05 | 汇总表开关、参与字段、规则求和／重算分类以及取数方案策略，在模板设计时逐步设置，不要求本轮一次列齐所有报表。 | ❌ | 0 | ❌ |
@@ -210,7 +211,7 @@
 | AT54 | 接口失败、分页不全或预检后目标变化 | fetch | 1 | FetchExecutionSeamTest#fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse |
 | AT55 | 来源变量选择项目和业务条件 | ❌ | 0 | ❌ |
 | AT56 | 字段或项目改码后查看规则 | ❌ | 0 | ❌ |
-| AT57 | 限定任务／版本／单位／期间／资料及数据块后清空或删除 | ❌ | 0 | FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
+| AT57 | 限定任务／版本／单位／期间／资料及数据块后清空或删除 | ❌ | 0 | FetchExecutionSeamTest#createDetailMaterial<br>FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
 | AT58 | 按两个以上字段组成业务主键取数 | ❌ | 0 | FetchExecutionSeamTest#compositeBusinessKeySyncsIndependentlyAndCommitRejectsConcurrentModification |
 | AT59 | 来源映射字段分别返回null、空白、0、否 | ❌ | 1 | FetchExecutionSeamTest#fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse |
 | AT60 | 模板设计时逐步设置汇总及取数方案 | ❌ | 0 | ❌ |
@@ -221,7 +222,7 @@
 | AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 4 | ❌ |
 | AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 3 | WriteGuardHttpSeamTest#setupMaterial |
 | AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 2 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
-| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
+| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
@@ -230,3 +231,4 @@
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
 | AT83 | 取数规则引用保护与版本兼容预检 | fetch | 3 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
+| AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, template-designer | 9 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |

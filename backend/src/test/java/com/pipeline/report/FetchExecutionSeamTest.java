@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,6 +83,7 @@ class FetchExecutionSeamTest {
     @Autowired private MaterialFillService fill;
     @Autowired private FetchExecutionService fetch;
     @Autowired private FakeExternalFetchAdapter fakeFetchAdapter;
+    @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
     void loginAdmin() {
@@ -457,6 +459,10 @@ class FetchExecutionSeamTest {
         Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         bindings.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+        // AT57/DQ02：跨期间隔离用例需要资料按周期分份，才允许 YEAR:2024 / YEAR:2025 共存
+        if ("ROW_PERIOD".equals(periodMode)) {
+            jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE TASK_GID = 1001 AND COST_MONITOR_ID = ?", code);
+        }
 
         Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()

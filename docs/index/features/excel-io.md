@@ -5,12 +5,13 @@ files:
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
+  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
   - backend/src/test/java/com/pipeline/report/Cr006ExcelImportGuardTest.java
-rules: [F07, E06, AT69, AT70, AT71, AT72, AT73]
+rules: [F07, E06, AT69, AT70, AT71, AT72, AT73, AT84]
 ---
 
 # 数据 Excel 导入导出
@@ -46,7 +47,14 @@ rules: [F07, E06, AT69, AT70, AT71, AT72, AT73]
 - 展示版导出与查询导出对以 `= + - @ \t \r` 开头的文本单元格执行前置单引号转义防 Excel 公式注入（CWE-1236），标准可回导导出保持原值无损。
 - 多层表头分隔符统一为 `/`（CR-006）：`HeaderAssembler#parseHeaderPath` 不再把 `>`、`|` 当作层级分隔符，与前端 `utils/headerTree.ts` 一致；否则同一 `headerPath="A>B"` 在页面是单层、导出却是两层合并表头。
 
+## 期间双校验（CR-010）
+
+- 回导期间由 `PeriodResolver` 解析：导出写入当前期间元数据；回导要求文件期间等于当前工作台期间，不一致拒绝；整期资料只有末年，分份资料必须显式传 `periodKey`。
+- 回导 `EXECUTION` 写入 `PERIOD_KEY`，提交按该期间落库；旧文件中的 `TASK_PERIOD` 仅按末年别名兼容。
+
 ## 变更历史
+
+- [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：回导期间改为与当前期间双校验
 
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：多层表头分隔符统一为 `/`；回导模式必填、期间严格校验、REPLACE_PERIOD 过滤可编辑列并明示清空列
 
