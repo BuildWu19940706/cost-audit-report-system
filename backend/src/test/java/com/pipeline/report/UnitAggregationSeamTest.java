@@ -295,6 +295,110 @@ class UnitAggregationSeamTest {
         assertFalse(Boolean.TRUE.equals(hqRow.get("dependencyStale")), "编制列表不应为未启用汇总的块显示待更新");
     }
 
+    // 覆盖规则：H08 / H10 / AT46 / AT74 / BUG-004（联动重算只覆盖依赖块，人工值默认不被强制覆盖）
+    @Test
+    @SuppressWarnings("unchecked")
+    void recalculationAfterAggregationOnlyTouchesDependentBlocksAndKeepsManualOverride() {
+        Map<String, Object> blkA = new LinkedHashMap<>();
+        blkA.put("blockKey", "BLK_A");
+        blkA.put("blockName", "汇总块A");
+        blkA.put("tableType", "DIMENSION");
+        blkA.put("storageMode", "DIM_JSON");
+        blkA.put("unitAggregation", Map.of("enabled", true, "fields", List.of("amt")));
+        blkA.put("fields", List.of(
+                Map.of("fieldKey", "FK_AC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_AN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_AAMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_ADER", "fieldCode", "derived", "fieldName", "派生", "dataType", "NUMBER", "visible", true, "editable", true, "formulaOverridable", true)
+        ));
+        blkA.put("items", List.of(Map.of("itemKey", "IK_A", "itemCode", "A01", "itemName", "汇总项目")));
+        blkA.put("rules", List.of(Map.of(
+                "ruleKey", "R_A_DER", "ruleName", "汇总后派生", "rulePurpose", "CALC", "aggPhase", "RECALCULATE",
+                "target", Map.of("itemKey", "IK_A", "fieldKey", "FK_ADER", "fieldCode", "derived"),
+                "expression", Map.of("type", "EXPR_TEXT", "text", "amt * 2", "sources", List.of(
+                        Map.of("alias", "amt", "sourceKind", "CURRENT_RECORD", "fieldCode", "amt"))),
+                "config", Map.of()
+        )));
+
+        Map<String, Object> blkB = new LinkedHashMap<>();
+        blkB.put("blockKey", "BLK_B");
+        blkB.put("blockName", "无关块B");
+        blkB.put("tableType", "DIMENSION");
+        blkB.put("storageMode", "DIM_JSON");
+        blkB.put("unitAggregation", Map.of("enabled", false, "fields", List.of()));
+        blkB.put("fields", List.of(
+                Map.of("fieldKey", "FK_BC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_BN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_BAMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true, "formulaOverridable", true),
+                Map.of("fieldKey", "FK_BRMK", "fieldCode", "remark", "fieldName", "备注", "dataType", "TEXT", "visible", true, "editable", true)
+        ));
+        blkB.put("items", List.of(Map.of("itemKey", "IK_B", "itemCode", "B01", "itemName", "无关项目")));
+        blkB.put("rules", List.of(Map.of(
+                "ruleKey", "R_B_CONST", "ruleName", "无关块重算", "rulePurpose", "CALC", "aggPhase", "RECALCULATE",
+                "target", Map.of("itemKey", "IK_B", "fieldKey", "FK_BAMT", "fieldCode", "amt"),
+                "expression", Map.of("type", "EXPR_TEXT", "text", "0 + 10", "sources", List.of()),
+                "config", Map.of()
+        )));
+
+        Map<String, Long> rels = createAndBind("AGG_RECALC_SCOPE", List.of(blkA, blkB),
+                List.of("ORG_HQ", "ORG_EAST", "ORG_NORTH"));
+        long hqRel = rels.get("ORG_HQ");
+        long eastRel = rels.get("ORG_EAST");
+        long northRel = rels.get("ORG_NORTH");
+
+        fill.saveBlockData(eastRel, "BLK_A", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_A", "values", Map.of("amt", "120")))
+        ));
+        qualifyByMgmtReview(eastRel, "east_filler", "east_reviewer", "REC-E");
+        fill.saveBlockData(northRel, "BLK_A", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_A", "values", Map.of("amt", "80")))
+        ));
+        qualifyByMgmtReview(northRel, "north_filler", "north_reviewer", "REC-N");
+
+        login("admin");
+        // B 块人工覆盖 999 并填写备注，重算规则若全表强制执行会被改成 10 并清除覆盖
+        fill.saveBlockData(hqRel, "BLK_B", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of(
+                        "itemKey", "IK_B",
+                        "values", Map.of("amt", "999", "remark", "总部人工覆盖说明"),
+                        "valueStates", Map.of("amt", "MANUAL_OVERRIDE")
+                ))
+        ));
+        long revBefore = rowRev(hqRel, "BLK_B", "IK_B");
+
+        Map<String, Object> agg = aggregation.executeAggregate(
+                hqRel, "BLK_A", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-RECALC-1");
+        assertEquals(true, agg.get("complete"));
+
+        Map<String, Map<String, Object>> aVals = dimValuesByItem(hqRel, "BLK_A");
+        assertEquals("200", aVals.get("IK_A").get("amt"), "汇总块A应写入来源合计");
+        assertEquals("400", aVals.get("IK_A").get("derived"), "汇总块A的依赖重算应执行");
+
+        Map<String, Map<String, Object>> bVals = dimValuesByItem(hqRel, "BLK_B");
+        assertEquals("999", bVals.get("IK_B").get("amt"), "无关块B的人工覆盖不得被强制覆盖");
+        assertEquals("总部人工覆盖说明", bVals.get("IK_B").get("remark"), "无关块B的备注不得丢失");
+        assertEquals(revBefore, rowRev(hqRel, "BLK_B", "IK_B"), "无关块B行修订不应因汇总联动而变化");
+    }
+
+    private long rowRev(long relUnitGid, String blockKey, String itemKey) {
+        Long rev = jdbcTemplate.queryForObject(
+                "SELECT ROW_REV FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND ITEM_KEY = ?",
+                Long.class, relUnitGid, blockKey, itemKey);
+        return rev == null ? 0L : rev;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Map<String, Object>> dimValuesByItem(long relUnitGid, String blockKey) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        for (Map<String, Object> r : loadBlockRows(relUnitGid, blockKey)) {
+            out.put(String.valueOf(r.get("itemKey")), (Map<String, Object>) r.get("values"));
+        }
+        return out;
+    }
+
     private void qualifyByMgmtReview(long relUnitGid, String filler, String reviewer, String reqPrefix) {
         login(filler);
         approval.submit(relUnitGid, "MANAGEMENT", null, fill.hasAnyBusinessData(relUnitGid), reqPrefix + "-SUB");

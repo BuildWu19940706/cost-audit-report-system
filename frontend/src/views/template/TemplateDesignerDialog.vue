@@ -1491,6 +1491,9 @@
                           <el-option value="ERROR" label="报错阻断 (ERROR)" />
                           <el-option v-if="currentBlock.tableType === 'DETAIL'" value="CLEAR_SCOPE" label="清空目标范围 (CLEAR_SCOPE)" />
                         </el-select>
+                        <div v-if="fetchForm.writeStrategy === 'CLEAR_FIELDS_WRITE' && fetchForm.emptyPolicy === 'CLEAR_SCOPE'" class="hint" style="font-size:11px;color:#e6a23c;line-height:1.4">
+                          规格 §8.1：清空映射字段后写入遇成功空集保留原数据，CLEAR_SCOPE 不会删除记录。
+                        </div>
                       </el-form-item>
                     </el-col>
                   </el-row>

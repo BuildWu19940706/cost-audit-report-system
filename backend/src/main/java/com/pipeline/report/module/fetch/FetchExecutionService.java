@@ -22,6 +22,7 @@ import java.util.*;
  * 接口取数引擎（中台 / 内部预置接口，T01～T09 / R61～R63 / AT48～AT59）。
  * 完整支持 4 种写入策略（FIELD_UPDATE / CLEAR_FIELDS_WRITE / CLEAR_DATA_WRITE / SYNC_KEYS）
  * 与 3 种成功空集策略（KEEP / ERROR / CLEAR_SCOPE），严格执行拉取→暂存→预检→二次复核→单实例原子提交。
+ * 规格 §8.1：「清空取数结果字段后写入」遇成功空集保留原数据，因此该写入策略下的 CLEAR_SCOPE 归一为 KEEP。
  */
 @Service
 @RequiredArgsConstructor
@@ -254,16 +255,22 @@ public class FetchExecutionService {
         int deleteCount = 0;
 
         // 3. 成功空集处理（T09 / AT53）
+        // 规格 §8.1：「清空取数结果字段后写入」遇成功空集保留原数据，不生成任何删除或清字段动作
+        boolean clearFieldsWrite = "CLEAR_FIELDS_WRITE".equals(writeStrategy);
+        // 仅成功空集时才需要归一，非空集仍回报方案原策略
+        String appliedEmptyPolicy = (sourceRows.isEmpty() && clearFieldsWrite && "CLEAR_SCOPE".equals(emptyPolicy))
+                ? "KEEP" : emptyPolicy;
         if (sourceRows.isEmpty()) {
-            if ("ERROR".equals(emptyPolicy)) {
+            if ("ERROR".equals(appliedEmptyPolicy)) {
                 throw new BizException("EMPTY_RESULT", "接口返回零条数据，按空集策略 [ERROR] 中止并保留原数据");
-            } else if ("CLEAR_SCOPE".equals(emptyPolicy)) {
+            } else if ("CLEAR_SCOPE".equals(appliedEmptyPolicy)) {
+                // 删除只作用于公共/ENTITY 明细（维度表已在方案执行前拦截删除类策略）
                 for (Map<String, Object> tr : targetRows) {
                     stageActions.add(Map.of("op", "DELETE", "recordKey", tr.get("recordKey"), "before", tr.get("values")));
                     deleteCount++;
                 }
             }
-            // KEEP（含 CLEAR_FIELDS_WRITE + KEEP）不产生任何变更动作
+            // KEEP（含 CLEAR_FIELDS_WRITE + CLEAR_SCOPE 归一为 KEEP）不产生任何变更动作
         } else {
             // 构建目标索引（校验多义键）
             Map<String, Map<String, Object>> targetByKey = new LinkedHashMap<>();
@@ -414,6 +421,8 @@ public class FetchExecutionService {
         previewContext.put("sourceBatch", sourceBatch);
         previewContext.put("writeStrategy", writeStrategy);
         previewContext.put("emptyPolicy", emptyPolicy);
+        // 归一后的实际空集策略：CLEAR_FIELDS_WRITE + CLEAR_SCOPE 遇空集按 KEEP 执行（§8.1）
+        previewContext.put("emptyPolicyApplied", appliedEmptyPolicy);
         previewContext.put("rowPeriodKey", rowPeriodKey);
         previewContext.put("tableType", tableType);
         previewContext.put("taskGid", ctx.getTaskGid());

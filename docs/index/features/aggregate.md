@@ -30,10 +30,12 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 | POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `MaterialController#executeAggregate` |
 
 ## 后端核心符号
-- `UnitAggregationService#executeAggregate`：校验明细块禁归集、按 `fieldKey -> fieldCode` 映射参与字段、单元格级 `(itemKey, fieldCode)` 排除 `RECALCULATE` 目标，并在汇总后按模板块间拓扑触发整表联动重算。
+- `UnitAggregationService#executeAggregate`：校验明细块禁归集、按 `fieldKey -> fieldCode` 映射参与字段、单元格级 `(itemKey, fieldCode)` 排除 `RECALCULATE` 目标；汇总后仅对本块与其依赖块触发 `RECALCULATE` 联动重算，默认不强制覆盖人工值。
 
 ## 业务规则与不变量
 - **AT74**：`unitAggregation.fields` 统一存 `fieldKey` 并兼容历史 `fieldCode`；取消空列表兜底全量数值列求和；`DETAIL` 块强制返回 `FORBIDDEN`。
+- **汇总后重算范围（CR-018 / H10 / BUG-004）**：调用 `CalcAndValidateService#executeCalculate(target, blockKey, period, "RECALCULATE", false)`；重算范围 = 当前汇总块 + 依赖它的块（按 `CALC` 规则反向依赖闭包），无关块不参与、行修订不变；人工覆盖默认保留，只重算本次汇总影响的非覆盖单元格。
+- 易错点：不要用 `blockKey=null + forceOverwriteManual=true` 做汇总联动，会把全表无关块的人工覆盖一并覆盖并递增修订，导致审批资格失效。
 - **待更新范围（CR-015）**：`dependencyStale` 只在块为 `DIMENSION`、`unitAggregation.enabled=true` 且非预置表时下发；未启用汇总的块即使库内残留旧标记，详情与编制列表也不显示“待更新”。读取侧过滤而不改写块状态。
 - **编报范围过滤（CR-006 4.7）**：`UnitAggregationService#loadSourceContexts` 经 `OOS_PC_RPT_TASK_BINDING` 关联 `MATERIAL_SCOPE` 且只取 `IS_ACTIVE=1`，被移出编报范围的单位不再作为汇总来源；数据本身不删，重新加入即恢复。
 - 易错点：实例表 `OOS_PC_SOURCE_IND_REL_UNIT` 没有 `BINDING_GID` 列，绑定必须按 `(TASK_GID, SOURCE_INDEX_GID)` 解析；漏掉该关联会让已移除单位继续出现在汇总候选中。
@@ -42,6 +44,7 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 - `UnitAggregationSeamTest#detailBlockPhysicalAggregationIsStrictlyForbidden`
 - `UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc`
 - `UnitAggregationSeamTest#staleFlagIsIgnoredWhenBlockHasNoUnitAggregation`（未启用汇总块不显示遗留待更新）
+- `UnitAggregationSeamTest#recalculationAfterAggregationOnlyTouchesDependentBlocksAndKeepsManualOverride`（只汇总 A 时 B 的人工覆盖、备注与行修订不变）
 - `Cr006ScopeArchivalTest`（移除单位后读取侧不可见、审批中拒绝移除、重新加入恢复）
 
 ## 完整性按期间（CR-010）
@@ -54,6 +57,7 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 汇总开关及规则阶段见 DQ05，重汇总保留未参与字段见 DQ06。预置表的禁用范围见 R60 与 AT45。
 
 ## 变更历史
+- [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：汇总联动重算限定本块与依赖块，人工覆盖默认保留
 - [CR-015 未启用跨单位汇总的块不再显示“待更新”](../../changes/CR-015-未启用汇总的块不显示待更新.md)：待更新标记按块汇总能力过滤
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：汇总完整性按期间记录
 

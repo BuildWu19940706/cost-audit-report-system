@@ -183,6 +183,93 @@ class FetchExecutionSeamTest {
         assertEquals("400", loadDetailValuesByKey(clearRel, "YEAR:2024", "contractNo").get("C-2024").get("revenueAmt"));
     }
 
+    // 覆盖规则：AT53 / T09 / R63 / BUG-001（4 写入策略 × 3 空集策略矩阵）
+    @Test
+    void successEmptyResultMatrixKeepsClearFieldsWriteScopeAndDeletesOnlyDetailRows() {
+        String[] strategies = {"FIELD_UPDATE", "CLEAR_FIELDS_WRITE", "CLEAR_DATA_WRITE", "SYNC_KEYS"};
+        String[] policies = {"KEEP", "ERROR", "CLEAR_SCOPE"};
+        int seq = 0;
+        for (String strategy : strategies) {
+            for (String policy : policies) {
+                String code = "FETCH_MTX_" + (++seq);
+                long rel = createDetailMaterial(code, strategy, policy, List.of("contractNo"));
+                fill.saveBlockData(rel, "BLK_DTL", Map.of(
+                        "periodKey", "TASK_PERIOD",
+                        "rows", List.of(
+                                Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100", "remark", "A人工备注")),
+                                Map.of("values", Map.of("contractNo", "B", "revenueAmt", "200", "remark", "B人工备注"))
+                        )
+                ));
+                // 接口成功返回零条
+                fakeFetchAdapter.respondSinglePage(List.of("contractNo", "revenueAmt"), List.of());
+                String label = strategy + "+" + policy;
+
+                if ("ERROR".equals(policy)) {
+                    BizException errEx = assertThrows(BizException.class,
+                            () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()), label);
+                    assertEquals("EMPTY_RESULT", errEx.getCode(), label);
+                    assertEmptySetRowsIntact(rel, label);
+                    continue;
+                }
+
+                Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+                // 规格 §8.1：清空结果字段后写入遇成功空集保留原数据；其余写入策略的 CLEAR_SCOPE 才删除目标范围
+                boolean shouldDelete = "CLEAR_SCOPE".equals(policy) && !"CLEAR_FIELDS_WRITE".equals(strategy);
+                if ("CLEAR_SCOPE".equals(policy) && "CLEAR_FIELDS_WRITE".equals(strategy)) {
+                    assertEquals("KEEP", preview.get("emptyPolicyApplied"), label + "：应按保留原值执行");
+                }
+                assertEquals(shouldDelete ? 2 : 0, ((Number) preview.get("deleteCount")).intValue(), label);
+                fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "MTX-" + code);
+
+                if (shouldDelete) {
+                    assertTrue(loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo").isEmpty(),
+                            label + "：CLEAR_SCOPE 应删除指定范围明细");
+                } else {
+                    assertEmptySetRowsIntact(rel, label);
+                }
+            }
+        }
+    }
+
+    private void assertEmptySetRowsIntact(long rel, String label) {
+        Map<String, Map<String, Object>> rows = loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo");
+        assertEquals(Set.of("A", "B"), rows.keySet(), label + "：目标行不得被空集删除");
+        assertEquals("100", rows.get("A").get("revenueAmt"), label + "：A 金额应保留");
+        assertEquals("A人工备注", rows.get("A").get("remark"), label + "：A 备注应保留");
+        assertEquals("200", rows.get("B").get("revenueAmt"), label + "：B 金额应保留");
+        assertEquals("B人工备注", rows.get("B").get("remark"), label + "：B 备注应保留");
+    }
+
+    // 覆盖规则：AT53 / T09 / R63 / BUG-001（维度项目不被空集删除）
+    @Test
+    void dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult() {
+        long rel = createDimensionMaterial("FETCH_DIM_EMPTY");
+        fill.saveBlockData(rel, "BLK_DIM", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("costAmt", "777", "remark", "维度人工备注")))
+        ));
+        fakeFetchAdapter.respondSinglePage(List.of("itemCode", "costAmt"), List.of());
+
+        // 删除记录类策略与空集删除范围策略在维度块上必须被拒绝，原数据不动（T09 / R63）
+        for (String planKey : List.of("FP_CLR_SCOPE", "FP_DATA", "FP_SYNC")) {
+            BizException ex = assertThrows(BizException.class,
+                    () -> fetch.previewFetch(rel, "BLK_DIM", planKey, "TASK_PERIOD", Map.of()), planKey);
+            assertEquals("VALIDATION_ERROR", ex.getCode(), planKey);
+            Map<String, Map<String, Object>> items = loadDimensionRows(rel);
+            assertEquals("777", items.get("IK_1").get("costAmt"), planKey + "：维度值不得被删除");
+            assertEquals("维度人工备注", items.get("IK_1").get("remark"), planKey + "：维度备注不得被清除");
+        }
+
+        // 清空结果字段后写入遇成功空集：保留维度项目及其值
+        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DIM", "FP_KEEP", "TASK_PERIOD", Map.of());
+        assertEquals(0, ((Number) preview.get("deleteCount")).intValue());
+        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "DIM-EMPTY");
+        Map<String, Map<String, Object>> items = loadDimensionRows(rel);
+        assertEquals(Set.of("IK_1"), items.keySet());
+        assertEquals("777", items.get("IK_1").get("costAmt"));
+        assertEquals("维度人工备注", items.get("IK_1").get("remark"));
+    }
+
     // 覆盖规则：AT54 / AT59 / DQ04
     @Test
     void fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse() {
@@ -416,6 +503,71 @@ class FetchExecutionSeamTest {
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())
                 .findFirst()
                 .orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private long createDimensionMaterial(String code) {
+        Map<String, Object> created = templates.createTemplate(Map.of(
+                "tmplCode", code,
+                "tmplName", "维度取数空集测试_" + code,
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of(
+                        "blockKey", "BLK_DIM",
+                        "blockName", "成本维度块",
+                        "tableType", "DIMENSION",
+                        "storageMode", "DIM_JSON"
+                ))
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) created.get("blocks");
+        Map<String, Object> block = blocks.get(0);
+        block.put("unitAggregation", Map.of("enabled", false, "fields", List.of()));
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_C", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_N", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "costAmt", "fieldName", "成本金额", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_RMK", "fieldCode", "remark", "fieldName", "备注", "dataType", "TEXT", "visible", true, "editable", true)
+        ));
+        block.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "运维成本")));
+        List<Map<String, Object>> mappings = List.of(
+                Map.of("sourceField", "itemCode", "targetField", "itemCode"),
+                Map.of("sourceField", "costAmt", "targetField", "costAmt")
+        );
+        block.put("fetchPlans", List.of(
+                Map.of("planKey", "FP_CLR_SCOPE", "planName", "清空结果字段+清空范围",
+                        "resourceGid", 8202L, "writeStrategy", "CLEAR_FIELDS_WRITE", "emptyPolicy", "CLEAR_SCOPE",
+                        "isDefault", true, "keyFields", List.of("itemCode"), "mappings", mappings),
+                Map.of("planKey", "FP_KEEP", "planName", "清空结果字段+保留",
+                        "resourceGid", 8202L, "writeStrategy", "CLEAR_FIELDS_WRITE", "emptyPolicy", "KEEP",
+                        "keyFields", List.of("itemCode"), "mappings", mappings),
+                Map.of("planKey", "FP_DATA", "planName", "清空数据后写入",
+                        "resourceGid", 8202L, "writeStrategy", "CLEAR_DATA_WRITE", "emptyPolicy", "KEEP",
+                        "keyFields", List.of("itemCode"), "mappings", mappings),
+                Map.of("planKey", "FP_SYNC", "planName", "按主键同步",
+                        "resourceGid", 8202L, "writeStrategy", "SYNC_KEYS", "emptyPolicy", "KEEP",
+                        "keyFields", List.of("itemCode"), "mappings", mappings)
+        ));
+        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindings.registerNewMaterial(1001L, code, "维度取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+
+        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        return ((List<Map<String, Object>>) listed.get("items")).stream()
+                .filter(item -> code.equals(item.get("costMonitorId")))
+                .map(item -> ((Number) item.get("relUnitGid")).longValue())
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Map<String, Object>> loadDimensionRows(long relUnitGid) {
+        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "BLK_DIM", "TASK_PERIOD", 1, 100);
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
+        Map<String, Map<String, Object>> result = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            result.put(String.valueOf(row.get("itemKey")), (Map<String, Object>) row.get("values"));
+        }
+        return result;
     }
 
     private long createDetailMaterial(String code, String writeStrategy, String emptyPolicy, List<String> keyFields) {

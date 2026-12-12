@@ -11,7 +11,7 @@
 ## 缺口概览
 
 - 未被任何卡片认领：0 条
-- 无测试引用：157 条
+- 无测试引用：154 条
 
 ## 明细
 
@@ -81,7 +81,7 @@
 | C07 | 唯一取值与汇总区分 | calc-validate | 0 | ❌ |
 | C08 | 计算依赖 | calc-validate | 1 | ❌ |
 | C09 | 精度、显示与计量单位 | calc-validate | 0 | ❌ |
-| C10 | 空值及异常处理 | calc-validate | 1 | ❌ |
+| C10 | 空值及异常处理 | calc-validate | 2 | ❌ |
 | C11 | 公式人工覆盖 | calc-validate, fill-workspace | 2 | ❌ |
 | C12 | 执行触发与范围 | calc-validate | 0 | ❌ |
 | C13 | 计算来源与解释 | calc-validate | 1 | ❌ |
@@ -94,7 +94,7 @@
 | T06 | 完整生效及冲突复核 | fetch | 0 | ❌ |
 | T07 | 执行审计 | job-audit | 1 | ❌ |
 | T08 | 批量取数与反馈 | fetch | 0 | ❌ |
-| T09 | 空集及来源空值 | fetch | 1 | ❌ |
+| T09 | 空集及来源空值 | fetch | 1 | FetchExecutionSeamTest#dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult |
 | H01 | 来源单位选择 | aggregate | 1 | ❌ |
 | H02 | 来源资格校验 | aggregate | 0 | ❌ |
 | H03 | 维度表字段汇总 | aggregate | 0 | ❌ |
@@ -104,8 +104,8 @@
 | H07 | 汇总后二次修改 | aggregate | 0 | ❌ |
 | H08 | 再汇总覆盖 | aggregate | 1 | ❌ |
 | H09 | 来源复核与异常 | aggregate | 0 | ❌ |
-| H10 | 汇总规则阶段 | aggregate | 1 | ❌ |
-| A01 | 资料级统一审批单元 | approval | 1 | ❌ |
+| H10 | 汇总规则阶段 | aggregate | 2 | ❌ |
+| A01 | 资料级统一审批单元 | approval | 1 | UnitAggregationSeamTest#recalculationAfterAggregationOnlyTouchesDependentBlocksAndKeepsManualOverride |
 | A02 | 多人填报与岗位 | approval | 0 | ❌ |
 | A03 | 首次提报口径 | approval | 0 | ❌ |
 | A04 | 管理口径链路 | approval | 0 | ❌ |
@@ -144,7 +144,7 @@
 | R60 | 汇总禁用表与文本边界 | aggregate | 0 | ❌ |
 | R61 | 预置接口及方案集中配置 | fetch | 1 | ❌ |
 | R62 | 四种写入策略 | fetch | 0 | ❌ |
-| R63 | 成功空集与失败分开 | fetch | 1 | ❌ |
+| R63 | 成功空集与失败分开 | fetch | 1 | FetchExecutionSeamTest#dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult |
 | R64 | 可视化来源数据筛选 | calc-validate | 0 | ❌ |
 | R65 | 内部稳定身份自动维护 | template-designer | 0 | ❌ |
 | DQ01 | “清空取数结果字段后写入”遇到新业务主键，公共明细和ENTITY明细新增记录；维度固定项目不通过取数临时新增。 | fetch | 0 | ❌ |

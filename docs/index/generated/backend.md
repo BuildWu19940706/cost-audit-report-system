@@ -270,7 +270,7 @@
 
 ### CalcAndValidateService
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 43 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 45 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -292,6 +292,7 @@
 | `isCurrentRow` | private | — | — |
 | `evalAst` | private | — | — |
 | `evalAst (重载2)` | private | — | — |
+| `resolveTargetBlocks` | private | — | — |
 | `PeriodSourceRef` | private | — | — |
 | `validateCrossPeriodCycles` | private | — | — |
 | `visitPeriodNode` | private | — | — |
@@ -315,6 +316,7 @@
 | `validateDeclaredValidationSource` | private | — | — |
 | `safeParseInt` | private | — | — |
 | `safeParseLong` | private | — | — |
+| `parseNumericOrThrow` | private | — | — |
 | `aggregateSourceRowsWithCount` | private | — | — |
 | `matchesFieldFilters` | private | — | — |
 
@@ -354,12 +356,13 @@
 
 ### FormulaExpressionEngine.Parser
 
-`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 16 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 17 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `Parser` | package | — | — |
 | `checkDepth` | private | — | — |
+| `requireNumber` | private | — | — |
 | `skipWs` | private | — | — |
 | `match` | private | — | — |
 | `parseOr` | private | — | — |
@@ -740,7 +743,7 @@
 
 ### TaskBindingService
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 25 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 30 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -761,6 +764,11 @@
 | `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `adoptMigration` | public | OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `migrateJsonTable` | private | — | `auditLogService.record` |
+| `migrateEntityTable` | private | — | `auditLogService.record` |
+| `clearRemovedBlockRows` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record` |
+| `entityColumn` | private | — | — |
+| `readColumnIgnoreCase` | private | — | — |
+| `resolveEntityTable` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | `templateService.findEntityCatalogByGid` |
 | `remapFieldKeyedMap` | private | — | — |
 | `computeSchemaDiff` | private | — | — |
 | `updateMaterialScopesInternal` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE | `templateService.getVersionDetail` |

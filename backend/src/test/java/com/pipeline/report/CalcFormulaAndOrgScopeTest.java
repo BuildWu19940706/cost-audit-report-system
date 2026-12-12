@@ -48,4 +48,75 @@ class CalcFormulaAndOrgScopeTest {
         assertThrows(BizException.class, () -> FormulaExpressionEngine.validateSyntax("IF(A > 0, 1"));
         assertThrows(BizException.class, () -> FormulaExpressionEngine.validateSyntax("EVAL(A)"));
     }
+
+    // 覆盖规则：C10 / Q07 / BUG-002（加减空值语义：双空按 0，单空按 0 参与，来源空白不改写）
+    @Test
+    void additionAndSubtractionTreatBlankOperandsAsZeroIncludingBothSidesBlank() {
+        Map<String, Object> rawEnv = new LinkedHashMap<>();
+        rawEnv.put("a", null);
+        rawEnv.put("b", null);
+        Map<String, Object> nullStrategy = Map.of("mulNull", "NULL");
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(
+                FormulaExpressionEngine.evaluateNumeric("a + b", Map.of(), rawEnv, nullStrategy)));
+        assertEquals(0, BigDecimal.ZERO.compareTo(
+                FormulaExpressionEngine.evaluateNumeric("a - b", Map.of(), rawEnv, nullStrategy)));
+
+        Map<String, Object> onlyA = new LinkedHashMap<>();
+        onlyA.put("a", "5");
+        onlyA.put("b", null);
+        assertEquals(0, new BigDecimal("5").compareTo(
+                FormulaExpressionEngine.evaluateNumeric("a + b", Map.of(), onlyA, nullStrategy)));
+        assertEquals(0, new BigDecimal("5").compareTo(
+                FormulaExpressionEngine.evaluateNumeric("a - b", Map.of(), onlyA, nullStrategy)));
+        assertEquals(0, BigDecimal.ZERO.compareTo(
+                FormulaExpressionEngine.evaluateNumeric("b + a - a + b", Map.of(), onlyA, nullStrategy)));
+
+        // 嵌套括号与负数：((a + b) - (a - b)) 双空应为 0
+        assertEquals(0, BigDecimal.ZERO.compareTo(FormulaExpressionEngine.evaluateNumeric(
+                "((a + b) - (a - b))", Map.of(), rawEnv, nullStrategy)));
+        Map<String, Object> negative = new LinkedHashMap<>();
+        negative.put("a", "-3");
+        negative.put("b", null);
+        assertEquals(0, new BigDecimal("-3").compareTo(
+                FormulaExpressionEngine.evaluateNumeric("a + b", Map.of(), negative, nullStrategy)));
+        assertEquals(0, new BigDecimal("3").compareTo(
+                FormulaExpressionEngine.evaluateNumeric("0 - (a + b)", Map.of(), negative, nullStrategy)));
+    }
+
+    // 覆盖规则：C10 / Q07 / BUG-002 / BUG-003（比例空值与除零为空；文本参与数值运算必须定位报错）
+    @Test
+    void divisionKeepsEmptyAndNonNumericOperandsRaiseLocatedErrorInsteadOfZero() {
+        Map<String, Object> nullStrategy = Map.of("mulNull", "NULL");
+        Map<String, Object> blank = new LinkedHashMap<>();
+        blank.put("a", null);
+        blank.put("b", null);
+        assertNull(FormulaExpressionEngine.evaluateNumeric("a / b", Map.of(), blank, nullStrategy));
+
+        Map<String, Object> numeratorOnly = new LinkedHashMap<>();
+        numeratorOnly.put("a", "10");
+        numeratorOnly.put("b", null);
+        assertNull(FormulaExpressionEngine.evaluateNumeric("a / b", Map.of(), numeratorOnly, nullStrategy));
+
+        Map<String, Object> zeroDenominator = new LinkedHashMap<>();
+        zeroDenominator.put("a", "10");
+        zeroDenominator.put("b", "0");
+        assertNull(FormulaExpressionEngine.evaluateNumeric("a / b", Map.of(), zeroDenominator, nullStrategy));
+
+        Map<String, Object> text = new LinkedHashMap<>();
+        text.put("a", "管道资产");
+        text.put("b", "5");
+        BizException addEx = assertThrows(BizException.class,
+                () -> FormulaExpressionEngine.evaluateNumeric("a + b", Map.of(), text, nullStrategy));
+        assertEquals("VALIDATION_ERROR", addEx.getCode());
+        assertTrue(addEx.getMessage().contains("管道资产"), "错误信息必须包含非数值内容: " + addEx.getMessage());
+
+        BizException divEx = assertThrows(BizException.class,
+                () -> FormulaExpressionEngine.evaluateNumeric("b / a", Map.of(), text, nullStrategy));
+        assertTrue(divEx.getMessage().contains("管道资产"), "除法非数值错误也必须可定位: " + divEx.getMessage());
+
+        // IF 文本条件仍可正常工作，不受数值严格化影响
+        assertEquals(0, new BigDecimal("1").compareTo(FormulaExpressionEngine.evaluateNumeric(
+                "IF(a == '管道资产', 1, 0)", Map.of(), text, nullStrategy)));
+    }
 }

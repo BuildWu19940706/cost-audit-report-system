@@ -8,9 +8,9 @@
 
 | 表 | 说明 | 引入版本 | 列数 | 引用的 Java 类 |
 |---|---|---|---|---|
-| [OOS_PC_ACCOUNT_ENTITY_REL](#oos_pc_account_entity_rel) | 监审会计主体相关性设置表 | V1 | 41 | MaterialFillService, TemplateService |
+| [OOS_PC_ACCOUNT_ENTITY_REL](#oos_pc_account_entity_rel) | 监审会计主体相关性设置表 | V1 | 41 | MaterialFillService, TaskBindingService, TemplateService |
 | [OOS_PC_AUDIT_DATA_VERSION](#oos_pc_audit_data_version) | 监审数据版本表 | V1 | 18 | FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateRebuildService |
-| [OOS_PC_AUDIT_SPEC_CERTS](#oos_pc_audit_spec_certs) | 特殊凭证明细账记录表 | V1 | 96 | MaterialFillService, TemplateService |
+| [OOS_PC_AUDIT_SPEC_CERTS](#oos_pc_audit_spec_certs) | 特殊凭证明细账记录表 | V1 | 96 | MaterialFillService, TaskBindingService, TemplateService |
 | [OOS_PC_AUDIT_TASKS](#oos_pc_audit_tasks) | 监审任务 | V1 | 18 | PeriodResolver, TaskAndVersionService, TaskBindingService, WriteGuardService |
 | [OOS_PC_AUDIT_TASK_SCOPE](#oos_pc_audit_task_scope) | 监审任务范围 | V1 | 13 | TaskAndVersionService, TaskBindingService, UnitAggregationService, WriteGuardService |
 | [OOS_PC_RPT_APPROVAL_ACTION](#oos_pc_rpt_approval_action) | 审批动作事实 | V3 | 13 | ApprovalService, MaterialFillService, TemplateRebuildService |
@@ -41,7 +41,7 @@
 | [OOS_PC_RPT_VERSION_EXT](#oos_pc_rpt_version_ext) | 监审数据版本扩展 | V3 | 11 | FetchProfileService, MaterialFillService, TaskAndVersionService, TaskBindingService, TemplateRebuildService, WriteGuardService |
 | [OOS_PC_SOURCE_INDEX](#oos_pc_source_index) | 监审成本调查表目录设置表 | V1 | 24 | CalcAndValidateService, ExcelService, FetchProfileService, MaterialFillService, PeriodResolver, QueryReportService, TaskBindingService, TemplateRebuildService, TemplateService |
 | [OOS_PC_SOURCE_IND_REL_UNIT](#oos_pc_source_ind_rel_unit) | 监审成本调查表上报状态记录表 | V1 | 27 | ApprovalService, AsyncJobService, AuditLogService, CalcAndValidateService, MaterialFillService, PeriodResolver, TaskAndVersionService, TaskBindingService, TemplateRebuildService, UnitAggregationService, WriteGuardService |
-| [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TemplateService |
+| [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TaskBindingService, TemplateService |
 | [SYS_MOCK_ORG](#sys_mock_org) | 模拟组织机构树（支持汇总当天关系、上下级混选拦截与上级代填下级校验） | V1 | 10 | MockOrgAdapter, TaskAndVersionService, TaskBindingService |
 | [SYS_MOCK_ORG_TRANSFER](#sys_mock_org_transfer) |  | V5 | 9 | — |
 | [SYS_MOCK_USER](#sys_mock_user) | 模拟用户、所属单位、岗位角色(FILLER/AUDITOR/REVIEWER)及菜单访问权限 | V1 | 7 | MockMenuAuthAdapter |

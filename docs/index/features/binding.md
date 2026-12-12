@@ -43,7 +43,7 @@ rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, 
 - `TaskBindingService#registerNewMaterial`：新增资料目录项并绑定已发布模板，同时为编报单位创建实例。
 - `TaskBindingService#createInitialBinding`：已有资料首次绑定模板版本。
 - `TaskBindingService#updateBindingConfig`：更新编报范围、校验开关、上级代填（`allowProxyFill`）与分份（`isComAnn`）；不递增换版修订。
-- `TaskBindingService#previewRebind` / `#adoptMigration`：换版影响预检与实际迁移，按受影响数据版本与单位逐块保留/新增/删除。
+- `TaskBindingService#previewRebind` / `#adoptMigration`：换版影响预检与实际迁移，按受影响数据版本与单位逐块保留/新增/删除；差异集合取新旧版本并集，删除整块在预检列明并在采用后清值留审计。实体块按稳定 `fieldKey` 映射目录物理列迁移，删除/类型变更列清空。
 - `TaskBindingService#businessDataTables`：业务数据表清单 = 维度/明细固定表 + 实体目录声明的物理表，供分份切换与业务数据判定共用。
 - `TaskAndVersionService#copyDataVersion`：复制数据版本时遍历实体目录逐表深拷贝。
 
@@ -59,6 +59,8 @@ rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, 
 - **S04**：同任务同报表全部数据版本、全部适用单位使用同一具体模板版本；新数据版本沿用绑定。
 - **S05**：主动换版只接受目标模板最新已发布版；旧绑定继续可用，确认前又发布新版需重新选择。
 - **S06**：换版确认前列明受影响数据版本、单位、数据块与保留/新增/删除/清空项及重审、冻结影响。
+- **差异并集与实体迁移（CR-018 / S07 / AT17 / BUG-006）**：`#computeSchemaDiff` 遍历新旧版本并集，旧版有、新版无的整块写入 `blockRemoved=true` 并列入说明；采用后 `#clearRemovedBlockRows` 清空该块维度/公共明细/实体物理表数据并写 `MIGRATE_BLOCK_DELETE` 审计。实体块在字段 `fieldKey` 不变但目录物理列改码或类型变化时，按列搬移或清空，并写 `MIGRATE_ENTITY_ROW` 审计。
+- 易错点：只遍历目标版本会漏掉被删除整块，旧行会残留；只处理 `DIMENSION`/`DTL_JSON` 会让实体块数据停在旧列。
 - **V04**：换版影响该任务该报表全部数据版本与单位，各自迁移重审；不影响其他任务。
 - **AT80**：`allowProxyFill` 只拦上级对下级的数据填写类写入，提报/撤回/冻结/汇总放行；开关切换不递增 `BINDING_REV`。
 - **AT89**：业务数据表清单统一来自实体目录，分份切换与“是否已有业务数据”判定不得再硬编码实体表名；目录表名需过 `^OOS_PC_[A-Z0-9_]+$` 校验。
@@ -78,6 +80,8 @@ rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, 
 ## 测试
 
 - `BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions`：版本复制深拷贝实体行与审批隔离。
+- `BindingAndVersionSeamTest#rebindReportsRemovedBlockInPreviewAndClearsItsRowsWithAuditOnAdopt`：删除整块预检列明、采用后清值并留审计。
+- `BindingAndVersionSeamTest#entityFieldTypeChangedByCatalogIsClearedOnRebindAndOtherColumnsSurvive`：实体列类型变更清值，其余物理列保留。
 - `Cr016CatalogDataDrivenFillTest`：新增目录表参与保存、复制、探测与禁用报错。
 - `Cr010PeriodSplitTest`：分份开关切换与业务数据阻断。
 
@@ -87,6 +91,7 @@ rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, 
 
 ## 变更历史
 
+- [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：差异并集、删除整块清值留痕、实体物理列映射迁移
 - [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：业务数据表清单收敛到实体目录，换版与分份判定不再硬编码实体表
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：分份开关与期间归属
 - [CR-005 任务绑定级“是否允许上级代填下级”开关](../../changes/CR-005-allow-proxy-fill.md)：`allowProxyFill` 配置与守卫

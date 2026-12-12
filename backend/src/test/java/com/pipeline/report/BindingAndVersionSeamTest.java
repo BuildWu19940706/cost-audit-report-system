@@ -2,6 +2,7 @@ package com.pipeline.report;
 
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.DecimalUtils;
+import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.fill.MaterialFillService;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,7 @@ class BindingAndVersionSeamTest {
     @Autowired private TaskAndVersionService versions;
     @Autowired private MaterialFillService fill;
     @Autowired private ApprovalService approval;
+    @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
     void loginAdmin() {
@@ -187,6 +190,166 @@ class BindingAndVersionSeamTest {
         assertEquals("880", vals.get("keepAmt"));
         assertNull(vals.get("oldCode"));
         assertNull(vals.get("dropNote"));
+    }
+
+    // 覆盖规则：S06 / S07 / V04 / AT17 / AT61 / BUG-006（差异并集与删除整块清值留痕）
+    @Test
+    @SuppressWarnings("unchecked")
+    void rebindReportsRemovedBlockInPreviewAndClearsItsRowsWithAuditOnAdopt() {
+        Map<String, Object> v1 = templates.createTemplate(Map.of(
+                "tmplCode", "BV_BLOCK_DROP",
+                "tmplName", "删除整块换版表",
+                "scopeType", "COMMON",
+                "blocks", List.of(
+                        Map.of("blockKey", "BLK_A", "blockName", "保留块", "tableType", "DIMENSION", "storageMode", "DIM_JSON"),
+                        Map.of("blockKey", "BLK_B", "blockName", "待删除明细块", "tableType", "DETAIL", "storageMode", "DTL_JSON")
+                )
+        ));
+        long tmplGid = ((Number) v1.get("tmplGid")).longValue();
+        long ver1Gid = ((Number) v1.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> v1Blocks = (List<Map<String, Object>>) v1.get("blocks");
+        for (Map<String, Object> b : v1Blocks) {
+            if ("BLK_A".equals(b.get("blockKey"))) {
+                b.put("fields", List.of(
+                        Map.of("fieldKey", "FK_AC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                        Map.of("fieldKey", "FK_AN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                        Map.of("fieldKey", "FK_AA", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true)
+                ));
+                b.put("items", List.of(Map.of("itemKey", "IK_A", "itemCode", "A1", "itemName", "保留项目")));
+            } else {
+                b.put("fields", List.of(
+                        Map.of("fieldKey", "FK_BC", "fieldCode", "contractNo", "fieldName", "合同号", "dataType", "TEXT", "visible", true, "editable", true)
+                ));
+            }
+        }
+        Map<String, Object> savedV1 = templates.saveDraft(ver1Gid, Map.of("blocks", v1Blocks));
+        templates.publishDraft(ver1Gid, ((Number) savedV1.get("draftRev")).intValue(), "PUB-DROP-V1");
+
+        Map<String, Object> reg = bindings.registerNewMaterial(1001L, "BV-DROP-01", "删除整块资料", "", ver1Gid, List.of("ORG_EAST"), false);
+        long bindingGid = ((Number) reg.get("bindingGid")).longValue();
+        long eastRel = findRelUnitGid(2001L, "BV-DROP-01", "ORG_EAST");
+
+        login("east_filler");
+        fill.saveBlockData(eastRel, "BLK_A", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_A", "values", Map.of("amt", "123")))
+        ));
+        fill.saveBlockData(eastRel, "BLK_B", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("values", Map.of("contractNo", "HT-DROP-1")))
+        ));
+        approval.submit(eastRel, "MANAGEMENT", null, true, "DROP-SUB");
+
+        // 发布 V2：仅保留 BLK_A，BLK_B 整块删除
+        login("admin");
+        Map<String, Object> draftV2 = templates.createDraftFromPublished(tmplGid, ver1Gid);
+        long ver2Gid = ((Number) draftV2.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> v2Blocks = (List<Map<String, Object>>) draftV2.get("blocks");
+        v2Blocks.removeIf(b -> "BLK_B".equals(b.get("blockKey")));
+        Map<String, Object> savedV2 = templates.saveDraft(ver2Gid, Map.of("blocks", v2Blocks));
+        templates.publishDraft(ver2Gid, ((Number) savedV2.get("draftRev")).intValue(), "PUB-DROP-V2");
+
+        Map<String, Object> preview = bindings.previewRebind(bindingGid, ver2Gid);
+        assertEquals(true, preview.get("canAdopt"));
+        Map<String, Object> diff = (Map<String, Object>) preview.get("diff");
+        Map<String, Map<String, Object>> blockDiffs = (Map<String, Map<String, Object>>) diff.get("blocks");
+        assertTrue(blockDiffs.containsKey("BLK_B"), "删除整块必须出现在预检差异中");
+        assertEquals(true, blockDiffs.get("BLK_B").get("blockRemoved"));
+        assertTrue(String.valueOf(diff.get("notes")).contains("删除数据块"), "预检说明必须列明删除整块");
+
+        bindings.adoptMigration(bindingGid, ((Number) preview.get("migrationGid")).longValue(), "MIG-DROP-V2");
+
+        Integer droppedRows = jdbc.queryForObject(
+                "SELECT COUNT(1) FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = 'BLK_B'",
+                Integer.class, eastRel);
+        assertEquals(0, droppedRows, "采用换版后旧块数据必须清空");
+        Map<String, Object> aDetail = fill.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 20);
+        List<Map<String, Object>> aRows = (List<Map<String, Object>>) ((Map<String, Object>) aDetail.get("data")).get("rows");
+        assertEquals("123", ((Map<String, Object>) aRows.get(0).get("values")).get("amt"), "保留块数据不得受影响");
+        Integer auditCount = jdbc.queryForObject(
+                "SELECT COUNT(1) FROM OOS_PC_RPT_CHANGE_LOG WHERE OBJECT_TYPE = 'MIGRATE_BLOCK_DELETE' AND BLOCK_KEY = 'BLK_B' AND REL_UNIT_GID = ?",
+                Integer.class, eastRel);
+        assertEquals(1, auditCount, "删除整块清值必须写审计");
+    }
+
+    // 覆盖规则：S06 / S07 / AT17 / AT61 / BUG-006（实体字段目录变更按物理列映射清值留痕）
+    @Test
+    @SuppressWarnings("unchecked")
+    void entityFieldTypeChangedByCatalogIsClearedOnRebindAndOtherColumnsSurvive() {
+        Map<String, Object> v1 = templates.createTemplate(Map.of(
+                "tmplCode", "BV_ENT_DROP",
+                "tmplName", "实体字段删除换版表",
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of(
+                        "blockKey", "BLK_ASSET",
+                        "blockName", "特殊资产实体块",
+                        "tableType", "DETAIL",
+                        "storageMode", "ENTITY",
+                        "businessType", "SPECIAL_ASSET",
+                        "resourceGid", 8002L
+                ))
+        ));
+        long tmplGid = ((Number) v1.get("tmplGid")).longValue();
+        long ver1Gid = ((Number) v1.get("tmplVersionGid")).longValue();
+        templates.publishDraft(ver1Gid, ((Number) v1.get("draftRev")).intValue(), "PUB-ENT-DROP-V1");
+
+        Map<String, Object> reg = bindings.registerNewMaterial(1001L, "BV-ENT-DROP-01", "实体字段删除资料", "", ver1Gid, List.of("ORG_EAST"), false);
+        long bindingGid = ((Number) reg.get("bindingGid")).longValue();
+        long eastRel = findRelUnitGid(2001L, "BV-ENT-DROP-01", "ORG_EAST");
+
+        login("east_filler");
+        fill.saveBlockData(eastRel, "BLK_ASSET", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("values", Map.of(
+                        "ASSET_CODE", "AST-DROP-1",
+                        "ASSET_NAME", "待保留资产",
+                        "ASSET_TYPE", "固定资产",
+                        "ACC_ASSE_ORI_VAL", "888.00"
+                )))
+        ));
+
+        // 模拟目录变更：ASSET_TYPE 类型由 TEXT 改为 NUMBER（旧值需在换版时清空待补）
+        login("admin");
+        String catalogJson = jdbc.queryForObject(
+                "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = 8002", String.class);
+        Map<String, Object> contract = JsonUtils.parseMap(catalogJson);
+        List<Map<String, Object>> columns = new ArrayList<>((List<Map<String, Object>>) contract.get("columns"));
+        for (Map<String, Object> c : columns) {
+            if ("ASSET_TYPE".equalsIgnoreCase(String.valueOf(c.get("code")))) {
+                c.put("type", "NUMBER");
+                c.remove("maxLength");
+            }
+        }
+        contract.put("columns", columns);
+        jdbc.update("UPDATE OOS_PC_RPT_RESOURCE SET CONTRACT_JSON = ? WHERE RESOURCE_GID = 8002",
+                JsonUtils.toJson(contract));
+
+        Map<String, Object> draftV2 = templates.createDraftFromPublished(tmplGid, ver1Gid);
+        long ver2Gid = ((Number) draftV2.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> v2Blocks = (List<Map<String, Object>>) draftV2.get("blocks");
+        Map<String, Object> savedV2 = templates.saveDraft(ver2Gid, Map.of("blocks", v2Blocks));
+        templates.publishDraft(ver2Gid, ((Number) savedV2.get("draftRev")).intValue(), "PUB-ENT-DROP-V2");
+
+        Map<String, Object> preview = bindings.previewRebind(bindingGid, ver2Gid);
+        assertEquals(true, preview.get("canAdopt"));
+        Map<String, Object> diff = (Map<String, Object>) preview.get("diff");
+        Map<String, Map<String, Object>> blockDiffs = (Map<String, Map<String, Object>>) diff.get("blocks");
+        List<String> clearedCodes = (List<String>) blockDiffs.get("BLK_ASSET").get("typeChangedCodes");
+        assertTrue(clearedCodes.stream().anyMatch("ASSET_TYPE"::equalsIgnoreCase), "实体字段类型变更必须出现在预检");
+
+        bindings.adoptMigration(bindingGid, ((Number) preview.get("migrationGid")).longValue(), "MIG-ENT-DROP-V2");
+
+        Map<String, Object> row = jdbc.queryForMap(
+                "SELECT ASSET_CODE, ASSET_NAME, ASSET_TYPE, ACC_ASSE_ORI_VAL FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID = ? AND BLOCK_KEY = 'BLK_ASSET'",
+                eastRel);
+        assertEquals("AST-DROP-1", row.get("ASSET_CODE"));
+        assertEquals("待保留资产", row.get("ASSET_NAME"));
+        assertNull(row.get("ASSET_TYPE"), "类型变更字段的旧值必须清空待补");
+        assertEquals(0, DecimalUtils.parse("888.00").compareTo(DecimalUtils.parse(row.get("ACC_ASSE_ORI_VAL"))));
+        Integer auditCount = jdbc.queryForObject(
+                "SELECT COUNT(1) FROM OOS_PC_RPT_CHANGE_LOG WHERE OBJECT_TYPE = 'MIGRATE_ENTITY_ROW' AND REL_UNIT_GID = ?",
+                Integer.class, eastRel);
+        assertEquals(1, auditCount, "实体迁移必须留痕");
     }
 
     @SuppressWarnings("unchecked")

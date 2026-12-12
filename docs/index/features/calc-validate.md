@@ -10,6 +10,8 @@ files:
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
   - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
+  - backend/src/test/java/com/pipeline/report/CalcAndValidateSeamTest.java
+  - backend/src/test/java/com/pipeline/report/CalcFormulaAndOrgScopeTest.java
 rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, AT88, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C12, C13, C14, R64]
 ---
 
@@ -51,9 +53,20 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 - 易错点：`CALC` 规则的 `expression` 不能写 `total = (...)`，公式引擎会把 `=` 当比较符求值成 1/0；左侧 `total =` 只用于 `VALIDATE`，导入时会被剥离成 `skipAlias`。
 - 写保护：CALC 目标格由 `MaterialFillService#enforceCellWriteProtection` 按 `formulaTargets` 判为公式格，人工保存抛 `FORBIDDEN`；仅当单元格 `allowManualOverride` 或字段 `formulaOverridable` 为真才放行并标记 `MANUAL_OVERRIDE`。
 
+## 空值与非法值口径（CR-018 / C10）
+
+- **普通加减**：未填来源按 0 参与运算，双侧皆空同样得 0（表达式引擎加减分支与 `CalcAndValidateService#evalAst` 的 `BIN_OP +/-` 一致），不改写来源空白；`0` 与空白仍可区分。
+- **除法/比例**：分子或分母未填、分母为 0 结果为空，重算为空时清空旧结果；分子正常 0 且分母非 0 仍得 0。乘法空值按规则级 `nullStrategy.mulNull`（默认 NULL，`ZERO` 时按 0）。
+- **非数值**：数值上下文中文本不补 0、不消失，也不抛 `NumberFormatException`。表达式引擎 `#requireNumber`、AST `#parseNumericOrThrow` 统一抛 `VALIDATION_ERROR`，信息含数据块/字段/原始值与表达式；块级保存前抛错，因此不写部分结果。
+- **联动重算范围**：`#resolveTargetBlocks` 在 `phaseFilter=RECALCULATE` 且指定块时，只取该块及其反向依赖闭包，其它块不参与；`forceOverwriteManual=false` 时保留人工覆盖（H10 / BUG-004）。
+- 易错点：不要用宽松 `#toNumber` 做数值运算的静默转换——它只服务比较/布尔判断；数值上下文必须走严格转换，否则文本会被当 0。
+
 ## 测试
 - `CalcFormulaAndOrgScopeTest`
-- `CalcAndValidateSeamTest`
+- `CalcFormulaAndOrgScopeTest#additionAndSubtractionTreatBlankOperandsAsZeroIncludingBothSidesBlank`（双空/单空/负数/嵌套括号）
+- `CalcFormulaAndOrgScopeTest#divisionKeepsEmptyAndNonNumericOperandsRaiseLocatedErrorInsteadOfZero`（比例空值、除零、文本定位报错）
+- `CalcAndValidateSeamTest#astAdditionTreatsDoubleBlankAsZeroAndDivisionByZeroStaysEmpty`
+- `CalcAndValidateSeamTest#nonNumericTextFieldInAstArithmeticRaisesLocatedValidationErrorAndWritesNothing`
 - `Cr006DataIntegrityTest#calcSelfScopeExcludesCurrentRowWhenCalculatingVerticalSum`
 - `Cr006TemplateGovernanceTest#undeclaredFormulaIdentifierBlocksPublish`
 - `RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules`：T1 导入后表 1-1 为 30 条规则，校验利润链 4 条规则键的 CALC/VALIDATE 归属（CR-007）
@@ -78,6 +91,7 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 按 C01～07 和 AT04～07 验证同行、跨行、跨块与单一来源的取值和汇总。按 C08～10、C12～14 复核依赖、精度、空值、执行范围与提报前校验。来源过滤和改码追溯见 R64、AT55、56。
 
 ## 变更历史
+- [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：加减双空为 0、非数值定位报错、联动重算限定依赖块
 - [CR-014 计算规则查重与规则执行顺序显式化](../../changes/CR-014-计算规则查重与规则执行顺序显式化.md)：同目标阻断、范围重叠警告、规则列表顺序即执行顺序
 
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：全部期间校验、来源变量相对周期与全周期、跨期环检测

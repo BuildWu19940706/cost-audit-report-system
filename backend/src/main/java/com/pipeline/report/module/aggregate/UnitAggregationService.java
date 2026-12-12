@@ -355,9 +355,10 @@ public class UnitAggregationService {
                 "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
                 JsonUtils.toJson(bStates), now, user, targetRelUnitGid);
 
-        // 维度汇总完成后按依赖拓扑联动执行整表（含跨块）被标记为 RECALCULATE 的派生公式（H10 / AT46 / AT74）
+        // 维度汇总完成后按依赖拓扑联动执行 RECALCULATE 派生公式（H10 / AT46 / AT74）
+        // BUG-004：只重算本块与其依赖块，且默认不强制覆盖人工值，避免无关块人工调整失效
         if ("DIMENSION".equals(tableType)) {
-            calcService.executeCalculate(targetRelUnitGid, null, effPeriod, "RECALCULATE", true);
+            calcService.executeCalculate(targetRelUnitGid, blockKey, effPeriod, "RECALCULATE", false);
         }
 
         auditLogService.record(targetCtx.getTaskGid(), targetRelUnitGid, execGid, "UNIT_AGGREGATE", String.valueOf(execGid),

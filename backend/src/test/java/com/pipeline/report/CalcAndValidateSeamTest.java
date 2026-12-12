@@ -315,6 +315,132 @@ class CalcAndValidateSeamTest {
         }
     }
 
+    // 覆盖规则：C10 / Q07 / BUG-002 / BUG-003（AST 分支：双空按 0、除零为空）
+    @Test
+    @SuppressWarnings("unchecked")
+    void astAdditionTreatsDoubleBlankAsZeroAndDivisionByZeroStaysEmpty() {
+        Map<String, Object> block = new LinkedHashMap<>();
+        block.put("blockKey", "BLK_MAIN");
+        block.put("blockName", "计算空值块");
+        block.put("tableType", "DIMENSION");
+        block.put("storageMode", "DIM_JSON");
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_CODE", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_NAME", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_NA", "fieldCode", "numA", "fieldName", "数值A", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_NB", "fieldCode", "numB", "fieldName", "数值B", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_TOT", "fieldCode", "total", "fieldName", "合计", "dataType", "NUMBER", "visible", true, "editable", true, "formulaOverridable", true),
+                Map.of("fieldKey", "FK_RATIO", "fieldCode", "ratio", "fieldName", "比例", "dataType", "NUMBER", "visible", true, "editable", true, "formulaOverridable", true)
+        ));
+        block.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "管输服务")));
+        block.put("rules", List.of(
+                Map.of(
+                        "ruleKey", "R_ADD", "ruleName", "加减双空按零", "rulePurpose", "CALC",
+                        "target", Map.of("itemKey", "IK_1", "fieldKey", "FK_TOT", "fieldCode", "total"),
+                        "expression", Map.of("type", "BIN_OP", "op", "+",
+                                "left", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_NA"),
+                                "right", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_NB")),
+                        "config", Map.of()
+                ),
+                Map.of(
+                        "ruleKey", "R_RATIO", "ruleName", "比例分母为零为空", "rulePurpose", "CALC",
+                        "target", Map.of("itemKey", "IK_1", "fieldKey", "FK_RATIO", "fieldCode", "ratio"),
+                        "expression", Map.of("type", "BIN_OP", "op", "/",
+                                "left", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_NA"),
+                                "right", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_NB")),
+                        "config", Map.of()
+                )
+        ));
+
+        long rel = createAndBind("CALC_BLANK", List.of(block));
+
+        // 1. 两侧均未填 -> 合计为 0，比例为空（不写旧值）
+        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of()))
+        ));
+        calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false);
+        Map<String, Object> blank = loadRowValues(rel, "BLK_MAIN", "IK_1");
+        assertEquals("0", blank.get("total"), "双空加法应按 0 参与");
+        assertTrue(blank.get("ratio") == null || String.valueOf(blank.get("ratio")).isBlank(), "比例双空应保持为空");
+
+        // 2. 分母为 0 -> 比例为空；分子单空 -> 加减仍按 0 参与
+        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("numA", "10", "numB", "0")))
+        ));
+        calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false);
+        Map<String, Object> zeroDenom = loadRowValues(rel, "BLK_MAIN", "IK_1");
+        assertEquals("10", zeroDenom.get("total"));
+        assertTrue(zeroDenom.get("ratio") == null || String.valueOf(zeroDenom.get("ratio")).isBlank(), "分母为 0 比例应为空");
+
+        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("numA", "", "numB", "7")))
+        ));
+        calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false);
+        assertEquals("7", loadRowValues(rel, "BLK_MAIN", "IK_1").get("total"), "单侧空按 0 参与");
+    }
+
+    // 覆盖规则：C10 / BUG-003（文本参与数值公式须定位报错且不写部分结果）
+    @Test
+    @SuppressWarnings("unchecked")
+    void nonNumericTextFieldInAstArithmeticRaisesLocatedValidationErrorAndWritesNothing() {
+        Map<String, Object> block = new LinkedHashMap<>();
+        block.put("blockKey", "BLK_MAIN");
+        block.put("blockName", "文本误用计算块");
+        block.put("tableType", "DIMENSION");
+        block.put("storageMode", "DIM_JSON");
+        block.put("fields", List.of(
+                Map.of("fieldKey", "FK_CODE", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_NAME", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "visible", true, "editable", false),
+                Map.of("fieldKey", "FK_TXT", "fieldCode", "txt", "fieldName", "文本列", "dataType", "TEXT", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_NA", "fieldCode", "numA", "fieldName", "数值A", "dataType", "NUMBER", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_TOT", "fieldCode", "total", "fieldName", "合计", "dataType", "NUMBER", "visible", true, "editable", true, "formulaOverridable", true),
+                Map.of("fieldKey", "FK_TOT2", "fieldCode", "total2", "fieldName", "合计2", "dataType", "NUMBER", "visible", true, "editable", true, "formulaOverridable", true)
+        ));
+        block.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "管输服务")));
+        block.put("rules", List.of(
+                Map.of(
+                        "ruleKey", "R_VALID", "ruleName", "正常加法", "rulePurpose", "CALC",
+                        "target", Map.of("itemKey", "IK_1", "fieldKey", "FK_TOT2", "fieldCode", "total2"),
+                        "expression", Map.of("type", "BIN_OP", "op", "+",
+                                "left", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_NA"),
+                                "right", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_NA")),
+                        "config", Map.of()
+                ),
+                Map.of(
+                        "ruleKey", "R_TEXT", "ruleName", "文本误入加法", "rulePurpose", "CALC",
+                        "target", Map.of("itemKey", "IK_1", "fieldKey", "FK_TOT", "fieldCode", "total"),
+                        "expression", Map.of("type", "BIN_OP", "op", "+",
+                                "left", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_TXT"),
+                                "right", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_NA")),
+                        "config", Map.of()
+                )
+        ));
+
+        long rel = createAndBind("CALC_TEXT_ERR", List.of(block));
+        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1",
+                        "values", Map.of("txt", "管道资产", "numA", "5")))
+        ));
+
+        BizException ex = assertThrows(BizException.class,
+                () -> calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false));
+        assertEquals("VALIDATION_ERROR", ex.getCode(), "非数值必须返回业务异常而非系统 500");
+        assertTrue(ex.getMessage().contains("管道资产"), "错误信息必须包含原始文本: " + ex.getMessage());
+        assertTrue(ex.getMessage().contains("txt") || ex.getMessage().contains("文本列"), "错误信息必须定位字段: " + ex.getMessage());
+
+        Map<String, Object> after = loadRowValues(rel, "BLK_MAIN", "IK_1");
+        assertTrue(after.get("total") == null || String.valueOf(after.get("total")).isBlank(),
+                "文本参与失败不得写入目标结果");
+        assertTrue(after.get("total2") == null || String.valueOf(after.get("total2")).isBlank(),
+                "同一块其它规则结果也不得部分写入");
+        assertEquals("管道资产", after.get("txt"));
+        assertEquals("5", after.get("numA"));
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> createTemplateAndPublish(String code, List<Map<String, Object>> blocks) {
         Map<String, Object> created = templates.createTemplate(Map.of(

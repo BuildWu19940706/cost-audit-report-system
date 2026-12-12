@@ -10,6 +10,7 @@ files:
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
+  - backend/src/test/java/com/pipeline/report/FetchExecutionSeamTest.java
 rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09]
 ---
 
@@ -51,6 +52,8 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 - `FetchExecutionService#normalizeKeyPart` 为两侧主键共用：`Number`/`BigDecimal` 转 canonical 字符串（`1001.0` → `1001`），字符串只做 `trim` 不解析数值（保护 `01001` 前导零编码），因此 `01001` 与 `1001` 仍视为不同主键。
 - `applyMappings` 对主键字段的写入值同样规范化（数值来源写 canonical 字符串），`FIELD_UPDATE` 命中目标不存在主键时的报错附带来源键原始值与目标现有键前 3 个样例。
 - `CLEAR_FIELDS_WRITE` 只对 `loadBlockRows` 标记 `saved=true` 的已落库行产生 `CLEAR_FIELDS`；模板合成行（未落库）不参与清理计数，避免造出空记录。
+- **成功空集与写入策略联合判定（CR-018 / T09 / R63）**：`CLEAR_FIELDS_WRITE` 遇成功空集一律保留原数据（规格 §8.1），即使方案同时选择了 `CLEAR_SCOPE` 也归一为 KEEP，不产生 `DELETE`/`CLEAR_FIELDS`，预检上下文 `emptyPolicyApplied` 返回实际策略；其余写入策略的 `CLEAR_SCOPE` 才删除目标期间明细。维度块继续拒绝 `CLEAR_DATA_WRITE`、`SYNC_KEYS` 与 `CLEAR_SCOPE`，空集不得删除维度项目。
+- 易错点：空集分支必须同时看 `writeStrategy`，只判断 `emptyPolicy` 会把“清空结果字段后写入”的保留语义误实现为删除；前端设计器在两者同时选择时会给出规格提示，但保存不拦截。
 
 ## 测试
 - `FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch`（锁定规则、未绑定默认与显式覆盖）
@@ -59,6 +62,8 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 - `FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule`（`FETCH_PROFILE_INCOMPATIBLE`）
 - `FetchProfileRoutingTest#saveDraftEnforcesRuleKeyUniquenessAndSingleDefault`
 - `FetchExecutionSeamTest`
+- `FetchExecutionSeamTest#successEmptyResultMatrixKeepsClearFieldsWriteScopeAndDeletesOnlyDetailRows`（4 写入策略 × 3 空集策略矩阵，断言行数、金额与人工备注）
+- `FetchExecutionSeamTest#dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult`（维度块拒绝删除策略并保留项目值）
 - `Cr006DataIntegrityTest`（数值/前导零主键、`CLEAR_FIELDS` 跳过合成行）
 
 ## 期间参数为准（CR-010）
@@ -73,6 +78,7 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 接口规则与空集分支见 R61～63。按 DQ01～04、AT10、57 验证同名记录、组合键、来源空值以及清理范围，避免跨版本或跨期。
 
 ## 变更历史
+- [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：成功空集按写入策略联合判定，`CLEAR_FIELDS_WRITE + CLEAR_SCOPE` 保留原数据
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：periodMode 停用、期间注入与占位符、明细直存
 
 - [CR-009 取数方案改为按取数规则路由](../../changes/CR-009-fetch-rule-routing.md)：删除候选切换接口、路由改绑规则、默认规则、接口列删除与三层引用保护

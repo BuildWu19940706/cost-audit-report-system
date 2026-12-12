@@ -617,6 +617,12 @@ public class TaskBindingService {
         int newBindingRev = curBindingRev + 1;
         Map<String, Object> toDef = templateService.getVersionDetail(toVersionGid);
         List<Map<String, Object>> toBlocks = (List<Map<String, Object>>) toDef.get("blocks");
+        // BUG-006：实体块与整块删除需要旧版定义，差异集合按新旧并集处理
+        Map<String, Object> fromDef = templateService.getVersionDetail(fromVersionGid);
+        Map<String, Map<String, Object>> fromBlocks = new LinkedHashMap<>();
+        for (Map<String, Object> fb : (List<Map<String, Object>>) fromDef.get("blocks")) {
+            fromBlocks.put(String.valueOf(fb.get("blockKey")), fb);
+        }
 
         for (Map<String, Object> inst : instances) {
             long relUnitGid = ((Number) inst.get("REL_UNIT_GID")).longValue();
@@ -655,6 +661,19 @@ public class TaskBindingService {
                     migrateJsonTable("OOS_PC_RPT_DIM_DATA", "DIM_DATA_GID", relUnitGid, bk, renameCodeMap, removedCodes, clearedTypeCodes, taskGid, user, now);
                 } else if ("DTL_JSON".equals(storageMode)) {
                     migrateJsonTable("OOS_PC_RPT_DTL_DATA", "DTL_DATA_GID", relUnitGid, bk, renameCodeMap, removedCodes, clearedTypeCodes, taskGid, user, now);
+                } else if ("ENTITY".equals(storageMode)) {
+                    // BUG-006：实体块按稳定 fieldKey → 目录物理列映射迁移，删除列清空待补并留审计
+                    Map<String, Object> fromBlock = fromBlocks.get(bk);
+                    if (fromBlock != null) {
+                        migrateEntityTable(relUnitGid, bk, fromBlock, tb, bDiff, taskGid, user, now);
+                    }
+                }
+            }
+
+            // BUG-006：新版删除的整块，采用后清空旧块数据并留审计（预检已列明）
+            for (Map.Entry<String, Map<String, Object>> de : blockDecisions.entrySet()) {
+                if (Boolean.TRUE.equals(de.getValue().get("blockRemoved"))) {
+                    clearRemovedBlockRows(relUnitGid, de.getKey(), de.getValue(), fromBlocks.get(de.getKey()), taskGid, user, now);
                 }
             }
 
@@ -744,6 +763,189 @@ public class TaskBindingService {
                         bk, null, oldData, newData, "模板换版兼容迁移（含状态与溯源同步）");
             }
         }
+    }
+
+    /**
+     * 实体明细块换版迁移（BUG-006 / AT17 / AT61）：按稳定 {@code fieldKey} 映射到新版目录物理列。
+     * <p>
+     * 改码或列位移时搬移原值；删除字段与类型变更清空对应物理列；同步重写值与溯源键。
+     */
+    @SuppressWarnings("unchecked")
+    private void migrateEntityTable(long relUnitGid, String bk, Map<String, Object> fromBlock, Map<String, Object> toBlock,
+                                    Map<String, Object> bDiff, long taskGid, String user, Timestamp now) {
+        String table = resolveEntityTable(toBlock);
+        Map<String, String> columns = jdbcTemplate.query("SELECT * FROM " + table + " WHERE 1=0", rs -> {
+            Map<String, String> cols = new LinkedHashMap<>();
+            for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
+                cols.put(rs.getMetaData().getColumnName(i).toUpperCase(Locale.ROOT),
+                        rs.getMetaData().getColumnTypeName(i).toUpperCase(Locale.ROOT));
+            }
+            return cols;
+        });
+        if (columns == null) columns = Map.of();
+
+        Map<String, String> renameCodeMap = (Map<String, String>) bDiff.getOrDefault("renamedCodeMap", Map.of());
+        Set<String> removedSet = new HashSet<>((List<String>) bDiff.getOrDefault("removedCodes", List.of()));
+        Set<String> clearedSet = new HashSet<>((List<String>) bDiff.getOrDefault("typeChangedCodes", List.of()));
+
+        Map<String, Map<String, Object>> newByKey = new LinkedHashMap<>();
+        Set<String> newColumns = new HashSet<>();
+        for (Map<String, Object> f : (List<Map<String, Object>>) toBlock.getOrDefault("fields", List.of())) {
+            newByKey.put(String.valueOf(f.get("fieldKey")), f);
+            newColumns.add(entityColumn(f));
+        }
+
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?", relUnitGid, bk);
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> columnUpdates = new LinkedHashMap<>();
+            Map<String, Object> oldValues = new LinkedHashMap<>();
+            Map<String, Object> newValues = new LinkedHashMap<>();
+            boolean changed = false;
+            for (Map<String, Object> of : (List<Map<String, Object>>) fromBlock.getOrDefault("fields", List.of())) {
+                String fk = String.valueOf(of.get("fieldKey"));
+                String oldCode = String.valueOf(of.get("fieldCode"));
+                String oldCol = entityColumn(of);
+                Object oldVal = columns.containsKey(oldCol) ? readColumnIgnoreCase(row, oldCol) : null;
+                oldValues.put(oldCode, oldVal);
+                Map<String, Object> nf = newByKey.get(fk);
+                if (nf == null) {
+                    newValues.put(oldCode, null);
+                    if (oldVal != null && columns.containsKey(oldCol) && !newColumns.contains(oldCol)) {
+                        columnUpdates.put(oldCol, null);
+                        changed = true;
+                    }
+                    continue;
+                }
+                String newCode = String.valueOf(nf.get("fieldCode"));
+                String newCol = entityColumn(nf);
+                if (!columns.containsKey(newCol)) {
+                    // 目录物理列尚未同步时跳过，避免写入不存在列
+                    newValues.put(newCode, oldVal);
+                    continue;
+                }
+                boolean typeChanged = clearedSet.contains(newCode) || clearedSet.contains(oldCode);
+                if (typeChanged) {
+                    newValues.put(newCode, null);
+                    if (oldVal != null) {
+                        columnUpdates.put(newCol, null);
+                        changed = true;
+                    }
+                    continue;
+                }
+                newValues.put(newCode, oldVal);
+                if (!oldCol.equals(newCol)) {
+                    if (oldVal != null) {
+                        columnUpdates.put(newCol, oldVal);
+                        changed = true;
+                    }
+                    if (columns.containsKey(oldCol) && !newColumns.contains(oldCol)) {
+                        columnUpdates.put(oldCol, null);
+                    }
+                }
+            }
+
+            Map<String, Object> oldStates = JsonUtils.parseMap(row.get("VALUE_STATE_JSON"));
+            Map<String, Object> oldLineage = JsonUtils.parseMap(row.get("LINEAGE_JSON"));
+            Map<String, Object> newStates = remapFieldKeyedMap(oldStates, renameCodeMap, removedSet, clearedSet, false);
+            Map<String, Object> newLineage = remapFieldKeyedMap(oldLineage, renameCodeMap, removedSet, clearedSet, false);
+            boolean statesChanged = !JsonUtils.toJson(oldStates).equals(JsonUtils.toJson(newStates))
+                    || !JsonUtils.toJson(oldLineage).equals(JsonUtils.toJson(newLineage));
+            if (!changed && !statesChanged) continue;
+
+            StringBuilder sql = new StringBuilder("UPDATE " + table +
+                    " SET ROW_REV = ROW_REV + 1, VALUE_STATE_JSON = ?, LINEAGE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ?");
+            List<Object> args = new ArrayList<>();
+            args.add(JsonUtils.toJson(newStates));
+            args.add(JsonUtils.toJson(newLineage));
+            args.add(now);
+            args.add(user);
+            for (Map.Entry<String, Object> cu : columnUpdates.entrySet()) {
+                sql.append(", ").append(cu.getKey()).append(" = ?");
+                args.add(cu.getValue());
+            }
+            sql.append(" WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ? AND PERIOD_KEY = ?");
+            args.add(relUnitGid);
+            args.add(bk);
+            args.add(row.get("RECORD_KEY"));
+            args.add(row.get("PERIOD_KEY"));
+            jdbcTemplate.update(sql.toString(), args.toArray());
+            auditLogService.record(taskGid, relUnitGid, null, "MIGRATE_ENTITY_ROW", String.valueOf(row.get("RECORD_KEY")),
+                    bk, null,
+                    Map.of("table", table, "old", oldValues, "new", newValues),
+                    Map.of("table", table, "changedColumns", new ArrayList<>(columnUpdates.keySet())),
+                    "实体明细换版兼容迁移（按目录物理列映射）");
+        }
+    }
+
+    /**
+     * 新版删除整块时清空旧块数据并留审计（BUG-006）：仅处理维度 / 公共明细 / 实体明细，查询块无落库数据。
+     */
+    private void clearRemovedBlockRows(long relUnitGid, String bk, Map<String, Object> diff,
+                                       Map<String, Object> fromBlock, long taskGid, String user, Timestamp now) {
+        String tableType = String.valueOf(diff.getOrDefault("tableType", ""));
+        String storageMode = String.valueOf(diff.getOrDefault("storageMode", ""));
+        String table;
+        if ("DIMENSION".equals(tableType)) {
+            table = "OOS_PC_RPT_DIM_DATA";
+        } else if ("DTL_JSON".equals(storageMode)) {
+            table = "OOS_PC_RPT_DTL_DATA";
+        } else if ("ENTITY".equals(storageMode) && fromBlock != null) {
+            table = resolveEntityTable(fromBlock);
+        } else {
+            return;
+        }
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(1) FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?",
+                Integer.class, relUnitGid, bk);
+        if (count == null || count == 0) return;
+        jdbcTemplate.update("DELETE FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?", relUnitGid, bk);
+        auditLogService.record(taskGid, relUnitGid, null, "MIGRATE_BLOCK_DELETE", bk, bk, null,
+                Map.of("table", table, "deletedRows", count, "blockName", String.valueOf(diff.getOrDefault("blockName", ""))),
+                null, "模板换版删除整块，清空旧块数据");
+    }
+
+    /** 实体字段物理列名：优先 storagePath，缺省取 fieldCode（与填报读取一致）。 */
+    private static String entityColumn(Map<String, Object> field) {
+        Object sp = field.get("storagePath");
+        String col = sp != null && !sp.toString().isBlank() ? sp.toString() : String.valueOf(field.get("fieldCode"));
+        return col.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /** 按列名忽略大小写读取行值（H2 与大写化 openGauss 列标签差异）。 */
+    private static Object readColumnIgnoreCase(Map<String, Object> row, String column) {
+        if (row == null) return null;
+        if (row.containsKey(column)) return row.get(column);
+        for (Map.Entry<String, Object> e : row.entrySet()) {
+            if (e.getKey() != null && e.getKey().equalsIgnoreCase(column)) return e.getValue();
+        }
+        return null;
+    }
+
+    /**
+     * 解析实体块物理表（与填报侧同口径：目录优先，历史 8001～8003 与 businessType 兜底）。
+     */
+    private String resolveEntityTable(Map<String, Object> block) {
+        Object resGidObj = block.get("resourceGid");
+        if (resGidObj != null && !resGidObj.toString().isBlank()) {
+            long gid = Long.parseLong(resGidObj.toString());
+            Map<String, Object> catalog = templateService.findEntityCatalogByGid(gid);
+            if (catalog != null && Boolean.TRUE.equals(catalog.get("enabled"))) {
+                return String.valueOf(catalog.get("table")).trim().toUpperCase(Locale.ROOT);
+            }
+            String legacy = switch ((int) gid) {
+                case 8001 -> "OOS_PC_ACCOUNT_ENTITY_REL";
+                case 8002 -> "OOS_PC_SPEC_ASSET_CARD";
+                case 8003 -> "OOS_PC_AUDIT_SPEC_CERTS";
+                default -> null;
+            };
+            if (legacy != null) return legacy;
+        }
+        String bt = String.valueOf(block.getOrDefault("businessType", "")).trim();
+        if ("ACCOUNT_ENTITY".equalsIgnoreCase(bt)) return "OOS_PC_ACCOUNT_ENTITY_REL";
+        if ("SPECIAL_ASSET".equalsIgnoreCase(bt)) return "OOS_PC_SPEC_ASSET_CARD";
+        if ("SPECIAL_VOUCHER".equalsIgnoreCase(bt)) return "OOS_PC_AUDIT_SPEC_CERTS";
+        throw new BizException("CONTEXT_MISMATCH", "无法识别实体数据块对应的物理表，请检查 resourceGid/businessType 配置: " + bt);
     }
 
     /**
@@ -839,6 +1041,28 @@ public class TaskBindingService {
                     "typeChangedCodes", typeChangedCodes,
                     "addedCodes", addedCodes
             ));
+        }
+
+        // BUG-006：差异集合取新旧版本并集——旧版存在、新版不存在的整块必须进入预检并清值留痕
+        for (Map.Entry<String, Map<String, Object>> e : fromBlocks.entrySet()) {
+            String bk = e.getKey();
+            if (blockDiffs.containsKey(bk)) continue;
+            Map<String, Object> fb = e.getValue();
+            List<String> removedCodes = new ArrayList<>();
+            for (Map<String, Object> f : (List<Map<String, Object>>) fb.getOrDefault("fields", List.of())) {
+                removedCodes.add(String.valueOf(f.get("fieldCode")));
+            }
+            Map<String, Object> removedDiff = new LinkedHashMap<>();
+            removedDiff.put("blockRemoved", true);
+            removedDiff.put("blockName", fb.get("blockName"));
+            removedDiff.put("tableType", fb.get("tableType"));
+            removedDiff.put("storageMode", fb.get("storageMode"));
+            removedDiff.put("renamedCodeMap", Map.of());
+            removedDiff.put("removedCodes", removedCodes);
+            removedDiff.put("typeChangedCodes", List.of());
+            removedDiff.put("addedCodes", List.of());
+            blockDiffs.put(bk, removedDiff);
+            summaryNotes.add("[" + bk + "] 删除数据块 " + fb.get("blockName") + "：整块数据将清空并留审计");
         }
         return Map.of("blocks", blockDiffs, "notes", summaryNotes);
     }

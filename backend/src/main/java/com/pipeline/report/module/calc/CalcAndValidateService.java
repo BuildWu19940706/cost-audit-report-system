@@ -70,9 +70,7 @@ public class CalcAndValidateService {
 
         // CR-010 K21：拓扑节点扩为“块 × 期间”，跨期引用同样检出环（先于块级排序，优先给出期间定位）
         validateCrossPeriodCycles(blocks, periodResolver.allowedPeriods(periodContext));
-        List<Map<String, Object>> targetBlocks = (blockKey != null && !blockKey.isBlank())
-                ? blocks.stream().filter(b -> blockKey.equals(b.get("blockKey"))).toList()
-                : topoOrderBlocks(blocks);
+        List<Map<String, Object>> targetBlocks = resolveTargetBlocks(blocks, blockKey, phaseFilter);
         Map<String, Map<String, Object>> allBlocksMap = new LinkedHashMap<>();
         for (Map<String, Object> b : blocks) {
             allBlocksMap.put(String.valueOf(b.get("blockKey")), b);
@@ -959,8 +957,9 @@ public class CalcAndValidateService {
      * 统一求值公式 AST 节点，支持 7 类节点：{@code CONST}、{@code EXPR_TEXT}、{@code FIELD_REF}、
      * {@code BIN_OP}、{@code AGG_RANGE}、{@code CROSS_TABLE} 与 {@code FUNC}（ABS/ROUND/MAX/MIN）。
      * <p>
-     * 空值策略：加减按 0 参与（双空返回 null），乘法按 {@code nullStrategy.mulNull}（默认 NULL，配 ZERO 按 0），
-     * 除零或引用外部 {@code NO_BUSINESS} 表统一返回 {@code null}；强制校验递归深度与 ROUND 小数位上限。
+     * 空值策略：加减按 0 参与（双侧皆空同样得 0），乘法按 {@code nullStrategy.mulNull}（默认 NULL，配 ZERO 按 0），
+     * 除零或引用外部 {@code NO_BUSINESS} 表统一返回 {@code null}；非数值文本按块/字段定位报错且不补 0；
+     * 强制校验递归深度与 ROUND 小数位上限。
      */
     @SuppressWarnings("unchecked")
     private BigDecimal evalAst(Map<String, Object> node, CalcContextCache cache,
@@ -986,7 +985,7 @@ public class CalcAndValidateService {
         String type = String.valueOf(node.get("type"));
         switch (type) {
             case "CONST":
-                return DecimalUtils.parse(node.get("value"));
+                return parseNumericOrThrow(node.get("value"), "公式常量");
             case "EXPR_TEXT": {
                 String exprText = node.get("text") != null ? node.get("text").toString().trim() : "";
                 if (exprText.isBlank()) return null;
@@ -1157,7 +1156,8 @@ public class CalcAndValidateService {
                     throw new BizException("VALIDATION_ERROR", "计算引用项目不存在: " + itemKeyObj);
                 }
                 Map<String, Object> vals = (Map<String, Object>) row.get("values");
-                return DecimalUtils.parse(vals.get(fc));
+                return parseNumericOrThrow(vals.get(fc),
+                        "数据块 [" + curBlock.get("blockName") + "] 字段 [" + fc + "]");
             }
             case "SOURCE_AGG": {
                 // C03 / C04 / C06 / AT06 / AT07：同任务、同数据版本、同单位、单一来源报表读取已保存值（可含草稿）
@@ -1180,7 +1180,7 @@ public class CalcAndValidateService {
                         continue;
                     }
                     if (!matchesFieldFilters(r, fieldFilters)) continue;
-                    BigDecimal v = DecimalUtils.parse(r.get(srcFieldCode));
+                    BigDecimal v = parseNumericOrThrow(r.get(srcFieldCode), "来源字段 [" + srcFieldCode + "]");
                     matched.add(v);
                 }
                 if ("SINGLE".equalsIgnoreCase(aggMode)) {
@@ -1205,12 +1205,10 @@ public class CalcAndValidateService {
                 BigDecimal r = evalAst((Map<String, Object>) node.get("right"), cache, curBlock, allBlocksMap, curRow, rowByItemKey, fieldCodeByKey, nullStrategy, depth + 1, null, excludeCurrentRow);
                 return switch (op) {
                     case "+" -> {
-                        // C10 已确认：普通加减未填来源按 0 参与运算（若两侧皆空仍按 0 或可配置）
-                        if (l == null && r == null) yield null;
+                        // C10 已确认：普通加减未填来源按 0 参与运算，双侧皆空同样得 0
                         yield (l == null ? BigDecimal.ZERO : l).add(r == null ? BigDecimal.ZERO : r);
                     }
                     case "-" -> {
-                        if (l == null && r == null) yield null;
                         yield (l == null ? BigDecimal.ZERO : l).subtract(r == null ? BigDecimal.ZERO : r);
                     }
                     case "*" -> {
@@ -1259,6 +1257,50 @@ public class CalcAndValidateService {
             default:
                 throw new BizException("VALIDATION_ERROR", "不支持的表达式节点类型: " + type);
         }
+    }
+
+    /**
+     * 解析本次计算目标块。
+     * <p>
+     * 未指定块时按拓扑顺序整表计算；指定块时仅计算该块，
+     * 但在汇总后重算阶段（{@code RECALCULATE}）扩展到依赖该块的其它块（反向依赖闭包），
+     * 无关块不参与，避免汇总联动覆盖无关块的人工值（BUG-004 / H10）。
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> resolveTargetBlocks(List<Map<String, Object>> blocks, String blockKey, String phaseFilter) {
+        if (blockKey == null || blockKey.isBlank()) {
+            return topoOrderBlocks(blocks);
+        }
+        if (!"RECALCULATE".equals(phaseFilter)) {
+            return blocks.stream().filter(b -> blockKey.equals(b.get("blockKey"))).toList();
+        }
+        Map<String, Set<String>> deps = new LinkedHashMap<>();
+        for (Map<String, Object> b : blocks) {
+            String bk = String.valueOf(b.get("blockKey"));
+            Set<String> d = new LinkedHashSet<>();
+            for (Map<String, Object> r : (List<Map<String, Object>>) b.getOrDefault("rules", List.of())) {
+                if (!"CALC".equals(r.get("rulePurpose"))) continue;
+                if (!phaseFilter.equals(r.get("aggPhase"))) continue;
+                collectCrossBlockDeps((Map<String, Object>) r.get("expression"), bk, d);
+            }
+            deps.put(bk, d);
+        }
+        Set<String> scope = new LinkedHashSet<>();
+        scope.add(blockKey);
+        boolean grown = true;
+        while (grown) {
+            grown = false;
+            for (Map.Entry<String, Set<String>> e : deps.entrySet()) {
+                if (scope.contains(e.getKey())) continue;
+                if (!Collections.disjoint(e.getValue(), scope)) {
+                    scope.add(e.getKey());
+                    grown = true;
+                }
+            }
+        }
+        return topoOrderBlocks(blocks).stream()
+                .filter(b -> scope.contains(String.valueOf(b.get("blockKey"))))
+                .toList();
     }
 
     /**
@@ -1699,7 +1741,8 @@ public class CalcAndValidateService {
                             if (fieldFilters != null && !fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) return;
                             matched[0]++;
                             if ("SUM".equals(mode)) {
-                                BigDecimal v = DecimalUtils.parse(vals.get(effCode));
+                                BigDecimal v = parseNumericOrThrow(vals.get(effCode),
+                                        "数据块 [" + blockDef.get("blockName") + "] 字段 [" + effCode + "]");
                                 if (v != null) {
                                     nonNulls[0]++;
                                     sum[0] = sum[0].add(v);
@@ -1715,7 +1758,8 @@ public class CalcAndValidateService {
                     if (fieldFilters != null && !fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) continue;
                     matched[0]++;
                     if ("SUM".equals(mode)) {
-                        BigDecimal v = DecimalUtils.parse(vals.get(effCode));
+                        BigDecimal v = parseNumericOrThrow(vals.get(effCode),
+                                "数据块 [" + blockDef.get("blockName") + "] 字段 [" + effCode + "]");
                         if (v != null) {
                             nonNulls[0]++;
                             sum[0] = sum[0].add(v);
@@ -1940,6 +1984,18 @@ public class CalcAndValidateService {
         }
     }
 
+    /**
+     * 数值上下文解析：非数值文本转为可定位业务错误，不静默补 0（C10 / BUG-003）。
+     * 空值与空白保持空值语义由调用方按规则处理。
+     */
+    private BigDecimal parseNumericOrThrow(Object raw, String context) {
+        try {
+            return DecimalUtils.parse(raw);
+        } catch (NumberFormatException ex) {
+            throw new BizException("VALIDATION_ERROR", context + " 的值 [" + raw + "] 不是有效数值，不能参与数值计算");
+        }
+    }
+
     private AggResult aggregateSourceRowsWithCount(Collection<Map<String, Object>> rows, Map<String, Object> blockDef,
                                                    String fieldKey, String fieldCode, List<String> itemKeys,
                                                    List<Map<String, Object>> fieldFilters, String aggMode,
@@ -1955,7 +2011,8 @@ public class CalcAndValidateService {
             Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
             if (fieldFilters != null && !fieldFilters.isEmpty() && !matchesFieldFilters(vals, fieldFilters)) continue;
             matchedRowCount++;
-            matchedValues.add(DecimalUtils.parse(vals.get(effCode)));
+            matchedValues.add(parseNumericOrThrow(vals.get(effCode),
+                    "来源变量 [" + alias + "] 字段 [" + effCode + "]"));
         }
         String mode = aggMode != null ? aggMode.toUpperCase(Locale.ROOT) : "SUM";
         if ("COUNT".equals(mode)) {

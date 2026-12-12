@@ -125,6 +125,24 @@ public final class FormulaExpressionEngine {
             }
         }
 
+        /**
+         * 数值上下文严格转换：null/空白保持空值语义，非数值文本直接定位报错（C10 不补零、不静默丢弃）。
+         */
+        private BigDecimal requireNumber(Object v) {
+            if (v == null) return null;
+            if (v instanceof BigDecimal bd) return bd;
+            if (v instanceof Boolean b) return b ? BigDecimal.ONE : BigDecimal.ZERO;
+            if (v instanceof Number n) return DecimalUtils.parse(n);
+            String text = v.toString().trim();
+            if (text.isEmpty()) return null;
+            try {
+                return new BigDecimal(text);
+            } catch (NumberFormatException ex) {
+                throw new BizException("VALIDATION_ERROR",
+                        "公式数值运算遇到非数值内容 [" + text + "]，表达式: " + s);
+            }
+        }
+
         private void skipWs() {
             while (pos < s.length() && Character.isWhitespace(s.charAt(pos))) pos++;
         }
@@ -234,10 +252,10 @@ public final class FormulaExpressionEngine {
                 pos++;
                 Object right = parseMulDiv(depth, skipEval);
                 if (skipEval) continue;
-                BigDecimal l = toNumber(left);
-                BigDecimal r = toNumber(right);
-                if (l == null && r == null) left = null;
-                else if (c == '+') left = (l == null ? BigDecimal.ZERO : l).add(r == null ? BigDecimal.ZERO : r);
+                // C10：普通加减未填来源按 0 参与运算，双侧皆空同样得 0（不改写来源空白）
+                BigDecimal l = requireNumber(left);
+                BigDecimal r = requireNumber(right);
+                if (c == '+') left = (l == null ? BigDecimal.ZERO : l).add(r == null ? BigDecimal.ZERO : r);
                 else left = (l == null ? BigDecimal.ZERO : l).subtract(r == null ? BigDecimal.ZERO : r);
             }
             return left;
@@ -254,8 +272,8 @@ public final class FormulaExpressionEngine {
                 pos++;
                 Object right = parseUnary(depth, skipEval);
                 if (skipEval) continue;
-                BigDecimal l = toNumber(left);
-                BigDecimal r = toNumber(right);
+                BigDecimal l = requireNumber(left);
+                BigDecimal r = requireNumber(right);
                 if (c == '*') {
                     if (l == null || r == null) {
                         left = "ZERO".equalsIgnoreCase(String.valueOf(ns.getOrDefault("mulNull", "NULL")))
@@ -287,7 +305,7 @@ public final class FormulaExpressionEngine {
                 pos++;
                 Object v = parseUnary(depth + 1, skipEval);
                 if (skipEval) return BigDecimal.ZERO;
-                BigDecimal n = toNumber(v);
+                BigDecimal n = requireNumber(v);
                 return (n != null && c == '-') ? n.negate() : n;
             }
             return parsePrimary(depth, skipEval);
@@ -450,17 +468,17 @@ public final class FormulaExpressionEngine {
                 case "ABS" -> {
                     if (args.size() != 1) throw new BizException("VALIDATION_ERROR", "ABS 函数需要 1 个参数");
                     if (skipEval) return BigDecimal.ZERO;
-                    BigDecimal v = toNumber(args.get(0));
+                    BigDecimal v = requireNumber(args.get(0));
                     return v == null ? null : v.abs();
                 }
                 case "ROUND" -> {
                     if (args.size() < 1 || args.size() > 2) throw new BizException("VALIDATION_ERROR", "ROUND 函数需要 1 或 2 个参数");
                     if (skipEval) return BigDecimal.ZERO;
-                    BigDecimal v = toNumber(args.get(0));
+                    BigDecimal v = requireNumber(args.get(0));
                     if (v == null) return null;
                     int sc = 2;
                     if (args.size() == 2) {
-                        BigDecimal scNum = toNumber(args.get(1));
+                        BigDecimal scNum = requireNumber(args.get(1));
                         if (scNum == null) {
                             throw new BizException("VALIDATION_ERROR", "ROUND 小数位参数必须为整数");
                         }
@@ -478,13 +496,13 @@ public final class FormulaExpressionEngine {
                 case "MAX" -> {
                     if (args.isEmpty()) throw new BizException("VALIDATION_ERROR", "MAX 函数至少需要 1 个参数");
                     if (skipEval) return BigDecimal.ZERO;
-                    return args.stream().map(FormulaExpressionEngine::toNumber).filter(Objects::nonNull)
+                    return args.stream().map(this::requireNumber).filter(Objects::nonNull)
                             .max(BigDecimal::compareTo).orElse(null);
                 }
                 case "MIN" -> {
                     if (args.isEmpty()) throw new BizException("VALIDATION_ERROR", "MIN 函数至少需要 1 个参数");
                     if (skipEval) return BigDecimal.ZERO;
-                    return args.stream().map(FormulaExpressionEngine::toNumber).filter(Objects::nonNull)
+                    return args.stream().map(this::requireNumber).filter(Objects::nonNull)
                             .min(BigDecimal::compareTo).orElse(null);
                 }
                 default -> throw new BizException("VALIDATION_ERROR", "不支持的函数: " + fn);
