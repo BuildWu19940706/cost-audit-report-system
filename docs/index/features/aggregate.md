@@ -8,6 +8,8 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/utils/aggregatePreview.ts
+  - frontend/src/utils/aggregatePreview.test.ts
   - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
 rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, H01, H02, H03, H04, H05, H06, H07, H08, H09, H10, R59, R60]
 ---
@@ -40,6 +42,13 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 - **编报范围过滤（CR-006 4.7）**：`UnitAggregationService#loadSourceContexts` 经 `OOS_PC_RPT_TASK_BINDING` 关联 `MATERIAL_SCOPE` 且只取 `IS_ACTIVE=1`，被移出编报范围的单位不再作为汇总来源；数据本身不删，重新加入即恢复。
 - 易错点：实例表 `OOS_PC_SOURCE_IND_REL_UNIT` 没有 `BINDING_GID` 列，绑定必须按 `(TASK_GID, SOURCE_INDEX_GID)` 解析；漏掉该关联会让已移除单位继续出现在汇总候选中。
 
+## 预检逐单位状态展示（H06）
+- `frontend/src/utils/aggregatePreview.ts#aggregatePreviewRows` 为纯函数，把预检响应映射为 `{compId, compName, status}[]`，供弹窗限高紧凑表格展示单位与状态；不修改入参、不推断金额。
+- `eligibleSources`：优先读取 `businessState`（缺失时兼容旧字段 `status`），只认 `NO_BUSINESS`（显示“已声明无相关业务”）与 `HAS_DATA`（显示“正常数据”），其余一律显示“状态未知”。
+- `missingSources`：直接显示服务端 `reason` 原文。
+- `null`、`undefined`、空对象（含无来源数组）返回 `[]`。
+- `MaterialWorkspaceView.vue` 在 `aggPreview.message` 后渲染限高（`max-height`）紧凑表格；模式切换、选中单位切换、关闭重开、发起新预检均作废旧结果（序号令牌），旧异步响应不得重新写回并重新启用执行。
+
 ## 测试
 - `UnitAggregationSeamTest#detailBlockPhysicalAggregationIsStrictlyForbidden`
 - `UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc`
@@ -57,6 +66,7 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 汇总开关及规则阶段见 DQ05，重汇总保留未参与字段见 DQ06。预置表的禁用范围见 R60 与 AT45。
 
 ## 变更历史
+- [CR-021 模板动态导出与空表声明](../../changes/CR-021-模板动态导出与空表声明.md)：新增 `aggregatePreviewRows` 纯函数与限高紧凑表格，旧异步响应失效
 - [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：汇总联动重算限定本块与依赖块，人工覆盖默认保留
 - [CR-015 未启用跨单位汇总的块不再显示“待更新”](../../changes/CR-015-未启用汇总的块不显示待更新.md)：待更新标记按块汇总能力过滤
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：汇总完整性按期间记录

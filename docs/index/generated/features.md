@@ -4,7 +4,7 @@
 
 | id | 名称 | 关联文件数 | 规则 |
 |---|---|---|---|
-| [aggregate](../features/aggregate.md) | 跨单位维度汇总 | 7 | AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, H01, H02, H03, H04, H05, H06, H07, H08, H09, H10, R59, R60 |
+| [aggregate](../features/aggregate.md) | 跨单位维度汇总 | 9 | AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, H01, H02, H03, H04, H05, H06, H07, H08, H09, H10, R59, R60 |
 | [approval](../features/approval.md) | 整表审批与取数资格 | 8 | A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, AT15, AT22, AT65, AT66, AT67 |
 | [binding](../features/binding.md) | 报送设置绑定与换版 | 6 | AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, S07, S08, V04 |
 | [calc-validate](../features/calc-validate.md) | 计算与校验引擎及溯源预览 | 10 | AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, AT88, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C12, C13, C14, R64 |

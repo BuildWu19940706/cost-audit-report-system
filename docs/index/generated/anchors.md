@@ -11,6 +11,9 @@
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `BizException` | AT74 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `resolve` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `toString` | AT74 |
+| `frontend/src/utils/aggregatePreview.ts` | `AggregatePreviewRow` | H06 |
+| `frontend/src/utils/aggregatePreview.ts` | `aggregatePreviewRows` | H06 |
+| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `invalidateAggPreview` | H06 |
 
 ## calc-validate
 

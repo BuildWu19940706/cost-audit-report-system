@@ -100,7 +100,7 @@
 | H03 | 维度表字段汇总 | aggregate | 0 | ❌ |
 | H04 | 明细表归集 | aggregate | 0 | ❌ |
 | H05 | 不完整汇总 | aggregate | 1 | ❌ |
-| H06 | 补齐与无业务来源 | aggregate | 0 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
+| H06 | 补齐与无业务来源 | aggregate | 2 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
 | H07 | 汇总后二次修改 | aggregate | 0 | ❌ |
 | H08 | 再汇总覆盖 | aggregate | 1 | ❌ |
 | H09 | 来源复核与异常 | aggregate | 0 | ❌ |
