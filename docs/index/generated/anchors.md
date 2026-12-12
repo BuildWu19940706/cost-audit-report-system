@@ -56,6 +56,10 @@
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `updateOnlyRejectsInsertedRowsDuplicateKeysUnknownKeysAndDisallowedModes` | AT72 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `wholeReportExportMergesTitleAndWrapsInstructionsWithoutHiddenKeyColumn` | AT72 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `exportFilteredRowsWithOriginalColumns` | AT69 |
+| `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `mergedExportTitleMergesToFirstBlockWidthPerSheet` | AT19 |
+| `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `presentationWholeTableTitleMergesToFirstBlockWidth` | AT19 |
+| `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `singleColumnFirstBlockLeavesTitleUnmerged` | AT19 |
+| `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `standardWholeTableTitleMergesToFirstBlockWidth` | AT19 |
 
 ## fetch
 

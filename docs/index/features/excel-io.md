@@ -4,6 +4,7 @@ title: 数据 Excel 导入导出
 files:
   - backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java
   - backend/src/test/java/com/pipeline/report/DynamicHeaderExportTest.java
+  - backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
@@ -25,6 +26,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 
 - `ExcelController#exportExcel` 接收工作台导出请求。`ExcelService#exportMaterial` 对启用单位多选的目标块合并全量命中行，未指定块时合并所有启用块。其余块取主单位数据。
 - 表头和列顺序沿用模板。不可回导的多单位合并工作簿的隐藏表 `__META__` 标记 `multiOrgExport=true` 及 `reimportable=false`；单单位标准版继续使用原元数据格式。
+- 整表多块导出（STANDARD 整表、PRESENTATION 整表、合并导出各 Sheet）的第 0 行总标题只按**第一个数据块的渲染列数**合并居中，首块 ≤1 列不合并（CR-021）。总标题不得按跨块最大列数合并，否则次块列多时标题居中到需横向滚动才可见的位置；各块子标题单位与填报说明仍按本块列数合并。
 - `ExcelController#previewImport` 拒绝仅含 `__META__` 的合并文件。多单位、单明细块、非空白标准导出且导入策略未禁用时，使用 `__RPT_META__` 的 `multiOrgUpdateOnly` 标记，仅允许指定目标块以 `UPDATE_ONLY` 按隐藏身份和指纹回导已有行。`MaterialWorkspaceView.vue#exportCsv` 按块配置导出，文件首列沿用模板。
 
 动态表头由 `DynamicHeaderExportResolver` 解析。`DynamicHeaderExportTest` 检查合并顺序及查询资料排除。实体明细字段须从生效目录核对，明细导出序号不能当隐藏记录身份。
@@ -32,6 +34,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 ## 测试
 
 - MultiOrgBlockViewAndExportTest 读取实际工作簿，对照列头、选中块行、其余块、隐藏元数据及回导预检。
+- WholeTableTitleMergeTest 对照首块 2 列 / 次块 6 列时三种整表导出的总标题合并区（均为 `0..1`）、次块表头与填报说明宽度，以及首块单列不合并的边界。
 
 工作台顶部按主单位导出整表。在块工具栏导出时，传入 `singleBlock=true` 和 `blockKey`，只渲染该块。单单位标准文件的 `__RPT_META__` 标记 `singleBlockExport=true`、目标块及可回导状态；多单位文件按上述条件区分。
 
@@ -72,6 +75,8 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 导出多块定位、排除列与隐藏列、预置表回导分别对照 AT19、20、27、33。
 
 ## 变更历史
+
+- [CR-021 整表导出总标题按首块列数合并](../../changes/CR-021-整表导出总标题按首块列数合并.md)：总标题合并宽度改为第一个数据块的渲染列数，首块单列不合并
 
 - [CR-012 实体明细字段物理化、一次性重建与导出序号列](../../changes/CR-012-实体明细字段物理化与导出序号列.md)：正式展示版与合并导出新增可选序号列
 

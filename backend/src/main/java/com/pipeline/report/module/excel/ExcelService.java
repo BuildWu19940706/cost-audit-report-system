@@ -509,9 +509,10 @@ public class ExcelService {
         int rowCursor = 0;
         List<Map<String, Object>> metaBlocks = new ArrayList<>();
 
-        // 整表导出保留文档总标题（合并最大列宽并居中）；单块标准导出与空白导入模板去掉标题，首行即为表头
+        // 整表导出保留文档总标题（按第一个数据块的渲染列数合并并居中）；单块标准导出与空白导入模板去掉标题，首行即为表头
         Row topTitleRow = null;
-        int maxColCount = 1;
+        int titleColCount = 1;
+        boolean titleColCountSet = false;
         if (!singleBlock) {
             topTitleRow = sheet.createRow(rowCursor++);
             topTitleRow.setHeightInPoints(26);
@@ -559,7 +560,11 @@ public class ExcelService {
                 exportFields = withRowNo;
             }
             int colCount = Math.max(exportFields.size(), 1);
-            if (colCount > maxColCount) maxColCount = colCount;
+            // 总标题只按第一个渲染块的列数合并，避免后续宽块把标题居中到需横向滚动才可见的位置
+            if (!titleColCountSet) {
+                titleColCount = colCount;
+                titleColCountSet = true;
+            }
 
             // 整表导出展示子标题与右上角计量单位；单块标准导出/空白模板不渲染子标题
             if (!singleBlock) {
@@ -702,9 +707,9 @@ public class ExcelService {
             }
         }
 
-        if (topTitleRow != null && maxColCount > 1) {
+        if (topTitleRow != null && titleColCount > 1) {
             sheet.addMergedRegion(new CellRangeAddress(
-                    topTitleRow.getRowNum(), topTitleRow.getRowNum(), 0, maxColCount - 1));
+                    topTitleRow.getRowNum(), topTitleRow.getRowNum(), 0, titleColCount - 1));
         }
 
         return metaBlocks;
