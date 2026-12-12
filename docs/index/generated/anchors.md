@@ -39,6 +39,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `applyWholeTableLayout` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `editableRowHash` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT69 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT71 |
@@ -47,6 +48,12 @@
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `previewImport` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `requireFillBlock` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `resolveExcelImportPolicy` | AT72 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `textDisplayWidth` | AT19 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `trackColumnWidth` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `emptyDetailWithTallSeparatorRowPreviewsNoPhantomRows` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `lastBlockAppendedDetailIsStillImported` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `singleColumnBlockShowsUnitInSeparateRightAlignedCell` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `wholeTableStandardExportStacksBlocksAndSetsPrintLayout` | AT19 |
 | `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `commitRechecksImportSwitchBeforeWriting` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `importAddsRowsToOnlyTheSelectedBlockWhenManualAddIsDisabled` | AT71 |
 | `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `importSwitchAppliesToTargetedAndLegacyPreviews` | AT70 |

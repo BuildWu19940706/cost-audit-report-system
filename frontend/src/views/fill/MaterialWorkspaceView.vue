@@ -75,7 +75,7 @@
             <el-button size="small">整表导出 ▾</el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item @click="exportExcel('STANDARD')">导出整表原版式Excel</el-dropdown-item>
+                <el-dropdown-item @click="exportExcel('STANDARD')">导出整表标准 Excel</el-dropdown-item>
                 <el-dropdown-item v-if="hasDynamicHeaderExport" @click="exportExcel('PRESENTATION')">替换表头合并导出</el-dropdown-item>
               </el-dropdown-menu>
             </template>

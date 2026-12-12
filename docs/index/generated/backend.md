@@ -413,7 +413,7 @@
 
 ### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 39 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 42 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -439,6 +439,9 @@
 | `editableRowHash` | private | — | — |
 | `normalizeForHash` | private | — | — |
 | `isRowNoEnabled` | private | — | — |
+| `textDisplayWidth` | private | — | — |
+| `trackColumnWidth` | private | — | — |
+| `applyWholeTableLayout` | private | — | — |
 | `renderMaterialSheet` | private | — | `fillService.loadBlockRows` |
 | `previewImport` | public | — | — |
 | `previewImport (重载2)` | public | — | — |
