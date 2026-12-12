@@ -66,7 +66,7 @@ erDiagram
 | 表名 | 变更类型 | 具体内容 | 对应确认项 |
 |---|---|---|---|
 | `OOS_PC_SOURCE_IND_REL_UNIT` | 新增字段 | `FREEZE_OVERRIDE NUMERIC(2) DEFAULT 0` | `AT66`：整版本冻结后支持针对单张报表单独重开，不影响同版本其他报表。 |
-| `OOS_PC_SOURCE_IND_REL_UNIT` | 语义确认 | 保留 `BUSINESS_STATE VARCHAR(24) DEFAULT 'HAS_DATA'`（可选 `HAS_DATA` / `NO_BUSINESS`） | 当前空表提报要求显式声明无相关业务，与规格 F08 的直接空报口径有差异，待确认。 |
+| `OOS_PC_SOURCE_IND_REL_UNIT` | 语义确认 | 保留 `BUSINESS_STATE VARCHAR(24) DEFAULT 'HAS_DATA'`（可选 `HAS_DATA` / `NO_BUSINESS`） | 按 CR-021 和 F08，空报须先声明无相关业务。沿用现有状态和历史记录，无需迁移。 |
 | `OOS_PC_RPT_TASK_BINDING` | JSON 契约扩展 | `SOURCE_POLICY_JSON` 增加 `displayBlockOrder` 键 | `AT67`：同绑定版本内调整页签顺序等纯展示变更不修改 `TMPL_VERSION_GID`、不递增受审 `DATA_REV`，沿用原审批。 |
 | `OOS_PC_RPT_RULE` | JSON 契约扩展 | `CONFIG_JSON` 增加 `nullStrategy`（`mulNull` / `sumEmpty` / `nestedNull`） | `Q07`：未决计算空值在规则定义上开放空值策略开关。 |
 | `OOS_PC_RPT_ASYNC_JOB` | 新增支撑表 | 异步大明细任务进度、结果与错误追踪表 | `Q15`：当前明细直接取数超过 5000 行时创建异步提交任务，其他路径须单独核验。 |
