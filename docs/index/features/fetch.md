@@ -43,6 +43,7 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 - `FetchExecutionService#previewFetch`：规则解析优先级为"方案锁定规则 > 调用方显式规则 > 块默认规则"；锁定态传其他规则抛 `FORBIDDEN`，锁定规则不在当前版本抛 `NOT_FOUND` 且不回退；接口只取规则 `RESOURCE_GID`，`resourceCode` 入参仅记录到预检上下文。
 - `FetchExecutionService#previewFetch` 的 `periodMode=ROW_PERIOD` 必须由调用方显式传入期间，缺失直接 `VALIDATION_ERROR`，禁止回退到硬编码期间写错分区。
 - 取数提交写入的 `valueStates=FETCHED` 仅在值实际变化时生效：同值取数保留原 `MANUAL`/`MANUAL_OVERRIDE` 状态且不递增 `DATA_REV`，避免误动作废取数资格（A10 / T07）。
+- 字段映射的来源键取自规则 `MAPPINGS_JSON.sourceField`，按 `Map.get` 精确匹配（大小写敏感）；取不到即写 `null`，后端不做缺失告警。配置界面以 `OOS_PC_RPT_RESOURCE.CONTRACT_JSON.returnFields` 为唯一候选来源，契约未登记时退回手填并提示无法校验。
 
 ## 数据表
 - `OOS_PC_RPT_FETCH_PROFILE`、`OOS_PC_RPT_FETCH_PROFILE_ITEM`（`PROFILE_GID`、`TMPL_GID`、`BLOCK_KEY`、`PLAN_KEY`）、`OOS_PC_RPT_FETCH_PLAN.IS_DEFAULT`、`OOS_PC_RPT_VERSION_EXT.FETCH_PROFILE_GID`
@@ -78,6 +79,7 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 接口规则与空集分支见 R61～63。按 DQ01～04、AT10、57 验证同名记录、组合键、来源空值以及清理范围，避免跨版本或跨期。
 
 ## 变更历史
+- 2026-12-12 取数规则「返回字段映射」的来源字段改为契约下拉（`CONTRACT_JSON.returnFields`），契约缺失降级手填；新增按同名补全、失效映射修复/移除与落库前汇总确认，降低来源键填错后静默写空值的风险。纯前端，未改后端口径。
 - [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：成功空集按写入策略联合判定，`CLEAR_FIELDS_WRITE + CLEAR_SCOPE` 保留原数据
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：periodMode 停用、期间注入与占位符、明细直存
 

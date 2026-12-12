@@ -1497,11 +1497,6 @@
                       </el-form-item>
                     </el-col>
                   </el-row>
-                  <el-form-item v-if="selectedFetchApiContractFields.length" label="接口返回契约">
-                    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
-                      <el-tag v-for="rf in selectedFetchApiContractFields" :key="rf" size="small" type="info" effect="plain">{{ rf }}</el-tag>
-                    </div>
-                  </el-form-item>
                   <el-form-item label="记录匹配主键">
                     <el-select v-model="fetchForm.keyFields" multiple filterable allow-create style="width:100%" placeholder="选择或输入组合业务主键字段编码（维度表推荐 itemCode）">
                       <el-option
@@ -1513,13 +1508,60 @@
                     </el-select>
                   </el-form-item>
 
-                  <div class="tab-toolbar" style="margin-top:6px">
-                    <strong style="font-size:12px">返回字段映射（支持单位换算倍数，如元→万元填 0.0001）</strong>
-                    <el-button v-if="!editingVer.readOnly" size="small" link type="primary" @click="fetchForm.mappings.push({ sourceField: '', targetField: '', unitMultiplier: '' })">+ 添加映射</el-button>
+                  <div class="mapping-header">
+                    <div class="mapping-header-main">
+                      <strong style="font-size:12px">返回字段映射（支持单位换算倍数，如元→万元填 0.0001）</strong>
+                      <span v-if="fetchContractFields.length" class="mapping-contract">
+                        接口已登记 {{ fetchContractFields.length }} 个返回字段
+                        <el-tooltip
+                          v-if="fetchUnmappedFields.length"
+                          :content="`未映射：${fetchUnmappedFields.join('、')}`"
+                          placement="top"
+                        >
+                          <span class="mapping-contract-alert">未映射 {{ fetchUnmappedFields.length }}</span>
+                        </el-tooltip>
+                      </span>
+                      <span v-else-if="fetchForm.resourceGid" class="mapping-contract-missing">
+                        该接口未登记契约，来源字段可手填但无法校验
+                      </span>
+                      <span v-if="fetchInvalidMappingCount" class="mapping-contract-invalid">
+                        失效映射 {{ fetchInvalidMappingCount }} 条
+                      </span>
+                    </div>
+                    <div class="mapping-header-actions">
+                      <el-button
+                        v-if="!editingVer.readOnly && fetchSameNameCandidates.length"
+                        size="small" link type="primary"
+                        @click="applySameNameMappings"
+                      >按同名补全（{{ fetchSameNameCandidates.length }}）</el-button>
+                      <el-button
+                        v-if="!editingVer.readOnly && fetchInvalidMappingCount"
+                        size="small" link type="warning"
+                        @click="repairInvalidByTargetName"
+                      >按目标字段同名修复</el-button>
+                      <el-button
+                        v-if="!editingVer.readOnly && fetchInvalidMappingCount"
+                        size="small" link type="danger"
+                        @click="removeInvalidMappingRows"
+                      >移除失效行</el-button>
+                      <el-button v-if="!editingVer.readOnly" size="small" link type="primary" @click="addMappingRow">+ 添加映射</el-button>
+                    </div>
                   </div>
                   <el-table :data="fetchForm.mappings" border size="small" max-height="190">
                     <el-table-column label="接口来源字段">
-                      <template #default="{ row }"><el-input v-model="row.sourceField" size="small" placeholder="接口字段键" /></template>
+                      <template #default="{ row }">
+                        <el-select
+                          v-model="row.sourceField"
+                          size="small"
+                          filterable
+                          :allow-create="!fetchContractFields.length"
+                          :placeholder="fetchContractFields.length ? '选择接口返回字段' : '接口未登记契约，可手填'"
+                          style="width:100%"
+                        >
+                          <el-option v-for="rf in fetchContractFields" :key="rf" :label="rf" :value="rf" />
+                        </el-select>
+                        <div v-if="sourceFieldWarning(row)" class="route-item-warn">{{ sourceFieldWarning(row) }}</div>
+                      </template>
                     </el-table-column>
                     <el-table-column label="写入目标字段">
                       <template #default="{ row }">
@@ -1906,6 +1948,16 @@ import {
   tableTypeLabel,
   writeStrategyLabel
 } from '../../utils/labels'
+import {
+  buildSameNameMappings,
+  collectMappingIssues,
+  removeInvalidMappings,
+  repairSourceFieldsByName,
+  resolveContractFields,
+  sourceFieldIssue,
+  unmappedContractFields,
+  usedSourceFields
+} from '../../utils/fetchMapping'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
 
 const props = defineProps<{
@@ -2885,13 +2937,65 @@ const selectedHeaderGroupInfo = computed(() => {
   return { groupPath: gp, cols }
 })
 
-const selectedFetchApiContractFields = computed<string[]>(() => {
+const fetchContractFields = computed<string[]>(() => {
   if (!fetchForm.value?.resourceGid) return []
   const r = apiResources.value.find((x: any) => String(x.resourceGid) === String(fetchForm.value.resourceGid))
-  const contract = r?.contract || r?.contractJson
-  const parsed = typeof contract === 'string' ? (() => { try { return JSON.parse(contract) } catch { return {} } })() : (contract || {})
-  return Array.isArray(parsed.returnFields) ? parsed.returnFields : []
+  return resolveContractFields(r?.contract ?? r?.contractJson)
 })
+const fetchMappedSourceFields = computed(() => usedSourceFields(fetchForm.value?.mappings || []))
+const fetchUnmappedFields = computed(() => unmappedContractFields(fetchForm.value?.mappings || [], fetchContractFields.value))
+const fetchInvalidMappingCount = computed(
+  () => (fetchForm.value?.mappings || []).filter((row: any) => !!sourceFieldIssue(row, fetchContractFields.value)).length
+)
+const fetchSameNameCandidates = computed(() =>
+  buildSameNameMappings(
+    fetchContractFields.value,
+    (currentBlock.value?.fields || []).map((f: any) => f.fieldCode),
+    fetchMappedSourceFields.value
+  )
+)
+
+function sourceFieldWarning(row: any) {
+  const issue = sourceFieldIssue(row, fetchContractFields.value)
+  if (!issue) return ''
+  return issue === 'EMPTY'
+    ? '未选择来源字段，取数会把该目标字段写成空值'
+    : '契约未登记该字段，取数会把该目标字段写成空值'
+}
+
+function addMappingRow() {
+  if (!fetchForm.value) return
+  if (!Array.isArray(fetchForm.value.mappings)) fetchForm.value.mappings = []
+  fetchForm.value.mappings.push({ sourceField: '', targetField: '', unitMultiplier: '' })
+}
+
+function applySameNameMappings() {
+  const rows = fetchSameNameCandidates.value
+  if (!rows.length) {
+    ElMessage.info('接口返回契约与本块字段没有可自动补全的同名字段')
+    return
+  }
+  if (!Array.isArray(fetchForm.value.mappings)) fetchForm.value.mappings = []
+  fetchForm.value.mappings.push(...rows.map((row) => ({ ...row })))
+  ElMessage.success(`已按同名字段补充 ${rows.length} 条映射`)
+}
+
+function repairInvalidByTargetName() {
+  const result = repairSourceFieldsByName(fetchForm.value?.mappings || [], fetchContractFields.value)
+  if (!result.repaired) {
+    ElMessage.info('没有可同名修复的失效映射，请手动重选或移除失效行')
+    return
+  }
+  fetchForm.value.mappings = result.mappings
+  ElMessage.success(`已按目标字段同名修复 ${result.repaired} 条映射`)
+}
+
+function removeInvalidMappingRows() {
+  const before = (fetchForm.value?.mappings || []).length
+  fetchForm.value.mappings = removeInvalidMappings(fetchForm.value?.mappings || [], fetchContractFields.value)
+  const removed = before - fetchForm.value.mappings.length
+  if (removed) ElMessage.success(`已移除 ${removed} 条失效映射`)
+}
 
 function nextExpandLabel(curName: string, existingNames: string[]): { nextName: string; seq: number } {
   const baseName = String(curName || '').replace(/\(扩\d+\)$/, '')
@@ -3431,6 +3535,11 @@ function selectFetchPlan(row: any) {
 function onFetchApiChange(gid: any) {
   const apiRes = apiResources.value.find((r: any) => r.resourceGid === gid)
   if (apiRes) fetchForm.value.resourceCode = apiRes.resourceCode
+  // 切换接口不清空已有映射，按新契约重新判定失效项（避免误切一次就丢整张映射表）
+  const invalid = (fetchForm.value?.mappings || []).filter((row: any) => !!sourceFieldIssue(row, fetchContractFields.value))
+  if (invalid.length) {
+    ElMessage.warning(`已切换取数接口：${invalid.length} 条来源字段不在新接口契约内，可点「按目标字段同名修复」或手动重选`)
+  }
 }
 const blockDefaultPlanKey = computed(() => {
   const plans = currentBlock.value?.fetchPlans || []
@@ -3547,7 +3656,27 @@ function locateCheckIssue(issue: { blockKey?: string; code: string; ruleKey?: st
   if (issue.code === 'NO_BLOCKS') addBlockVisible.value = true
 }
 
-async function saveDraft() {
+/** 落库前汇总检查取数映射与接口契约，返回 false 表示用户选择返回修改。 */
+async function confirmMappingIssuesBeforeSave(): Promise<boolean> {
+  const issues = collectMappingIssues(editingVer.value?.blocks || [], session.resources || [])
+  if (!issues.length) return true
+  const detail = issues
+    .slice(0, 3)
+    .map((i) => `${i.blockName || i.blockKey} · ${i.planName || i.planKey}：${i.sourceField || '（空）'}${i.type === 'EMPTY' ? ' 未选择' : ' 不在契约内'}`)
+    .join('；')
+  try {
+    await ElMessageBox.confirm(
+      `共 ${issues.length} 条取数映射的来源字段为空或不在接口契约内，保存后执行取数会把对应目标字段写成空值。${detail}${issues.length > 3 ? `；等 ${issues.length} 条` : ''}。是否继续保存草稿？`,
+      '取数映射契约校验',
+      { confirmButtonText: '继续保存', cancelButtonText: '返回修改', type: 'warning' }
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function saveDraft(): Promise<boolean> {
   // 若右侧规则或取数方案表单处于打开编辑态，自动先并入当前块，防止忘记点局部“保存”导致静默丢数
   if (!editingVer.value?.readOnly) {
     if (ruleForm.value && activeTab.value === 'rules' && ruleForm.value.ruleName && ruleForm.value.targetFieldKey) {
@@ -3557,6 +3686,7 @@ async function saveDraft() {
       saveFetchPlanForm()
     }
   }
+  if (!(await confirmMappingIssuesBeforeSave())) return false
   const saved: any = await api.put(`/templates/versions/${editingVer.value.tmplVersionGid}/draft`, {
     expectedDraftRev: editingVer.value.draftRev,
     manifest: editingVer.value.manifest,
@@ -3568,16 +3698,17 @@ async function saveDraft() {
   session.setUnsaved(false)
   ElMessage.success('模板草稿已保存到数据库')
   emit('saved')
+  return true
 }
 
 async function checkDraft() {
-  if (dirty.value) await saveDraft()
+  if (dirty.value && !(await saveDraft())) return
   checkIssues.value = (await api.post(`/templates/versions/${editingVer.value.tmplVersionGid}/check`)) as any
   checkVisible.value = true
 }
 
 async function publishDraft() {
-  if (dirty.value) await saveDraft()
+  if (dirty.value && !(await saveDraft())) return
   const issues: any[] = (await api.post(`/templates/versions/${editingVer.value.tmplVersionGid}/check`)) as any
   const blocking = issues.filter((i) => i.severity === 'BLOCKING')
   if (blocking.length) {
@@ -3704,5 +3835,43 @@ async function publishDraft() {
   min-width: 0;
   display: flex;
   align-items: center;
+}
+.mapping-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 6px 0 6px;
+}
+.mapping-header-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mapping-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.mapping-contract {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.mapping-contract-alert {
+  color: var(--el-color-warning);
+  cursor: help;
+  border-bottom: 1px dashed var(--el-color-warning);
+}
+.mapping-contract-missing {
+  font-size: 12px;
+  color: var(--el-color-info);
+}
+.mapping-contract-invalid {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-color-danger);
 }
 </style>
