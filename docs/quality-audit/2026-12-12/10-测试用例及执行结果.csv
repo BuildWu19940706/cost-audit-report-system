@@ -1,0 +1,23 @@
+﻿用例编号,场景,角色,入口/接口,预期,结果,实际,关联缺陷
+TC-01,模板 Excel/T1 导入并发布,admin,界面 + POST /templates/import-t1,导入 35 条、跳过 0；模板库 36 张（含预置查询模板）,通过,36 张均已发布 V1,—
+TC-02,S03 首次绑定模板,admin,界面 + POST /tasks/1001/bindings,生成实例并进入初始填报,通过,隔离环境 2 个实例（华东、南京）,—
+TC-03,维度表录入并保存,east_filler,界面 + PATCH /blocks/MAIN,保存成功、回显 1000.00、dataRev+1,通过,dataRev 1→2,—
+TC-04,公式计算营业总成本,admin,POST /calculate,ROW_19 2023 列 = 300+200 = 500,通过,回读 500.00，更新 1 格,—
+TC-05,整表校验,admin,POST /validate,定位到块/项目/期间，返回阻断问题,通过,2 项问题：资产勾稽、营业利润勾稽,—
+TC-06,强校验关闭时提报,admin,界面 + POST /submit,允许提报并流转至管理审核,通过,节点 DRAFT→MGMT_AUDIT；提示文案仍称必须修复,BUG-010
+TC-07,空表直接提报,east_filler,POST /submit,按 F08 应允许空报,失败,返回 VALIDATION_ERROR，要求先声明无业务,REQ-001
+TC-08,无审核岗执行审核,hq_reviewer,界面 + POST /review,服务端拒绝越岗,通过,403 FORBIDDEN；列表仍显示快速通过按钮,BUG-012
+TC-09,管理审核 + 管理复核,east_filler / east_reviewer,POST /review,流转至法人填报并取得资格,通过,MGMT_AUDIT→MGMT_REVIEW→LEGAL_FILL，qualified=true,—
+TC-10,法人提报 + 法人审核,east_filler,POST /submit + /review,流转至法人复核，资格保持,通过,LEGAL_FILL→LEGAL_AUDIT→LEGAL_REVIEW，qualified=true,—
+TC-11,同一复核员办理第二段复核,east_reviewer,POST /review,按 A02 应仅与提报人/审核人互斥,待确认,403：本轮已复核人也被视为互斥对象,REQ-002
+TC-12,另一复核员完成法人复核,hq_reviewer,POST /review,办结、资格保留、历史可查,通过,COMPLETED，qualified=true，6 条动作,—
+TC-13,标准 Excel 导出,admin,POST /materials/{id}/export,导出当前值且可回读,通过（版式不符）,文件中存在数值 500；未使用原版式布局,BUG-005
+TC-14,禁用汇总表执行汇总预检,admin,POST /aggregate/preview,拒绝汇总,通过,FORBIDDEN：预置/未启用汇总,—
+TC-15,后端自动化测试,—,mvn test,全部通过,通过,34 类 146 项，失败/错误/跳过 0,—
+TC-16,前端单元测试与构建,—,npm test / npm run build,通过并可构建,通过,3 项通过；构建成功，Element Plus 分包 952 kB 警告,DEBT-002
+TC-17,索引一致性检查,—,python3 tools/index/check_index.py,0 错误,通过,16 张卡片，0 错误 0 警告,—
+TC-18,取数成功空集 + CLEAR_SCOPE（代码评审）,—,FetchExecutionService 静态走查,按 §8.1 应保留原数据,失败,对目标行一律 DELETE，且不区分维度/明细,BUG-001
+TC-19,加减双侧空值（代码评审）,—,FormulaExpressionEngine 静态走查,按 C10 应按 0 参与,失败,返回 null 并清空目标格,BUG-002
+TC-20,原版式导出（代码评审）,—,ExcelService 静态走查,读取 LAYOUT_JSON 保留版式,失败,LAYOUT_JSON 仅存取不参与导出,BUG-005
+TC-21,换版删除整块/实体块（代码评审）,—,TaskBindingService 静态走查,预检提示并清值/迁移,失败,仅遍历目标版本块，仅迁移 DIM/DTL,BUG-006
+TC-22,查询材料全量 CSV（代码评审）,—,QueryMaterialPanel + MaterialController,按配置导出全量命中行,失败,includeAllRows 被服务端固定为 false，最多 500 行,BUG-008

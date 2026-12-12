@@ -1,0 +1,31 @@
+﻿编号,严重程度,所属模块,关联需求,问题摘要,证据位置,问题状态,影响
+BUG-001,P1,取数,T09/R63/§8.1,成功空集选择 CLEAR_SCOPE 时，CLEAR_FIELDS_WRITE 也删除全部目标行,FetchExecutionService.java:257-266,已修复待复核,数据误删，人工填报值丢失
+BUG-002,P2,计算,C10,加减两侧来源均空时结果为 null 并清空旧值，规格要求按 0 参与,FormulaExpressionEngine.java:239-241,已修复待复核,合计为空白而非 0，下游取数为空
+BUG-003,P2,计算,C10,非数值/文本参与加法被静默当 0；AST 分支则抛 NumberFormatException(500),"FormulaExpressionEngine.java:83-93,344-355",已修复待复核,错误被掩盖或表现为 500
+BUG-004,P2,汇总,CR-004/H07/C11,汇总后联动重算以 blockKey=null 全表执行并强制覆盖人工值,"UnitAggregationService.java:358-361；CalcAndValidateService.java:63-67,143",已修复待复核,无关块人工覆盖被清除
+BUG-005,P2,导出,E03/E04/E07,导出未读取 LAYOUT_JSON/LAYOUT_RESOURCE_GID，重建表头，无行高列宽/打印设置/页尾顺延,"ExcelService.java:241-276,493-711",已通过代码证实,交付版式与监管原表不一致
+BUG-006,P2,换版,S06/S07/V04,换版仅迁移 DIM/DTL；ENTITY 与整块删除不迁移、不清值、不提示,"TaskBindingService.java:788,654-658",已修复待复核,旧值残留/实体数据错配
+BUG-007,P2,查询词表,M35/AT87,Excel 导入拒 IN 与历史词表；填报筛选把 IN 当 EQ,"TemplateExcelImportService.java:40,461-465；MaterialFillService.java:784-790",已通过代码证实,配置/导入失败或筛选结果偏大
+BUG-008,P2,查询材料,AT69,“全量导出 CSV”被后端固定 includeAllRows=false，最多 500 行,MaterialController.java:60；QueryMaterialPanel.vue:326-330,已通过代码证实,导出条数少于页面总数
+BUG-009,P2,审核,AT68/F02,审核组合预览固定 500 行且无截断提示,ApprovalCenterView.vue:226-234；MaterialFillService.java:809,已通过代码证实,审核人看到不完整明细
+BUG-010,P3,填报界面,A08,强校验关闭时仍提示“修复后才能提报”,MaterialWorkspaceView.vue:386,已运行复现,误导业务人员
+BUG-011,P3,权限界面,G01,菜单不按角色渲染、路由无守卫，低权限用户可进入后 403,App.vue:9-69；router/index.ts,已通过代码证实,无效入口与 403 空页
+BUG-012,P3,审核界面,A02/G01,审核中心对无审核岗用户展示“快速通过”，点击后无可见错误,ApprovalCenterView.vue 操作列；ApprovalService.java:256,已运行复现,用户不知失败原因
+BUG-013,P3,前端,G04,全仓库未发送 requestId，后端幂等闲置,frontend/src（0 处 requestId）,已通过代码证实,超时重试可能重复提报/审核
+BUG-014,P3,表格,G03,明细序号列分页后每页从 1 开始,DynamicReportTable.vue:18,已通过代码证实,跨页编号不连续
+BUG-015,P3,导出/计算,G03/E01,导出固定 10 万行、计算/校验固定 5 万行，超限静默截断,"ExcelService.java:537；CalcAndValidateService.java:107,840",已通过代码证实,大表结果不完整
+BUG-016,P3,穿透,F01,虚拟穿透行使用子实例与子单位标题，parentCompId 未被工作台使用,DataCompileView.vue:541-552；MaterialWorkspaceView.vue,已通过代码证实,标题单位与实际上下文不一致
+REQ-001,P2,需求,F08/AT65,空表必须声明“无相关业务”才能提报，规格允许无需声明空报,ApprovalService.java:174-177,已运行复现,与最高优先级规格冲突，需业务拍板
+REQ-002,P2,需求,A02,复核互斥把本轮已复核 PASS 计为审核人，导致同一复核员不能办理第二段复核,ApprovalService.java:297-302,已运行复现,业务口径待确认
+REQ-003,P3,需求,S05/Q14,首次绑定只接受最新已发布版，规格仍列为建议,TaskBindingService.java:986-1003,已通过代码证实,首绑限制需业务确认
+REQ-004,P3,需求,AT63,组织调动登记已删除，AT63“任务期间单位调动”半句无实现路径,规格书 AT63 加注,已通过文档核实,场景只能静态验证
+TEST-001,P2,测试,—,前端仅 1 个工具测试文件 3 项；无组件/页面/接口测试,frontend/src/utils/headerTree.test.ts,已核实,页面回归依赖人工
+TEST-002,P2,测试,—,后端 34 类 146 项以服务接缝为主，缺浏览器/真实文件往返/多单位审批端到端,backend/src/test,已核实,核心链路缺少可重复证据
+TEST-003,P3,测试,—,未配置代码覆盖率工具，无行/分支覆盖率,pom.xml / package.json,已核实,无法量化覆盖
+DOC-001,P2,文档,F08,规格正文与实现差异仅注记，未形成业务决定,规格书 F08/AT65,已核实,验收无法据此判定
+DOC-002,P3,文档,部署,高斯目录无 V16，需 DBA 单独交付，部署顺序易漏,README；database/ddl/V16,已核实,上线迁移风险
+DESIGN-001,P2,架构,—,单类过大：TemplateService 4081 行、MaterialFillService 2481 行、Calc 2025 行,对应文件,已核实,维护与回归成本高
+DESIGN-002,P3,架构,—,公式存在引擎与 AST 两套空值/精度实现,FormulaExpressionEngine；CalcAndValidateService,已核实,规则漂移风险
+DEBT-001,P2,债务,—,循环 SQL/N+1：绑定列表逐目录 COUNT、计算 lineage 逐行查询,TaskBindingService:131-167；CalcAndValidateService:538-553,已核实,大数据量下耗时上升
+DEBT-002,P3,债务,—,魔法值与阈值分散（5000/50000/100000），Element Plus 分包 952 kB,多处,已核实,容量调整需改码
+ENV-001,P2,环境,—,高斯数据库未实际运行，迁移与 SQL 方言仅静态核对,db/gaussdb；database/gaussdb,环境受阻,目标库验收未完成
