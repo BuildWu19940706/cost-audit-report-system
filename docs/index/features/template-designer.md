@@ -24,14 +24,16 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr017AdjustVoucherEntityTest.java
   - database/ddl/V16__audit_adj_certs_entity_table.sql
   - backend/src/main/resources/db/h2/V16__audit_adj_certs_entity_table.sql
-rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90]
+rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, AT60, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M20, M21, M22, M23, M24, M25, M26, M27, M28, M29, M31, M32, M33, M34, M35, R54, R55, R56, R57, R58, R65]
 ---
 
 # 模板设计器
 
+`TemplateController#list`、`TemplateController#count`、`TemplateController#create` 管理模板库。`TemplateController#deleteTemplate` 处理删除，`TemplateController#rebuildEntityTemplates` 为 CR-012 一次性重建入口，默认仅预演，实际重建需额外授权。`TemplateController#listTypes`、`TemplateController#createType`、`TemplateController#deleteType` 管理类型。实体目录启动结果见 `EntityCatalogController#syncStatus`。
+
 ## 配置入口
 
-在模板设计器的“填报页单位控制与查询操作配置”中，逐块设置 `queryConfig.allowMultiOrgSelect`。开启后，填报页默认选中可管辖的本级及下级实例；选中多家只读合并，选中一家按实例权限编辑。详见[填报工作台](fill-workspace.md)。
+在模板设计器的“填报页单位控制与查询操作配置”中，逐块设置 `queryConfig.allowMultiOrgSelect`。开启后，填报页默认选中可管辖的本级及下级实例；选中多家按 AT73 校验协同编辑权限，选中一家按实例权限编辑。详见[填报工作台](fill-workspace.md)。
 
 明细块可独立配置“允许手动新增明细行”和“允许 Excel 导入”。新块和历史模板中缺失或为 null 的开关均按开启处理。关闭手动新增后仍可编辑、删除已有行。
 
@@ -114,6 +116,10 @@ rules: [M03, M16, M33, M34, AT08, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87
 - 物理表按业务方 89 个字段原样建表，并补齐 `REL_UNIT_GID`/`BLOCK_KEY`/`RECORD_KEY`/`PERIOD_KEY`/`ROW_REV`/`VALUE_STATE_JSON`/`LINEAGE_JSON`，唯一键为期间 + 记录键。GaussDB 交付脚本在 `database/ddl/`，H2 等价脚本为 `V16`（登记为 h2 例外）。
 - 默认可见 10 列为凭证编号、凭证日期、摘要、科目编码/名称、借方金额、贷方金额、调整类型、调整后金额、调整原因；后续只改 JSON 的 `defaultVisible` 即可调整。
 - 易错点：全新 GaussDB 环境未先执行 `database/ddl/V16__audit_adj_certs_entity_table.sql` 时，8004 会以 `SKIPPED（物理表不存在）` 出现，目录与类型行都不会写入，属预期护栏。
+
+## 验收定位
+
+表头与年度核对 AT25、26、28、41，字段及项目身份核对 AT23、34～36、42～43。涉及预置字典、显示精度或固定年度时，连同 R54～58、65 检查草稿、发布与历史读取。
 
 ## 变更历史
 

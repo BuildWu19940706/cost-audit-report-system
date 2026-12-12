@@ -2,16 +2,19 @@
 id: aggregate
 title: 跨单位维度汇总
 files:
+  - backend/src/test/java/com/pipeline/report/UnitAggregationSeamTest.java
   - backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
-rules: [AT74, AT13, AT84]
+rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, H01, H02, H03, H04, H05, H06, H07, H08, H09, H10, R59, R60]
 ---
 
 # 跨单位维度汇总
+
+核对 AT62～AT64 时区分来源全不可用、上下级混选和已有汇总待更新。CR-006 后 AT63 仅有静态组织关系路径。
 
 ## 职责
 管理多级组织下维度表（`DIMENSION`）的跨单位逐级汇总与派生重算，并强制禁止明细块（`DETAIL`）跨单位物理复制落库（废止原 H04 物理归集）。
@@ -45,6 +48,10 @@ rules: [AT74, AT13, AT84]
 
 - 汇总完整性 `completeness`、`missingSources`、`lastAggExecGid` 写入 `块@期间` 状态；后一期成功不覆盖前一期，末年同时镜像旧扁平键。
 - 汇总 `EXECUTION` 写入 `PERIOD_KEY`，执行幂等键含期间。
+
+## 验收定位
+
+汇总开关及规则阶段见 DQ05，重汇总保留未参与字段见 DQ06。预置表的禁用范围见 R60 与 AT45。
 
 ## 变更历史
 - [CR-015 未启用跨单位汇总的块不再显示“待更新”](../../changes/CR-015-未启用汇总的块不显示待更新.md)：待更新标记按块汇总能力过滤

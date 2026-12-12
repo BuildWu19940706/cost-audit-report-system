@@ -2,6 +2,7 @@
 id: fetch
 title: 接口取数与多版本取数方案路由
 files:
+  - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java
@@ -9,10 +10,12 @@ files:
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
-rules: [AT79, AT83, AT48, AT54, AT84]
+rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09]
 ---
 
 # 接口取数与按规则的取数方案路由
+
+`MaterialController#commitFetch` 按预检执行号提交，`MaterialController#batchFetch` 按实例执行批量取数。明细直接提交的异步分支见[作业与审计](job-audit.md)。
 
 ## 职责
 管理预置接口取数执行（拉取→暂存→预检→原子提交）以及两层解耦的取数方案路由（模板数据块的取数规则绑定唯一接口并声明默认规则 → 取数方案按 `TMPL_GID + BLOCK_KEY` 指定规则 → 数据版本绑定并在运行时锁定规则；未绑定方案时按块默认规则执行）。
@@ -64,6 +67,10 @@ rules: [AT79, AT83, AT48, AT54, AT84]
 - 服务端注入 `periodKey`/`periodYear`，方案 `PARAMS_JSON` 的键或值可用 `{{periodKey}}`/`{{periodYear}}` 占位符接接口参数。
 - 维度块预览确认写入；明细块 `directCommit=true` 时由 `MaterialController` 直接原子提交，超过 5000 行创建 `ASYNC_JOB` 异步提交。
 - `EXECUTION` 写入 `PERIOD_KEY`，`STAGE_HASH`/`REQUEST_HASH` 纳入期间，同一请求内容跨期不共用幂等结果。
+
+## 验收定位
+
+接口规则与空集分支见 R61～63。按 DQ01～04、AT10、57 验证同名记录、组合键、来源空值以及清理范围，避免跨版本或跨期。
 
 ## 变更历史
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：periodMode 停用、期间注入与占位符、明细直存

@@ -1,0 +1,47 @@
+---
+id: query-material
+title: 查询资料与只读导出
+files:
+  - frontend/src/router/index.ts
+  - backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java
+  - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
+  - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/views/fill/DataCompileView.vue
+  - backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java
+  - backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java
+  - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
+  - backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java
+  - backend/src/test/java/com/pipeline/report/ReportSystemAcceptanceTest.java
+rules: [M11, G01, G03, AT87]
+---
+
+# 查询资料与只读导出
+
+## 职责与入口
+
+`/query-reports` 重定向到 `/compile`。查询类资料在资料工作台打开，另有按模板执行与接口分页入口。
+
+## API
+
+| HTTP | 路径 | 处理方法 |
+|---|---|---|
+| POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` |
+| POST | `/api/v1/query-reports/execute-template` | `JobAndAuditController#executeQueryTemplate` |
+| POST | `/api/v1/query-reports/search` | `JobAndAuditController#searchQueryReport` |
+| POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` |
+
+## 规则、落点与易错点
+
+- `QueryReportService#executeMaterialQuery` 从 `OOS_PC_SOURCE_IND_REL_UNIT` 对应的实例上下文校验查询类型、管辖单位和多选开关。`executeTemplateQuery` 按模板版本执行，检查查询菜单。
+- `JobAndAuditController#searchQueryReport` 调用 `ExternalFetchAdapter` 的 `fetchPage`。资料导出由 `ExcelService#exportQueryReport` 生成。接口失败、超出分页或行数上限时检查查询条件。
+- `WriteGuardService#requireWritable` 拒绝查询类写入。查询结果不能当作填报草稿提报。
+
+## 测试与关联卡片
+
+`ReportSystemAcceptanceTest#testQueryMaterialDrilldownAndIsolation` 核对查询穿透和隔离，`DynamicHeaderExportTest` 核对合并导出排除查询资料。
+
+相关流程见 [write-guard](write-guard.md)、[excel-io](excel-io.md)、[fill-workspace](fill-workspace.md)。调用方见 [API 索引](../generated/api.md)。
+
+## 变更历史
+
+[CR-013](../../changes/CR-013-查询匹配方式词表统一.md)。

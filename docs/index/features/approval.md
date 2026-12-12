@@ -1,0 +1,52 @@
+---
+id: approval
+title: 整表审批与取数资格
+files:
+  - backend/src/test/java/com/pipeline/report/RouteAHardeningTest.java
+  - frontend/src/views/approval/ApprovalCenterView.vue
+  - frontend/src/views/fill/DataCompileView.vue
+  - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
+  - backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java
+  - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
+  - backend/src/test/java/com/pipeline/report/ApprovalSeamTest.java
+rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, AT15, AT22, AT65, AT66, AT67]
+---
+
+# 整表审批与取数资格
+
+## 职责与入口
+
+从 `/compile` 或资料工作台提报，`/approvals` 办理审核。按资料实例统一流转，跨块、跨期共用轮次。
+
+## API
+
+| HTTP | 路径 | 处理方法 |
+|---|---|---|
+| POST | `/api/v1/materials/batch-review` | `MaterialController#batchReview` |
+| POST | `/api/v1/materials/batch-submit` | `MaterialController#batchSubmit` |
+| GET | `/api/v1/materials/{relUnitGid}/approval-history` | `MaterialController#approvalHistory` |
+| POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialController#freeze` |
+| POST | `/api/v1/materials/{relUnitGid}/reopen` | `MaterialController#reopen` |
+| POST | `/api/v1/materials/{relUnitGid}/review` | `MaterialController#review` |
+| POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialController#reviewCopiedAggregation` |
+| POST | `/api/v1/materials/{relUnitGid}/submit` | `MaterialController#submit` |
+| POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialController#unfreeze` |
+| POST | `/api/v1/materials/{relUnitGid}/withdraw` | `MaterialController#withdraw` |
+
+## 规则、落点与易错点
+
+- F08 与 AT65 的业务意图允许未声明空报。当前 `ApprovalService#submit` 拒绝无数据且未声明的提报，`RouteAHardeningTest` 验证此行为。差异待业务确认。
+- `ApprovalService#submit`、`review`、`withdraw` 管理节点。管理审核后进入管理复核，再转法人填报，法人审核、复核后办结。初始选法人口径可直接进入法人审核。仅待管理审核或待法人审核可申请撤回。
+- `OOS_PC_RPT_APPROVAL_ROUND` 记录轮次，`OOS_PC_RPT_APPROVAL_ACTION` 记录动作。`evaluateQualifications` 取本轮管理复核或法人审核最新通过凭据，比较模板版本、绑定修订、数据修订与业务状态。失效轮次和不完整汇总不合格。
+- 批量逐实例反馈。`MaterialFillService#setSingleFreeze` 解冻时保留节点和资格，`MaterialFillService#reopenCompleted` 要求原因并立即作废旧轮次、退回草稿，版本冻结见数据版本卡。
+
+## 测试与关联卡片
+
+`ApprovalSeamTest` 覆盖退回原因、改数后重审、撤回、复核互斥和批量隔离。验收时分别断言流程节点和资格。
+
+相关流程见 [fill-workspace](fill-workspace.md)、[write-guard](write-guard.md)、[data-version](data-version.md)、[aggregate](aggregate.md)。调用方见 [API 索引](../generated/api.md)。
+
+## 变更历史
+
+[CR-006](../../changes/CR-006-full-review-fixes.md)、[CR-010](../../changes/CR-010-监审任务周期类型与按周期分份.md)。

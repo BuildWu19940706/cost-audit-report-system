@@ -1,0 +1,47 @@
+---
+id: task-scope
+title: 监审任务与单位范围
+files:
+  - backend/src/main/java/com/pipeline/report/common/SystemMetaController.java
+  - frontend/src/views/task/TaskOrgView.vue
+  - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
+  - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
+  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
+  - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
+  - backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java
+  - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
+  - backend/src/test/java/com/pipeline/report/Cr010PeriodResolverTest.java
+rules: [S01, S03, S09, G01, AT63, AT84]
+---
+
+# 监审任务与单位范围
+
+## 职责与入口
+
+`/tasks` 展示监审任务和任务单位范围。`/bindings` 另行设置各资料的编报单位。
+
+## API
+
+| HTTP | 路径 | 处理方法 |
+|---|---|---|
+| GET | `/api/v1/orgs/manageable` | `SystemMetaController#manageableOrgs` |
+| GET | `/api/v1/orgs/tree` | `SystemMetaController#orgTree` |
+| GET | `/api/v1/tasks` | `TaskController#listTasks` |
+| GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` |
+| PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` |
+
+## 规则、落点与易错点
+
+- `TaskAndVersionService#updateTaskScope` 按任务与单位变更下发或锁定状态，未提供变更项或单位不存在时拒绝。任务表 `OOS_PC_AUDIT_TASKS`，范围表 `OOS_PC_AUDIT_TASK_SCOPE`。
+- 组织来自 `OrgAdapter`。`WriteGuardService#requireTaskAndBindingActive` 另查任务归档、下发、锁定和资料有效范围。移出资料范围时保留原数据。
+- `PeriodResolver#allowedPeriods` 当前仅支持年度。整期只取末年，分份按起止年展开。
+
+## 测试与关联卡片
+
+`Cr010PeriodResolverTest` 核对年份边界。`Cr006ScopeArchivalTest` 检查资料范围移出与恢复，任务锁定另验写入口。
+
+相关流程见 [binding](binding.md)、[data-version](data-version.md)、[write-guard](write-guard.md)。调用方见 [API 索引](../generated/api.md)。
+
+## 变更历史
+
+[CR-006](../../changes/CR-006-full-review-fixes.md)、[CR-010](../../changes/CR-010-监审任务周期类型与按周期分份.md)。

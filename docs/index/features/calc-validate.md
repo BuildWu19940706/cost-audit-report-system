@@ -10,7 +10,7 @@ files:
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
   - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
-rules: [AT75, AT76, AT77, AT78, AT81, AT84, AT88]
+rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, AT88, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C12, C13, C14, R64]
 ---
 
 # 计算与校验引擎及溯源预览
@@ -72,6 +72,10 @@ rules: [AT75, AT76, AT77, AT78, AT81, AT84, AT88]
 - 同字段“通配范围 + 指定项目”的覆盖顺序由列表顺序决定，发布检查以 `CALC_SCOPE_OVERLAP`（WARNING）提示，不阻断发布，运行时不改语义。
 - `VALIDATE` 不查重且相互独立，重复配置只会重复产出 `RECONCILE_MISMATCH`，不改写数据；`CALC` 与 `VALIDATE` 同格亦不报。
 - 跨单位汇总：整列 `RECALCULATE` 目标会被 `UnitAggregationService` 排除求和，因此“指定行 `SOURCE_SUM` + 全列 `RECALCULATE`”不是互不干扰的两个阶段，仍按覆盖处理。
+
+## 验收定位
+
+按 C01～07 和 AT04～07 验证同行、跨行、跨块与单一来源的取值和汇总。按 C08～10、C12～14 复核依赖、精度、空值、执行范围与提报前校验。来源过滤和改码追溯见 R64、AT55、56。
 
 ## 变更历史
 - [CR-014 计算规则查重与规则执行顺序显式化](../../changes/CR-014-计算规则查重与规则执行顺序显式化.md)：同目标阻断、范围重叠警告、规则列表顺序即执行顺序

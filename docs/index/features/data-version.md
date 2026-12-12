@@ -5,10 +5,12 @@ files:
   - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
   - frontend/src/views/task/DataVersionView.vue
-rules: [AT79, AT16, AT18]
+rules: [V01, V02, V03, AT79, AT16, AT18]
 ---
 
 # 监审数据版本管理与取数方案绑定
+
+`TaskController#freezeVersion` 和 `TaskController#unfreezeVersion` 均调用 `TaskAndVersionService#setVersionFreeze`。单表操作见[审批卡](approval.md)。
 
 ## 职责
 管理监审任务下的数据版本台账、版本复制、整版本冻结/解冻，以及为数据版本绑定/切换取数方案（`FETCH_PROFILE_GID`）。

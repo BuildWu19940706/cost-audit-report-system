@@ -1,0 +1,43 @@
+---
+id: job-audit
+title: 异步作业与变更审计
+files:
+  - backend/src/test/java/com/pipeline/report/RouteAHardeningTest.java
+  - frontend/src/views/audit/AuditLogView.vue
+  - backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java
+  - backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java
+  - backend/src/main/java/com/pipeline/report/module/job/AuditLogService.java
+  - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
+rules: [T07, V05, G03, G05, AT84]
+---
+
+# 异步作业与变更审计
+
+## 职责与入口
+
+`/audit-logs` 提供日志筛选与作业刷新。`JobAndAuditController` 中的查询资料端点另见查询卡。
+
+## API
+
+| HTTP | 路径 | 处理方法 |
+|---|---|---|
+| GET | `/api/v1/audit-logs` | `JobAndAuditController#listAuditLogs` |
+| GET | `/api/v1/jobs` | `JobAndAuditController#listJobs` |
+| GET | `/api/v1/jobs/{jobGid}` | `JobAndAuditController#getJob` |
+
+## 规则、落点与易错点
+
+- `MaterialController#previewFetch` 仅在明细 `directCommit=true` 且来源行数大于 5000 时创建 `FETCH_COMMIT` 作业，返回 `ASYNC` 和 `asyncJobGid`。5000 行仍同步提交。该判断直接使用常量。
+- `AsyncJobService#runAsync` 传入调用人快照，执行后清理用户上下文。`OOS_PC_RPT_ASYNC_JOB` 由 PENDING 经 RUNNING 进入 COMPLETED 或 FAILED。查看最终结果后再判定业务成功。
+- `AuditLogService#record` 写 `OOS_PC_RPT_CHANGE_LOG`，`queryLogs` 按任务、实例、对象类型等检索。执行记录、作业进度、业务变更是三类不同证据。
+
+## 测试与关联卡片
+
+`RouteAHardeningTest` 验证作业跨单位访问隔离。手工边界用例见[验证矩阵](../../核心功能验证矩阵.md) D1。需用可控来源分别验证 5000、5001 行及失败后的状态，现有取数测试不能证明异步全链路通过。
+
+相关流程见 [fetch](fetch.md)、[write-guard](write-guard.md)、[query-material](query-material.md)。调用方见 [API 索引](../generated/api.md)。
+
+## 变更历史
+
+[CR-010](../../changes/CR-010-监审任务周期类型与按周期分份.md)。

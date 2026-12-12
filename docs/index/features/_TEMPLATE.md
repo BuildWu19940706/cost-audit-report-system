@@ -45,4 +45,4 @@ rules: [AT17, M01]        # 追踪矩阵 CSV 中的编号
 - `ReportSystemAcceptanceTest#testXx`：覆盖 AT17
 
 ## 变更历史
-- [CR-001](../../changes/CR-001-xxx.md)：简述
+- [CR-001](../../changes/CR-001-block-multi-org-ux.md)：简述

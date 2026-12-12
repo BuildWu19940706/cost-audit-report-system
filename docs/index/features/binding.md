@@ -8,14 +8,16 @@ files:
   - frontend/src/views/task/BindingSettingView.vue
   - backend/src/test/java/com/pipeline/report/BindingAndVersionSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
-rules: [S04, S05, S06, V04, AT80, AT89]
+rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, S07, S08, V04]
 ---
 
 # 报送设置绑定与换版
 
+首次绑定也核查最新版。换版预检返回 `migrationGid`，采用时重新校验冻结与修订。核对 AT61 时分别验证取消与成功两条路径。
+
 ## 职责
 
-把监审任务的一级资料目录（`OOS_PC_SOURCE_INDEX`）绑定到模板具体已发布版本，维护编报范围、校验开关、上级代填与分份开关；模板发布新版后由管理员决定是否换版并迁移既有数据。边界：只做“资料 ↔ 模板版本 + 单位范围”的配置与迁移，不写业务数据。
+把监审任务的一级资料目录（`OOS_PC_SOURCE_INDEX`）绑定到模板具体已发布版本，维护编报范围、校验开关、上级代填与分份开关；模板发布新版后由管理员决定是否换版并迁移既有数据。边界：只做“资料 ↔ 模板版本 + 单位范围”的配置与迁移，普通配置不填报业务值，确认换版会迁移已有数据并重置审批。
 
 ## 入口
 
@@ -78,6 +80,10 @@ rules: [S04, S05, S06, V04, AT80, AT89]
 - `BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions`：版本复制深拷贝实体行与审批隔离。
 - `Cr016CatalogDataDrivenFillTest`：新增目录表参与保存、复制、探测与禁用报错。
 - `Cr010PeriodSplitTest`：分份开关切换与业务数据阻断。
+
+## 验收定位
+
+按 AT03、38、40 分别核对项目改码、公共明细字段迁移、历史实体定义与数据兼容。
 
 ## 变更历史
 

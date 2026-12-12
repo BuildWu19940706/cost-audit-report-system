@@ -2,6 +2,8 @@
 id: excel-io
 title: 数据 Excel 导入导出
 files:
+  - backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java
+  - backend/src/test/java/com/pipeline/report/DynamicHeaderExportTest.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
@@ -12,29 +14,33 @@ files:
   - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
   - backend/src/test/java/com/pipeline/report/Cr006ExcelImportGuardTest.java
   - backend/src/test/java/com/pipeline/report/Cr012ExportRowNoTest.java
-rules: [F07, E06, AT69, AT70, AT71, AT72, AT73, AT84, AT86]
+rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E02, E03, E04, E05, E06, E07, F07]
 ---
 
 # 数据 Excel 导入导出
 
+`ExcelController#commitImport` 按预检执行号提交。`ExcelController#exportMerged` 合并多份资料的展示文件，区别于一份资料选择多个单位。
+
 ## 入口与规则
 
 - `ExcelController#exportExcel` 接收工作台导出请求。`ExcelService#exportMaterial` 对启用单位多选的目标块合并全量命中行，未指定块时合并所有启用块。其余块取主单位数据。
-- 表头和列顺序沿用模板。多单位工作簿的隐藏表 `__META__` 标记 `multiOrgExport=true` 及 `reimportable=false`；单单位标准版继续使用原元数据格式。
-- `ExcelController#previewImport` 进行回导预检并拒绝多单位合并文件。`MaterialWorkspaceView.vue#exportCsv` 按块配置导出，文件首列沿用模板。
+- 表头和列顺序沿用模板。不可回导的多单位合并工作簿的隐藏表 `__META__` 标记 `multiOrgExport=true` 及 `reimportable=false`；单单位标准版继续使用原元数据格式。
+- `ExcelController#previewImport` 拒绝仅含 `__META__` 的合并文件。多单位、单明细块、非空白标准导出且导入策略未禁用时，使用 `__RPT_META__` 的 `multiOrgUpdateOnly` 标记，仅允许指定目标块以 `UPDATE_ONLY` 按隐藏身份和指纹回导已有行。`MaterialWorkspaceView.vue#exportCsv` 按块配置导出，文件首列沿用模板。
+
+动态表头由 `DynamicHeaderExportResolver` 解析。`DynamicHeaderExportTest` 检查合并顺序及查询资料排除。实体明细字段须从生效目录核对，明细导出序号不能当隐藏记录身份。
 
 ## 测试
 
 - MultiOrgBlockViewAndExportTest 读取实际工作簿，对照列头、选中块行、其余块、隐藏元数据及回导预检。
 
-工作台顶部按主单位导出整表。在块工具栏导出时，传入 `singleBlock=true` 和 `blockKey`，只渲染该块。单单位标准文件的 `__RPT_META__` 标记 `singleBlockExport=true`、目标块及可回导状态；多单位单块文件沿用不可回导的 `__META__`。
+工作台顶部按主单位导出整表。在块工具栏导出时，传入 `singleBlock=true` 和 `blockKey`，只渲染该块。单单位标准文件的 `__RPT_META__` 标记 `singleBlockExport=true`、目标块及可回导状态；多单位文件按上述条件区分。
 
-块工具栏预检携带 `targetBlockKey`，检查当前模板配置、文件来源标记及块范围。旧接口省略该参数时逐块检查导入开关。提交前复核权限与预检范围，三种明细导入模式均独立于手动新增开关。DetailBlockControlAndSingleExportTest 检查工作簿及预检、提交后的数据。
+块工具栏预检携带 `targetBlockKey`，检查当前模板配置、文件来源标记及块范围。旧接口省略该参数时逐块检查导入开关。提交前复核权限与预检范围，下列四种明细回导模式均独立于手动新增开关。DetailBlockControlAndSingleExportTest 检查工作簿及预检、提交后的数据。
 
 ## 回导收口（CR-006 4.10）
 
 - `detailImportMode` **必填**（`UPDATE_ONLY` / `SYNC_KEYS` / `REPLACE_PERIOD` / `APPEND`）；后端接口不再默认 `REPLACE_PERIOD`，缺失抛 `VALIDATION_ERROR "必须显式指定回导模式"`。
-- 期间基准取 `TASK_PERIOD`：`effectivePeriod(meta.periodKey)` 必须等于 `TASK_PERIOD`，否则 `CONTEXT_MISMATCH`，文案同时给出"文件期间 X，当前期间 TASK_PERIOD"。
+- 期间按 CR-010 解析，文件期间与当前期间不符时拒绝。
 - 身份元数据中的 `tmplVersionGid` 解析失败抛 `VALIDATION_ERROR "身份元数据缺少或非法模板版本号"`，不再冒 500。
 - `REPLACE_PERIOD` 删旧建新时只写入文件中的**可编辑列**；文件里存在的只读/公式列按隐藏主键沿用旧值（过滤而非覆盖）。预检响应新增：
   - `clearedFields`：当前块字段中文件未包含、本次覆盖将被清空的列；
@@ -60,6 +66,10 @@ rules: [F07, E06, AT69, AT70, AT71, AT72, AT73, AT84, AT86]
 - 编号由 `exportMaterial` / `exportMergedPresentation` 传入的同一计数器累加：同一工作簿内跨块连续，合并导出跨多 sheet 连续。
 - 标准 Excel（可回导）不插入序号列，隐藏主键列索引与 `__RPT_META__` 不变；CSV 由前端 `headerTree.ts#exportRowsToCsv` 生成，不加序号。
 - 易错点：序号列必须在 `DynamicHeaderExportResolver` 之后插入，否则会被 `HIDE_EMPTY_COLUMNS` 当作空列剔除；计数器必须定义在 sheet 循环之外，否则每张表从 1 重开。
+
+## 验收定位
+
+导出多块定位、排除列与隐藏列、预置表回导分别对照 AT19、20、27、33。
 
 ## 变更历史
 

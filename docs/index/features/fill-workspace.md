@@ -2,6 +2,7 @@
 id: fill-workspace
 title: 填报工作台
 files:
+  - backend/src/test/java/com/pipeline/report/Cr017AdjustVoucherEntityTest.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - frontend/src/views/fill/DataCompileView.vue
   - frontend/src/components/DynamicReportTable.vue
@@ -29,16 +30,18 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
   - backend/src/main/resources/entity-catalogs.json
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
-rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, S09]
+rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, AT90, C11, F01, F02, F03, F04, F05, F06, F08, F10, F11, F12, F13, S09]
 ---
 
 # 填报工作台
+
+`MaterialController#listMaterials` 提供编制列表，`MaterialController#getAllBlocks` 提供整表预览，`MaterialController#saveBlock` 保存单块，`MaterialController#saveMultiOrgBlock` 按涉改单位复核并保存，`MaterialController#setBusinessState` 变更整表业务声明。
 
 ## 入口与规则
 
 - 在 `/materials/:relUnitGid` 打开主单位资料。单选块切换整个实例，多选块按块保存查看单位，首次进入全选可管辖实例。
 - `MaterialWorkspaceView.vue#onWorkspaceOrgMultiChange` 先处理未保存修改。仅本级恢复单单位数据，单选下级跳转该实例，多选按页加载合并行。
-- 多选锁定本块写操作。整表办理始终使用标题所示主单位。数据块顺序由绑定决定，工作台仅提供切换入口。
+- 多选按 AT73 可协同修改已有行、删除已有明细，禁止新增。按主单位状态和来源行权限判断可写性。整表办理始终使用标题所示主单位。数据块顺序由绑定决定，工作台仅提供切换入口。
 
 ## 数据编制虚拟穿透行（CR-011 / AT75）
 
@@ -120,7 +123,17 @@ rules: [F01, F04, F05, F06, C11, AT09, AT68, AT70, AT71, AT72, AT73, AT80, AT84,
 - 目录被禁用后保存/填报直接报 `ENTITY_CATALOG_DISABLED`，不会静默回退到旧表；目录声明的列不在物理表时仍由保存期 `SCHEMA_MISMATCH` 兜底。
 - 易错点：目录表名来自配置文件，所有动态 SQL 拼接前必须过 `^OOS_PC_[A-Z0-9_]+$` 校验；数据完整性扫描不能只看启用目录，否则历史数据会漏检。
 
+## 调整凭证（AT90）
+
+沿用目录驱动读写。目录 8004 的 `OOS_PC_AUDIT_ADJ_CERTS` 由 DBA 单独交付，字段及风险见[设计器](template-designer.md)。`Cr017AdjustVoucherEntityTest` 核对目录和类型同步、模板及行保存读取。
+
+## 验收定位
+
+预置资产名称、分区行、未使用位置及零值见 F11～13、AT29～32。实体字段长度精度及编报单位和业务单位的区别见 AT37、39。
+
 ## 变更历史
+
+- [CR-017 调整凭证接入](../../changes/CR-017-调整凭证实体明细接入.md)
 
 - [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：实体表/主键改由目录驱动，禁用目录明确报错，业务数据探测遍历全部目录
 
