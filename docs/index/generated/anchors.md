@@ -41,7 +41,11 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `?` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `applyWholeTableLayout` | AT19 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `availableUnits` | AT19 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `boundedColumnWidth` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `editableRowHash` | AT72 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `estimateMergedLines` | AT19 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `estimateWrappedHeight` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT69 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT72 |
@@ -51,10 +55,15 @@
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `resolveExcelImportPolicy` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `textDisplayWidth` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `trackColumnWidth` | AT19 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `trackGroupHeaderWidth` | AT19 |
 | `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `emptyDetailWithTallSeparatorRowPreviewsNoPhantomRows` | AT19 |
 | `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `lastBlockAppendedDetailIsStillImported` | AT19 |
 | `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `singleColumnBlockShowsUnitInSeparateRightAlignedCell` | AT19 |
 | `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `wholeTableStandardExportStacksBlocksAndSetsPrintLayout` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java` | `firstBlockSingleColumnShowsRightAlignedUnitAndUnmergedTitle` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java` | `mergedPresentationExportUsesBoundedWidthsAndPrintArea` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java` | `presentationExportUsesBoundedWidthsAndPrintAreaLikeStandard` | AT19 |
+| `backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java` | `rowNoColumnStaysCompactAndLongSubtitleDoesNotWidenColumns` | AT19 |
 | `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `commitRechecksImportSwitchBeforeWriting` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `importAddsRowsToOnlyTheSelectedBlockWhenManualAddIsDisabled` | AT71 |
 | `backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java` | `importSwitchAppliesToTargetedAndLegacyPreviews` | AT70 |

@@ -509,12 +509,59 @@ public class ExcelService {
     }
 
     // @feature excel-io @rule AT19
-    /** 整表标准导出：有界列宽、A4 页边距与一页宽自适应打印；仅整表调用，不触碰单块与展示版。 */
+    /** 合并组头按跨列数分摊显示宽度，避免把长标题全长压在首列（CR-023）。 */
+    private static void trackGroupHeaderWidth(Map<Integer, Integer> widths, int startCol, int colSpan, Object value) {
+        if (value == null || colSpan <= 0) return;
+        int perCol = Math.max(1, (int) Math.ceil(textDisplayWidth(String.valueOf(value)) / (double) colSpan));
+        for (int c = startCol; c < startCol + colSpan; c++) {
+            widths.merge(c, perCol, Math::max);
+        }
+    }
+
+    // @feature excel-io @rule AT19
+    /** 有界列宽：未测宽保守取下限制 10（避免默认 10 再加 4 变 14），已测宽取 max+4 并限 10~60；纯序号列因此保留 10。 */
+    private static int boundedColumnWidth(Map<Integer, Integer> widths, int col) {
+        Integer measured = widths.get(col);
+        if (measured == null) return 10;
+        return Math.max(10, Math.min(60, measured + 4));
+    }
+
+    // @feature excel-io @rule AT19
+    /** 合并区可用显示宽度：逐列累加有界列宽。 */
+    private static int availableUnits(Map<Integer, Integer> widths, int fromCol, int toColExclusive) {
+        int units = 0;
+        for (int c = fromCol; c < toColExclusive; c++) {
+            units += boundedColumnWidth(widths, c);
+        }
+        return units;
+    }
+
+    // @feature excel-io @rule AT19
+    /** 合并文本按显式换行（含 CRLF/LF/CR）与空行拆段，各段按可用宽度估行后相加，至少 1 行。 */
+    private static int estimateMergedLines(String text, int availUnits) {
+        int width = Math.max(10, availUnits);
+        String value = text == null ? "" : String.valueOf(text);
+        String[] segments = value.split("\\r\\n|\\n|\\r", -1);
+        int lines = 0;
+        for (String segment : segments) {
+            lines += Math.max(1, (int) Math.ceil(textDisplayWidth(segment) / (double) width));
+        }
+        return Math.max(1, lines);
+    }
+
+    // @feature excel-io @rule AT19
+    /** 合并文本换行所需行高：按可用宽度估行，留安全边距并限制在 Excel 允许范围（<=400 磅）内。 */
+    private static float estimateWrappedHeight(String text, int availUnits, float maxPoints) {
+        float height = estimateMergedLines(text, availUnits) * 16f + 6f;
+        return Math.min(maxPoints, Math.max(20f, height));
+    }
+
+    // @feature excel-io @rule AT19
+    /** 整表标准与展示版统一版式：有界列宽、A4 页边距与一页宽自适应打印；仅整表调用，不触碰单块与查询。 */
     private static void applyWholeTableLayout(Workbook wb, Sheet sheet, int lastColumn, int lastBusinessRow,
                                               Map<Integer, Integer> widthHint) {
         for (int c = 0; c < lastColumn; c++) {
-            int units = Math.max(10, Math.min(60, widthHint.getOrDefault(c, 10) + 4));
-            sheet.setColumnWidth(c, units * 256);
+            sheet.setColumnWidth(c, boundedColumnWidth(widthHint, c) * 256);
         }
         wb.setPrintArea(wb.getSheetIndex(sheet), 0, Math.max(lastColumn - 1, 0), 0, Math.max(lastBusinessRow, 0));
         PrintSetup setup = sheet.getPrintSetup();
@@ -546,20 +593,26 @@ public class ExcelService {
         CellStyle rawNumStyle = createDataStyle(wb, "General");
         CellStyle instrStyle = createInstructionStyle(wb);
         CellStyle headerWrapStyle = null;
+        CellStyle subtitleStyle = null;
         CellStyle unitStyle = wb.createCellStyle();
         unitStyle.setAlignment(HorizontalAlignment.RIGHT);
         unitStyle.setVerticalAlignment(VerticalAlignment.CENTER);
         Map<String, CellStyle> styleCache = new HashMap<>();
 
-        boolean wholeTableStandard = !singleBlock && !presentation;
+        // @feature excel-io @rule AT19 CR-023：整表标准、展示版与多资料合并导出共用同一有界版式；单块/空白模板/查询不变
+        boolean wholeTableLayout = !singleBlock;
         int maxPhysicalCol = 1;
-        if (wholeTableStandard) {
-            // 整表标准导出表头自动换行居中（复用独立样式，不改变展示版/查询表头）
+        if (wholeTableLayout) {
+            // 整表表头自动换行居中（复用独立样式，不改变单块/查询表头）
             headerWrapStyle = wb.createCellStyle();
             headerWrapStyle.cloneStyleFrom(headerStyle);
             headerWrapStyle.setWrapText(true);
             headerWrapStyle.setAlignment(HorizontalAlignment.CENTER);
             headerWrapStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+            // 合并子标题可换行；wrapText 不会自动增高，行高另按可用宽度估算（见下）
+            subtitleStyle = wb.createCellStyle();
+            subtitleStyle.setWrapText(true);
+            subtitleStyle.setVerticalAlignment(VerticalAlignment.CENTER);
         }
         Map<Integer, Integer> widthHint = new HashMap<>();
         int lastBusinessRow = 0;
@@ -635,23 +688,23 @@ public class ExcelService {
                 Row subRow = sheet.createRow(rowCursor++);
                 String subTitle = String.valueOf(reportInfo.getOrDefault("title", block.get("blockName")));
                 String unitInfo = String.valueOf(reportInfo.getOrDefault("unitInfo", "单位：万元"));
-                subRow.createCell(0).setCellValue(subTitle);
-                if (wholeTableStandard) {
-                    int unitCol = Math.max(colCount - 1, 1);
-                    Cell unitCell = subRow.createCell(unitCol);
-                    unitCell.setCellValue(unitInfo);
-                    unitCell.setCellStyle(unitStyle);
-                    if (unitCol > 1) {
-                        sheet.addMergedRegion(new CellRangeAddress(
-                                subRow.getRowNum(), subRow.getRowNum(), 0, unitCol - 1));
-                    }
-                    if (unitCol + 1 > maxPhysicalCol) maxPhysicalCol = unitCol + 1;
-                    trackColumnWidth(widthHint, 0, subTitle);
-                    trackColumnWidth(widthHint, unitCol, unitInfo);
-                } else if (colCount > 1) {
-                    // 展示版保留原逻辑：单位在最后列，原样式且不合并
-                    subRow.createCell(colCount - 1).setCellValue(unitInfo);
+                Cell subTitleCell = subRow.createCell(0);
+                subTitleCell.setCellValue(subTitle);
+                subTitleCell.setCellStyle(subtitleStyle);
+                int unitCol = Math.max(colCount - 1, 1);
+                Cell unitCell = subRow.createCell(unitCol);
+                unitCell.setCellValue(unitInfo);
+                unitCell.setCellStyle(unitStyle);
+                if (unitCol > 1) {
+                    sheet.addMergedRegion(new CellRangeAddress(
+                            subRow.getRowNum(), subRow.getRowNum(), 0, unitCol - 1));
                 }
+                if (unitCol + 1 > maxPhysicalCol) maxPhysicalCol = unitCol + 1;
+                // @feature excel-io @rule AT19 CR-023 合并子标题自行换行，不撑大单物理列（尤其序号列）
+                trackColumnWidth(widthHint, unitCol, unitInfo);
+                // @feature excel-io @rule AT19 CR-023 wrapText 不会自动增高合并行，按可用宽度与显式换行拆段估高避免遮挡
+                int subAvailUnits = availableUnits(widthHint, 0, unitCol);
+                subRow.setHeightInPoints(estimateWrappedHeight(subTitle, subAvailUnits, 120f));
             }
 
             // 多层表头组装（仅针对 exportable=true 的列重新计算 startIndex 与 colSpan，满足 AT27）
@@ -659,19 +712,22 @@ public class ExcelService {
             int headerStartRow = rowCursor;
             for (List<HeaderAssembler.HeaderGroup> level : header.getGroupLevels()) {
                 Row hRow = sheet.createRow(rowCursor++);
-                if (wholeTableStandard) hRow.setHeightInPoints(30f);
+                if (wholeTableLayout) hRow.setHeightInPoints(30f);
                 for (int c = 0; c < colCount; c++) {
                     Cell cell = hRow.createCell(c);
-                    cell.setCellStyle(wholeTableStandard ? headerWrapStyle : headerStyle);
+                    cell.setCellStyle(wholeTableLayout ? headerWrapStyle : headerStyle);
                     if (presentation && hRow.getRowNum() == headerStartRow && c < exportFields.size()
                             && HeaderAssembler.parseHeaderPath(exportFields.get(c).get("headerPath")).isEmpty()) {
                         cell.setCellValue(header.getLeafTitles().get(c));
+                        // @feature excel-io @rule AT19 CR-023 序号列按叶标题测宽，保持紧凑
+                        if (wholeTableLayout) trackColumnWidth(widthHint, c, header.getLeafTitles().get(c));
                     }
                 }
                 for (HeaderAssembler.HeaderGroup grp : level) {
                     Cell cell = hRow.getCell(grp.getStartIndex());
                     cell.setCellValue(grp.getCaption());
-                    if (wholeTableStandard) trackColumnWidth(widthHint, grp.getStartIndex(), grp.getCaption());
+                    // @feature excel-io @rule AT19 CR-023 合并组头按跨列分摊，避免长标题压在首列
+                    if (wholeTableLayout) trackGroupHeaderWidth(widthHint, grp.getStartIndex(), grp.getColSpan(), grp.getCaption());
                     if (grp.getColSpan() > 1) {
                         sheet.addMergedRegion(new CellRangeAddress(
                                 hRow.getRowNum(), hRow.getRowNum(),
@@ -680,17 +736,17 @@ public class ExcelService {
                 }
             }
             Row leafRow = sheet.createRow(rowCursor++);
-            if (wholeTableStandard) leafRow.setHeightInPoints(30f);
+            if (wholeTableLayout) leafRow.setHeightInPoints(30f);
             for (int c = 0; c < exportFields.size(); c++) {
                 Cell cell = leafRow.createCell(c);
-                cell.setCellStyle(wholeTableStandard ? headerWrapStyle : headerStyle);
+                cell.setCellStyle(wholeTableLayout ? headerWrapStyle : headerStyle);
                 if (presentation && headerStartRow < leafRow.getRowNum()
                         && HeaderAssembler.parseHeaderPath(exportFields.get(c).get("headerPath")).isEmpty()) {
                     sheet.addMergedRegion(new CellRangeAddress(headerStartRow, leafRow.getRowNum(), c, c));
                 } else {
                     String leafTitle = header.getLeafTitles().get(c);
                     cell.setCellValue(leafTitle);
-                    if (wholeTableStandard) trackColumnWidth(widthHint, c, leafTitle);
+                    if (wholeTableLayout) trackColumnWidth(widthHint, c, leafTitle);
                 }
             }
 
@@ -725,7 +781,7 @@ public class ExcelService {
                         rawVal = vals.get(fc);
                     }
                     writeTypedCell(wb, xRow.createCell(c), f, dr, rawVal, presentation, textStyle, rawNumStyle, styleCache);
-                    if (wholeTableStandard) trackColumnWidth(widthHint, c, rawVal);
+                    if (wholeTableLayout) trackColumnWidth(widthHint, c, rawVal);
                 }
                 if (hiddenKeyColIdx != null) {
                     Cell keyCell = xRow.createCell(hiddenKeyColIdx);
@@ -751,7 +807,7 @@ public class ExcelService {
                 sheet.setColumnHidden(hiddenKeyColIdx, true);
             }
             int dataEndRow = rowCursor - 1;
-            if (wholeTableStandard) lastBusinessRow = Math.max(lastBusinessRow, dataEndRow);
+            if (wholeTableLayout) lastBusinessRow = Math.max(lastBusinessRow, dataEndRow);
 
             // 整表导出渲染底部填报说明（合并当前块列并自动换行）；单块标准导出/空白模板去掉填报说明
             if (!singleBlock) {
@@ -766,19 +822,10 @@ public class ExcelService {
                         sheet.addMergedRegion(new CellRangeAddress(
                                 instrRow.getRowNum(), instrRow.getRowNum(), 0, colCount - 1));
                     }
-                    // @feature excel-io @rule AT19 整表长说明按显示宽度与当前列宽估计行高，兼容单列；展示版沿用原估算
-                    int estLines;
-                    if (wholeTableStandard) {
-                        int availUnits = 0;
-                        for (int c = 0; c < colCount; c++) {
-                            availUnits += Math.max(10, Math.min(60, widthHint.getOrDefault(c, 10) + 4));
-                        }
-                        estLines = Math.max(1, (int) Math.ceil(textDisplayWidth(fullInstr) / (double) Math.max(availUnits, 10)));
-                    } else {
-                        estLines = Math.max(1, (int) Math.ceil(fullInstr.length() / (double) Math.max(colCount * 14, 24)));
-                    }
-                    instrRow.setHeightInPoints(Math.min(180f, Math.max(20f, estLines * 16f + 6f)));
-                    if (wholeTableStandard) lastBusinessRow = Math.max(lastBusinessRow, instrRow.getRowNum());
+                    // @feature excel-io @rule AT19 CR-023 整表标准/展示版按当前列宽与显式换行拆段估高（合并行不自动增高），兼容单列
+                    int availUnits = availableUnits(widthHint, 0, colCount);
+                    instrRow.setHeightInPoints(estimateWrappedHeight(fullInstr, availUnits, 400f));
+                    lastBusinessRow = Math.max(lastBusinessRow, instrRow.getRowNum());
                 }
                 rowCursor++; // 块间空行
             }
@@ -790,7 +837,7 @@ public class ExcelService {
                 metaBlock.put("dataStartRow", dataStartRow);
                 metaBlock.put("dataEndRow", dataEndRow);
                 // @feature excel-io @rule AT19 仅整表记录本块起始行，供回导限定上一块扫描边界；单块元数据不变
-                if (wholeTableStandard) {
+                if (wholeTableLayout) {
                     metaBlock.put("blockStartRow", blockStartRow);
                 }
                 if (hiddenKeyColIdx != null) {
@@ -816,8 +863,8 @@ public class ExcelService {
                         topTitleRow.getRowNum(), topTitleRow.getRowNum(), 0, titleEndCol));
             }
         }
-        if (wholeTableStandard) {
-            // @feature excel-io @rule AT19 仅整表：按最宽业务列/物理列收敛，打印区止于末个业务行
+        if (wholeTableLayout) {
+            // @feature excel-io @rule AT19 仅整表（标准/展示/合并）：按最宽业务列/物理列收敛，打印区止于末个业务行
             applyWholeTableLayout(wb, sheet, Math.max(maxColCount, maxPhysicalCol), lastBusinessRow, widthHint);
         }
 
