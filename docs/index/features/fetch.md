@@ -11,6 +11,10 @@ files:
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
   - backend/src/test/java/com/pipeline/report/FetchExecutionSeamTest.java
+  - backend/src/test/java/com/pipeline/report/FetchContractInventoryTest.java
+  - backend/src/main/resources/db/h2/V17__register_basic_indicators_audit_contract.sql
+  - backend/src/main/resources/db/gaussdb/V17__register_basic_indicators_audit_contract.sql
+  - database/gaussdb/V17__register_basic_indicators_audit_contract.sql
 rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09]
 ---
 
@@ -48,6 +52,12 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 ## 数据表
 - `OOS_PC_RPT_FETCH_PROFILE`、`OOS_PC_RPT_FETCH_PROFILE_ITEM`（`PROFILE_GID`、`TMPL_GID`、`BLOCK_KEY`、`PLAN_KEY`）、`OOS_PC_RPT_FETCH_PLAN.IS_DEFAULT`、`OOS_PC_RPT_VERSION_EXT.FETCH_PROFILE_GID`
 
+## 预置接口契约（V17）
+
+- `8201 IF_MID_BASIC_INDICATORS`（申报口径）与 `8205 IF_MID_BASIC_INDICATORS_AUDIT`（审定口径）契约同构：`mode=DIMENSION`、`params=["compCode","year"]`、`returnFields=["itemCode","itemName","val2023","val2024","val2025","remark"]`、`supportsPaging=true`；审定口径仅返回表1-1 ROW_8～ROW_74 的审定数，演示环境由 Mock 按申报口径放大生成。
+- 接口必须先登记 `OOS_PC_RPT_RESOURCE`（`RESOURCE_KIND='FETCH_API'`、`IS_ENABLED=1`）：取数规则按 `resourceGid` 选取并解析接口，契约 `returnFields` 是配置界面映射来源字段的唯一候选；查询块若以同一 `resourceCode` 绑定查询接口，发布前 `validResourceCodes` 校验同样拦截未登记接口。
+- 契约由迁移维护（[V17 h2](../../../backend/src/main/resources/db/h2/V17__register_basic_indicators_audit_contract.sql)、[V17 gaussdb](../../../backend/src/main/resources/db/gaussdb/V17__register_basic_indicators_audit_contract.sql)、[DBA 交付镜像](../../../database/gaussdb/V17__register_basic_indicators_audit_contract.sql)）；脚本先按编码判重插入，再按编码补齐契约，可重复执行。
+
 ## 主键规范化与清理动作边界（CR-006）
 
 - `FetchExecutionService#normalizeKeyPart` 为两侧主键共用：`Number`/`BigDecimal` 转 canonical 字符串（`1001.0` → `1001`），字符串只做 `trim` 不解析数值（保护 `01001` 前导零编码），因此 `01001` 与 `1001` 仍视为不同主键。
@@ -66,6 +76,8 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 - `FetchExecutionSeamTest#successEmptyResultMatrixKeepsClearFieldsWriteScopeAndDeletesOnlyDetailRows`（4 写入策略 × 3 空集策略矩阵，断言行数、金额与人工备注）
 - `FetchExecutionSeamTest#dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult`（维度块拒绝删除策略并保留项目值）
 - `Cr006DataIntegrityTest`（数值/前导零主键、`CLEAR_FIELDS` 跳过合成行）
+- `FetchContractInventoryTest#auditCaliberBasicIndicatorsIsRegisteredAsFetchApiWithContract`（审定口径接口已登记、契约为维度块字段、Mock 返回字段一致）
+- `FetchContractInventoryTest#everyEnabledFetchApiContractMatchesMockAdapterReturnFields`（全部启用 `FETCH_API` 契约 `returnFields` 非空，且 Mock 声明字段与返回行均对齐契约）
 
 ## 期间参数为准（CR-010）
 
@@ -79,6 +91,7 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 接口规则与空集分支见 R61～63。按 DQ01～04、AT10、57 验证同名记录、组合键、来源空值以及清理范围，避免跨版本或跨期。
 
 ## 变更历史
+- 2026-12-12 缺陷修复：`IF_MID_BASIC_INDICATORS_AUDIT`（中台-基本情况财务指标接口，审定口径）此前只在 `MockExternalFetchAdapter#buildMockRows` 增加了分支，未在 `OOS_PC_RPT_RESOURCE` 登记资源与 `CONTRACT_JSON`，导致配置界面无法选取该接口、映射来源字段无候选、运行时只能依赖适配器硬编码字段。V17 迁移补登记 `8205` 契约（与 `8201` 同构，只补数据不改表结构），并新增 `FetchContractInventoryTest` 防止同类"只有 Mock 分支、没有契约"的接口再次进入基线。
 - 2026-12-12 取数规则「返回字段映射」的来源字段改为契约下拉（`CONTRACT_JSON.returnFields`），契约缺失降级手填；新增按同名补全、失效映射修复/移除与落库前汇总确认，降低来源键填错后静默写空值的风险。纯前端，未改后端口径。
 - [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：成功空集按写入策略联合判定，`CLEAR_FIELDS_WRITE + CLEAR_SCOPE` 保留原数据
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：periodMode 停用、期间注入与占位符、明细直存

@@ -2,7 +2,7 @@
 
 ## 1. 脚本清单与执行顺序
 
-[常规高斯交付目录](../database/gaussdb/)与[应用内高斯脚本](../backend/src/main/resources/db/gaussdb/)的 V1～V15 逐个同名对应。下表前四项记录初始基线，后续迁移按数字顺序叠加。目标产品及版本兼容性须在获准测试库验证。
+[常规高斯交付目录](../database/gaussdb/)与[应用内高斯脚本](../backend/src/main/resources/db/gaussdb/)的 V1～V15、V17 逐个同名对应，V16 为 DBA 独立交付（见下）。下表前四项记录初始基线，后续迁移按数字顺序叠加。目标产品及版本兼容性须在获准测试库验证。
 
 | 执行顺序 | 脚本文件 | 说明 |
 |---|---|---|
@@ -14,10 +14,11 @@
 | 9～12 | V9 方案与规则、V10 上级代填、V11 唯一索引、V12 规则路由 | 取数方案按模板和块选规则，规则绑定接口。 |
 | 13～15 | [V13 分份](../database/gaussdb/V13__task_period_type_and_split.sql)、[V14 实体列](../database/gaussdb/V14__entity_catalog_physical_columns.sql)、[V15 查询模式](../database/gaussdb/V15__normalize_query_mode.sql) | 期间进入明细唯一键。实体列、旧匹配方式需与模板定义一起核对。 |
 | 16 | [调整凭证实体表](../database/ddl/V16__audit_adj_certs_entity_table.sql) | DBA 独立交付，应用内高斯迁移不执行这一项。 |
+| 17 | [V17 审定口径取数契约](../database/gaussdb/V17__register_basic_indicators_audit_contract.sql) | 登记 `IF_MID_BASIC_INDICATORS_AUDIT`（8205）为 `FETCH_API` 并写入契约；存量已登记但契约缺失时同样补齐，无表结构变更。 |
 
 ### 迁移与目录核对
 
-- `local` 由 Flyway 加载 [H2 目录](../backend/src/main/resources/db/h2/) V1～V16。`gaussdb` 禁用 Flyway，`GaussDbSchemaMigrator#migrate` 扫描 `classpath:db/gaussdb/V*.sql`，按版本号排序，以 `OOS_PC_RPT_SCHEMA_HISTORY` 记录已执行版本。切勿将交付镜像作为第二轮自动迁移重复执行。V4 含演示种子，真实环境的基线和初始化范围须经 DBA 核准。
+- `local` 由 Flyway 加载 [H2 目录](../backend/src/main/resources/db/h2/) V1～V17。`gaussdb` 禁用 Flyway，`GaussDbSchemaMigrator#migrate` 扫描 `classpath:db/gaussdb/V*.sql`，按版本号排序，以 `OOS_PC_RPT_SCHEMA_HISTORY` 记录已执行版本。切勿将交付镜像作为第二轮自动迁移重复执行。V4 含演示种子，真实环境的基线和初始化范围须经 DBA 核准。
 - [ADR 0001](adr/0001-entity-catalog.md) 说明实体物理表的独立交付。[索引校验例外](../tools/index/check_exceptions.json)仅登记 V16 对应的 H2 脚本。常规新迁移仍需三处同步，版本号跨目录查重。
 - 启动时 `EntityCatalogSyncService` 校验配置并同步目录和类型。使用默认[目录全集](../backend/src/main/resources/entity-catalogs.json)时，核对 `GET /api/v1/entity-catalogs/sync-status` 四项结果和 `ENTITY_CATALOG_SYNC` 审计。调整凭证缺表时可能跳过该项，不能以服务启动成功代替验收。
 - [自动表索引](index/generated/db.md)按高斯应用脚本解析 37 张表，独立 V16 和迁移器创建的历史表不在此统计内。核对实际列、默认值及索引应继续查脚本。
