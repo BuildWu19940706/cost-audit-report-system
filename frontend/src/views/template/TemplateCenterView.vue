@@ -282,7 +282,7 @@
       <el-pagination
         v-model:current-page="pageNo"
         v-model:page-size="pageSize"
-        :page-sizes="[10, 20, 50, 100]"
+        :page-sizes="[100, 200, 500]"
         :total="filteredTemplates.length"
         layout="total, sizes, prev, pager, next"
         size="small"
@@ -761,7 +761,7 @@ const FALLBACK_REPORT_TYPES = [
   { typeCode: 'QUERY', typeName: '查询表（只读接口）', tableType: 'QUERY', storageMode: 'QUERY_ONLY', builtin: true }
 ]
 const pageNo = ref(1)
-const pageSize = ref(20)
+const pageSize = ref(100)
 const importingT1 = ref(false)
 const selectedTemplates = ref<any[]>([])
 const mainTableRef = ref<any>(null)
