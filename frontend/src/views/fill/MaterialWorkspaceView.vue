@@ -75,7 +75,7 @@
             <el-button size="small">整表导出 ▾</el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item @click="exportExcel('STANDARD')">导出整表原版式Excel</el-dropdown-item>
+                <el-dropdown-item @click="exportExcel('STANDARD')">导出整表标准 Excel</el-dropdown-item>
                 <el-dropdown-item v-if="hasDynamicHeaderExport" @click="exportExcel('PRESENTATION')">替换表头合并导出</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -647,6 +647,11 @@
       <div v-if="aggPreview">
         <el-alert :type="aggPreview.allUnavailable ? 'error' : (aggPreview.complete ? 'success' : 'warning')"
           :closable="false" :title="aggPreview.message" />
+        <el-table v-if="aggPreviewRows.length" :data="aggPreviewRows" size="small" border max-height="200"
+          class="rpt-agg-preview-rows">
+          <el-table-column prop="compName" label="单位" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="status" label="状态" min-width="140" show-overflow-tooltip />
+        </el-table>
       </div>
       <template #footer>
         <el-button @click="aggVisible = false">关闭</el-button>
@@ -760,6 +765,7 @@ import DynamicReportTable from '../../components/DynamicReportTable.vue'
 import QueryMaterialPanel from './QueryMaterialPanel.vue'
 import { exportRowsToCsv } from '../../utils/headerTree'
 import { confirmAction } from '../../utils/confirmAction'
+import { aggregatePreviewRows } from '../../utils/aggregatePreview'
 
 const route = useRoute()
 const router = useRouter()
@@ -1680,8 +1686,15 @@ const aggMode = ref<'DIRECT' | 'SPECIFIED'>('DIRECT')
 const aggCandidatesInfo = ref<any>({ effectiveDate: '', directChildrenIds: [], candidates: [] })
 const aggCompIds = ref<string[]>([])
 const aggPreview = ref<any>(null)
-async function openAggDialog() {
+const aggPreviewRows = computed(() => aggregatePreviewRows(aggPreview.value))
+let aggPreviewSeq = 0
+// @feature aggregate @rule H06 旧异步响应不得重新启用执行
+function invalidateAggPreview() {
+  aggPreviewSeq += 1
   aggPreview.value = null
+}
+async function openAggDialog() {
+  invalidateAggPreview()
   aggMode.value = 'DIRECT'
   aggCandidatesInfo.value = (await api.get(`/materials/${relUnitGid.value}/aggregate/candidates`, {
     params: { blockKey: activeBlockKey.value }
@@ -1693,18 +1706,23 @@ function onAggModeChange() {
   if (aggMode.value === 'DIRECT') {
     aggCompIds.value = [...(aggCandidatesInfo.value.directChildrenIds || [])]
   }
-  aggPreview.value = null
+  invalidateAggPreview()
 }
 function toggleAggComp(compId: string, checked: boolean) {
   if (checked && !aggCompIds.value.includes(compId)) aggCompIds.value.push(compId)
   else if (!checked) aggCompIds.value = aggCompIds.value.filter((c) => c !== compId)
+  invalidateAggPreview()
 }
 async function runAggPreview() {
-  aggPreview.value = (await api.post(`/materials/${relUnitGid.value}/aggregate/preview`, {
+  invalidateAggPreview()
+  const seq = aggPreviewSeq
+  const res = (await api.post(`/materials/${relUnitGid.value}/aggregate/preview`, {
     blockKey: activeBlockKey.value,
     periodKey: detail.value.periodKey,
     selectedCompIds: aggCompIds.value
   })) as any
+  if (seq !== aggPreviewSeq || !aggVisible.value) return
+  aggPreview.value = res
 }
 async function runAggExecute() {
   if (!detail.value?.writable || !aggPreview.value || aggPreview.value.allUnavailable) return
