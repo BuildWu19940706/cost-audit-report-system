@@ -39,6 +39,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `?` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `applyWholeTableLayout` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `editableRowHash` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT69 |
@@ -66,6 +67,7 @@
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `updateOnlyRejectsInsertedRowsDuplicateKeysUnknownKeysAndDisallowedModes` | AT72 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `wholeReportExportMergesTitleAndWrapsInstructionsWithoutHiddenKeyColumn` | AT72 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `exportFilteredRowsWithOriginalColumns` | AT69 |
+| `backend/src/test/java/com/pipeline/report/TitlePrintAreaTest.java` | `firstBlockSingleColumnKeepsTitleUnmergedWhilePrintAreaCoversWideBlock` | AT19 |
 
 ## fetch
 

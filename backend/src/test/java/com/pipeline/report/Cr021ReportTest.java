@@ -164,7 +164,8 @@ class Cr021ReportTest {
             assertEquals(1, ((List<?>) blocks.get(1).get("fields")).size());
             assertEquals(12, ((List<?>) blocks.get(2).get("fields")).size());
             assertTrue(sheet.getMergedRegions().stream().anyMatch(r -> r.getFirstRow() == 0
-                    && r.getLastRow() == 0 && r.getLastColumn() >= 11), "总标题应按最大业务列合并居中");
+                    && r.getLastRow() == 0 && r.getFirstColumn() == 0 && r.getLastColumn() == 1),
+                    "总标题按首块实际渲染列数合并至 A1:B1（首块 A 为 2 列）");
             boolean wrapped = false;
             for (int r = 1; r < a; r++) {
                 Row row = sheet.getRow(r);

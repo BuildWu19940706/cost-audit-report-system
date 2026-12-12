@@ -15,6 +15,7 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr006ExcelImportGuardTest.java
   - backend/src/test/java/com/pipeline/report/Cr012ExportRowNoTest.java
   - backend/src/test/java/com/pipeline/report/Cr021ReportTest.java
+  - backend/src/test/java/com/pipeline/report/TitlePrintAreaTest.java
 rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E02, E03, E04, E05, E06, E07, F07]
 ---
 
@@ -69,6 +70,8 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 - 易错点：序号列必须在 `DynamicHeaderExportResolver` 之后插入，否则会被 `HIDE_EMPTY_COLUMNS` 当作空列剔除；计数器必须定义在 sheet 循环之外，否则每张表从 1 重开。
 
 ## 整表标准导出版式（CR-021）
+
+整表标准、展示及多资料各 Sheet 的总标题仅按首块实际渲染列数合并（首块为空也计入，含序号列但不计额外单位列；首块单列不合并、标题留 A1），与打印区/列宽口径不同：后者仍按最宽物理列至最后业务行。TitlePrintAreaTest 校验首块单列空、后块宽时首行不合并、标题非空且打印区仍从 A1 覆盖宽块。
 
 工作台「导出整表标准 Excel」按系统模板默认结构在同一 Sheet 向下动态生成，无底板、无预设坐标。整表标准导出保留总标题、原始默认表头与名称行，空明细仍保留子标题、多级表头与填报说明，不造数据。单列块在业务列右侧单独右对齐显示计量单位，子标题不与单位重叠；多级表头自动换行居中；跨块同一物理列按内容取有界最大列宽，长说明换行并设行高；打印区到末个业务行与最宽列，A4 页边距、宽表横向、适配一页宽且高度自动。样式复用，不回读已刷出的行或全量重扫。回导为整表元数据记录块起始行，限定扫描边界，避免前块无说明且分隔空行设行高时误读下块标题和多级表头；旧文件、空表、单块与末块明细追加行为保留。
 

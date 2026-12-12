@@ -570,6 +570,8 @@ public class ExcelService {
         // 整表导出保留文档总标题（合并最大列宽并居中）；单块标准导出与空白导入模板去掉标题，首行即为表头
         Row topTitleRow = null;
         int maxColCount = 1;
+        int titleColCount = 1;
+        boolean titleColCountSet = false;
         if (!singleBlock) {
             topTitleRow = sheet.createRow(rowCursor++);
             topTitleRow.setHeightInPoints(26);
@@ -620,6 +622,12 @@ public class ExcelService {
             }
             int colCount = Math.max(exportFields.size(), 1);
             if (colCount > maxColCount) maxColCount = colCount;
+            // 总标题仅按首块实际渲染列数合并（首块空也计入），与打印区/宽度的最大物理列口径不同
+            // @feature excel-io @rule AT19
+            if (!titleColCountSet) {
+                titleColCount = colCount;
+                titleColCountSet = true;
+            }
 
             // 整表导出展示子标题与右上角计量单位；单块标准导出/空白模板不渲染子标题
             // @feature excel-io @rule AT19 单列块也显示单位；子标题与右对齐单位分列避免重叠（仅整表）
@@ -801,8 +809,8 @@ public class ExcelService {
         }
 
         if (topTitleRow != null) {
-            // @feature excel-io @rule AT19 整表总标题跨到最宽物理列（含单位列）居中；展示版沿用业务列跨度
-            int titleEndCol = (wholeTableStandard ? Math.max(maxColCount, maxPhysicalCol) : maxColCount) - 1;
+            // @feature excel-io @rule AT19 整表标准/展示/多资料各 Sheet 总标题仅按首块实际渲染列数合并；首块单列不合并
+            int titleEndCol = titleColCount - 1;
             if (titleEndCol > 0) {
                 sheet.addMergedRegion(new CellRangeAddress(
                         topTitleRow.getRowNum(), topTitleRow.getRowNum(), 0, titleEndCol));
