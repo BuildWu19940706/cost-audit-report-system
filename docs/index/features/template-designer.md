@@ -67,6 +67,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 ## 取数规则配置与引用保护（CR-009）
 
 - 每个数据块可配置多条取数规则（`fetchPlans`）：规则编码/名称、唯一取数接口、写入策略、空集策略、匹配主键、字段映射、附加参数；**不再提供「候选切换接口」**，接口由规则自带，取数方案只选规则。
+- 空集策略与写入策略组合：`CLEAR_FIELDS_WRITE + CLEAR_SCOPE` 仍可保存，设计器提示"规格 §8.1 遇成功空集保留原数据"，运行时按 KEEP 执行（CR-018）；不要在保存期拦截该组合。
 - 规则列表提供「默认」单选：同块有规则时必须有且仅有一条默认规则（`FETCH_PLAN.IS_DEFAULT`），未显式指定时保存自动取第一条；编码为空、同块编码重复或存在多条默认直接拒绝（`VALIDATION_ERROR` / `DUPLICATE_KEY`）。
 - `TemplateService#ensureReferencedRuleKeysKept`：保存草稿前比对旧规则编码，被取数方案引用的 `(模板, 块, 规则编码)` 消失（改名或删除均表现为旧编码消失）→ `FETCH_PLAN_REFERENCED` 并列出引用方案，需先在取数方案中改选规则。
 - `TemplateService#ensurePublishedVersionKeepsRoutedRules`：发布前校验方案引用的数据块与规则在待发布版本存在，缺失 → `FETCH_PLAN_MISSING` 硬阻断，避免"最新已发布版取不到数"。
@@ -123,6 +124,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 ## 变更历史
 
+- [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：取数规则空集组合提示，运行期按规格保留原数据
 - [CR-017 调整凭证实体明细接入](../../changes/CR-017-调整凭证实体明细接入.md)：新增 8004 目录与 `OOS_PC_AUDIT_ADJ_CERTS` 建表脚本
 
 - [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：目录改由配置文件驱动、同步状态接口、废弃列与删列两阶段、实体表读取数据驱动
