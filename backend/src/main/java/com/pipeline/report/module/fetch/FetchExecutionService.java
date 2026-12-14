@@ -248,6 +248,12 @@ public class FetchExecutionService {
             throw new BizException("CONFIG_REQUIRED", "取数方案尚未配置返回字段映射");
         }
 
+        Set<String> numericFields = new HashSet<>();
+        for (Map<String, Object> f : (List<Map<String, Object>>) block.getOrDefault("fields", List.of())) {
+            if ("NUMBER".equals(f.get("dataType")) && f.get("fieldCode") != null) {
+                numericFields.add(String.valueOf(f.get("fieldCode")));
+            }
+        }
         List<Map<String, Object>> stageActions = new ArrayList<>();
         int insertCount = 0;
         int updateCount = 0;
@@ -266,7 +272,11 @@ public class FetchExecutionService {
             } else if ("CLEAR_SCOPE".equals(appliedEmptyPolicy)) {
                 // 删除只作用于公共/ENTITY 明细（维度表已在方案执行前拦截删除类策略）
                 for (Map<String, Object> tr : targetRows) {
-                    stageActions.add(Map.of("op", "DELETE", "recordKey", tr.get("recordKey"), "before", tr.get("values")));
+                    Map<String, Object> delAct = new LinkedHashMap<>();
+                    delAct.put("op", "DELETE");
+                    delAct.put("recordKey", tr.get("recordKey"));
+                    delAct.put("before", normalizeSnapshotValues(tr.get("values"), numericFields));
+                    stageActions.add(delAct);
                     deleteCount++;
                 }
             }
@@ -293,7 +303,7 @@ public class FetchExecutionService {
             Map<String, String> sourceRawKeyDesc = new LinkedHashMap<>();
             int seq = 0;
             for (Map<String, Object> sr : sourceRows) {
-                Map<String, Object> mappedVals = applyMappings(sr, mappings, keyFields);
+                Map<String, Object> mappedVals = applyMappings(sr, mappings, keyFields, numericFields);
                 if ("CLEAR_DATA_WRITE".equals(writeStrategy)) {
                     sourceByKey.put("__SEQ_" + (++seq), mappedVals);
                 } else {
@@ -402,8 +412,20 @@ public class FetchExecutionService {
         long execGid = idGenerator.nextId();
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
-        // CR-010 K28：REQUEST_HASH 纳入期间，同一请求内容跨期不得共用幂等结果
-        String stageHash = JsonUtils.sha256(Map.of("periodKey", rowPeriodKey, "actions", stageActions));
+        List<Object[]> stageArgs = new ArrayList<>(stageActions.size());
+        List<String> payloadHashes = new ArrayList<>(stageActions.size());
+        for (Map<String, Object> act : stageActions) {
+            String actJson = JsonUtils.toJson(act);
+            String actHash = JsonUtils.sha256(actJson);
+            payloadHashes.add(actHash);
+            stageArgs.add(new Object[] {
+                    idGenerator.nextId(), execGid, stageArgs.size() + 1, relUnitGid, blockKey,
+                    String.valueOf(act.get("recordKey")), String.valueOf(act.get("op")),
+                    actJson, actHash, now, user, now, user
+            });
+        }
+        // CR-010 K28：REQUEST_HASH / STAGE_HASH 纳入期间，基于暂存原串逐行哈希聚合，消除反序列化再序列化表示差异
+        String stageHash = JsonUtils.sha256(Map.of("periodKey", rowPeriodKey, "payloadHashes", payloadHashes));
 
         Map<String, Object> previewContext = new LinkedHashMap<>();
         previewContext.put("planKey", effectivePlanKey);
@@ -436,15 +458,6 @@ public class FetchExecutionService {
         previewContext.put("deleteCount", deleteCount);
 
         String contextJson = JsonUtils.toJson(previewContext);
-        List<Object[]> stageArgs = new ArrayList<>(stageActions.size());
-        for (Map<String, Object> act : stageActions) {
-            String actJson = JsonUtils.toJson(act);
-            stageArgs.add(new Object[] {
-                    idGenerator.nextId(), execGid, stageArgs.size() + 1, relUnitGid, blockKey,
-                    String.valueOf(act.get("recordKey")), String.valueOf(act.get("op")),
-                    actJson, JsonUtils.sha256(actJson), now, user, now, user
-            });
-        }
 
         Timestamp expiresAt = Timestamp.from(Instant.now().plusSeconds(2L * 3600));
         transactionTemplate.executeWithoutResult(status -> {
@@ -471,7 +484,7 @@ public class FetchExecutionService {
                 .distinct().limit(8).toList();
         List<Map<String, Object>> sampleRows = new ArrayList<>();
         for (int idx = 0; idx < Math.min(sourceRows.size(), 6); idx++) {
-            sampleRows.add(applyMappings(sourceRows.get(idx), mappings, keyFields));
+            sampleRows.add(applyMappings(sourceRows.get(idx), mappings, keyFields, numericFields));
         }
         previewContext.put("previewFields", previewFields);
         previewContext.put("sampleRows", sampleRows);
@@ -514,21 +527,27 @@ public class FetchExecutionService {
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", expDataRev, expBindingRev, true);
 
         List<Map<String, Object>> stages = jdbcTemplate.queryForList(
-                "SELECT OPERATION, RECORD_KEY, PAYLOAD_JSON FROM OOS_PC_RPT_EXEC_STAGE WHERE EXEC_GID = ? ORDER BY SEQ_NO",
+                "SELECT PAYLOAD_JSON, PAYLOAD_HASH FROM OOS_PC_RPT_EXEC_STAGE WHERE EXEC_GID = ? ORDER BY SEQ_NO",
                 execGid);
 
         List<Map<String, Object>> upsertRows = new ArrayList<>();
         List<String> deleteKeys = new ArrayList<>();
-        List<Map<String, Object>> stagePayloads = new ArrayList<>();
+        List<String> payloadHashes = new ArrayList<>(stages.size());
         for (Map<String, Object> s : stages) {
-            String op = String.valueOf(s.get("OPERATION"));
-            Map<String, Object> payload = JsonUtils.parseMap(s.get("PAYLOAD_JSON"));
-            stagePayloads.add(payload);
+            String rawJson = s.get("PAYLOAD_JSON") != null ? s.get("PAYLOAD_JSON").toString() : "";
+            String storedRowHash = s.get("PAYLOAD_HASH") != null ? s.get("PAYLOAD_HASH").toString() : "";
+            String actualRowHash = JsonUtils.sha256(rawJson);
+            if (!storedRowHash.isBlank() && !storedRowHash.equals(actualRowHash)) {
+                throw new BizException("STAGE_CORRUPTED", "取数暂存明细单行校验和不一致，已拒绝提交以防数据篡改");
+            }
+            payloadHashes.add(actualRowHash);
+            Map<String, Object> payload = JsonUtils.parseMapExact(rawJson);
+            String op = String.valueOf(payload.get("op"));
             if ("DELETE".equals(op)) {
-                deleteKeys.add(String.valueOf(s.get("RECORD_KEY")));
+                deleteKeys.add(String.valueOf(payload.get("recordKey")));
             } else {
                 Map<String, Object> r = new LinkedHashMap<>();
-                r.put("recordKey", s.get("RECORD_KEY"));
+                r.put("recordKey", payload.get("recordKey"));
                 if (payload.get("itemKey") != null && !payload.get("itemKey").toString().isBlank()) {
                     r.put("itemKey", payload.get("itemKey"));
                 }
@@ -545,7 +564,7 @@ public class FetchExecutionService {
         String storedStageHash = exec.get("STAGE_HASH") != null ? exec.get("STAGE_HASH").toString() : "";
         String execPeriod = exec.get("PERIOD_KEY") != null ? exec.get("PERIOD_KEY").toString() : rowPeriodKey;
         if (!storedStageHash.isBlank()
-                && !storedStageHash.equals(JsonUtils.sha256(Map.of("periodKey", execPeriod, "actions", stagePayloads)))) {
+                && !storedStageHash.equals(JsonUtils.sha256(Map.of("periodKey", execPeriod, "payloadHashes", payloadHashes)))) {
             throw new BizException("STAGE_CORRUPTED", "取数暂存明细校验和与预览批次不一致，已拒绝提交以防数据篡改");
         }
 
@@ -608,7 +627,8 @@ public class FetchExecutionService {
         return value;
     }
 
-    private Map<String, Object> applyMappings(Map<String, Object> sr, List<Map<String, Object>> mappings, List<String> keyFields) {
+    private Map<String, Object> applyMappings(Map<String, Object> sr, List<Map<String, Object>> mappings,
+                                              List<String> keyFields, Set<String> numericFields) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> mp : mappings) {
             String srcField = String.valueOf(mp.get("sourceField"));
@@ -630,8 +650,8 @@ public class FetchExecutionService {
                                 "取数字段 [" + srcField + " -> " + tgtField + "] 单位换算失败（值=" + val + ", 倍数=" + multObj + "），已中止取数并保留原数据");
                     }
                 } else {
-                    // 主键字段写入值规范化：数值来源（如 1001.0）写 canonical 字符串，避免主键列混入小数尾巴（CR-006 4.14）
-                    out.put(tgtField, normalizeKeyWriteValue(val, tgtField, keyFields));
+                    // BigDecimal / 数值来源统一规范化为 canonical 字符串，避免尾随零漂移与 JSON 浮点精度丢失
+                    out.put(tgtField, normalizeWriteValue(val, tgtField, keyFields, numericFields));
                 }
             }
         }
@@ -665,12 +685,31 @@ public class FetchExecutionService {
         return s.isEmpty() ? null : s;
     }
 
-    /** 主键字段写入值规范化：仅数值来源转 canonical 字符串，字符串保持原样。 */
+    /** 写入值规范化：数值来源与数值目标列统一转 canonical 字符串，防精度丢失与尾随零漂移。 */
     // @feature fetch @rule AT49
-    private static Object normalizeKeyWriteValue(Object val, String targetField, List<String> keyFields) {
-        if (val == null || keyFields == null || !keyFields.contains(targetField)) return val;
-        if (val instanceof Number || val instanceof java.math.BigDecimal) return normalizeKeyPart(val);
+    private static Object normalizeWriteValue(Object val, String targetField, List<String> keyFields, Set<String> numericFields) {
+        if (val == null) return null;
+        if (val instanceof Number) return normalizeKeyPart(val);
+        if (numericFields != null && numericFields.contains(targetField) && !val.toString().isBlank()) {
+            try {
+                java.math.BigDecimal parsed = DecimalUtils.parse(val);
+                if (parsed != null) return DecimalUtils.toCanonicalString(parsed);
+            } catch (NumberFormatException ignored) {
+                // 非法数字原样交由字段约束校验拦截
+            }
+        }
         return val;
+    }
+
+    /** 规范化删除动作 before 快照中的 BigDecimal / 数值，避免尾随零或浮点表示漂移。 */
+    private static Map<String, Object> normalizeSnapshotValues(Object rawValues, Set<String> numericFields) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (!(rawValues instanceof Map<?, ?> m)) return out;
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            String key = String.valueOf(e.getKey());
+            out.put(key, normalizeWriteValue(e.getValue(), key, List.of(), numericFields));
+        }
+        return out;
     }
 
     /** 拼装来源键原始值描述，仅用于 FIELD_UPDATE 失败提示，便于定位两侧主键差异。 */

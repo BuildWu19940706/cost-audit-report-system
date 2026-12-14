@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
@@ -18,6 +19,10 @@ public final class JsonUtils {
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+
+    private static final ObjectReader EXACT_MAP_READER = MAPPER
+            .readerFor(new TypeReference<Map<String, Object>>() {})
+            .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
     private JsonUtils() {}
 
@@ -73,6 +78,23 @@ public final class JsonUtils {
     public static Map<String, Object> parseMap(Object jsonObj) {
         if (jsonObj == null) return new LinkedHashMap<>();
         return parseMap(jsonObj.toString());
+    }
+
+    /** 精确解析 JSON 对象：浮点数字反序列化为 BigDecimal，避免大金额/高精度数退化为 Double 丢失精度。 */
+    // @feature fetch @rule AT50
+    public static Map<String, Object> parseMapExact(String json) {
+        if (json == null || json.isBlank()) return new LinkedHashMap<>();
+        try {
+            Map<String, Object> map = EXACT_MAP_READER.readValue(json);
+            return map != null ? map : new LinkedHashMap<>();
+        } catch (Exception e) {
+            throw new IllegalStateException("JSON parse failed: " + e.getMessage(), e);
+        }
+    }
+
+    public static Map<String, Object> parseMapExact(Object jsonObj) {
+        if (jsonObj == null) return new LinkedHashMap<>();
+        return parseMapExact(jsonObj.toString());
     }
 
     public static String sha256(Object obj) {

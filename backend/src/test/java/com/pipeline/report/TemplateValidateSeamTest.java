@@ -28,6 +28,7 @@ class TemplateValidateSeamTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
     void loginAdmin() {
@@ -110,6 +111,58 @@ class TemplateValidateSeamTest {
         assertEquals(3, assembled.getGroupLevels().get(0).size()); // 两个不连续的 "2024年" 不合并
         assertEquals(List.of("收入", "备注", "收入"), assembled.getLeafTitles());
         assertEquals(List.of("FK_2024_REV", "FK_OTHER", "FK_2023_REV"), assembled.getLeafFieldKeys());
+    }
+
+    // 覆盖规则：FIX-W1-08 —— 复制已发布模板保留新模板编码/名称/manifest 且不递增草稿修订号
+    @Test
+    @SuppressWarnings("unchecked")
+    void copyFromPublishedPreservesNewTemplateNameAndCode() {
+        Map<String, Object> src = templates.createTemplate(Map.of(
+                "tmplCode", "TV_SRC_PUB",
+                "tmplName", "源已发布模板",
+                "reportTitle", "源表标题",
+                "unitInfo", "单位：亿元",
+                "instructions", "源表填报说明",
+                "scopeType", "COMMON"
+        ));
+        long srcVerGid = ((Number) src.get("tmplVersionGid")).longValue();
+        templates.publishDraft(srcVerGid, ((Number) src.get("draftRev")).intValue(), "PUB-TV-SRC");
+
+        Map<String, Object> copied = templates.createTemplate(Map.of(
+                "tmplCode", "TV_NEW_COPY",
+                "tmplName", "新复制模板名称",
+                "scopeType", "COMMON",
+                "copyFromVersionGid", srcVerGid
+        ));
+        assertEquals("TV_NEW_COPY", copied.get("tmplCode"));
+        assertEquals("新复制模板名称", copied.get("tmplName"));
+        assertEquals(1, ((Number) copied.get("draftRev")).intValue(), "新建复制草稿 DRAFT_REV 应保持为 1");
+
+        Map<String, Object> manifest = (Map<String, Object>) copied.get("manifest");
+        assertEquals("TV_NEW_COPY", manifest.get("tmplCode"));
+        assertEquals("新复制模板名称", manifest.get("tmplName"));
+        assertEquals("新复制模板名称", manifest.get("reportTitle"));
+        assertEquals("单位：亿元", manifest.get("unitInfo"), "未显式传 unitInfo 时继承源模板值");
+        assertEquals("源表填报说明", manifest.get("instructions"), "未显式传 instructions 时继承源模板值");
+
+        long copiedVerGid = ((Number) copied.get("tmplVersionGid")).longValue();
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(1) FROM OOS_PC_RPT_CHANGE_LOG WHERE OBJECT_TYPE = 'TEMPLATE_SAVE' AND OBJECT_KEY = ?",
+                Integer.class, String.valueOf(copiedVerGid)), "复制内容不应额外写 TEMPLATE_SAVE 审计");
+
+        // 显式传空串 instructions="" 应按调用方意图清空，不被源模板覆盖
+        Map<String, Object> clearedCopy = templates.createTemplate(Map.of(
+                "tmplCode", "TV_NEW_COPY_EMPTY_INSTR",
+                "tmplName", "显式清空说明复制模板",
+                "reportTitle", "自定义标题",
+                "instructions", "",
+                "scopeType", "COMMON",
+                "copyFromVersionGid", srcVerGid
+        ));
+        Map<String, Object> clearedManifest = (Map<String, Object>) clearedCopy.get("manifest");
+        assertEquals("自定义标题", clearedManifest.get("reportTitle"));
+        assertEquals("单位：亿元", clearedManifest.get("unitInfo"));
+        assertEquals("", clearedManifest.get("instructions"));
     }
 
     @SuppressWarnings("unchecked")

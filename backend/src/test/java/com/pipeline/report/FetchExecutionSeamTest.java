@@ -635,4 +635,88 @@ class FetchExecutionSeamTest {
         }
         return result;
     }
+
+    // 覆盖规则：FIX-W1-06 —— BigDecimal 尾随零、20位高精度数值及 ENTITY CLEAR_SCOPE 不触发 STAGE_CORRUPTED 且精度无损
+    @Test
+    @SuppressWarnings("unchecked")
+    void bigDecimalTrailingZerosHighPrecisionAndEntityClearScopeCommitWithoutCorruption() {
+        // 1. DTL_JSON：Mock 返回带尾随零的 BigDecimal("100.00") 与 20 位高精度 BigDecimal("123456789012345678.95")
+        long dtlRel = createDetailMaterial("FCH_W1_06_BD", "SYNC_KEYS", "KEEP", List.of("contractNo"));
+        fakeFetchAdapter.respondSinglePage(
+                List.of("contractNo", "revenueAmt"),
+                List.of(
+                        Map.of("contractNo", "C-TRAIL", "revenueAmt", new java.math.BigDecimal("100.00")),
+                        Map.of("contractNo", "C-BIG", "revenueAmt", new java.math.BigDecimal("123456789012345678.95"))
+                )
+        );
+        Map<String, Object> preview = fetch.previewFetch(dtlRel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        long execGid = ((Number) preview.get("execGid")).longValue();
+        Map<String, Object> committed = fetch.commitFetch(execGid, "CMT-W1-06-BD");
+        assertEquals("COMMITTED", committed.get("status"));
+
+        Map<String, Map<String, Object>> rows = loadDetailValuesByKey(dtlRel, "TASK_PERIOD", "contractNo");
+        assertEquals("100", String.valueOf(rows.get("C-TRAIL").get("revenueAmt")));
+        assertEquals("123456789012345678.95", String.valueOf(rows.get("C-BIG").get("revenueAmt")),
+                "超过 15 位有效数字的大金额经 preview -> stage -> commit 必须精度零丢失");
+
+        // 2. ENTITY 实体表含 NUMERIC(18,2) 旧行，空集触发 CLEAR_SCOPE 删行不误报 STAGE_CORRUPTED
+        Map<String, Object> entTmpl = templates.createTemplate(Map.of(
+                "tmplCode", "FCH_W1_06_ENT",
+                "tmplName", "实体取数清空测试",
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of(
+                        "blockKey", "BLK_ENT", "blockName", "特殊资产",
+                        "tableType", "DETAIL", "storageMode", "ENTITY",
+                        "businessType", "SPECIAL_ASSET", "resourceGid", 8002L))
+        ));
+        long entVer = ((Number) entTmpl.get("tmplVersionGid")).longValue();
+        List<Map<String, Object>> entBlocks = (List<Map<String, Object>>) entTmpl.get("blocks");
+        entBlocks.get(0).put("fetchPlans", List.of(Map.of(
+                "planKey", "FP_ENT_CLR", "planName", "空集清空实体",
+                "resourceGid", 8202L, "writeStrategy", "SYNC_KEYS", "emptyPolicy", "CLEAR_SCOPE",
+                "periodMode", "TASK_WIDE", "keyFields", List.of("ASSET_CODE"),
+                "mappings", List.of(
+                        Map.of("sourceField", "assetCode", "targetField", "ASSET_CODE"),
+                        Map.of("sourceField", "oriVal", "targetField", "ACC_ASSE_ORI_VAL")
+                )
+        )));
+        Map<String, Object> entSaved = templates.saveDraft(entVer, Map.of("blocks", entBlocks));
+        templates.publishDraft(entVer, ((Number) entSaved.get("draftRev")).intValue(), "PUB-W1-06-ENT");
+        bindings.registerNewMaterial(1001L, "FCH_W1_06_ENT", "实体空集资料", "", entVer, List.of("ORG_EAST"), false);
+        long entRel = ((List<Map<String, Object>>) fill.listMaterials(1001L, 2001L, List.of("ORG_EAST")).get("items")).stream()
+                .filter(i -> "FCH_W1_06_ENT".equals(i.get("costMonitorId")))
+                .map(i -> ((Number) i.get("relUnitGid")).longValue()).findFirst().orElseThrow();
+
+        fill.saveBlockData(entRel, "BLK_ENT", Map.of("rows", List.of(Map.of("values", Map.of(
+                "ASSET_CODE", "AST-CLR-1", "ASSET_NAME", "待删资产", "ACC_ASSE_ORI_VAL", "888.00")))));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(1) FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID = ?", Integer.class, entRel));
+
+        fakeFetchAdapter.respondSinglePage(List.of("assetCode", "oriVal"), List.of());
+        Map<String, Object> entPreview = fetch.previewFetch(entRel, "BLK_ENT", "FP_ENT_CLR", "TASK_PERIOD", Map.of());
+        assertEquals(1, ((Number) entPreview.get("deleteCount")).intValue());
+        Map<String, Object> entCommit = fetch.commitFetch(((Number) entPreview.get("execGid")).longValue(), "CMT-W1-06-ENT");
+        assertEquals("COMMITTED", entCommit.get("status"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(1) FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID = ?", Integer.class, entRel));
+    }
+
+    // 覆盖规则：FIX-W1-06 —— 篡改单行 PAYLOAD_JSON 或连带伪造 PAYLOAD_HASH 均触发 STAGE_CORRUPTED 且不落库
+    @Test
+    void stageRejectsModifiedPayloadAndRecomputedRowHash() {
+        long rel = createDetailMaterial("FCH_W1_06_TAMPER", "SYNC_KEYS", "KEEP", List.of("contractNo"));
+        fakeFetchAdapter.respondSinglePage(List.of("contractNo", "revenueAmt"), List.of(
+                Map.of("contractNo", "A", "revenueAmt", "100")
+        ));
+        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        long execGid = ((Number) preview.get("execGid")).longValue();
+
+        jdbc.update("UPDATE OOS_PC_RPT_EXEC_STAGE SET PAYLOAD_JSON = '{}' WHERE EXEC_GID = ?", execGid);
+        BizException rowMismatch = assertThrows(BizException.class, () -> fetch.commitFetch(execGid, "BAD-ROW-HASH"));
+        assertEquals("STAGE_CORRUPTED", rowMismatch.getCode());
+
+        jdbc.update("UPDATE OOS_PC_RPT_EXEC_STAGE SET PAYLOAD_HASH = ? WHERE EXEC_GID = ?",
+                com.pipeline.report.common.JsonUtils.sha256("{}"), execGid);
+        BizException batchMismatch = assertThrows(BizException.class, () -> fetch.commitFetch(execGid, "BAD-BATCH-HASH"));
+        assertEquals("STAGE_CORRUPTED", batchMismatch.getCode());
+        assertFalse(fill.hasAnyBusinessData(rel));
+    }
 }

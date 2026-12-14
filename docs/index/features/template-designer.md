@@ -119,7 +119,8 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 - 第 4 个实体目录 `8004`（`ENTITY_AUDIT_ADJUST_VOUCHER`，中文名“调整凭证表”）绑定 `OOS_PC_AUDIT_ADJ_CERTS`，由 `entity-catalogs.json` 声明 81 个业务列；启动同步同时落库目录行与 `ENT_ADJ_VOUCHER` 报表类型行。
 - 物理表按业务方 89 个字段原样建表，并补齐 `REL_UNIT_GID`/`BLOCK_KEY`/`RECORD_KEY`/`PERIOD_KEY`/`ROW_REV`/`VALUE_STATE_JSON`/`LINEAGE_JSON`，唯一键为期间 + 记录键。GaussDB 交付脚本在 `database/ddl/`，H2 等价脚本为 `V16`（登记为 h2 例外）。
-- 默认可见 10 列为凭证编号、凭证日期、摘要、科目编码/名称、借方金额、贷方金额、调整类型、调整后金额、调整原因；后续只改 JSON 的 `defaultVisible` 即可调整。
+- 默认可见 10 列为凭证编号、凭证日期、摘要、科目编码/名称、借方金额、贷方金额、调整类型、调整后金额、调整原因；后续只改 JSON 的 `defaultVisible` 即可调整。81 个业务列 `name` 已按权威表结构快照回填，且 `V18__fix_adj_certs_comments.sql` 幂等补正 `OOS_PC_AUDIT_ADJ_CERTS` 全部 89 列注释（见 `Cr017AdjustVoucherEntityTest#adjustVoucher81ColumnsHaveRealChineseNamesAndDdlComments`）。
+- 实体块保存草稿（`TemplateService#saveBlockFields`）保留目录物理列约束的同时透传用户配置的 `formulaOverridable`，支持实体块公式列人工覆盖。
 - 易错点：全新 GaussDB 环境未先执行 `database/ddl/V16__audit_adj_certs_entity_table.sql` 时，8004 会以 `SKIPPED（物理表不存在）` 出现，目录与类型行都不会写入，属预期护栏。
 
 ## 验收定位

@@ -721,7 +721,19 @@ public class TemplateService {
         );
 
         if (copiedFromVerGid != null) {
-            copyVersionContent(copiedFromVerGid, verGid, user);
+            Map<String, Object> overrideManifest = new LinkedHashMap<>();
+            overrideManifest.put("tmplCode", tmplCode);
+            overrideManifest.put("tmplName", tmplName);
+            overrideManifest.put("reportTitle",
+                    req.get("reportTitle") != null && !req.get("reportTitle").toString().isBlank()
+                            ? req.get("reportTitle") : tmplName);
+            if (req.containsKey("unitInfo") && req.get("unitInfo") != null) {
+                overrideManifest.put("unitInfo", req.get("unitInfo"));
+            }
+            if (req.containsKey("instructions") && req.get("instructions") != null) {
+                overrideManifest.put("instructions", req.get("instructions"));
+            }
+            copyVersionContent(copiedFromVerGid, verGid, user, overrideManifest);
         } else {
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> blocks = (List<Map<String, Object>>) req.get("blocks");
@@ -1127,7 +1139,7 @@ public class TemplateService {
                 "VALUES (?, ?, ?, 'DRAFT', 1, ?, ?, ?, ?, ?)",
                 newVerGid, tmplGid, (maxVerNo == null ? 0 : maxVerNo) + 1, manifestJson, now, user, now, user
         );
-        copyVersionContent(sourceVerGid, newVerGid, user);
+        copyVersionContent(sourceVerGid, newVerGid, user, null);
         return getVersionDetail(newVerGid);
     }
 
@@ -1300,78 +1312,83 @@ public class TemplateService {
             // Clear and rewrite draft child definitions atomically (keeping stable keys)
             ensureRuleKeysUniquePerBlock(blocks);
             ensureReferencedRuleKeysKept(tmplVersionGid, ((Number) verRow.get("TMPL_GID")).longValue(), blocks);
-            deleteVersionContent(tmplVersionGid);
-
-            int sortNo = 1;
-            for (Map<String, Object> b : blocks) {
-                String blockKey = b.get("blockKey") != null && !b.get("blockKey").toString().isBlank()
-                        ? b.get("blockKey").toString().trim() : ("BLK_" + sortNo);
-                String blockName = b.get("blockName") != null ? b.get("blockName").toString() : blockKey;
-                String tableType = b.get("tableType") != null ? b.get("tableType").toString() : "DIMENSION";
-                String storageMode = b.get("storageMode") != null ? b.get("storageMode").toString()
-                        : ("DIMENSION".equals(tableType) ? "DIM_JSON" : ("QUERY".equals(tableType) ? "QUERY_ONLY" : "DTL_JSON"));
-                String businessType = b.get("businessType") != null ? b.get("businessType").toString() : tableType;
-                Long resourceGid = b.get("resourceGid") != null && !b.get("resourceGid").toString().isBlank()
-                        ? Long.parseLong(b.get("resourceGid").toString()) : null;
-
-                // R41 / AT23: 固定匹配字段保留用户保存结果（删除后不自动补回）
-                Object mfObj = b.get("matchFields");
-                List<String> matchFields = mfObj instanceof List<?> l
-                        ? l.stream().map(Object::toString).toList() : List.of();
-
-                Map<String, Object> blkCfg = new LinkedHashMap<>();
-                blkCfg.put("matchFields", matchFields);
-                blkCfg.put("reportInfo", b.getOrDefault("reportInfo", Map.of()));
-                if (b.get("queryConfig") instanceof Map<?, ?> qcMap) {
-                    Map<String, Object> qc = new LinkedHashMap<>();
-                    qcMap.forEach((k, v) -> qc.put(String.valueOf(k), v));
-                    if ("DETAIL".equals(tableType)) {
-                        normalizeDetailQueryConfig(qc);
-                    }
-                    blkCfg.put("queryConfig", qc);
-                } else if ("DETAIL".equals(tableType)) {
-                    Map<String, Object> qc = new LinkedHashMap<>(defaultQueryConfig(tableType));
-                    normalizeDetailQueryConfig(qc);
-                    blkCfg.put("queryConfig", qc);
-                }
-                if (b.get("queryInterface") != null) {
-                    blkCfg.put("queryInterface", b.get("queryInterface"));
-                }
-
-                Map<String, Object> aggCfg = b.get("unitAggregation") instanceof Map<?, ?> am
-                        ? new LinkedHashMap<>((Map<String, Object>) am) : new LinkedHashMap<>(Map.of("enabled", false));
-                boolean isPresetBlk = b.get("reportInfo") instanceof Map<?, ?> rm && Boolean.TRUE.equals(rm.get("presetTable"));
-                aggCfg.put("forbidden", isPresetBlk);
-
-                jdbcTemplate.update(
-                        "INSERT INTO OOS_PC_RPT_TMPL_BLOCK (TMPL_BLOCK_GID, TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, " +
-                        "TABLE_TYPE, STORAGE_MODE, BUSINESS_TYPE, RESOURCE_GID, SORT_NO, BLOCK_CONFIG_JSON, " +
-                        "AGG_CONFIG_JSON, LAYOUT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        idGenerator.nextId(), tmplVersionGid, blockKey, blockName, tableType, storageMode, businessType,
-                        resourceGid, sortNo++, JsonUtils.toJson(blkCfg),
-                        JsonUtils.toJson(aggCfg),
-                        JsonUtils.toJson(b.getOrDefault("layout", Map.of())),
-                        now, user, now, user
-                );
-
-                List<Map<String, Object>> fields = (List<Map<String, Object>>) b.getOrDefault("fields", List.of());
-                saveBlockFields(tmplVersionGid, blockKey, tableType, storageMode, resourceGid, businessType, fields, user, now);
-
-                if ("DIMENSION".equals(tableType)) {
-                    List<Map<String, Object>> items = (List<Map<String, Object>>) b.getOrDefault("items", List.of());
-                    saveDimItems(tmplVersionGid, blockKey, items, user, now);
-                }
-                List<Map<String, Object>> rules = (List<Map<String, Object>>) b.getOrDefault("rules", List.of());
-                saveRules(tmplVersionGid, blockKey, rules, user, now);
-
-                List<Map<String, Object>> plans = (List<Map<String, Object>>) b.getOrDefault("fetchPlans", List.of());
-                saveFetchPlans(tmplVersionGid, blockKey, plans, user, now);
-            }
+            writeVersionBlocks(tmplVersionGid, blocks, user, now);
         }
         auditLogService.record(null, null, null, "TEMPLATE_SAVE", String.valueOf(tmplVersionGid),
                 null, null, null, Map.of("tmplVersionGid", tmplVersionGid, "blockCount", blocks != null ? blocks.size() : 0), "保存模板草稿");
         return getVersionDetail(tmplVersionGid);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void writeVersionBlocks(Long tmplVersionGid, List<Map<String, Object>> blocks, String user, Timestamp now) {
+        deleteVersionContent(tmplVersionGid);
+
+        int sortNo = 1;
+        for (Map<String, Object> b : blocks) {
+            String blockKey = b.get("blockKey") != null && !b.get("blockKey").toString().isBlank()
+                    ? b.get("blockKey").toString().trim() : ("BLK_" + sortNo);
+            String blockName = b.get("blockName") != null ? b.get("blockName").toString() : blockKey;
+            String tableType = b.get("tableType") != null ? b.get("tableType").toString() : "DIMENSION";
+            String storageMode = b.get("storageMode") != null ? b.get("storageMode").toString()
+                    : ("DIMENSION".equals(tableType) ? "DIM_JSON" : ("QUERY".equals(tableType) ? "QUERY_ONLY" : "DTL_JSON"));
+            String businessType = b.get("businessType") != null ? b.get("businessType").toString() : tableType;
+            Long resourceGid = b.get("resourceGid") != null && !b.get("resourceGid").toString().isBlank()
+                    ? Long.parseLong(b.get("resourceGid").toString()) : null;
+
+            // R41 / AT23: 固定匹配字段保留用户保存结果（删除后不自动补回）
+            Object mfObj = b.get("matchFields");
+            List<String> matchFields = mfObj instanceof List<?> l
+                    ? l.stream().map(Object::toString).toList() : List.of();
+
+            Map<String, Object> blkCfg = new LinkedHashMap<>();
+            blkCfg.put("matchFields", matchFields);
+            blkCfg.put("reportInfo", b.getOrDefault("reportInfo", Map.of()));
+            if (b.get("queryConfig") instanceof Map<?, ?> qcMap) {
+                Map<String, Object> qc = new LinkedHashMap<>();
+                qcMap.forEach((k, v) -> qc.put(String.valueOf(k), v));
+                if ("DETAIL".equals(tableType)) {
+                    normalizeDetailQueryConfig(qc);
+                }
+                blkCfg.put("queryConfig", qc);
+            } else if ("DETAIL".equals(tableType)) {
+                Map<String, Object> qc = new LinkedHashMap<>(defaultQueryConfig(tableType));
+                normalizeDetailQueryConfig(qc);
+                blkCfg.put("queryConfig", qc);
+            }
+            if (b.get("queryInterface") != null) {
+                blkCfg.put("queryInterface", b.get("queryInterface"));
+            }
+
+            Map<String, Object> aggCfg = b.get("unitAggregation") instanceof Map<?, ?> am
+                    ? new LinkedHashMap<>((Map<String, Object>) am) : new LinkedHashMap<>(Map.of("enabled", false));
+            boolean isPresetBlk = b.get("reportInfo") instanceof Map<?, ?> rm && Boolean.TRUE.equals(rm.get("presetTable"));
+            aggCfg.put("forbidden", isPresetBlk);
+
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_TMPL_BLOCK (TMPL_BLOCK_GID, TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, " +
+                    "TABLE_TYPE, STORAGE_MODE, BUSINESS_TYPE, RESOURCE_GID, SORT_NO, BLOCK_CONFIG_JSON, " +
+                    "AGG_CONFIG_JSON, LAYOUT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    idGenerator.nextId(), tmplVersionGid, blockKey, blockName, tableType, storageMode, businessType,
+                    resourceGid, sortNo++, JsonUtils.toJson(blkCfg),
+                    JsonUtils.toJson(aggCfg),
+                    JsonUtils.toJson(b.getOrDefault("layout", Map.of())),
+                    now, user, now, user
+            );
+
+            List<Map<String, Object>> fields = (List<Map<String, Object>>) b.getOrDefault("fields", List.of());
+            saveBlockFields(tmplVersionGid, blockKey, tableType, storageMode, resourceGid, businessType, fields, user, now);
+
+            if ("DIMENSION".equals(tableType)) {
+                List<Map<String, Object>> items = (List<Map<String, Object>>) b.getOrDefault("items", List.of());
+                saveDimItems(tmplVersionGid, blockKey, items, user, now);
+            }
+            List<Map<String, Object>> rules = (List<Map<String, Object>>) b.getOrDefault("rules", List.of());
+            saveRules(tmplVersionGid, blockKey, rules, user, now);
+
+            List<Map<String, Object>> plans = (List<Map<String, Object>>) b.getOrDefault("fetchPlans", List.of());
+            saveFetchPlans(tmplVersionGid, blockKey, plans, user, now);
+        }
     }
 
     /**
@@ -2686,7 +2703,7 @@ public class TemplateService {
             merged.put("maxLength", c.get("maxLength"));
             merged.put("precision", c.get("precision"));
             merged.put("scale", c.get("scale"));
-            for (String key : List.of("headerPath", "visible", "exportable", "queryable", "queryMode")) {
+            for (String key : List.of("headerPath", "visible", "exportable", "queryable", "queryMode", "formulaOverridable")) {
                 if (f.containsKey(key)) merged.put(key, f.get(key));
             }
             merged.put("editable", c.get("editable"));
@@ -3069,13 +3086,29 @@ public class TemplateService {
         );
     }
 
+    // @feature template-publish @rule M02
     @SuppressWarnings("unchecked")
-    private void copyVersionContent(Long fromVerGid, Long toVerGid, String user) {
+    private void copyVersionContent(Long fromVerGid, Long toVerGid, String user, Map<String, Object> overrideManifest) {
         Map<String, Object> src = getVersionDetail(fromVerGid);
-        Map<String, Object> saveReq = new LinkedHashMap<>();
-        saveReq.put("manifest", src.get("manifest"));
-        saveReq.put("blocks", src.get("blocks"));
-        saveDraft(toVerGid, saveReq);
+        Timestamp now = Timestamp.from(Instant.now());
+        if (overrideManifest != null) {
+            Map<String, Object> mergedManifest = new LinkedHashMap<>();
+            if (src.get("manifest") instanceof Map<?, ?> srcManifest) {
+                srcManifest.forEach((k, v) -> mergedManifest.put(String.valueOf(k), v));
+            }
+            mergedManifest.putAll(overrideManifest);
+            mergedManifest.putIfAbsent("unitInfo", "单位：万元");
+            mergedManifest.putIfAbsent("instructions", "");
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_RPT_TMPL_VERSION SET MANIFEST_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                    "WHERE TMPL_VERSION_GID = ?",
+                    JsonUtils.toJson(mergedManifest), now, user, toVerGid
+            );
+        }
+        List<Map<String, Object>> blocks = (List<Map<String, Object>>) src.get("blocks");
+        if (blocks != null && !blocks.isEmpty()) {
+            writeVersionBlocks(toVerGid, blocks, user, now);
+        }
     }
 
     private void checkTemplateCodeUnique(String code, String scopeType, Long ownerTaskGid, Long excludeGid) {

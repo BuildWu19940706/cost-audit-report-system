@@ -998,7 +998,7 @@
       "columns": [
         {
           "code": "COMP_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "单位编号",
           "type": "TEXT",
           "maxLength": 60,
           "defaultVisible": false,
@@ -1006,7 +1006,7 @@
         },
         {
           "code": "COMP_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "单位名称",
           "type": "TEXT",
           "maxLength": 150,
           "defaultVisible": false,
@@ -1014,7 +1014,7 @@
         },
         {
           "code": "FISC_YEA",
-          "name": "调整凭证明细账记录表",
+          "name": "会计年度",
           "type": "NUMBER",
           "precision": 4,
           "scale": 0,
@@ -1023,7 +1023,7 @@
         },
         {
           "code": "FISC_MONTH",
-          "name": "调整凭证明细账记录表",
+          "name": "会计期间",
           "type": "NUMBER",
           "precision": 10,
           "scale": 0,
@@ -1032,7 +1032,7 @@
         },
         {
           "code": "DOCUMENT_NO",
-          "name": "调整凭证明细账记录表",
+          "name": "凭证编号",
           "type": "TEXT",
           "maxLength": 500,
           "defaultVisible": true,
@@ -1040,14 +1040,14 @@
         },
         {
           "code": "CERT_DATE",
-          "name": "调整凭证明细账记录表",
+          "name": "凭证日期",
           "type": "DATE",
           "defaultVisible": true,
           "defaultExportable": true
         },
         {
           "code": "LOAN_SIGN",
-          "name": "调整凭证明细账记录表",
+          "name": "借贷方向",
           "type": "TEXT",
           "maxLength": 50,
           "defaultVisible": false,
@@ -1055,7 +1055,7 @@
         },
         {
           "code": "ENTRY_SUMY",
-          "name": "调整凭证明细账记录表",
+          "name": "摘要",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": true,
@@ -1063,7 +1063,7 @@
         },
         {
           "code": "RESP_CENTER_NO",
-          "name": "调整凭证明细账记录表",
+          "name": "责任中心编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1071,7 +1071,7 @@
         },
         {
           "code": "RESP_CENTER_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "责任中心名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1079,7 +1079,7 @@
         },
         {
           "code": "SUB_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "科目编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": true,
@@ -1087,7 +1087,7 @@
         },
         {
           "code": "SUB_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "科目名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": true,
@@ -1095,7 +1095,7 @@
         },
         {
           "code": "LEDGER_TYPE",
-          "name": "调整凭证明细账记录表",
+          "name": "台账类别",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1103,7 +1103,7 @@
         },
         {
           "code": "LEDGER_TYPE_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "台账类别名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1111,7 +1111,7 @@
         },
         {
           "code": "LEDGER_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "台账编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1119,7 +1119,7 @@
         },
         {
           "code": "LEDGER_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "台帐名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1127,7 +1127,7 @@
         },
         {
           "code": "CON_COMP_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "往来单位编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1135,7 +1135,7 @@
         },
         {
           "code": "CON_COMP_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "往来单位名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1143,7 +1143,7 @@
         },
         {
           "code": "ACCOUNTS_TYPE",
-          "name": "调整凭证明细账记录表",
+          "name": "核算类别",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1151,7 +1151,7 @@
         },
         {
           "code": "ACCOUNTS_TYPE_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "核算类别名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1159,7 +1159,7 @@
         },
         {
           "code": "ACCOUNTS_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "核算编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1167,7 +1167,7 @@
         },
         {
           "code": "ACCOUNTS_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "核算名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1175,7 +1175,7 @@
         },
         {
           "code": "PRODUCT_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "产品编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1183,7 +1183,7 @@
         },
         {
           "code": "PRODUCT_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "产品名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1191,7 +1191,7 @@
         },
         {
           "code": "DPT_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "部门编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1199,7 +1199,7 @@
         },
         {
           "code": "DPT_NM",
-          "name": "调整凭证明细账记录表",
+          "name": "部门名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1207,7 +1207,7 @@
         },
         {
           "code": "COST_CENTER_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "成本中心编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1215,7 +1215,7 @@
         },
         {
           "code": "COST_CEN_NAM",
-          "name": "调整凭证明细账记录表",
+          "name": "成本中心名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1223,7 +1223,7 @@
         },
         {
           "code": "CASH_FLOW_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "现金流量编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1231,7 +1231,7 @@
         },
         {
           "code": "CASH_FLOW",
-          "name": "调整凭证明细账记录表",
+          "name": "现金流量名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1239,7 +1239,7 @@
         },
         {
           "code": "ORI_DOCUMENT_NO",
-          "name": "调整凭证明细账记录表",
+          "name": "原始编号",
           "type": "TEXT",
           "maxLength": 500,
           "defaultVisible": false,
@@ -1247,7 +1247,7 @@
         },
         {
           "code": "ASSET_IMPAIR_PROV_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "资产减值准备编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1255,7 +1255,7 @@
         },
         {
           "code": "ASSET_IMPAIR_PROV",
-          "name": "调整凭证明细账记录表",
+          "name": "资产减值准备",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1263,7 +1263,7 @@
         },
         {
           "code": "CHANGE_REASON_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "增减变动原因编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1271,7 +1271,7 @@
         },
         {
           "code": "CHANGE_REASON",
-          "name": "调整凭证明细账记录表",
+          "name": "增减变动原因",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1279,7 +1279,7 @@
         },
         {
           "code": "OE_CHANGE_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "所有者权益变动编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1287,7 +1287,7 @@
         },
         {
           "code": "OE_CHANGE",
-          "name": "调整凭证明细账记录表",
+          "name": "所有者权益变动",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1295,7 +1295,7 @@
         },
         {
           "code": "STAFF_FORM_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "用工类型编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1303,7 +1303,7 @@
         },
         {
           "code": "STAFF_FORM",
-          "name": "调整凭证明细账记录表",
+          "name": "用工类型",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1311,7 +1311,7 @@
         },
         {
           "code": "TAX_SOURCE_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "税源属地编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1319,7 +1319,7 @@
         },
         {
           "code": "TAX_SOURCE",
-          "name": "调整凭证明细账记录表",
+          "name": "税源属地",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1327,7 +1327,7 @@
         },
         {
           "code": "SECUR_CHAR_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "安全生产费用编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1335,7 +1335,7 @@
         },
         {
           "code": "SECUR_CHAR",
-          "name": "调整凭证明细账记录表",
+          "name": "安全生产费用",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1343,7 +1343,7 @@
         },
         {
           "code": "VA_TAX_NO",
-          "name": "调整凭证明细账记录表",
+          "name": "增值税税率编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1351,7 +1351,7 @@
         },
         {
           "code": "VA_TAX_RATE",
-          "name": "调整凭证明细账记录表",
+          "name": "增值税税率",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1359,7 +1359,7 @@
         },
         {
           "code": "CONTRACT_NO",
-          "name": "调整凭证明细账记录表",
+          "name": "合同名称编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1367,7 +1367,7 @@
         },
         {
           "code": "CON_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "合同名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1375,7 +1375,7 @@
         },
         {
           "code": "OTH_OPE_PRJ",
-          "name": "调整凭证明细账记录表",
+          "name": "其他业务项目编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1383,7 +1383,7 @@
         },
         {
           "code": "OTH_OPE_PRJ_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "其他业务项目",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1391,7 +1391,7 @@
         },
         {
           "code": "FUND_FLOW_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "资金流向编号",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1399,7 +1399,7 @@
         },
         {
           "code": "FUND_FLOW_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "资金流向",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1407,7 +1407,7 @@
         },
         {
           "code": "BI_TYPE",
-          "name": "调整凭证明细账记录表",
+          "name": "业务类型",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1415,7 +1415,7 @@
         },
         {
           "code": "BI_TYPE_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "业务类型名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1423,7 +1423,7 @@
         },
         {
           "code": "INFRA_PRJ",
-          "name": "调整凭证明细账记录表",
+          "name": "基建项目",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1431,7 +1431,7 @@
         },
         {
           "code": "INFRA_PRJ_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "基建项目名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1439,7 +1439,7 @@
         },
         {
           "code": "RES_PRJ",
-          "name": "调整凭证明细账记录表",
+          "name": "科研项目",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1447,7 +1447,7 @@
         },
         {
           "code": "RES_PRJ_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "科研项目名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1455,7 +1455,7 @@
         },
         {
           "code": "RES_INSTITUTE",
-          "name": "调整凭证明细账记录表",
+          "name": "科研机构",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1463,7 +1463,7 @@
         },
         {
           "code": "RES_INSTITUTE_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "科研机构名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1471,7 +1471,7 @@
         },
         {
           "code": "DEBIT_AMT",
-          "name": "调整凭证明细账记录表",
+          "name": "借方金额",
           "type": "NUMBER",
           "precision": 19,
           "scale": 2,
@@ -1480,7 +1480,7 @@
         },
         {
           "code": "C_AMT_INCURR",
-          "name": "调整凭证明细账记录表",
+          "name": "贷方金额",
           "type": "NUMBER",
           "precision": 19,
           "scale": 2,
@@ -1489,7 +1489,7 @@
         },
         {
           "code": "DEBIT_QUANTITY",
-          "name": "调整凭证明细账记录表",
+          "name": "借方数量",
           "type": "NUMBER",
           "precision": 19,
           "scale": 2,
@@ -1498,7 +1498,7 @@
         },
         {
           "code": "CREDIT_QUANTITY",
-          "name": "调整凭证明细账记录表",
+          "name": "贷方数量",
           "type": "NUMBER",
           "precision": 19,
           "scale": 2,
@@ -1507,7 +1507,7 @@
         },
         {
           "code": "PREPARED_BY",
-          "name": "调整凭证明细账记录表",
+          "name": "制单",
           "type": "TEXT",
           "maxLength": 500,
           "defaultVisible": false,
@@ -1515,7 +1515,7 @@
         },
         {
           "code": "REVIEWER",
-          "name": "调整凭证明细账记录表",
+          "name": "复核",
           "type": "TEXT",
           "maxLength": 500,
           "defaultVisible": false,
@@ -1523,7 +1523,7 @@
         },
         {
           "code": "BOOK_KEEPER",
-          "name": "调整凭证明细账记录表",
+          "name": "记账",
           "type": "TEXT",
           "maxLength": 500,
           "defaultVisible": false,
@@ -1531,7 +1531,7 @@
         },
         {
           "code": "AUDIT_PRJ_ID",
-          "name": "调整凭证明细账记录表",
+          "name": "成本监审项目编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1539,7 +1539,7 @@
         },
         {
           "code": "AUDIT_PRJ_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "成本监审项目名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1547,7 +1547,7 @@
         },
         {
           "code": "ADJUST_TYPE",
-          "name": "调整凭证明细账记录表",
+          "name": "调整类型",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": true,
@@ -1555,7 +1555,7 @@
         },
         {
           "code": "ADJ_RESP_CENTER_NO",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后责任中心编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1563,7 +1563,7 @@
         },
         {
           "code": "ADJ_RESP_CENTER_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后责任中心名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1571,7 +1571,7 @@
         },
         {
           "code": "ADJ_COST_CENTER_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后成本中心编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1579,7 +1579,7 @@
         },
         {
           "code": "ADJ_COST_CEN_NAM",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后成本中心名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1587,7 +1587,7 @@
         },
         {
           "code": "ADJ_SUB_CODE",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后科目编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1595,7 +1595,7 @@
         },
         {
           "code": "ADJ_SUB_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后科目名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1603,7 +1603,7 @@
         },
         {
           "code": "ADJ_AUDIT_PRJ_ID",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后项目编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1611,7 +1611,7 @@
         },
         {
           "code": "ADJ_AUDIT_PRJ_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后项目名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1619,7 +1619,7 @@
         },
         {
           "code": "ADJ_BI_TYPE",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后业务类型编码",
           "type": "TEXT",
           "maxLength": 200,
           "defaultVisible": false,
@@ -1627,7 +1627,7 @@
         },
         {
           "code": "ADJ_BI_TYPE_NAME",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后业务类型名称",
           "type": "TEXT",
           "maxLength": 2000,
           "defaultVisible": false,
@@ -1635,7 +1635,7 @@
         },
         {
           "code": "ADJ_AMT",
-          "name": "调整凭证明细账记录表",
+          "name": "调整后金额",
           "type": "NUMBER",
           "precision": 19,
           "scale": 2,
@@ -1644,7 +1644,7 @@
         },
         {
           "code": "REMARK",
-          "name": "调整凭证明细账记录表",
+          "name": "调整原因及说明",
           "type": "TEXT",
           "maxLength": 4000,
           "defaultVisible": true,

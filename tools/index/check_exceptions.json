@@ -1,5 +1,6 @@
 {
   "h2OnlyScripts": [
-    "V16__audit_adj_certs_entity_table.sql"
+    "V16__audit_adj_certs_entity_table.sql",
+    "V18__fix_adj_certs_comments.sql"
   ]
 }

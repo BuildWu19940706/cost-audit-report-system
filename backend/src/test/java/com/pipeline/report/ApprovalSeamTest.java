@@ -287,6 +287,40 @@ class ApprovalSeamTest {
         assertEquals("COMPLETED", approval.review(rel, "PASS", "法人复核办结", "LEGAL_REVIEW", "EXCL-P5").get("processNode"));
     }
 
+    // 覆盖规则：FIX-W1-01 —— 标准三岗（1填报+1审核+1复核）管理段与法人段全程无死锁办结
+    @Test
+    void standardThreeRolesCanCompleteMgmtAndLegalWithoutDeadlock() {
+        long rel = createSingleBlockMaterial("APPR_THREE_ROLE", false, List.of("ORG_EAST"));
+
+        // 角色分工：填报员 A=east_filler，审核员 B=admin，复核员 C=east_reviewer
+        login("east_filler");
+        fill.saveBlockData(rel, "BLK_A", Map.of(
+                "periodKey", "TASK_PERIOD",
+                "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amt", "500")))
+        ));
+        assertEquals("MGMT_AUDIT", approval.submit(rel, "MANAGEMENT", null, true, "3R-SUB-1").get("processNode"));
+
+        login("admin");
+        assertEquals("MGMT_REVIEW", approval.review(rel, "PASS", "管理初审通过", "MGMT_AUDIT", "3R-PASS-1").get("processNode"));
+
+        login("east_reviewer");
+        assertEquals("LEGAL_FILL", approval.review(rel, "PASS", "管理复核通过", "MGMT_REVIEW", "3R-PASS-2").get("processNode"));
+
+        login("east_filler");
+        assertEquals("LEGAL_AUDIT", approval.submit(rel, "LEGAL", null, true, "3R-SUB-2").get("processNode"));
+
+        login("admin");
+        assertEquals("LEGAL_REVIEW", approval.review(rel, "PASS", "法人初审通过", "LEGAL_AUDIT", "3R-PASS-3").get("processNode"));
+
+        // 审核员 B 仍不能代复核；复核员 C 仅在 MGMT_REVIEW 复核过，不与自身互斥，应正常办结
+        BizException auditorBlocked = assertThrows(BizException.class,
+                () -> approval.review(rel, "PASS", "越岗复核", "LEGAL_REVIEW", "3R-DENY-B"));
+        assertEquals("FORBIDDEN", auditorBlocked.getCode());
+
+        login("east_reviewer");
+        assertEquals("COMPLETED", approval.review(rel, "PASS", "法人复核办结", "LEGAL_REVIEW", "3R-PASS-4").get("processNode"));
+    }
+
     private Map<String, Object> dimBlock(String blockKey, String blockName, String amtFieldCode) {
         Map<String, Object> block = new LinkedHashMap<>();
         block.put("blockKey", blockKey);

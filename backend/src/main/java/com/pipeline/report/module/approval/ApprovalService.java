@@ -294,10 +294,12 @@ public class ApprovalService {
             throw new BizException("NODE_READONLY", "当前节点 [" + fromNode + "] 不处于待审核/复核状态");
         }
 
-        // 三岗互斥校验：复核节点比对本轮全部提报人与审核人（一轮可能有两段提报与两段审核）
+        // 三岗互斥校验：复核节点比对本轮全部提报人与审核人（一轮可能有两段提报与两段审核；排除 MGMT_REVIEW 复核动作以免三岗在法人复核死锁）
         Set<String> roundParticipants = new HashSet<>(jdbcTemplate.queryForList(
                 "SELECT DISTINCT ACTOR FROM OOS_PC_RPT_APPROVAL_ACTION " +
-                "WHERE ROUND_GID = ? AND ACTION_TYPE IN ('SUBMIT', 'PASS')",
+                "WHERE ROUND_GID = ? " +
+                "AND (ACTION_TYPE = 'SUBMIT' " +
+                "OR (ACTION_TYPE = 'PASS' AND FROM_NODE IN ('MGMT_AUDIT', 'LEGAL_AUDIT')))",
                 String.class, ctx.getCurrentRoundGid()));
         authAdapter.checkReviewerExclusion(fromNode, roundParticipants);
 

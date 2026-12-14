@@ -79,7 +79,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## 无相关业务与写入互斥（CR-006 4.4）
 
-- `setBusinessState` 只拦"已有数据却声明无业务"；反方向由 `MaterialFillService#saveBlockData` 在落库收口统一拦截：`NO_BUSINESS` 且本次含非空值时抛 `FORBIDDEN`，覆盖人工保存、取数、计算、汇总与 Excel 回导。
+- `setBusinessState` 只拦"已有数据却声明无业务"；反方向由 `MaterialFillService#saveBlockData` 在落库收口统一拦截：`NO_BUSINESS` 且本次含非空值或明细块提交任意非空 `rows`（含 `[{"values": {}}]`）时抛 `FORBIDDEN`，覆盖人工保存、取数、计算、汇总与 Excel 回导；非空状态下亦拒绝插入全部业务字段为空的纯空明细行（`VALIDATION_ERROR`）。
 - 零行保存、计算结果无变化（计算仅在确有变更时才调用保存）与只读查询放行；前端 `MaterialWorkspaceView.vue` 用 `noBusinessDeclared` 置灰输入区、保存、取数、计算、汇总与导入入口，仅作 UX。
 - 易错点：拦截不能只放在人工保存入口，否则其余四条写入路径仍会造出"状态无业务、实际有数"的矛盾数据。
 
@@ -90,6 +90,8 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - 值是否变化按规范文本比较（数值统一 canonical 字符串）：实体块旧值取自物理列（`BigDecimal` 等），与前端回传的 JSON 数值/字符串类型不同也不得误判为篡改。
 - 取数、计算、汇总、Excel 回导走 `saveGeneratedBlockData`（`manualSave=false`），继续按系统状态放行，不受该保护影响。
 - `loadBlockRows` 为每行加显式 `saved` 标记，区分模板合成行与已落库行；`saveBlockData` 维度分支在既有行不存在且值全空时跳过写入，不递增 `DATA_REV`、不写审计。
+- `MaterialFillService#mergeValueStates` 统一 `DIMENSION`、`DTL_JSON`、`ENTITY` 三分支状态合并，并将 `VALUE_STATE_JSON` 持久化到 `OOS_PC_RPT_DTL_DATA` 与实体物理表（新增与更新均写库）：仅在值语义变化或显式 `forceState` 时覆写系统状态；仅旧值非空且被清空时写 `CLEARED`，原无该键提交空串不写 `CLEARED` 也不往 `DATA_JSON` 写 `null` 键。
+- `normalizeRowValues` 与 `validateRowConstraints` 的 `BOOLEAN` 列统一按 `tryParseBooleanFlag`（兼容 `Boolean`、`1`/`0`、`true`/`false`、`是`/`否`）严格解析，非法文本保留原串并统一收集返回 400 `VALIDATION_ERROR`，禁止静默转 `false`（见 `DetailBlockControlAndSingleExportTest`）。
 
 ## 移除编报单位（CR-006 4.7）
 

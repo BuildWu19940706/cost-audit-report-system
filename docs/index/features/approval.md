@@ -38,7 +38,7 @@ rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, A
 
 - 按 F08 与 AT65，`ApprovalService#submit` 拒绝无数据且未声明的提报，`RouteAHardeningTest` 覆盖声明后提报。无业务声明只免提报前强校验，不能绕过不完整汇总拦截。
 - `ApprovalService#submit`、`review`、`withdraw` 管理节点。管理审核后进入管理复核，再转法人填报，法人审核、复核后办结。初始选法人口径可直接进入法人审核。仅待管理审核或待法人审核可申请撤回。
-- `OOS_PC_RPT_APPROVAL_ROUND` 记录轮次，`OOS_PC_RPT_APPROVAL_ACTION` 记录动作。`evaluateQualifications` 取本轮管理复核或法人审核最新通过凭据，比较模板版本、绑定修订、数据修订与业务状态。失效轮次和不完整汇总不合格。
+- `OOS_PC_RPT_APPROVAL_ROUND` 记录轮次，`OOS_PC_RPT_APPROVAL_ACTION` 记录动作。三岗互斥仅统计本轮提报（`SUBMIT`）及审核段通过（`PASS` 且 `FROM_NODE IN ('MGMT_AUDIT', 'LEGAL_AUDIT')`）办理人，管理复核人可继续法人复核，避免标准三岗在法人复核死锁（`ApprovalSeamTest#standardThreeRolesCanCompleteMgmtAndLegalWithoutDeadlock`）。`evaluateQualifications` 取本轮管理复核或法人审核最新通过凭据，比较模板版本、绑定修订、数据修订与业务状态。失效轮次和不完整汇总不合格。
 - 批量逐实例反馈。`MaterialFillService#setSingleFreeze` 解冻时保留节点和资格，`MaterialFillService#reopenCompleted` 要求原因并立即作废旧轮次、退回草稿，版本冻结见数据版本卡。
 
 ## 测试与关联卡片

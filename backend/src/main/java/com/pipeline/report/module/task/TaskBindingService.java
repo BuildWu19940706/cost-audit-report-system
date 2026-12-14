@@ -652,6 +652,14 @@ public class TaskBindingService {
                 String storageMode = String.valueOf(tb.get("storageMode"));
                 Map<String, Object> bDiff = blockDecisions.get(bk);
                 if (bDiff == null) continue;
+                if (Boolean.TRUE.equals(bDiff.get("storageChanged"))) {
+                    // 同 blockKey 跨存储模式或跨实体表换版：切入实体块前先校验新目录未禁用，再清理旧存储旧数据，禁止静默孤立旧表数据
+                    if ("ENTITY".equals(storageMode)) {
+                        resolveEntityTable(tb, false);
+                    }
+                    clearRemovedBlockRows(relUnitGid, bk, bDiff, fromBlocks.get(bk), taskGid, user, now);
+                    continue;
+                }
 
                 Map<String, String> renameCodeMap = (Map<String, String>) bDiff.getOrDefault("renamedCodeMap", Map.of());
                 List<String> removedCodes = (List<String>) bDiff.getOrDefault("removedCodes", List.of());
@@ -773,7 +781,17 @@ public class TaskBindingService {
     @SuppressWarnings("unchecked")
     private void migrateEntityTable(long relUnitGid, String bk, Map<String, Object> fromBlock, Map<String, Object> toBlock,
                                     Map<String, Object> bDiff, long taskGid, String user, Timestamp now) {
-        String table = resolveEntityTable(toBlock);
+        String table = resolveEntityTable(toBlock, false);
+        Map<String, Object> catalog = templateService.findEntityCatalogByTable(table);
+        Object pkObj = catalog != null ? catalog.get("pk") : null;
+        if (pkObj == null || pkObj.toString().isBlank()) {
+            throw new BizException("CONTEXT_MISMATCH",
+                    "实体表 [" + table + "] 未登记实体目录或目录缺少主键 pk，无法定位物理主键");
+        }
+        String pkCol = pkObj.toString().trim().toUpperCase(Locale.ROOT);
+        if (!pkCol.matches("[A-Z][A-Z0-9_]*")) {
+            throw new BizException("CONTEXT_MISMATCH", "实体表 [" + table + "] 主键列配置无效: " + pkCol);
+        }
         Map<String, String> columns = jdbcTemplate.query("SELECT * FROM " + table + " WHERE 1=0", rs -> {
             Map<String, String> cols = new LinkedHashMap<>();
             for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
@@ -824,35 +842,50 @@ public class TaskBindingService {
                     newValues.put(newCode, oldVal);
                     continue;
                 }
-                boolean typeChanged = clearedSet.contains(newCode) || clearedSet.contains(oldCode);
+                boolean typeChanged = clearedSet.contains(newCode);
                 if (typeChanged) {
                     newValues.put(newCode, null);
-                    if (oldVal != null) {
+                    Object existingNewColVal = readColumnIgnoreCase(row, newCol);
+                    if (oldVal != null || existingNewColVal != null) {
                         columnUpdates.put(newCol, null);
                         changed = true;
+                    }
+                    if (!oldCol.equals(newCol) && columns.containsKey(oldCol) && !newColumns.contains(oldCol)) {
+                        columnUpdates.put(oldCol, null);
+                        if (oldVal != null) {
+                            changed = true;
+                        }
                     }
                     continue;
                 }
                 newValues.put(newCode, oldVal);
                 if (!oldCol.equals(newCol)) {
-                    if (oldVal != null) {
-                        columnUpdates.put(newCol, oldVal);
+                    Object existingNewColVal = readColumnIgnoreCase(row, newCol);
+                    columnUpdates.put(newCol, oldVal);
+                    if (!Objects.equals(existingNewColVal, oldVal)) {
                         changed = true;
                     }
                     if (columns.containsKey(oldCol) && !newColumns.contains(oldCol)) {
                         columnUpdates.put(oldCol, null);
+                        if (oldVal != null) {
+                            changed = true;
+                        }
                     }
                 }
             }
 
-            Map<String, Object> oldStates = JsonUtils.parseMap(row.get("VALUE_STATE_JSON"));
-            Map<String, Object> oldLineage = JsonUtils.parseMap(row.get("LINEAGE_JSON"));
+            Map<String, Object> oldStates = JsonUtils.parseMap(readColumnIgnoreCase(row, "VALUE_STATE_JSON"));
+            Map<String, Object> oldLineage = JsonUtils.parseMap(readColumnIgnoreCase(row, "LINEAGE_JSON"));
             Map<String, Object> newStates = remapFieldKeyedMap(oldStates, renameCodeMap, removedSet, clearedSet, false);
             Map<String, Object> newLineage = remapFieldKeyedMap(oldLineage, renameCodeMap, removedSet, clearedSet, false);
             boolean statesChanged = !JsonUtils.toJson(oldStates).equals(JsonUtils.toJson(newStates))
                     || !JsonUtils.toJson(oldLineage).equals(JsonUtils.toJson(newLineage));
             if (!changed && !statesChanged) continue;
 
+            Object pkVal = readColumnIgnoreCase(row, pkCol);
+            if (pkVal == null) {
+                throw new BizException("CONTEXT_MISMATCH", "实体表 [" + table + "] 记录缺少物理主键值 [" + pkCol + "]");
+            }
             StringBuilder sql = new StringBuilder("UPDATE " + table +
                     " SET ROW_REV = ROW_REV + 1, VALUE_STATE_JSON = ?, LINEAGE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ?");
             List<Object> args = new ArrayList<>();
@@ -864,12 +897,13 @@ public class TaskBindingService {
                 sql.append(", ").append(cu.getKey()).append(" = ?");
                 args.add(cu.getValue());
             }
-            sql.append(" WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND RECORD_KEY = ? AND PERIOD_KEY = ?");
-            args.add(relUnitGid);
-            args.add(bk);
-            args.add(row.get("RECORD_KEY"));
-            args.add(row.get("PERIOD_KEY"));
-            jdbcTemplate.update(sql.toString(), args.toArray());
+            sql.append(" WHERE ").append(pkCol).append(" = ?");
+            args.add(pkVal);
+            int updated = jdbcTemplate.update(sql.toString(), args.toArray());
+            if (updated != 1) {
+                throw new BizException("REV_CONFLICT",
+                        "实体明细迁移更新异常，预期更新 1 行实际更新 " + updated + " 行（主键=" + pkVal + "）", null, true);
+            }
             auditLogService.record(taskGid, relUnitGid, null, "MIGRATE_ENTITY_ROW", String.valueOf(row.get("RECORD_KEY")),
                     bk, null,
                     Map.of("table", table, "old", oldValues, "new", newValues),
@@ -891,7 +925,7 @@ public class TaskBindingService {
         } else if ("DTL_JSON".equals(storageMode)) {
             table = "OOS_PC_RPT_DTL_DATA";
         } else if ("ENTITY".equals(storageMode) && fromBlock != null) {
-            table = resolveEntityTable(fromBlock);
+            table = resolveEntityTable(fromBlock, true);
         } else {
             return;
         }
@@ -922,16 +956,25 @@ public class TaskBindingService {
         return null;
     }
 
+    private static final java.util.regex.Pattern ENTITY_TABLE_RE = java.util.regex.Pattern.compile("^OOS_PC_[A-Z0-9_]+$");
+
     /**
      * 解析实体块物理表（与填报侧同口径：目录优先，历史 8001～8003 与 businessType 兜底）。
+     *
+     * @param allowDisabled 删除历史块等清理路径允许解析已禁用目录的物理表；正常写/迁入要求目录启用
      */
-    private String resolveEntityTable(Map<String, Object> block) {
+    // @feature binding @rule AT89
+    private String resolveEntityTable(Map<String, Object> block, boolean allowDisabled) {
         Object resGidObj = block.get("resourceGid");
         if (resGidObj != null && !resGidObj.toString().isBlank()) {
             long gid = Long.parseLong(resGidObj.toString());
             Map<String, Object> catalog = templateService.findEntityCatalogByGid(gid);
-            if (catalog != null && Boolean.TRUE.equals(catalog.get("enabled"))) {
-                return String.valueOf(catalog.get("table")).trim().toUpperCase(Locale.ROOT);
+            if (catalog != null) {
+                if (!allowDisabled && !Boolean.TRUE.equals(catalog.get("enabled"))) {
+                    throw new BizException("ENTITY_CATALOG_DISABLED",
+                            "实体目录 [" + gid + "] 已禁用（IS_ENABLED=0），禁止向其迁移写入数据");
+                }
+                return validateEntityTableName(String.valueOf(catalog.get("table")));
             }
             String legacy = switch ((int) gid) {
                 case 8001 -> "OOS_PC_ACCOUNT_ENTITY_REL";
@@ -939,13 +982,31 @@ public class TaskBindingService {
                 case 8003 -> "OOS_PC_AUDIT_SPEC_CERTS";
                 default -> null;
             };
-            if (legacy != null) return legacy;
+            if (legacy != null) return validateEntityTableName(legacy);
         }
         String bt = String.valueOf(block.getOrDefault("businessType", "")).trim();
-        if ("ACCOUNT_ENTITY".equalsIgnoreCase(bt)) return "OOS_PC_ACCOUNT_ENTITY_REL";
-        if ("SPECIAL_ASSET".equalsIgnoreCase(bt)) return "OOS_PC_SPEC_ASSET_CARD";
-        if ("SPECIAL_VOUCHER".equalsIgnoreCase(bt)) return "OOS_PC_AUDIT_SPEC_CERTS";
+        if ("ACCOUNT_ENTITY".equalsIgnoreCase(bt)) return validateEntityTableName("OOS_PC_ACCOUNT_ENTITY_REL");
+        if ("SPECIAL_ASSET".equalsIgnoreCase(bt)) return validateEntityTableName("OOS_PC_SPEC_ASSET_CARD");
+        if ("SPECIAL_VOUCHER".equalsIgnoreCase(bt)) return validateEntityTableName("OOS_PC_AUDIT_SPEC_CERTS");
         throw new BizException("CONTEXT_MISMATCH", "无法识别实体数据块对应的物理表，请检查 resourceGid/businessType 配置: " + bt);
+    }
+
+    private static String validateEntityTableName(String table) {
+        String normalized = table == null ? "" : table.trim().toUpperCase(Locale.ROOT);
+        if (!ENTITY_TABLE_RE.matcher(normalized).matches()) {
+            throw new BizException("CONTEXT_MISMATCH", "实体目录表名不合法: " + table);
+        }
+        return normalized;
+    }
+
+    private static String entityResourceSignature(Map<String, Object> block) {
+        if (block == null) return "";
+        Object resGid = block.get("resourceGid");
+        if (resGid == null) resGid = block.get("entityResourceGid");
+        if (resGid != null && !resGid.toString().isBlank()) {
+            return "GID:" + resGid.toString().trim();
+        }
+        return "BT:" + String.valueOf(block.getOrDefault("businessType", "")).trim().toUpperCase(Locale.ROOT);
     }
 
     /**
@@ -965,7 +1026,7 @@ public class TaskBindingService {
             String key = e.getKey();
             if (removedSet.contains(key)) continue;
             String targetKey = renameCodeMap.getOrDefault(key, key);
-            if (clearedSet.contains(key) || clearedSet.contains(targetKey)) {
+            if (clearedSet.contains(targetKey)) {
                 if (nullOutCleared) result.put(targetKey, null);
                 continue;
             }
@@ -986,12 +1047,50 @@ public class TaskBindingService {
         }
         Map<String, Object> blockDiffs = new LinkedHashMap<>();
         List<String> summaryNotes = new ArrayList<>();
+        List<String> removedBlocks = new ArrayList<>();
+        List<String> addedBlocks = new ArrayList<>();
 
         for (Map<String, Object> tb : (List<Map<String, Object>>) toDef.get("blocks")) {
             String bk = String.valueOf(tb.get("blockKey"));
             Map<String, Object> fb = fromBlocks.get(bk);
             if (fb == null) {
+                addedBlocks.add(bk);
                 summaryNotes.add("新增数据块: " + tb.get("blockName"));
+                continue;
+            }
+            String oldTableType = String.valueOf(fb.getOrDefault("tableType", ""));
+            String newTableType = String.valueOf(tb.getOrDefault("tableType", ""));
+            String oldStorageMode = String.valueOf(fb.getOrDefault("storageMode", ""));
+            String newStorageMode = String.valueOf(tb.getOrDefault("storageMode", ""));
+            boolean storageChanged = !oldTableType.equals(newTableType)
+                    || !oldStorageMode.equals(newStorageMode)
+                    || ("ENTITY".equals(oldStorageMode)
+                    && !entityResourceSignature(fb).equals(entityResourceSignature(tb)));
+            if (storageChanged) {
+                List<String> oldCodes = new ArrayList<>();
+                for (Map<String, Object> f : (List<Map<String, Object>>) fb.getOrDefault("fields", List.of())) {
+                    oldCodes.add(String.valueOf(f.get("fieldCode")));
+                }
+                List<String> newCodes = new ArrayList<>();
+                for (Map<String, Object> f : (List<Map<String, Object>>) tb.getOrDefault("fields", List.of())) {
+                    newCodes.add(String.valueOf(f.get("fieldCode")));
+                }
+                Map<String, Object> storageDiff = new LinkedHashMap<>();
+                storageDiff.put("storageChanged", true);
+                storageDiff.put("blockName", fb.get("blockName"));
+                storageDiff.put("tableType", oldTableType);
+                storageDiff.put("storageMode", oldStorageMode);
+                storageDiff.put("newTableType", newTableType);
+                storageDiff.put("newStorageMode", newStorageMode);
+                storageDiff.put("renamedCodeMap", Map.of());
+                storageDiff.put("removedCodes", oldCodes);
+                storageDiff.put("typeChangedCodes", List.of());
+                storageDiff.put("addedCodes", newCodes);
+                blockDiffs.put(bk, storageDiff);
+                removedBlocks.add(bk);
+                addedBlocks.add(bk);
+                summaryNotes.add("[" + bk + "] 存储模式或绑定实体变更（" + oldTableType + "/" + oldStorageMode
+                        + " -> " + newTableType + "/" + newStorageMode + "）：旧表数据将清空并按新块重建");
                 continue;
             }
             Map<String, Map<String, Object>> oldFieldsByKey = new LinkedHashMap<>();
@@ -1062,9 +1161,10 @@ public class TaskBindingService {
             removedDiff.put("typeChangedCodes", List.of());
             removedDiff.put("addedCodes", List.of());
             blockDiffs.put(bk, removedDiff);
+            removedBlocks.add(bk);
             summaryNotes.add("[" + bk + "] 删除数据块 " + fb.get("blockName") + "：整块数据将清空并留审计");
         }
-        return Map.of("blocks", blockDiffs, "notes", summaryNotes);
+        return Map.of("blocks", blockDiffs, "notes", summaryNotes, "removedBlocks", removedBlocks, "addedBlocks", addedBlocks);
     }
 
     @SuppressWarnings("unchecked")

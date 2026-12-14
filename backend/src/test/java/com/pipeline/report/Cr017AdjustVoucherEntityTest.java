@@ -136,4 +136,54 @@ class Cr017AdjustVoucherEntityTest {
         assertEquals("记-2025-001", String.valueOf(values.get("DOCUMENT_NO")));
         assertEquals("调增", String.valueOf(values.get("ADJUST_TYPE")));
     }
+
+    // 覆盖规则：FIX-W1-09 / D2 —— 8004 调整凭证表全部 81 列真实中文名与 DDL 列注释补正
+    @Test
+    @SuppressWarnings("unchecked")
+    void adjustVoucher81ColumnsHaveRealChineseNamesAndDdlComments() {
+        Map<String, Object> contract = JsonUtils.parseMap(jdbc.queryForObject(
+                "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = 8004 AND RESOURCE_KIND = 'ENTITY_CATALOG'",
+                String.class));
+        List<Map<String, Object>> columns = (List<Map<String, Object>>) contract.get("columns");
+        assertEquals(81, columns.size());
+
+        Map<String, String> nameByCode = new java.util.LinkedHashMap<>();
+        for (Map<String, Object> col : columns) {
+            String code = String.valueOf(col.get("code"));
+            String name = col.get("name") == null ? "" : col.get("name").toString().trim();
+            assertFalse(name.isEmpty(), "列中文名不能为空: " + code);
+            assertNotEquals("调整凭证明细账记录表", name, "列中文名不得残留表名: " + code);
+            assertNull(nameByCode.put(code, name), "列编码重复: " + code);
+        }
+        assertEquals(81, new java.util.HashSet<>(nameByCode.values()).size(), "81 列中文名不应存在重复");
+
+        // 核验全部 10 个默认可见核心列中文名精确匹配快照口径
+        assertEquals("凭证编号", nameByCode.get("DOCUMENT_NO"));
+        assertEquals("凭证日期", nameByCode.get("CERT_DATE"));
+        assertEquals("摘要", nameByCode.get("ENTRY_SUMY"));
+        assertEquals("科目编号", nameByCode.get("SUB_CODE"));
+        assertEquals("科目名称", nameByCode.get("SUB_NAME"));
+        assertEquals("借方金额", nameByCode.get("DEBIT_AMT"));
+        assertEquals("贷方金额", nameByCode.get("C_AMT_INCURR"));
+        assertEquals("调整类型", nameByCode.get("ADJUST_TYPE"));
+        assertEquals("调整后金额", nameByCode.get("ADJ_AMT"));
+        assertEquals("调整原因及说明", nameByCode.get("REMARK"));
+
+        // 核验 V18__fix_adj_certs_comments.sql 已同步补正 H2 全部 81 个业务列及 8 个系统列物理注释
+        for (Map.Entry<String, String> entry : nameByCode.entrySet()) {
+            String colComment = jdbc.queryForObject(
+                    "SELECT REMARKS FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'OOS_PC_AUDIT_ADJ_CERTS' AND COLUMN_NAME = ?",
+                    String.class, entry.getKey());
+            assertEquals(entry.getValue(), colComment, "H2 物理列注释应与实体目录中文名一致: " + entry.getKey());
+        }
+        for (String sysCol : List.of("AUDIT_ADJ_CERTS_GID", "TASK_GID", "DATA_VERSION_GID", "COMPID",
+                "FOUNDER", "CRE_TIME", "LS_MODIFIER", "LAST_UP_TIME")) {
+            String sysComment = jdbc.queryForObject(
+                    "SELECT REMARKS FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'OOS_PC_AUDIT_ADJ_CERTS' AND COLUMN_NAME = ?",
+                    String.class, sysCol);
+            assertNotNull(sysComment);
+            assertFalse(sysComment.isBlank());
+            assertNotEquals("调整凭证明细账记录表", sysComment, "系统列注释亦不得残留物理表名: " + sysCol);
+        }
+    }
 }

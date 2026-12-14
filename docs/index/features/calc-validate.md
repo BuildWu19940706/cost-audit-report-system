@@ -58,7 +58,7 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 - **普通加减**：未填来源按 0 参与运算，双侧皆空同样得 0（表达式引擎加减分支与 `CalcAndValidateService#evalAst` 的 `BIN_OP +/-` 一致），不改写来源空白；`0` 与空白仍可区分。
 - **除法/比例**：分子或分母未填、分母为 0 结果为空，重算为空时清空旧结果；分子正常 0 且分母非 0 仍得 0。乘法空值按规则级 `nullStrategy.mulNull`（默认 NULL，`ZERO` 时按 0）。
 - **非数值**：数值上下文中文本不补 0、不消失，也不抛 `NumberFormatException`。表达式引擎 `#requireNumber`、AST `#parseNumericOrThrow` 统一抛 `VALIDATION_ERROR`，信息含数据块/字段/原始值与表达式；块级保存前抛错，因此不写部分结果。
-- **联动重算范围**：`#resolveTargetBlocks` 在 `phaseFilter=RECALCULATE` 且指定块时，只取该块及其反向依赖闭包，其它块不参与；`forceOverwriteManual=false` 时保留人工覆盖（H10 / BUG-004）。
+- **联动重算范围**：`#resolveTargetBlocks` 在 `phaseFilter=RECALCULATE` 且指定块时，只取该块及其反向依赖闭包，其它块不参与；`forceOverwriteManual=false` 时保留人工覆盖（H10 / BUG-004），`forceOverwriteManual=true` 时即使公式结果与人工值相同也透传 `forceState=true` 恢复为 `CALCULATED`（维度/公共明细/实体块统一）。
 - 易错点：不要用宽松 `#toNumber` 做数值运算的静默转换——它只服务比较/布尔判断；数值上下文必须走严格转换，否则文本会被当 0。
 
 ## 测试

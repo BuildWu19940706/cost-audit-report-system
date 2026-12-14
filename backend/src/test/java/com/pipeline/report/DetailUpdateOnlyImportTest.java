@@ -553,6 +553,215 @@ class DetailUpdateOnlyImportTest {
         mvc.perform(post("/api/v1/import-executions/" + fpExec + "/commit")).andExpect(status().isOk());
     }
 
+    // 覆盖规则：FIX-W1-04 —— UPDATE_ONLY/REPLACE_PERIOD/APPEND/SYNC_KEYS 全模式保护 CALC 公式列与只读列，且多单位改公式列不破行指纹
+    @Test
+    @SuppressWarnings("unchecked")
+    void allDetailImportModesProtectCalcAndReadonlyColumnsFromTampering() throws Exception {
+        UserContext.set(users.loadUserByUsername("admin"));
+        var tmpl = templates.createTemplate(Map.of(
+                "tmplCode", "W1_04_EXCEL_GUARD",
+                "tmplName", "Excel写保护全模式测试",
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of(
+                        "blockKey", "G", "blockName", "受保护明细", "tableType", "DETAIL", "storageMode", "DTL_JSON"))
+        ));
+        var blocks = (List<Map<String, Object>>) tmpl.get("blocks");
+        blocks.get(0).put("queryConfig", Map.of("allowMultiOrgSelect", true, "excelImportPolicy", "FULL"));
+        blocks.get(0).put("fields", List.of(
+                Map.of("fieldKey", "FK_RO", "fieldCode", "roCode", "fieldName", "只读编号", "dataType", "TEXT", "editable", false, "readonly", true, "exportable", true),
+                Map.of("fieldKey", "FK_KEY", "fieldCode", "bizKey", "fieldName", "业务键", "dataType", "TEXT", "editable", true, "exportable", true),
+                Map.of("fieldKey", "FK_IN", "fieldCode", "inAmt", "fieldName", "输入金额", "dataType", "NUMBER", "editable", true, "exportable", true),
+                Map.of("fieldKey", "FK_CALC", "fieldCode", "calcAmt", "fieldName", "公式金额", "dataType", "NUMBER", "editable", true, "exportable", true)
+        ));
+        blocks.get(0).put("rules", List.of(Map.of(
+                "ruleKey", "R_CALC", "ruleName", "公式列", "rulePurpose", "CALC",
+                "target", Map.of("fieldKey", "FK_CALC", "fieldCode", "calcAmt", "itemKey", "*"),
+                "expression", Map.of("type", "BIN_OP", "op", "*",
+                        "left", Map.of("type", "FIELD_REF", "fieldKey", "FK_IN"),
+                        "right", Map.of("type", "CONST", "value", "10")),
+                "config", Map.of()
+        )));
+        long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
+        var saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-04");
+        var mat = bindings.registerNewMaterial(1001L, "W1-04-MAT", "W1-04资料", "", verGid, List.of(EAST, NORTH), false);
+        String sql = "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?";
+        long eastRel = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), EAST);
+        long northRel = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), NORTH);
+        String matUrl = "/api/v1/materials/" + eastRel;
+
+        fill.saveGeneratedBlockData(eastRel, "G", Map.of("rows", List.of(
+                Map.of("values", Map.of("roCode", "RO-ORIG", "bizKey", "K-1", "inAmt", "10", "calcAmt", "100"))
+        )));
+        fill.saveGeneratedBlockData(northRel, "G", Map.of("rows", List.of(
+                Map.of("values", Map.of("roCode", "RO-N1", "bizKey", "K-N", "inAmt", "20", "calcAmt", "200"))
+        )));
+
+        // 1) 多单位导出后仅篡改公式列 calcAmt，不应破坏 editableRowHash（updateCount == 0）
+        byte[] multiExport = mvc.perform(post(matUrl + "/export")
+                        .param("exportMode", "STANDARD").param("singleBlock", "true").param("blockKey", "G")
+                        .param("compIds", EAST, NORTH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        byte[] multiTamperCalc = mutateWorkbook(multiExport, (wb, start, hiddenCol) ->
+                wb.getSheetAt(0).getRow(start).getCell(3).setCellValue(999999));
+        mvc.perform(multipart(matUrl + "/import/preview")
+                        .file(new MockMultipartFile("file", "m.xlsx", "application/octet-stream", multiTamperCalc))
+                        .param("detailImportMode", "UPDATE_ONLY").param("targetBlockKey", "G"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.updateCount").value(0));
+
+        // 2) 单单位导出：篡改只读列 roCode 与公式列 calcAmt，同时修改可写列 inAmt
+        byte[] singleExport = mvc.perform(post(matUrl + "/export")
+                        .param("exportMode", "STANDARD").param("singleBlock", "true").param("blockKey", "G"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        byte[] tamperedExisting = mutateWorkbook(singleExport, (wb, start, hiddenCol) -> {
+            Row r = wb.getSheetAt(0).getRow(start);
+            r.getCell(0).setCellValue("RO-TAMPER");
+            r.getCell(2).setCellValue(15);
+            r.getCell(3).setCellValue(88888);
+        });
+
+        // 2a) UPDATE_ONLY：仅更新 inAmt，roCode 与 calcAmt 保持原值
+        String updPrev = mvc.perform(multipart(matUrl + "/import/preview")
+                        .file(new MockMultipartFile("file", "u.xlsx", "application/octet-stream", tamperedExisting))
+                        .param("detailImportMode", "UPDATE_ONLY").param("targetBlockKey", "G"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long updExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(updPrev).get("data")).get("execGid")));
+        mvc.perform(post("/api/v1/import-executions/" + updExec + "/commit")).andExpect(status().isOk());
+        UserContext.set(users.loadUserByUsername("admin"));
+        Map<String, Object> afterUpd = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
+        assertEquals("RO-ORIG", afterUpd.get("roCode"));
+        assertEquals("100", String.valueOf(afterUpd.get("calcAmt")));
+        assertEquals("15", String.valueOf(afterUpd.get("inAmt")));
+
+        // 2b) REPLACE_PERIOD：同主键行沿用旧 roCode/calcAmt，不落库篡改值
+        String repPrev = mvc.perform(multipart(matUrl + "/import/preview")
+                        .file(new MockMultipartFile("file", "r.xlsx", "application/octet-stream", tamperedExisting))
+                        .param("detailImportMode", "REPLACE_PERIOD").param("targetBlockKey", "G"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long repExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(repPrev).get("data")).get("execGid")));
+        mvc.perform(post("/api/v1/import-executions/" + repExec + "/commit")).andExpect(status().isOk());
+        UserContext.set(users.loadUserByUsername("admin"));
+        Map<String, Object> afterRep = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
+        assertEquals("RO-ORIG", afterRep.get("roCode"));
+        assertEquals("100", String.valueOf(afterRep.get("calcAmt")));
+
+        // 2c) SYNC_KEYS（按业务主键 bizKey）：已有行不覆写只读/公式列；新增行不写入只读/公式篡改值
+        byte[] syncWithNewRow = mutateWorkbook(singleExport, (wb, start, hiddenCol) -> {
+            Sheet s = wb.getSheetAt(0);
+            Row r0 = s.getRow(start);
+            r0.getCell(0).setCellValue("RO-SYNC-TAMPER");
+            r0.getCell(2).setCellValue(25);
+            r0.getCell(3).setCellValue(77777);
+            Row r1 = s.createRow(start + 1);
+            r1.createCell(0).setCellValue("RO-NEW-TAMPER");
+            r1.createCell(1).setCellValue("K-2");
+            r1.createCell(2).setCellValue(30);
+            r1.createCell(3).setCellValue(66666);
+        });
+        String syncPrev = mvc.perform(multipart(matUrl + "/import/preview")
+                        .file(new MockMultipartFile("file", "s.xlsx", "application/octet-stream", syncWithNewRow))
+                        .param("detailImportMode", "SYNC_KEYS").param("keyFields", "bizKey").param("targetBlockKey", "G"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Map<String, Object> syncData = (Map<String, Object>) JsonUtils.parseMap(syncPrev).get("data");
+        List<Map<String, Object>> syncIgnored = (List<Map<String, Object>>) syncData.get("ignoredFields");
+        assertNotNull(syncIgnored);
+        assertTrue(syncIgnored.stream().anyMatch(f -> "calcAmt".equals(f.get("fieldCode"))));
+        assertTrue(syncIgnored.stream().anyMatch(f -> "roCode".equals(f.get("fieldCode"))));
+        long syncExec = Long.parseLong(String.valueOf(syncData.get("execGid")));
+        mvc.perform(post("/api/v1/import-executions/" + syncExec + "/commit")).andExpect(status().isOk());
+        UserContext.set(users.loadUserByUsername("admin"));
+        List<Map<String, Object>> afterSync = (List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows");
+        Map<String, Map<String, Object>> syncByKey = new LinkedHashMap<>();
+        for (Map<String, Object> row : afterSync) {
+            Map<String, Object> v = (Map<String, Object>) row.get("values");
+            syncByKey.put(String.valueOf(v.get("bizKey")), v);
+        }
+        assertEquals("RO-ORIG", syncByKey.get("K-1").get("roCode"));
+        assertEquals("100", String.valueOf(syncByKey.get("K-1").get("calcAmt")));
+        assertEquals("25", String.valueOf(syncByKey.get("K-1").get("inAmt")));
+        assertNull(syncByKey.get("K-2").get("roCode"));
+        assertNull(syncByKey.get("K-2").get("calcAmt"));
+        assertEquals("30", String.valueOf(syncByKey.get("K-2").get("inAmt")));
+
+        // 2d) APPEND：过滤只读列与公式列，并在 ignoredFields 中列出
+        byte[] appendRow = mutateWorkbook(singleExport, (wb, start, hiddenCol) -> {
+            Row r = wb.getSheetAt(0).getRow(start);
+            r.getCell(0).setCellValue("RO-APP-TAMPER");
+            r.getCell(1).setCellValue("K-3");
+            r.getCell(2).setCellValue(40);
+            r.getCell(3).setCellValue(55555);
+        });
+        String appPrev = mvc.perform(multipart(matUrl + "/import/preview")
+                        .file(new MockMultipartFile("file", "a.xlsx", "application/octet-stream", appendRow))
+                        .param("detailImportMode", "APPEND").param("targetBlockKey", "G"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Map<String, Object> appData = (Map<String, Object>) JsonUtils.parseMap(appPrev).get("data");
+        List<Map<String, Object>> appIgnored = (List<Map<String, Object>>) appData.get("ignoredFields");
+        assertNotNull(appIgnored);
+        assertTrue(appIgnored.stream().anyMatch(f -> "calcAmt".equals(f.get("fieldCode"))));
+        assertTrue(appIgnored.stream().anyMatch(f -> "roCode".equals(f.get("fieldCode"))));
+        long appExec = Long.parseLong(String.valueOf(appData.get("execGid")));
+        mvc.perform(post("/api/v1/import-executions/" + appExec + "/commit")).andExpect(status().isOk());
+        UserContext.set(users.loadUserByUsername("admin"));
+        List<Map<String, Object>> afterApp = (List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows");
+        Map<String, Object> k3 = afterApp.stream()
+                .map(r -> (Map<String, Object>) r.get("values"))
+                .filter(v -> "K-3".equals(v.get("bizKey"))).findFirst().orElseThrow();
+        assertNull(k3.get("roCode"));
+        assertNull(k3.get("calcAmt"));
+        assertEquals("40", String.valueOf(k3.get("inAmt")));
+    }
+
+    // 覆盖规则：FIX-W1-05 —— 维度块 NUMBER 列配 FIXED_TEXT "—" 在 STANDARD 与 PRESENTATION 两种导出均成功且写出 "—"
+    @Test
+    @SuppressWarnings("unchecked")
+    void dimensionFixedTextInNumberColumnExportsWithoutCrashInBothModes() throws Exception {
+        UserContext.set(users.loadUserByUsername("admin"));
+        var tmpl = templates.createTemplate(Map.of(
+                "tmplCode", "W1_05_FIXED_DASH",
+                "tmplName", "数值列固定文本导出测试",
+                "scopeType", "COMMON",
+                "blocks", List.of(Map.of("blockKey", "DIM_D", "blockName", "维度块", "tableType", "DIMENSION", "storageMode", "DIM_JSON"))
+        ));
+        var blocks = (List<Map<String, Object>>) tmpl.get("blocks");
+        blocks.get(0).put("fields", List.of(
+                Map.of("fieldKey", "FK_IC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE", "editable", false, "exportable", true),
+                Map.of("fieldKey", "FK_IN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME", "editable", false, "exportable", true),
+                Map.of("fieldKey", "FK_AMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "editable", true, "exportable", true)
+        ));
+        blocks.get(0).put("items", List.of(
+                Map.of("itemKey", "IK_DASH", "itemCode", "01", "itemName", "不适用项",
+                        "cellConfig", Map.of("FK_AMT", Map.of("kind", "FIXED_TEXT", "defaultValue", "—")))
+        ));
+        long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
+        var saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
+        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-05");
+        var mat = bindings.registerNewMaterial(1001L, "W1-05-MAT", "固定文本导出资料", "", verGid, List.of(EAST), false);
+        long dimRel = jdbc.queryForObject(
+                "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
+                Long.class, mat.get("sourceIndexGid"), EAST);
+
+        for (String exportMode : List.of("STANDARD", "PRESENTATION")) {
+            byte[] bytes = mvc.perform(post("/api/v1/materials/" + dimRel + "/export")
+                            .param("exportMode", exportMode))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsByteArray();
+            try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(bytes))) {
+                Sheet sheet = wb.getSheetAt(0);
+                boolean foundDash = false;
+                for (Row row : sheet) {
+                    for (Cell cell : row) {
+                        if (cell.getCellType() == CellType.STRING && "—".equals(cell.getStringCellValue())) {
+                            foundDash = true;
+                        }
+                    }
+                }
+                assertTrue(foundDash, exportMode + " 导出必须包含固定文本单元格值 —");
+            }
+        }
+    }
+
     @FunctionalInterface
     interface SheetMutator {
         void apply(Workbook wb, int dataStartRow, int hiddenColIdx);

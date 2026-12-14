@@ -150,7 +150,7 @@
 
 ### JsonUtils
 
-`backend/src/main/java/com/pipeline/report/common/JsonUtils.java` · class · 9 个方法
+`backend/src/main/java/com/pipeline/report/common/JsonUtils.java` · class · 11 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -162,6 +162,8 @@
 | `parseMap` | public | — | — |
 | `parseFilters` | public | — | — |
 | `parseMap (重载2)` | public | — | — |
+| `parseMapExact` | public | — | — |
+| `parseMapExact (重载2)` | public | — | — |
 | `sha256` | public | — | — |
 
 ### SnowflakeIdGenerator
@@ -469,7 +471,7 @@
 
 ### FetchExecutionService
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 12 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 13 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -481,7 +483,8 @@
 | `applyMappings` | private | — | — |
 | `resolveDimFieldRole` | private | — | — |
 | `normalizeKeyPart` | private | — | — |
-| `normalizeKeyWriteValue` | private | — | — |
+| `normalizeWriteValue` | private | — | — |
+| `normalizeSnapshotValues` | private | — | — |
 | `describeSourceKey` | private | — | — |
 | `buildTargetNormalizedKey` | private | — | — |
 | `buildSourceNormalizedKey` | private | — | — |
@@ -565,7 +568,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 68 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 73 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -602,7 +605,7 @@
 | `countBlockRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `loadEntityRows` | private | — | — |
 | `readColumnIgnoreCase` | private | — | — |
-| `saveEntityRows` | private | — | `auditLogService.record` |
+| `saveEntityRows` | private | — | `auditLogService.record`, `authAdapter.requireMenu` |
 | `entityValuesEqual` | private | — | — |
 | `resolveEntityTable` | public | — | `templateService.findEntityCatalogByGid` |
 | `requireEntityTable` | private | — | — |
@@ -610,12 +613,17 @@
 | `legacyEntityTableByBusinessType` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
 | `resolveEntityPk` | public | — | `templateService.findEntityCatalogByTable` |
 | `convertEntityColumnValue` | private | — | — |
+| `tryParseBooleanFlag` | private | — | — |
 | `parseBooleanFlag` | private | — | — |
 | `itemsByKey` | public | — | — |
 | `cellConfigOf` | public | — | — |
 | `cellDataType` | public | — | — |
 | `normalizeRowValues` | private | — | — |
 | `validateRowConstraints` | private | — | — |
+| `filterNonNullValues` | private | — | — |
+| `mergeRowData` | private | — | — |
+| `mergeValueStates` | private | — | — |
+| `mergeValueStates (重载2)` | private | — | — |
 | `isValueEquivalent` | private | — | — |
 | `invalidateStaleManualOverrides` | private | — | — |
 | `invalidateCrossRowManualOverrides` | private | OOS_PC_RPT_DIM_DATA | — |
@@ -751,7 +759,7 @@
 
 ### TaskBindingService
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 30 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 32 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -772,11 +780,13 @@
 | `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `adoptMigration` | public | OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
 | `migrateJsonTable` | private | — | `auditLogService.record` |
-| `migrateEntityTable` | private | — | `auditLogService.record` |
+| `migrateEntityTable` | private | — | `auditLogService.record`, `templateService.findEntityCatalogByTable` |
 | `clearRemovedBlockRows` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record` |
 | `entityColumn` | private | — | — |
 | `readColumnIgnoreCase` | private | — | — |
 | `resolveEntityTable` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | `templateService.findEntityCatalogByGid` |
+| `validateEntityTableName` | private | — | — |
+| `entityResourceSignature` | private | — | — |
 | `remapFieldKeyedMap` | private | — | — |
 | `computeSchemaDiff` | private | — | — |
 | `updateMaterialScopesInternal` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE | `templateService.getVersionDetail` |
@@ -960,7 +970,7 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 102 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 103 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1004,7 +1014,8 @@
 | `validateCopySource` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
 | `createDraftFromPublished` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
 | `getVersionDetail` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `saveDraft` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
+| `saveDraft` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
+| `writeVersionBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
 | `checkDraft` | public | OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE | — |
 | `checkDynamicHeaderExport` | private | — | — |
 | `hasExternalTemplateCycle` | private | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE | — |
@@ -1040,7 +1051,7 @@
 | `loadDimItems` | private | OOS_PC_RPT_DIM_ITEM | — |
 | `loadRules` | private | OOS_PC_RPT_RULE | — |
 | `loadFetchPlans` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
-| `copyVersionContent` | private | — | — |
+| `copyVersionContent` | private | OOS_PC_RPT_TMPL_VERSION | — |
 | `checkTemplateCodeUnique` | private | OOS_PC_RPT_TEMPLATE | — |
 | `requireTemplateViewMenu` | private | — | — |
 | `extractRuleDeps` | private | — | — |

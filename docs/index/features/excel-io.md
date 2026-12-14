@@ -49,9 +49,9 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 - `detailImportMode` **必填**（`UPDATE_ONLY` / `SYNC_KEYS` / `REPLACE_PERIOD` / `APPEND`）；后端接口不再默认 `REPLACE_PERIOD`，缺失抛 `VALIDATION_ERROR "必须显式指定回导模式"`。
 - 期间按 CR-010 解析，文件期间与当前期间不符时拒绝。
 - 身份元数据中的 `tmplVersionGid` 解析失败抛 `VALIDATION_ERROR "身份元数据缺少或非法模板版本号"`，不再冒 500。
-- `REPLACE_PERIOD` 删旧建新时只写入文件中的**可编辑列**；文件里存在的只读/公式列按隐藏主键沿用旧值（过滤而非覆盖）。预检响应新增：
-  - `clearedFields`：当前块字段中文件未包含、本次覆盖将被清空的列；
-  - `ignoredFields`：文件中存在但不可写的列（已过滤）。
+- `ExcelService#editableFieldCodes` 兼容读取 `CALC` 规则嵌套 `target.fieldKey`/`target.fieldCode` 与历史顶层字段，确保 `UPDATE_ONLY`/`REPLACE_PERIOD`/`APPEND`/`SYNC_KEYS` 四种明细回导模式及多单位行指纹统一识别公式目标列与只读列。
+- `REPLACE_PERIOD`/`APPEND`/`SYNC_KEYS` 均过滤不可写列并在预检 `ignoredFields` 明示；`SYNC_KEYS` 匹配已有行更新仅写可编辑列，新增行额外保留业务主键列 `keyFields`；`REPLACE_PERIOD` 另在 `clearedFields` 列出文件缺失列。
+- `ExcelService#writeTypedCell` 与 `#normalizeForHash` 对 `FIXED_TEXT`（含标准/展示双模式及空值默认文本）与非数值文本均安全回退为字符串写出/哈希，不因 `NUMBER` 列占位符（如 `—`）抛 `NumberFormatException`（见 `DetailUpdateOnlyImportTest#allDetailImportModesProtectCalcAndReadonlyColumnsFromTampering` / `dimensionFixedTextInNumberColumnExportsWithoutCrashInBothModes`）。
 - 前端回导弹窗列出上述两类列，"确认回导写入"时在 `REPLACE_PERIOD` 且存在 `clearedFields` 的情况下要求二次确认。
 - 易错点：不可写列的处理是"过滤 + 预检明示"，不是整份拒绝——批量回导不能因一格失败回滚。
 

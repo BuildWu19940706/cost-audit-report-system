@@ -885,7 +885,8 @@ public class MaterialFillService {
         List<String> deleteRecordKeys = (List<String>) req.getOrDefault("deleteRecordKeys", List.of());
 
         // 无相关业务资料恒不得有数据，所有写入路径（人工保存/取数/计算/汇总/回导）统一在落库收口拦截；零变更请求放行（CR-006 4.4）
-        if ("NO_BUSINESS".equals(ctx.getBusinessState()) && hasIncomingDataValues(rows)) {
+        if ("NO_BUSINESS".equals(ctx.getBusinessState())
+                && (hasIncomingDataValues(rows) || ("DETAIL".equals(tableType) && !rows.isEmpty()))) {
             throw new BizException("FORBIDDEN", "当前资料已声明无相关业务，禁止写入数据；如需填报请先撤销声明");
         }
 
@@ -899,7 +900,11 @@ public class MaterialFillService {
         Map<String, Map<String, Object>> itemsByKey = itemsByKey(block);
         List<ValidationIssue> constraintIssues = validateRowConstraints(block, fieldByCode, itemsByKey, rows);
         if (!constraintIssues.isEmpty()) {
-            throw new BizException("TYPE_CONSTRAINT", "存在超出字段类型或物理约束的值，保存已取消：" + constraintIssues.get(0).getMessage(), constraintIssues);
+            ValidationIssue first = constraintIssues.get(0);
+            if ("VALIDATION_ERROR".equals(first.getCode())) {
+                throw new BizException("VALIDATION_ERROR", first.getMessage(), constraintIssues);
+            }
+            throw new BizException("TYPE_CONSTRAINT", "存在超出字段类型或物理约束的值，保存已取消：" + first.getMessage(), constraintIssues);
         }
 
         // 收集本块 CALC 公式目标格集合（itemKey:fieldCode 或 *:fieldCode），用于服务端防护人工绕过公式覆盖权限
@@ -949,42 +954,31 @@ public class MaterialFillService {
                         // 未落库的合成行（默认值/空行）不造空记录，避免 CLEAR_FIELDS 触发 DATA_REV 与待更新（CR-006 4.15）
                         continue;
                     }
+                    Map<String, Object> cleanInsertData = filterNonNullValues(incomingValues);
+                    Map<String, Object> insertStates = mergeValueStates(null, null, incomingValues, incomingStates,
+                            manualSave, Boolean.TRUE.equals(r.get("forceState")));
                     String recKey = "DIM_" + itemKey + "_" + periodKey + "_" + dimKey;
                     jdbcTemplate.update(
                             "INSERT INTO OOS_PC_RPT_DIM_DATA (DIM_DATA_GID, REL_UNIT_GID, BLOCK_KEY, RECORD_KEY, ITEM_KEY, PERIOD_KEY, " +
                             "DIM_KEY, DIMENSION_JSON, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
                             "VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, '{}', 1, ?, ?, ?, ?)",
                             idGenerator.nextId(), relUnitGid, blockKey, recKey, itemKey, periodKey, dimKey,
-                            JsonUtils.toJson(incomingValues), JsonUtils.toJson(incomingStates), now, user, now, user);
-                    changedFieldsByItem.computeIfAbsent(itemKey, k -> new LinkedHashSet<>()).addAll(incomingValues.keySet());
+                            JsonUtils.toJson(cleanInsertData), JsonUtils.toJson(insertStates), now, user, now, user);
+                    changedFieldsByItem.computeIfAbsent(itemKey, k -> new LinkedHashSet<>()).addAll(cleanInsertData.keySet());
                     anyChanged = true;
                     upsertedCount++;
-                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, incomingValues, "维度填报新增", periodKey);
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, cleanInsertData, "维度填报新增", periodKey);
                 } else {
                     Map<String, Object> ex = existed.get(0);
                     Map<String, Object> oldData = JsonUtils.parseMap(ex.get("DATA_JSON"));
                     Map<String, Object> oldStates = JsonUtils.parseMap(ex.get("VALUE_STATE_JSON"));
-                    Map<String, Object> mergedData = new LinkedHashMap<>(oldData);
-                    mergedData.putAll(incomingValues);
-                    Map<String, Object> mergedStates = new LinkedHashMap<>(oldStates);
+                    Map<String, Object> mergedData = mergeRowData(oldData, incomingValues);
+                    Map<String, Object> mergedStates = mergeValueStates(oldData, oldStates, incomingValues, incomingStates,
+                            manualSave, Boolean.TRUE.equals(r.get("forceState")));
                     Set<String> changedFields = new LinkedHashSet<>();
                     for (Map.Entry<String, Object> e : incomingValues.entrySet()) {
-                        boolean changed = !isValueEquivalent(oldData.get(e.getKey()), e.getValue());
-                        if (changed) {
+                        if (!isValueEquivalent(oldData.get(e.getKey()), e.getValue())) {
                             changedFields.add(e.getKey());
-                        }
-                        if (e.getValue() == null) {
-                            mergedStates.put(e.getKey(), "CLEARED");
-                        } else if (incomingStates.containsKey(e.getKey())) {
-                            String incomingState = String.valueOf(incomingStates.get(e.getKey()));
-                            // A10/T07：系统来源（取数/计算/汇总）实际改数才刷新状态；值未变时保留原状态，
-                            // 避免同值取数把 MANUAL/MANUAL_OVERRIDE 抹成 FETCHED 并因状态差异递增 DATA_REV、作废取数资格
-                            boolean systemState = Set.of("FETCHED", "CALCULATED", "AGGREGATED").contains(incomingState);
-                            if (changed || !systemState || mergedStates.get(e.getKey()) == null) {
-                                mergedStates.put(e.getKey(), incomingState);
-                            }
-                        } else if (changed) {
-                            mergedStates.put(e.getKey(), "MANUAL");
                         }
                     }
                     if (!changedFields.isEmpty()) {
@@ -1056,21 +1050,37 @@ public class MaterialFillService {
                 Map<String, Object> r = rows.get(index);
                 String recKey = recordKeys.get(index);
                 Map<String, Object> incomingValues = normalizeRowValues(fieldByCode, null, (Map<String, Object>) r.getOrDefault("values", Map.of()));
+                Map<String, Object> incomingStates = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
+                boolean forceState = Boolean.TRUE.equals(r.get("forceState"));
                 DetailRow row = existing.get(recKey);
+                Map<String, Object> oldData = row == null ? Map.of() : JsonUtils.parseMap(row.dataJson());
+                Map<String, Object> oldStates = row == null ? Map.of() : JsonUtils.parseMap(row.statesJson());
                 if (manualSave) {
+                    boolean requiresOverrideMenu = incomingStates.entrySet().stream().anyMatch(st -> {
+                        if (!"MANUAL_OVERRIDE".equals(st.getValue())) return false;
+                        boolean alreadyOverridden = "MANUAL_OVERRIDE".equals(oldStates.get(st.getKey()));
+                        boolean valueChanged = !isValueEquivalent(oldData.get(st.getKey()), incomingValues.get(st.getKey()));
+                        return !alreadyOverridden || valueChanged;
+                    });
+                    if (requiresOverrideMenu) {
+                        authAdapter.requireMenu("OVERRIDE_FORMULA");
+                    }
                     // 明细块单元格写保护仅在人工保存生效；取数/计算/汇总/回导按各自规则写入（CR-006 4.5）
-                    Map<String, Object> oldDataForGuard = row == null ? Map.of() : JsonUtils.parseMap(row.dataJson());
-                    Map<String, Object> oldStatesForGuard = row == null ? Map.of() : JsonUtils.parseMap(row.statesJson());
-                    Map<String, Object> incomingStatesForGuard = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
-                    enforceCellWriteProtection(fieldByCode, null, null, oldDataForGuard, oldStatesForGuard,
-                            incomingValues, incomingStatesForGuard, formulaTargets, true);
+                    enforceCellWriteProtection(fieldByCode, null, null, oldData, oldStates,
+                            incomingValues, incomingStates, formulaTargets, true);
                 }
                 if (row == null) {
+                    if (!hasIncomingDataValues(List.of(Map.of("values", incomingValues)))) {
+                        throw new BizException("VALIDATION_ERROR", "明细块新增行至少须填写一个业务字段，禁止插入纯空明细行");
+                    }
                     long id = idGenerator.nextId();
-                    String dataJson = JsonUtils.toJson(incomingValues);
+                    Map<String, Object> cleanInsertData = filterNonNullValues(incomingValues);
+                    Map<String, Object> rowStates = mergeValueStates(null, null, incomingValues, incomingStates, manualSave, forceState);
+                    String dataJson = JsonUtils.toJson(cleanInsertData);
+                    String statesJson = JsonUtils.toJson(rowStates);
                     inserts.add(new Object[]{id, relUnitGid, blockKey, recKey, periodKey, sortIdx++,
-                            dataJson, now, user, now, user});
-                    existing.put(recKey, new DetailRow(id, dataJson, "{}"));
+                            dataJson, statesJson, now, user, now, user});
+                    existing.put(recKey, new DetailRow(id, dataJson, statesJson));
                     pendingKeys.add(recKey);
                     if (inserts.size() >= 500) {
                         insertDetailRows(inserts);
@@ -1078,12 +1088,14 @@ public class MaterialFillService {
                     }
                     anyChanged = true;
                     upsertedCount++;
-                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, null, incomingValues, "明细填报新增", periodKey);
+                    auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, null, cleanInsertData, "明细填报新增", periodKey);
                 } else {
-                    Map<String, Object> oldData = JsonUtils.parseMap(row.dataJson());
-                    Map<String, Object> merged = new LinkedHashMap<>(oldData);
-                    merged.putAll(incomingValues);
-                    if (!JsonUtils.toJson(oldData).equals(JsonUtils.toJson(merged))) {
+                    Map<String, Object> merged = mergeRowData(oldData, incomingValues);
+                    Map<String, Object> mergedStates = mergeValueStates(oldData, oldStates, incomingValues, incomingStates, manualSave, forceState);
+                    String mergedJson = JsonUtils.toJson(merged);
+                    String mergedStatesJson = JsonUtils.toJson(mergedStates);
+                    if (!JsonUtils.toJson(oldData).equals(mergedJson)
+                            || !JsonUtils.toJson(oldStates).equals(mergedStatesJson)) {
                         // 同一请求重复编辑刚新增的行时，先落库以保留逐行乐观锁和审计顺序。
                         if (pendingKeys.contains(recKey)) {
                             insertDetailRows(inserts);
@@ -1094,19 +1106,19 @@ public class MaterialFillService {
                         if (expRowRevObj != null) {
                             int expRowRev = Integer.parseInt(expRowRevObj.toString());
                             updated = jdbcTemplate.update(
-                                    "UPDATE OOS_PC_RPT_DTL_DATA SET DATA_JSON = ?, ROW_REV = ROW_REV + 1, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                                    "UPDATE OOS_PC_RPT_DTL_DATA SET DATA_JSON = ?, VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
                                     "WHERE DTL_DATA_GID = ? AND ROW_REV = ?",
-                                    JsonUtils.toJson(merged), now, user, row.id(), expRowRev);
+                                    mergedJson, mergedStatesJson, now, user, row.id(), expRowRev);
                         } else {
                             updated = jdbcTemplate.update(
-                                    "UPDATE OOS_PC_RPT_DTL_DATA SET DATA_JSON = ?, ROW_REV = ROW_REV + 1, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                                    "UPDATE OOS_PC_RPT_DTL_DATA SET DATA_JSON = ?, VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
                                     "WHERE DTL_DATA_GID = ?",
-                                    JsonUtils.toJson(merged), now, user, row.id());
+                                    mergedJson, mergedStatesJson, now, user, row.id());
                         }
                         if (updated == 0) {
                             throw new BizException("REV_CONFLICT", "明细行 [" + recKey + "] 已被其他用户并发修改，请刷新后重试", null, true);
                         }
-                        existing.put(recKey, new DetailRow(row.id(), JsonUtils.toJson(merged), row.statesJson()));
+                        existing.put(recKey, new DetailRow(row.id(), mergedJson, mergedStatesJson));
                         anyChanged = true;
                         upsertedCount++;
                         auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, oldData, merged, "明细填报修改", periodKey);
@@ -1169,7 +1181,7 @@ public class MaterialFillService {
         jdbcTemplate.batchUpdate("""
                 INSERT INTO OOS_PC_RPT_DTL_DATA (DTL_DATA_GID, REL_UNIT_GID, BLOCK_KEY, RECORD_KEY, PERIOD_KEY, SORT_NO,
                     DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER)
-                VALUES (?, ?, ?, ?, ?, ?, ?, '{}', '{}', 1, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', 1, ?, ?, ?, ?)
                 """, inserts);
         inserts.clear();
     }
@@ -1607,7 +1619,10 @@ public class MaterialFillService {
         for (Map<String, Object> r : rows) {
             String recKey = r.get("recordKey") != null && !r.get("recordKey").toString().isBlank()
                     ? r.get("recordKey").toString() : ("ENT_" + UUID.randomUUID().toString().substring(0, 12));
-            Map<String, Object> values = (Map<String, Object>) r.getOrDefault("values", Map.of());
+            Map<String, Object> rawValues = (Map<String, Object>) r.getOrDefault("values", Map.of());
+            Map<String, Object> values = normalizeRowValues(fieldByCode, null, rawValues);
+            Map<String, Object> incomingStates = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
+            boolean forceState = Boolean.TRUE.equals(r.get("forceState"));
 
             Map<String, Object> colVals = new LinkedHashMap<>();
             for (Map<String, Object> f : fields) {
@@ -1625,25 +1640,45 @@ public class MaterialFillService {
             List<Map<String, Object>> existed = jdbcTemplate.queryForList(
                     "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? AND RECORD_KEY = ?",
                     ctx.getRelUnitGid(), bk, periodKey, recKey);
-            if (manualSave) {
-                // 实体块单元格写保护仅在人工保存生效；取数/计算/汇总/回导不受影响（CR-006 4.5）
-                Map<String, Object> oldDataForGuard = new LinkedHashMap<>();
-                Map<String, Object> oldStatesForGuard = Map.of();
-                if (!existed.isEmpty()) {
-                    Map<String, Object> exRow = existed.get(0);
-                    for (Map<String, Object> f : fields) {
-                        String code = String.valueOf(f.get("fieldCode"));
-                        String phys = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
-                        oldDataForGuard.put(code, readColumnIgnoreCase(exRow, phys));
+            Map<String, Object> oldData = new LinkedHashMap<>();
+            Map<String, Object> oldStates;
+            if (!existed.isEmpty()) {
+                Map<String, Object> exRow = existed.get(0);
+                for (Map<String, Object> f : fields) {
+                    String code = String.valueOf(f.get("fieldCode"));
+                    String phys = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
+                    Object rawOld = readColumnIgnoreCase(exRow, phys);
+                    if ("BOOLEAN".equals(cellDataType(f, null)) && rawOld != null) {
+                        Boolean parsedOld = tryParseBooleanFlag(rawOld);
+                        oldData.put(code, parsedOld != null ? parsedOld : rawOld);
+                    } else {
+                        oldData.put(code, rawOld);
                     }
-                    Object oldStatesRaw = readColumnIgnoreCase(exRow, "VALUE_STATE_JSON");
-                    oldStatesForGuard = oldStatesRaw == null ? Map.of() : JsonUtils.parseMap(oldStatesRaw);
                 }
-                Map<String, Object> incomingStatesForGuard = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
-                enforceCellWriteProtection(fieldByCode, null, null, oldDataForGuard, oldStatesForGuard,
-                        values, incomingStatesForGuard, formulaTargets, true);
+                Object oldStatesRaw = readColumnIgnoreCase(exRow, "VALUE_STATE_JSON");
+                oldStates = oldStatesRaw == null ? Map.of() : JsonUtils.parseMap(oldStatesRaw);
+            } else {
+                oldStates = Map.of();
+            }
+            if (manualSave) {
+                boolean requiresOverrideMenu = incomingStates.entrySet().stream().anyMatch(st -> {
+                    if (!"MANUAL_OVERRIDE".equals(st.getValue())) return false;
+                    boolean alreadyOverridden = "MANUAL_OVERRIDE".equals(oldStates.get(st.getKey()));
+                    boolean valueChanged = !sameCellValue(oldData.get(st.getKey()), values.get(st.getKey()));
+                    return !alreadyOverridden || valueChanged;
+                });
+                if (requiresOverrideMenu) {
+                    authAdapter.requireMenu("OVERRIDE_FORMULA");
+                }
+                // 实体块单元格写保护仅在人工保存生效；取数/计算/汇总/回导不受影响（CR-006 4.5）
+                enforceCellWriteProtection(fieldByCode, null, null, oldData, oldStates,
+                        values, incomingStates, formulaTargets, true);
             }
             if (existed.isEmpty()) {
+                if (!hasIncomingDataValues(List.of(Map.of("values", values)))) {
+                    throw new BizException("VALIDATION_ERROR", "明细块新增行至少须填写一个业务字段，禁止插入纯空明细行");
+                }
+                Map<String, Object> rowStates = mergeValueStates(null, null, values, incomingStates, manualSave, forceState);
                 Map<String, Object> ins = new LinkedHashMap<>();
                 ins.put(pkCol, idGenerator.nextId());
                 if (physicalCols.contains("TASK_GID")) ins.put("TASK_GID", ctx.getTaskGid());
@@ -1654,7 +1689,7 @@ public class MaterialFillService {
                 ins.put("RECORD_KEY", recKey);
                 ins.put("PERIOD_KEY", periodKey);
                 ins.put("ROW_REV", 1);
-                ins.put("VALUE_STATE_JSON", "{}");
+                ins.put("VALUE_STATE_JSON", JsonUtils.toJson(rowStates));
                 ins.put("LINEAGE_JSON", "{}");
                 if (physicalCols.contains("CRE_TIME")) ins.put("CRE_TIME", now);
                 if (physicalCols.contains("FOUNDER")) ins.put("FOUNDER", user);
@@ -1670,24 +1705,31 @@ public class MaterialFillService {
                 upserted++;
                 auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
                         null, colVals, "实体明细新增", periodKey);
-            } else if (!colVals.isEmpty()) {
+            } else {
                 Map<String, Object> curRow = existed.get(0);
                 Map<String, Object> oldSubset = new LinkedHashMap<>();
                 boolean rowDiff = false;
                 for (Map.Entry<String, Object> e : colVals.entrySet()) {
-                    Object ov = curRow.get(e.getKey());
+                    Object ov = readColumnIgnoreCase(curRow, e.getKey());
                     oldSubset.put(e.getKey(), ov);
                     if (!entityValuesEqual(ov, e.getValue())) {
                         rowDiff = true;
                     }
                 }
-                if (!rowDiff) continue;
+                Map<String, Object> mergedStates = mergeValueStates(oldData, oldStates, values, incomingStates, manualSave, forceState);
+                String mergedStatesJson = JsonUtils.toJson(mergedStates);
+                boolean statesDiff = !JsonUtils.toJson(oldStates).equals(mergedStatesJson);
+                if (!rowDiff && !statesDiff) continue;
 
                 List<String> sets = new ArrayList<>();
                 List<Object> params = new ArrayList<>();
                 for (Map.Entry<String, Object> e : colVals.entrySet()) {
                     sets.add(e.getKey() + " = ?");
                     params.add(e.getValue());
+                }
+                if (physicalCols.contains("VALUE_STATE_JSON")) {
+                    sets.add("VALUE_STATE_JSON = ?");
+                    params.add(mergedStatesJson);
                 }
                 sets.add("ROW_REV = ROW_REV + 1");
                 if (physicalCols.contains("LAST_UP_TIME")) {
@@ -1698,7 +1740,7 @@ public class MaterialFillService {
                     sets.add("LS_MODIFIER = ?");
                     params.add(user);
                 }
-                params.add(((Number) curRow.get(pkCol)).longValue());
+                params.add(((Number) readColumnIgnoreCase(curRow, pkCol)).longValue());
                 String whereClause = " WHERE " + pkCol + " = ?";
                 if (r.get("expectedRowRev") != null) {
                     whereClause += " AND ROW_REV = ?";
@@ -1811,16 +1853,29 @@ public class MaterialFillService {
         return raw.toString();
     }
 
+    /** 布尔入参兼容 true/false、1/0、是/否（无法识别的非空输入返回 null，由约束校验拦截，避免静默转 false）。 */
+    private static Boolean tryParseBooleanFlag(Object raw) {
+        if (raw == null) return null;
+        if (raw instanceof Boolean b) return b;
+        if (raw instanceof Number n) {
+            BigDecimal bd = parseQuietly(n);
+            if (bd == null) return null;
+            if (bd.compareTo(BigDecimal.ONE) == 0) return Boolean.TRUE;
+            if (bd.compareTo(BigDecimal.ZERO) == 0) return Boolean.FALSE;
+            return null;
+        }
+        String s = raw.toString().trim();
+        if (s.isEmpty()) return null;
+        if ("1".equals(s) || "true".equalsIgnoreCase(s) || "是".equals(s)) return Boolean.TRUE;
+        if ("0".equals(s) || "false".equalsIgnoreCase(s) || "否".equals(s)) return Boolean.FALSE;
+        return null;
+    }
+
     /** 布尔入参兼容 true/false、1/0、是/否（前端下拉提交 true/false，目录口径按 1 是 0 否）。 */
     private static boolean parseBooleanFlag(Object raw) {
-        if (raw instanceof Boolean b) return b;
-        if (raw instanceof Number n) return n.intValue() != 0;
-        String s = raw.toString().trim();
-        if (s.isEmpty()) return false;
-        if ("1".equals(s) || "true".equalsIgnoreCase(s) || "是".equals(s)) return true;
-        if ("0".equals(s) || "false".equalsIgnoreCase(s) || "否".equals(s)) return false;
-        if (s.matches("-?\\d+(\\.\\d+)?")) return new java.math.BigDecimal(s).compareTo(java.math.BigDecimal.ZERO) != 0;
-        return Boolean.parseBoolean(s);
+        Boolean parsed = tryParseBooleanFlag(raw);
+        if (parsed != null) return parsed;
+        throw new BizException("VALIDATION_ERROR", "布尔值不合法（支持 true/false、1/0、是/否）: " + raw);
     }
 
     @SuppressWarnings("unchecked")
@@ -1869,7 +1924,8 @@ public class MaterialFillService {
             if ("NUMBER".equals(dt)) {
                 out.put(e.getKey(), DecimalUtils.toCanonicalString(DecimalUtils.parse(v)));
             } else if ("BOOLEAN".equals(dt)) {
-                out.put(e.getKey(), Boolean.parseBoolean(v.toString()));
+                Boolean parsed = tryParseBooleanFlag(v);
+                out.put(e.getKey(), parsed != null ? parsed : v.toString());
             } else {
                 out.put(e.getKey(), v.toString());
             }
@@ -1922,6 +1978,12 @@ public class MaterialFillService {
                                 .blockKey(bk).recordKey(recId).fieldKey(String.valueOf(f.get("fieldKey")))
                                 .message("字段 [" + f.get("fieldName") + "] 日期格式不合法（支持 yyyy-MM-dd / yyyy-MM / yyyy）: " + s).build());
                     }
+                } else if ("BOOLEAN".equals(dt)) {
+                    if (tryParseBooleanFlag(e.getValue()) == null) {
+                        issues.add(ValidationIssue.builder().severity("BLOCKING").code("VALIDATION_ERROR")
+                                .blockKey(bk).recordKey(recId).fieldKey(String.valueOf(f.get("fieldKey")))
+                                .message("字段 [" + f.get("fieldName") + "] 布尔值不合法（支持 true/false、1/0、是/否）: " + e.getValue()).build());
+                    }
                 } else if ("ENUM".equals(dt)) {
                     String enumCode = cellEnumCode(f, item);
                     if (!enumCode.isBlank()) {
@@ -1940,6 +2002,90 @@ public class MaterialFillService {
     }
 
     private static final java.util.regex.Pattern EXPR_IDENT_PATTERN = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+
+    /** 过滤新增行中的 null 键值，避免原无值字段落库为显式 null 键。 */
+    private static Map<String, Object> filterNonNullValues(Map<String, Object> incomingValues) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (incomingValues == null) return out;
+        for (Map.Entry<String, Object> e : incomingValues.entrySet()) {
+            if (e.getValue() != null) {
+                out.put(e.getKey(), e.getValue());
+            }
+        }
+        return out;
+    }
+
+    /** 合并已有行数据：原无该键（或原已为 null）且新值为 null 时不新增 null 键，仅对已有非空值置 null 清空。 */
+    private static Map<String, Object> mergeRowData(Map<String, Object> oldData, Map<String, Object> incomingValues) {
+        Map<String, Object> merged = oldData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(oldData);
+        if (incomingValues == null) return merged;
+        for (Map.Entry<String, Object> e : incomingValues.entrySet()) {
+            String key = e.getKey();
+            Object newVal = e.getValue();
+            if (newVal == null) {
+                Object oldVal = merged.get(key);
+                if (oldVal != null && !(oldVal instanceof String s && s.isBlank())) {
+                    merged.put(key, null);
+                }
+            } else {
+                merged.put(key, newVal);
+            }
+        }
+        return merged;
+    }
+
+    /**
+     * 合并单行字段值状态（DIMENSION / DTL_JSON / ENTITY 共用）。
+     */
+    // @feature fill-workspace @rule AT09
+    private Map<String, Object> mergeValueStates(Map<String, Object> oldData,
+                                                 Map<String, Object> oldStates,
+                                                 Map<String, Object> incomingValues,
+                                                 Map<String, Object> incomingStates,
+                                                 boolean manualSave) {
+        return mergeValueStates(oldData, oldStates, incomingValues, incomingStates, manualSave, false);
+    }
+
+    private Map<String, Object> mergeValueStates(Map<String, Object> oldData,
+                                                 Map<String, Object> oldStates,
+                                                 Map<String, Object> incomingValues,
+                                                 Map<String, Object> incomingStates,
+                                                 boolean manualSave,
+                                                 boolean forceState) {
+        Map<String, Object> mergedStates = oldStates == null ? new LinkedHashMap<>() : new LinkedHashMap<>(oldStates);
+        if (incomingValues == null) return mergedStates;
+        boolean isNewRow = oldData == null;
+        Map<String, Object> safeOld = oldData == null ? Map.of() : oldData;
+        Map<String, Object> safeIncomingStates = incomingStates == null ? Map.of() : incomingStates;
+
+        for (Map.Entry<String, Object> e : incomingValues.entrySet()) {
+            String key = e.getKey();
+            Object newVal = e.getValue();
+            Object oldVal = safeOld.get(key);
+            boolean hadOldVal = oldVal != null && !(oldVal instanceof String s && s.isBlank());
+            boolean changed = isNewRow ? (newVal != null) : !isValueEquivalent(oldVal, newVal);
+
+            if (newVal == null) {
+                if (!isNewRow && hadOldVal) {
+                    mergedStates.put(key, "CLEARED");
+                }
+                continue;
+            }
+
+            if (safeIncomingStates.containsKey(key) && safeIncomingStates.get(key) != null) {
+                String incomingState = String.valueOf(safeIncomingStates.get(key));
+                // A10/T07：系统来源（取数/计算/汇总）实际改数才刷新状态；值未变时保留原状态，
+                // 避免同值取数把 MANUAL/MANUAL_OVERRIDE 抹成 FETCHED 并因状态差异递增 DATA_REV、作废取数资格
+                boolean systemState = Set.of("FETCHED", "CALCULATED", "AGGREGATED").contains(incomingState);
+                if (isNewRow || changed || forceState || !systemState || mergedStates.get(key) == null) {
+                    mergedStates.put(key, incomingState);
+                }
+            } else if (isNewRow || changed) {
+                mergedStates.put(key, manualSave ? "MANUAL" : "FETCHED");
+            }
+        }
+        return mergedStates;
+    }
 
     /**
      * 比较新旧单元格值是否等价：均可解析为数字时按 {@link BigDecimal#compareTo} 比较，

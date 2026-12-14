@@ -406,6 +406,10 @@ public class ExcelService {
         Set<String> calcTargetCodes = new HashSet<>();
         for (Map<String, Object> rule : (List<Map<String, Object>>) tmplBlock.getOrDefault("rules", List.of())) {
             if ("CALC".equals(rule.get("rulePurpose"))) {
+                if (rule.get("target") instanceof Map<?, ?> target) {
+                    if (target.get("fieldKey") != null) calcTargetKeys.add(String.valueOf(target.get("fieldKey")));
+                    if (target.get("fieldCode") != null) calcTargetCodes.add(String.valueOf(target.get("fieldCode")));
+                }
                 if (rule.get("targetFieldKey") != null) calcTargetKeys.add(String.valueOf(rule.get("targetFieldKey")));
                 if (rule.get("targetFieldCode") != null) calcTargetCodes.add(String.valueOf(rule.get("targetFieldCode")));
             }
@@ -474,8 +478,12 @@ public class ExcelService {
     private static String normalizeForHash(Object raw, String dataType) {
         if (raw == null) return "";
         if ("NUMBER".equals(dataType)) {
-            BigDecimal bd = DecimalUtils.parse(raw);
-            if (bd != null) return DecimalUtils.toCanonicalString(bd);
+            try {
+                BigDecimal bd = DecimalUtils.parse(raw);
+                if (bd != null) return DecimalUtils.toCanonicalString(bd);
+            } catch (NumberFormatException ignored) {
+                // 非数值文本（如 FIXED_TEXT "—"）回退为去空白原文本
+            }
         }
         return raw.toString().trim();
     }
@@ -1025,8 +1033,9 @@ public class ExcelService {
                 for (Map<String, Object> rm : rowMetas) {
                     metaByRowNum.put(((Number) rm.get("rowNum")).intValue(), rm);
                 }
-                // REPLACE_PERIOD 会先删后建：明确列出文件未包含、将被清空的列，以及文件里不可写而被过滤的列
-                if ("REPLACE_PERIOD".equals(effDetailMode) && "DETAIL".equals(tableType) && tmplBlock != null) {
+                // REPLACE_PERIOD / APPEND / SYNC_KEYS 明细回导：明示不可写列（只读/公式列）将被过滤；REPLACE_PERIOD 额外列出文件缺失将被清空的列
+                if ("DETAIL".equals(tableType) && tmplBlock != null
+                        && ("REPLACE_PERIOD".equals(effDetailMode) || "APPEND".equals(effDetailMode) || "SYNC_KEYS".equals(effDetailMode))) {
                     Set<String> writableCodes = editableFieldCodes(tmplBlock);
                     Set<String> fileCodes = new LinkedHashSet<>();
                     for (Map<String, Object> col : cols) {
@@ -1040,9 +1049,9 @@ public class ExcelService {
                         String fn = tf.get("fieldName") != null ? tf.get("fieldName").toString() : fc;
                         Map<String, Object> entry = Map.of("blockKey", bk, "blockName", blockName,
                                 "fieldCode", fc, "fieldName", fn);
-                        if (!fileCodes.contains(fc)) {
+                        if ("REPLACE_PERIOD".equals(effDetailMode) && !fileCodes.contains(fc)) {
                             clearedFields.add(entry);
-                        } else if (!writableCodes.contains(fc)) {
+                        } else if (fileCodes.contains(fc) && !writableCodes.contains(fc)) {
                             ignoredFields.add(entry);
                         }
                     }
@@ -1347,8 +1356,11 @@ public class ExcelService {
                             blkIns++;
                         }
                     } else if ("APPEND".equals(effDetailMode)) {
+                        Set<String> editableCodes = editableFieldCodes(tmplBlock);
                         for (Map<String, Object> pr : parsedRows) {
-                            Map<String, Object> insPayload = Map.of("values", pr.get("values"));
+                            Map<String, Object> keepVals = new LinkedHashMap<>((Map<String, Object>) pr.getOrDefault("values", Map.of()));
+                            keepVals.keySet().retainAll(editableCodes);
+                            Map<String, Object> insPayload = Map.of("values", keepVals);
                             String pJson = JsonUtils.toJson(insPayload);
                             String pHash = JsonUtils.sha256(pJson);
                             stageHashes.add(pHash);
@@ -1360,7 +1372,10 @@ public class ExcelService {
                         }
                     } else {
                         // SYNC_KEYS：优先按组合业务主键 keyFields 匹配，未提供时按稳定 recordKey 同步（真正增/改/删）
+                        Set<String> editableCodes = editableFieldCodes(tmplBlock);
                         if (!cleanKeyFields.isEmpty()) {
+                            Set<String> insertAllowedCodes = new LinkedHashSet<>(editableCodes);
+                            insertAllowedCodes.addAll(cleanKeyFields);
                             Map<String, String> existingRecKeyByBizKey = new LinkedHashMap<>();
                             for (Map<String, Object> cr : curRows) {
                                 Map<String, Object> cv = (Map<String, Object>) cr.getOrDefault("values", Map.of());
@@ -1384,18 +1399,21 @@ public class ExcelService {
                                             "上传 Excel 中块 [" + bk + "] 存在重复的业务主键 [" + bizKey + "]，拒绝同步导入");
                                 }
                                 String targetRecKey = existingRecKeyByBizKey.get(bizKey);
+                                Map<String, Object> filteredVals = new LinkedHashMap<>(iv);
                                 Map<String, Object> stageRow = new LinkedHashMap<>();
-                                stageRow.put("values", iv);
                                 String op;
                                 if (targetRecKey != null) {
+                                    filteredVals.keySet().retainAll(editableCodes);
                                     stageRow.put("recordKey", targetRecKey);
                                     matchedExistingRecKeys.add(targetRecKey);
                                     op = "UPDATE";
                                     blkUpd++;
                                 } else {
+                                    filteredVals.keySet().retainAll(insertAllowedCodes);
                                     op = "INSERT";
                                     blkIns++;
                                 }
+                                stageRow.put("values", filteredVals);
                                 String pJson = JsonUtils.toJson(stageRow);
                                 String pHash = JsonUtils.sha256(pJson);
                                 stageHashes.add(pHash);
@@ -1428,8 +1446,10 @@ public class ExcelService {
                             Set<String> seenRecKeys = new HashSet<>();
                             for (Map<String, Object> pr : parsedRows) {
                                 String rk = pr.get("recordKey") != null ? pr.get("recordKey").toString() : null;
+                                Map<String, Object> filteredVals = new LinkedHashMap<>((Map<String, Object>) pr.getOrDefault("values", Map.of()));
+                                filteredVals.keySet().retainAll(editableCodes);
                                 Map<String, Object> stageRow = new LinkedHashMap<>();
-                                stageRow.put("values", pr.get("values"));
+                                stageRow.put("values", filteredVals);
                                 String op;
                                 if (rk != null && existingRecKeys.contains(rk) && seenRecKeys.add(rk)) {
                                     stageRow.put("recordKey", rk);
@@ -1721,7 +1741,7 @@ public class ExcelService {
                 ? cellCfg.get("kind").toString()
                 : String.valueOf(field.getOrDefault("defaultPurpose", "INPUT"));
         if (rawVal == null || rawVal.toString().isBlank()) {
-            if (applyDisplayFormat && "FIXED_TEXT".equals(kind)) {
+            if ("FIXED_TEXT".equals(kind)) {
                 Object defVal = cellCfg.containsKey("defaultValue") ? cellCfg.get("defaultValue") : field.get("defaultValue");
                 if (defVal != null && !defVal.toString().isBlank()) {
                     cell.setCellValue(defVal.toString());
@@ -1731,8 +1751,13 @@ public class ExcelService {
             return;
         }
         String dt = MaterialFillService.cellDataType(field, item);
-        if ("NUMBER".equals(dt) && !(applyDisplayFormat && "FIXED_TEXT".equals(kind))) {
-            BigDecimal bd = DecimalUtils.parse(rawVal);
+        if ("NUMBER".equals(dt) && !"FIXED_TEXT".equals(kind)) {
+            BigDecimal bd = null;
+            try {
+                bd = DecimalUtils.parse(rawVal);
+            } catch (NumberFormatException ignored) {
+                // 非数值文本回退按字符串写出，避免导出崩溃
+            }
             if (bd != null) {
                 // 超过 15 位有效数字按文本无损导出；原版式(可回导)导出保持原值不做显示格式转换；展示版与查询表按单元格/字段显示格式与小数位渲染
                 if (bd.precision() > 15) {

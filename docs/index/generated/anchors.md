@@ -15,6 +15,12 @@
 | `frontend/src/utils/aggregatePreview.ts` | `aggregatePreviewRows` | H06 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `invalidateAggPreview` | H06 |
 
+## binding
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `resolveEntityTable` | AT89 |
+
 ## calc-validate
 
 | 文件 | 符号 | 规则 |
@@ -86,9 +92,10 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/common/JsonUtils.java` | `parseMapExact` | AT50 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `describeSourceKey` | AT49 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyPart` | AT51 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyWriteValue` | AT49 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeWriteValue` | AT49 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `previewFetch` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `assertProfileCompatibleWithDataVersion` | AT79, AT83 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `createProfile` | AT79 |
@@ -120,6 +127,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateStaleManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `mergeValueStates` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `rawAggregationEnabled` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `resolveEntityPk` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `resolveEntityTable` | AT89 |
@@ -178,4 +186,10 @@
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT86 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `moveRule` | AT88 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `ruleOrderHints` | AT88 |
+
+## template-publish
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `copyVersionContent` | M02 |
 

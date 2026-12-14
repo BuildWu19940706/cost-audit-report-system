@@ -152,7 +152,8 @@ public class CalcAndValidateService {
                     String canonical = DecimalUtils.toCanonicalString(val);
                     Map<String, Object> curVals = (Map<String, Object>) curRow.get("values");
                     Object oldVal = curVals.get(targetFieldCode);
-                    if (!Objects.equals(oldVal == null ? null : oldVal.toString(), canonical)) {
+                    boolean forceRestoreManual = forceOverwriteManual && "MANUAL_OVERRIDE".equals(states.get(targetFieldCode));
+                    if (!Objects.equals(oldVal == null ? null : oldVal.toString(), canonical) || forceRestoreManual) {
                         curVals.put(targetFieldCode, canonical);
                         String rowUid = curRow.get("itemKey") != null ? ("I:" + curRow.get("itemKey")) : ("R:" + curRow.get("recordKey"));
                         Map<String, Object> pr = mergedPatchByRow.computeIfAbsent(rowUid, k -> {
@@ -163,6 +164,9 @@ public class CalcAndValidateService {
                             m.put("valueStates", new LinkedHashMap<String, Object>());
                             return m;
                         });
+                        if (forceRestoreManual) {
+                            pr.put("forceState", true);
+                        }
                         ((Map<String, Object>) pr.get("values")).put(targetFieldCode, canonical == null ? "" : canonical);
                         ((Map<String, Object>) pr.get("valueStates")).put(targetFieldCode, "CALCULATED");
                         updatedCells++;
