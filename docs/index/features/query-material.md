@@ -6,6 +6,7 @@ files:
   - backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/views/fill/QueryMaterialPanel.vue
   - frontend/src/views/fill/DataCompileView.vue
   - backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java
   - backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java
@@ -19,7 +20,7 @@ rules: [M11, G01, G03, AT87]
 
 ## 职责与入口
 
-`/query-reports` 重定向到 `/compile`。查询类资料在资料工作台打开，另有按模板执行与接口分页入口。
+`/query-reports` 重定向到 `/compile`。查询类资料在资料工作台内通过 `QueryMaterialPanel.vue` 打开只读面板，另有按模板执行与接口分页入口。
 
 ## API
 
@@ -34,7 +35,7 @@ rules: [M11, G01, G03, AT87]
 
 - `QueryReportService#executeMaterialQuery` 从 `OOS_PC_SOURCE_IND_REL_UNIT` 对应的实例上下文校验查询类型、管辖单位和多选开关。`executeTemplateQuery` 按模板版本执行，检查查询菜单。
 - `JobAndAuditController#searchQueryReport` 调用 `ExternalFetchAdapter` 的 `fetchPage`。资料导出由 `ExcelService#exportQueryReport` 生成。接口失败、超出分页或行数上限时检查查询条件。
-- `WriteGuardService#requireWritable` 拒绝查询类写入。查询结果不能当作填报草稿提报。
+- `WriteGuardService#requireWritable` 拒绝查询类写入。查询结果不能当作填报草稿提报；后续只读投影与禁 DML 边界见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)。
 
 ## 测试与关联卡片
 

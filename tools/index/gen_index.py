@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import difflib
 import re
 import sys
 from collections import defaultdict
@@ -278,31 +279,54 @@ def build() -> Dict[str, str]:
     }
 
 
-def main() -> int:
-    check = "--check" in sys.argv
-    outputs = build()
-    L.GENERATED_DIR.mkdir(parents=True, exist_ok=True)
-    stale = []
-    for name, content in outputs.items():
-        p = L.GENERATED_DIR / name
+def write_or_check(outputs: Dict[str, str], gen_dir: Path, check: bool = False) -> int:
+    gen_dir.mkdir(parents=True, exist_ok=True)
+    stale: List[str] = []
+    diffs: List[str] = []
+    for name, content in sorted(outputs.items()):
+        p = gen_dir / name
         old = p.read_text(encoding="utf-8") if p.exists() else None
         if old != content:
             stale.append(name)
-            if not check:
+            if check:
+                old_lines = (old or "").splitlines(keepends=True)
+                new_lines = content.splitlines(keepends=True)
+                udiff = list(difflib.unified_diff(old_lines, new_lines, fromfile=f"existing/{name}", tofile=f"generated/{name}", n=2))
+                if len(udiff) > 40:
+                    diffs.append("".join(udiff[:40]) + f"... ({len(udiff) - 40} more diff lines)\n")
+                else:
+                    diffs.append("".join(udiff))
+            else:
                 p.write_text(content, encoding="utf-8")
-    for p in L.GENERATED_DIR.glob("*.md"):
+    for p in sorted(gen_dir.glob("*.md")):
         if p.name not in outputs:
             stale.append(p.name)
-            if not check:
+            if check:
+                diffs.append(f"--- existing/{p.name}\n+++ /dev/null\n")
+            else:
                 p.unlink()
     if check:
         if stale:
-            print("索引机械层已过期：" + ", ".join(stale) + "\n请运行 python3 tools/index/gen_index.py")
+            print("索引机械层已过期：" + ", ".join(stale))
+            for d in diffs:
+                if d:
+                    print(d, end="")
+            print("请运行 python3 tools/index/gen_index.py")
             return 1
         print("索引机械层为最新。")
         return 0
-    print(f"已生成 {len(outputs)} 个文件到 {L.rel(L.GENERATED_DIR)}" + (f"（更新：{', '.join(stale)}）" if stale else "（无变化）"))
+    try:
+        rel_dir = gen_dir.resolve().relative_to(L.ROOT.resolve()).as_posix()
+    except ValueError:
+        rel_dir = str(gen_dir)
+    print(f"已生成 {len(outputs)} 个文件到 {rel_dir}" + (f"（更新：{', '.join(stale)}）" if stale else "（无变化）"))
     return 0
+
+
+def main() -> int:
+    check = "--check" in sys.argv
+    outputs = build()
+    return write_or_check(outputs, L.GENERATED_DIR, check=check)
 
 
 if __name__ == "__main__":

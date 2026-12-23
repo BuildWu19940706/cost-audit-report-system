@@ -30,8 +30,8 @@ rules: [T07, V05, G03, G05, AT84]
 
 - `MaterialController#previewFetch` 仅在明细 `directCommit=true` 且来源行数大于 5000 时创建 `FETCH_COMMIT` 作业，返回 `ASYNC` 和 `asyncJobGid`。5000 行仍同步提交。该判断直接使用常量。
 - `AsyncJobService#runAsync` 传入调用人快照，执行后清理用户上下文。`OOS_PC_RPT_ASYNC_JOB` 由 PENDING 经 RUNNING 进入 COMPLETED 或 FAILED。查看最终结果后再判定业务成功。
-- `AuditLogService#record` 写 `OOS_PC_RPT_CHANGE_LOG`，`queryLogs` 按任务、实例、对象类型等检索。执行记录、作业进度、业务变更是三类不同证据。
-- 取数与换版审计：`FETCH_COMMIT` 仍记录取数提交；`CLEAR_FIELDS_WRITE` 空集按保留执行时不产生删除审计；换版删除整块与实体列迁移分别写 `MIGRATE_BLOCK_DELETE`、`MIGRATE_ENTITY_ROW`（CR-018）。
+- `AuditLogService#record` 写 `OOS_PC_RPT_CHANGE_LOG`，`queryLogs` 按任务、实例、对象类型等检索。执行记录、作业进度、业务变更是三类不同证据；`OOS_PC_RPT_CHANGE_LOG` 与 `OOS_PC_RPT_APPROVAL_ACTION` 受表归属门禁的 Append-Only 红线约束（见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)）。
+- 取数与换版审计：`FetchExecutionService#commitFetch` 在提交前核验 `OOS_PC_RPT_EXEC_STAGE.PAYLOAD_HASH` 完整性，`FETCH_COMMIT` 仍记录取数提交；`CLEAR_FIELDS_WRITE` 空集按保留执行时不产生删除审计；换版删除整块与实体列迁移分别写 `MIGRATE_BLOCK_DELETE`、`MIGRATE_ENTITY_ROW`（CR-018）。
 
 ## 测试与关联卡片
 

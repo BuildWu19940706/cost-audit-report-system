@@ -1,0 +1,921 @@
+{
+  "$schemaNote": "蓝图第 3.1 节全部 37+2 张表唯一单写 Owner 归属清单（严格按完整 FQCN 授权）与按 (FQCN, method, table, op, maxCount) 精确冻结的存量例外清单。SYS_MOCK_* 三表严禁任何 Java 类执行 DML 写。",
+  "version": 2,
+  "dynamicEntityCatalog": {
+    "description": "根据 ADR 0001，实体物理明细表由 backend/src/main/resources/entity-catalogs.json 声明并由 DBA 独立交付建表；check_table_ownership 自动读取该目录中全部 catalogs[].table 并联动归属至 module.fill / EntityDataRepository。",
+    "catalogFile": "backend/src/main/resources/entity-catalogs.json",
+    "ownerModule": "module.fill",
+    "ownerRepository": "com.pipeline.report.module.fill.infra.EntityDataRepository",
+    "allowedWriteClasses": [
+      "com.pipeline.report.module.fill.infra.EntityDataRepository",
+      "com.pipeline.report.module.fill.MaterialFillService"
+    ]
+  },
+  "tables": {
+    "OOS_PC_AUDIT_TASKS": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.TaskRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.TaskRepository"
+      ],
+      "readAccess": "当前应用只读上游主数据；经 TaskFacade / kernel.guard / kernel.period"
+    },
+    "OOS_PC_AUDIT_TASK_SCOPE": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.TaskScopeRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.TaskScopeRepository",
+        "com.pipeline.report.module.task.TaskAndVersionService"
+      ],
+      "readAccess": "TaskFacade / kernel.guard / module.query"
+    },
+    "OOS_PC_AUDIT_DATA_VERSION": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.DataVersionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.DataVersionRepository",
+        "com.pipeline.report.module.task.TaskAndVersionService"
+      ],
+      "readAccess": "TaskFacade / module.query"
+    },
+    "OOS_PC_RPT_VERSION_EXT": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.DataVersionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.DataVersionRepository",
+        "com.pipeline.report.module.task.TaskAndVersionService"
+      ],
+      "readAccess": "TaskFacade / kernel.guard / module.query"
+    },
+    "OOS_PC_SOURCE_INDEX": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.MaterialCatalogRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.MaterialCatalogRepository",
+        "com.pipeline.report.module.task.TaskBindingService"
+      ],
+      "readAccess": "TaskFacade / kernel.period / module.query"
+    },
+    "OOS_PC_RPT_TASK_BINDING": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.TaskBindingRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.TaskBindingRepository",
+        "com.pipeline.report.module.task.TaskBindingService"
+      ],
+      "readAccess": "TaskFacade / kernel.guard / module.query"
+    },
+    "OOS_PC_RPT_MATERIAL_SCOPE": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.MaterialScopeRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.MaterialScopeRepository",
+        "com.pipeline.report.module.task.TaskBindingService"
+      ],
+      "readAccess": "TaskFacade / kernel.guard / module.query"
+    },
+    "OOS_PC_RPT_MIGRATION": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.task",
+      "ownerRepository": "com.pipeline.report.module.task.infra.MigrationRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.task.infra.MigrationRepository",
+        "com.pipeline.report.module.task.TaskBindingService"
+      ],
+      "readAccess": "module.task 内部"
+    },
+    "OOS_PC_SOURCE_IND_REL_UNIT": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.fill",
+      "ownerRepository": "com.pipeline.report.module.fill.infra.MaterialInstanceRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fill.infra.MaterialInstanceRepository",
+        "com.pipeline.report.module.fill.MaterialFillService"
+      ],
+      "readAccess": "FillInstanceFacade / kernel.guard / module.query"
+    },
+    "OOS_PC_RPT_DIM_DATA": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.fill",
+      "ownerRepository": "com.pipeline.report.module.fill.infra.DimDataRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fill.infra.DimDataRepository",
+        "com.pipeline.report.module.fill.MaterialFillService"
+      ],
+      "readAccess": "FillDataFacade"
+    },
+    "OOS_PC_RPT_DTL_DATA": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.fill",
+      "ownerRepository": "com.pipeline.report.module.fill.infra.DtlDataRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fill.infra.DtlDataRepository",
+        "com.pipeline.report.module.fill.MaterialFillService"
+      ],
+      "readAccess": "FillDataFacade"
+    },
+    "OOS_PC_ACCOUNT_ENTITY_REL": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.fill",
+      "ownerRepository": "com.pipeline.report.module.fill.infra.EntityDataRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fill.infra.EntityDataRepository",
+        "com.pipeline.report.module.fill.MaterialFillService"
+      ],
+      "readAccess": "FillDataFacade（DDL 归 DBA，实体目录自动联动）"
+    },
+    "OOS_PC_AUDIT_SPEC_CERTS": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.fill",
+      "ownerRepository": "com.pipeline.report.module.fill.infra.EntityDataRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fill.infra.EntityDataRepository",
+        "com.pipeline.report.module.fill.MaterialFillService"
+      ],
+      "readAccess": "FillDataFacade（DDL 归 DBA，实体目录自动联动）"
+    },
+    "OOS_PC_SPEC_ASSET_CARD": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "module.fill",
+      "ownerRepository": "com.pipeline.report.module.fill.infra.EntityDataRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fill.infra.EntityDataRepository",
+        "com.pipeline.report.module.fill.MaterialFillService"
+      ],
+      "readAccess": "FillDataFacade（DDL 归 DBA，实体目录自动联动）"
+    },
+    "OOS_PC_RPT_TEMPLATE": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade / module.query"
+    },
+    "OOS_PC_RPT_TMPL_VERSION": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateVersionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateVersionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade / module.query"
+    },
+    "OOS_PC_RPT_TMPL_BLOCK": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade / kernel.guard"
+    },
+    "OOS_PC_RPT_DIM_FIELD": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade"
+    },
+    "OOS_PC_RPT_DIM_ITEM": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade"
+    },
+    "OOS_PC_RPT_DTL_FIELD": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade"
+    },
+    "OOS_PC_RPT_BOUND_FIELD": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade"
+    },
+    "OOS_PC_RPT_RULE": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade（calc 只读消费快照）"
+    },
+    "OOS_PC_RPT_FETCH_PLAN": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade（fetch 只读消费快照）"
+    },
+    "OOS_PC_RPT_CUSTOM_TYPE": {
+      "since": "V5",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.CustomTypeRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.CustomTypeRepository",
+        "com.pipeline.report.module.template.TemplateService"
+      ],
+      "readAccess": "TemplateFacade（EntityCatalogSyncService 同包双写登记于冻结例外，Wave 2 收口至 CustomTypeRepository）"
+    },
+    "OOS_PC_RPT_RESOURCE": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.template",
+      "ownerRepository": "com.pipeline.report.module.template.infra.CatalogResourceRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.template.infra.CatalogResourceRepository",
+        "com.pipeline.report.module.template.EntityCatalogSyncService"
+      ],
+      "readAccess": "TemplateFacade"
+    },
+    "OOS_PC_RPT_FETCH_PROFILE": {
+      "since": "V9",
+      "category": "core-37",
+      "ownerModule": "module.fetch",
+      "ownerRepository": "com.pipeline.report.module.fetch.infra.FetchProfileRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fetch.infra.FetchProfileRepository",
+        "com.pipeline.report.module.fetch.FetchProfileService"
+      ],
+      "readAccess": "FetchProfileFacade / module.query"
+    },
+    "OOS_PC_RPT_FETCH_PROFILE_ITEM": {
+      "since": "V9",
+      "category": "core-37",
+      "ownerModule": "module.fetch",
+      "ownerRepository": "com.pipeline.report.module.fetch.infra.FetchProfileRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fetch.infra.FetchProfileRepository",
+        "com.pipeline.report.module.fetch.FetchProfileService"
+      ],
+      "readAccess": "FetchProfileFacade / module.query"
+    },
+    "OOS_PC_RPT_APPROVAL_ROUND": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.approval",
+      "ownerRepository": "com.pipeline.report.module.approval.infra.ApprovalRoundRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.approval.infra.ApprovalRoundRepository",
+        "com.pipeline.report.module.approval.ApprovalService"
+      ],
+      "readAccess": "ApprovalFacade / kernel.guard / module.query"
+    },
+    "OOS_PC_RPT_APPROVAL_ACTION": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "module.approval",
+      "ownerRepository": "com.pipeline.report.module.approval.infra.ApprovalActionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.approval.infra.ApprovalActionRepository",
+        "com.pipeline.report.module.approval.ApprovalService"
+      ],
+      "appendOnly": true,
+      "readAccess": "ApprovalFacade / module.query（严禁 UPDATE/DELETE）"
+    },
+    "OOS_PC_RPT_EXECUTION": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "kernel.execution",
+      "ownerRepository": "com.pipeline.report.kernel.execution.ExecutionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.kernel.execution.ExecutionRepository"
+      ],
+      "readAccess": "ExecutionLedgerService / module.query"
+    },
+    "OOS_PC_RPT_EXEC_STAGE": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "kernel.execution",
+      "ownerRepository": "com.pipeline.report.kernel.execution.ExecutionStageRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.kernel.execution.ExecutionStageRepository"
+      ],
+      "readAccess": "ExecutionLedgerService"
+    },
+    "OOS_PC_RPT_EXEC_SOURCE": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "kernel.execution",
+      "ownerRepository": "com.pipeline.report.kernel.execution.ExecutionRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.kernel.execution.ExecutionRepository"
+      ],
+      "readAccess": "ExecutionLedgerService"
+    },
+    "OOS_PC_RPT_ASYNC_JOB": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "kernel.asyncjob",
+      "ownerRepository": "com.pipeline.report.kernel.asyncjob.AsyncJobRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.kernel.asyncjob.AsyncJobRepository",
+        "com.pipeline.report.module.job.AsyncJobService"
+      ],
+      "readAccess": "AsyncTaskDispatcher / AsyncJobQueryService"
+    },
+    "OOS_PC_RPT_CHANGE_LOG": {
+      "since": "V3",
+      "category": "core-37",
+      "ownerModule": "kernel.audit",
+      "ownerRepository": "com.pipeline.report.kernel.audit.AuditLogRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.kernel.audit.AuditLogRepository",
+        "com.pipeline.report.module.job.AuditLogService"
+      ],
+      "appendOnly": true,
+      "readAccess": "AuditLogService（严格 Append-Only，严禁 UPDATE/DELETE）"
+    },
+    "SYS_MOCK_ORG": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "adapter.mock",
+      "ownerRepository": null,
+      "allowedWriteClasses": [],
+      "readAccess": "仅 V4 演示种子初始化，严禁任何 Java 类 DML 写入；仅 adapter.mock 只读访问，业务层经 OrgPort"
+    },
+    "SYS_MOCK_ORG_TRANSFER": {
+      "since": "V5",
+      "category": "core-37",
+      "ownerModule": "adapter.mock",
+      "ownerRepository": null,
+      "allowedWriteClasses": [],
+      "readAccess": "预留未启用死表，严禁任何 Java 类 DML 写入或业务引用"
+    },
+    "SYS_MOCK_USER": {
+      "since": "V1",
+      "category": "core-37",
+      "ownerModule": "adapter.mock",
+      "ownerRepository": null,
+      "allowedWriteClasses": [],
+      "readAccess": "仅 V4 演示种子初始化，严禁任何 Java 类 DML 写入；仅 adapter.mock 只读访问，业务层经 MenuAuthPort"
+    },
+    "OOS_PC_AUDIT_ADJ_CERTS": {
+      "since": "V16",
+      "category": "extra-2-dba-entity",
+      "ownerModule": "module.fill",
+      "ownerRepository": "com.pipeline.report.module.fill.infra.EntityDataRepository",
+      "allowedWriteClasses": [
+        "com.pipeline.report.module.fill.infra.EntityDataRepository",
+        "com.pipeline.report.module.fill.MaterialFillService"
+      ],
+      "readAccess": "FillDataFacade（DBA 独立交付表 database/ddl/V16,V18，受 ADR 0001 管理）"
+    },
+    "OOS_PC_RPT_SCHEMA_HISTORY": {
+      "since": "runtime",
+      "category": "extra-2-infra",
+      "ownerModule": "bootstrap",
+      "ownerRepository": "com.pipeline.report.bootstrap.GaussDbSchemaMigrator",
+      "allowedWriteClasses": [
+        "com.pipeline.report.bootstrap.GaussDbSchemaMigrator",
+        "com.pipeline.report.common.GaussDbSchemaMigrator"
+      ],
+      "readAccess": "仅 bootstrap.GaussDbSchemaMigrator 读写，业务代码零访问"
+    }
+  },
+  "frozenWriteExceptions": [
+    {
+      "class": "com.pipeline.report.module.template.EntityCatalogSyncService",
+      "method": "upsertCustomType",
+      "table": "OOS_PC_RPT_CUSTOM_TYPE",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 与 TemplateService 同包双写统一收口至 CustomTypeRepository"
+    },
+    {
+      "class": "com.pipeline.report.module.template.EntityCatalogSyncService",
+      "method": "upsertCustomType",
+      "table": "OOS_PC_RPT_CUSTOM_TYPE",
+      "op": "UPDATE",
+      "maxCount": 2,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 与 TemplateService 同包双写统一收口至 CustomTypeRepository"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_SOURCE_INDEX",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "restoreBindings",
+      "table": "OOS_PC_SOURCE_INDEX",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_TASK_BINDING",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "restoreBindings",
+      "table": "OOS_PC_RPT_TASK_BINDING",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_MATERIAL_SCOPE",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "restoreBindings",
+      "table": "OOS_PC_RPT_MATERIAL_SCOPE",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_MIGRATION",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_APPROVAL_ROUND",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_EXECUTION",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_EXEC_STAGE",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_EXEC_SOURCE",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_ASYNC_JOB",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    },
+    {
+      "class": "com.pipeline.report.module.approval.ApprovalService",
+      "method": "submit",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 收口至 FillInstanceFacade 统一锁序写主表"
+    },
+    {
+      "class": "com.pipeline.report.module.approval.ApprovalService",
+      "method": "review",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 2,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 收口至 FillInstanceFacade 统一锁序写主表"
+    },
+    {
+      "class": "com.pipeline.report.module.approval.ApprovalService",
+      "method": "withdraw",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 收口至 FillInstanceFacade 统一锁序写主表"
+    },
+    {
+      "class": "com.pipeline.report.module.fill.MaterialFillService",
+      "method": "reopenCompleted",
+      "table": "OOS_PC_RPT_APPROVAL_ROUND",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 将 reopenCompleted 迁回 module.approval"
+    },
+    {
+      "class": "com.pipeline.report.module.fill.MaterialFillService",
+      "method": "reopenCompleted",
+      "table": "OOS_PC_RPT_APPROVAL_ROUND",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 将 reopenCompleted 迁回 module.approval"
+    },
+    {
+      "class": "com.pipeline.report.module.fill.MaterialFillService",
+      "method": "reopenCompleted",
+      "table": "OOS_PC_RPT_APPROVAL_ACTION",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 2",
+      "reason": "Wave 2 将 reopenCompleted 迁回 module.approval"
+    },
+    {
+      "class": "com.pipeline.report.module.calc.CalcAndValidateService",
+      "method": "persistBlockLineage",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 改调 FillInstanceFacade 更新修订与块状态"
+    },
+    {
+      "class": "com.pipeline.report.module.calc.CalcAndValidateService",
+      "method": "validateMaterial",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 改调 FillInstanceFacade 更新校验状态"
+    },
+    {
+      "class": "com.pipeline.report.module.aggregate.UnitAggregationService",
+      "method": "executeAggregate",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 改调 FillInstanceFacade 更新汇总完整性"
+    },
+    {
+      "class": "com.pipeline.report.module.aggregate.UnitAggregationService",
+      "method": "executeAggregate",
+      "table": "OOS_PC_RPT_EXECUTION",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.aggregate.UnitAggregationService",
+      "method": "executeAggregate",
+      "table": "OOS_PC_RPT_EXEC_SOURCE",
+      "op": "INSERT",
+      "maxCount": 2,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.excel.ExcelService",
+      "method": "previewImport",
+      "table": "OOS_PC_RPT_EXECUTION",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.excel.ExcelService",
+      "method": "commitImport",
+      "table": "OOS_PC_RPT_EXECUTION",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.excel.ExcelService",
+      "method": "previewImport",
+      "table": "OOS_PC_RPT_EXEC_STAGE",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.fetch.FetchExecutionService",
+      "method": "previewFetch",
+      "table": "OOS_PC_RPT_EXECUTION",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.fetch.FetchExecutionService",
+      "method": "commitFetch",
+      "table": "OOS_PC_RPT_EXECUTION",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.fetch.FetchExecutionService",
+      "method": "previewFetch",
+      "table": "OOS_PC_RPT_EXEC_STAGE",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "copyDataVersion",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 版本复制改调 FillInstanceFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "copyDataVersion",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 版本复制改调 FillInstanceFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "setVersionFreeze",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 版本冻结改调 FillInstanceFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "copyDataVersion",
+      "table": "OOS_PC_RPT_DIM_DATA",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 版本复制改调 FillDataFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "copyDataVersion",
+      "table": "OOS_PC_RPT_DTL_DATA",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 版本复制改调 FillDataFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "copyDataVersion",
+      "table": "OOS_PC_RPT_APPROVAL_ROUND",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 版本复制初始审批轮次改调 ApprovalFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "copyDataVersion",
+      "table": "OOS_PC_RPT_EXECUTION",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "adoptMigration",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 2,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 换版迁移改调 FillInstanceFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "ensureInstanceExists",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 绑定初始化改调 FillInstanceFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "ensureInstanceExists",
+      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 绑定初始化改调 FillInstanceFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "adoptMigration",
+      "table": "OOS_PC_RPT_APPROVAL_ROUND",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 换版轮次重置改调 ApprovalFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "adoptMigration",
+      "table": "OOS_PC_RPT_APPROVAL_ROUND",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 换版轮次重置改调 ApprovalFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "ensureInstanceExists",
+      "table": "OOS_PC_RPT_APPROVAL_ROUND",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 绑定初始轮次改调 ApprovalFacade"
+    }
+  ],
+  "frozenAppendOnlyExceptions": [
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_CHANGE_LOG",
+      "op": "DELETE",
+      "maxCount": 2,
+      "clearWave": "Wave 1",
+      "reason": "历史 P0-05 缺陷，Wave 1 迁入 module.ops 时彻底废除物理删除"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "table": "OOS_PC_RPT_APPROVAL_ACTION",
+      "op": "DELETE",
+      "maxCount": 2,
+      "clearWave": "Wave 1",
+      "reason": "历史 P0-05 缺陷，Wave 1 迁入 module.ops 时彻底废除物理删除"
+    }
+  ],
+  "frozenSysMockRefExceptions": [
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "listTaskScopes",
+      "table": "SYS_MOCK_ORG",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 改为调用 OrgPort#findByCompIds 清除 SQL 直连"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "previewRebind",
+      "table": "SYS_MOCK_ORG",
+      "maxCount": 2,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 改为调用 OrgPort#findByCompIds 清除 SQL 直连"
+    }
+  ],
+  "frozenDynamicDmlExceptions": [
+    {
+      "class": "com.pipeline.report.module.task.TaskAndVersionService",
+      "method": "copyEntityTable",
+      "op": "INSERT",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 实体表版本复制收口至 FillDataFacade / EntityDataRepository"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "clearRemovedBlockRows",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 换版迁移清块收口至 FillDataFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "migrateEntityTable",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 换版迁移实体表收口至 FillDataFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.task.TaskBindingService",
+      "method": "migrateJsonTable",
+      "op": "UPDATE",
+      "maxCount": 1,
+      "clearWave": "Wave 3",
+      "reason": "Wave 3 换版迁移 JSON 表收口至 FillDataFacade"
+    },
+    {
+      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "method": "deleteMaterialsAndTemplates",
+      "op": "DELETE",
+      "maxCount": 1,
+      "clearWave": "Wave 1",
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+    }
+  ]
+}

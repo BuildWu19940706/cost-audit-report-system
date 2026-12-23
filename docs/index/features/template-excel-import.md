@@ -15,7 +15,7 @@ rules: [M01, M04, M17, AT01, AT87]
 
 ## 职责与入口
 
-`/templates` 的模板库支持标准 Excel 建模和交接包 T1 导入。填报数据回导走 Excel 工作台。
+`/templates` 的模板库（`TemplateCenterView.vue`，列表分页档位 100/200/500、默认 100）支持标准 Excel 建模和交接包 T1 导入。填报数据回导走 Excel 工作台。
 
 ## API
 
