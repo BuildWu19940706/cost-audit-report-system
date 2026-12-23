@@ -230,6 +230,7 @@ public class QueryReportService {
      *
      * @return 已写入 UTF-8 BOM CSV 的临时文件路径，由调用方流式写出并在 finally 中删除。
      */
+    // @feature query-material @rule M11, G01, G03
     public Path exportQueryCsvToTempFile(Long relUnitGid, String blockKey, List<String> compIds, Map<String, Object> filters) {
         QueryContext qc = resolveQueryContext(relUnitGid, blockKey, compIds, filters);
         List<Map<String, Object>> exportFields = qc.fields.stream()
@@ -262,6 +263,9 @@ public class QueryReportService {
         } catch (IOException e) {
             deleteQuietly(temp);
             throw new BizException("INTERNAL_ERROR", "导出 CSV 失败，请稍后重试", null, false);
+        } catch (Throwable t) {
+            deleteQuietly(temp);
+            throw t;
         }
     }
 

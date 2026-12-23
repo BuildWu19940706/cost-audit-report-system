@@ -534,12 +534,13 @@
 
 ### MaterialController
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 27 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 28 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listMaterials` | public | — | `fillService.listMaterials` |
 | `queryMaterial` | public | — | `queryReportService.executeMaterialQuery` |
+| `exportQueryCsv` | public | — | `queryReportService.exportQueryCsvToTempFile` |
 | `getMaterial` | public | — | `fillService.getMaterialDetail` |
 | `getAllBlocks` | public | — | `fillService.getAllBlocksPreview` |
 | `getMultiOrgData` | public | — | `fillService.getMultiOrgBlockData` |
@@ -693,18 +694,33 @@
 
 ### QueryReportService
 
-`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · @Service · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · @Service · 15 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `executeMaterialQuery` | public | — | — |
-| `executeMaterialQuery (重载2)` | public | OOS_PC_SOURCE_INDEX | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `executeMaterialQuery (重载2)` | public | OOS_PC_SOURCE_INDEX | — |
+| `resolveQueryContext` | private | — | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
 | `executeTemplateQuery` | public | — | — |
 | `executeTemplateQuery (重载2)` | public | — | `authAdapter.requireMenu`, `orgAdapter.getOrg`, `templateService.getVersionDetail` |
+| `exportQueryCsvToTempFile` | public | — | — |
+| `createExportTempFile` | private | — | — |
+| `deleteQuietly` | private | — | — |
+| `csvHeader` | private | — | — |
+| `csvDataLine` | private | — | — |
+| `writeCsvRow` | private | — | — |
 | `resolveQueryBlock` | private | — | — |
 | `buildResolvedParams` | private | — | — |
 | `forEachMappedRow` | private | — | `fetchAdapter.fetchPage` |
 | `matchesFilters` | private | — | — |
+
+### QueryReportService.QueryContext
+
+`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `QueryContext` | package | — | — |
 
 ### QueryReportService.QueryRows
 

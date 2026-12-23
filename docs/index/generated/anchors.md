@@ -151,6 +151,13 @@
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `persistCurrentBlock` | AT73 |
 | `frontend/src/views/task/BindingSettingView.vue` | `?` | AT84 |
 
+## query-material
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `exportQueryCsv` | — |
+| `backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` | `exportQueryCsvToTempFile` | M11, G01, G03 |
+
 ## template-designer
 
 | 文件 | 符号 | 规则 |

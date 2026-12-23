@@ -27,7 +27,7 @@
 | M08 | 项目身份与编码修改 | template-designer | 0 | ❌ |
 | M09 | 固定匹配字段配置 | template-designer | 0 | ❌ |
 | M10 | 固定期间及年度 | template-designer | 0 | ❌ |
-| M11 | 查询条件 | query-material, template-designer | 0 | ❌ |
+| M11 | 查询条件 | query-material, template-designer | 1 | ❌ |
 | M12 | 报表信息 | template-designer | 0 | ❌ |
 | M13 | 计算规则配置 | template-designer | 0 | ❌ |
 | M14 | 校验规则配置 | template-designer | 1 | ❌ |
@@ -130,9 +130,9 @@
 | E05 | 导出一致性 | excel-io | 0 | ❌ |
 | E06 | 标准回导与输出边界 | excel-io | 0 | ❌ |
 | E07 | 预置结构及名称行导出 | excel-io | 1 | ❌ |
-| G01 | 权限组合 | query-material, task-scope, write-guard | 2 | ❌ |
+| G01 | 权限组合 | query-material, task-scope, write-guard | 3 | ❌ |
 | G02 | 数据独立 | write-guard | 0 | BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions |
-| G03 | 规模及查询 | job-audit, query-material | 0 | ❌ |
+| G03 | 规模及查询 | job-audit, query-material | 1 | ❌ |
 | G04 | 冲突及重复请求 | write-guard | 0 | ❌ |
 | G05 | 校验与运行反馈 | job-audit | 0 | ❌ |
 | R54 | 固定模板年度及表头 | template-designer | 0 | ❌ |

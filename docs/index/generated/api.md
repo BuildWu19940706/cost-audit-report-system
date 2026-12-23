@@ -2,7 +2,7 @@
 
 # API 端点清单
 
-共 88 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 89 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
@@ -76,6 +76,7 @@
 | POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialController#freeze` | `fillService.setSingleFreeze` | `frontend/src/views/fill/DataCompileView.vue#freezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
 | GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `MaterialController#getMultiOrgData` | `fillService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchMergedPage` |
 | POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
+| POST | `/api/v1/materials/{relUnitGid}/query/export-csv` | `MaterialController#exportQueryCsv` | `queryReportService.exportQueryCsvToTempFile` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportCsv` |
 | POST | `/api/v1/materials/{relUnitGid}/reopen` | `MaterialController#reopen` | `fillService.reopenCompleted` | `frontend/src/views/fill/DataCompileView.vue#reopenCompletedSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#reopenCompletedMaterial` |
 | POST | `/api/v1/materials/{relUnitGid}/review` | `MaterialController#review` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
 | POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialController#reviewCopiedAggregation` | `fillService.reviewCopiedAggregation` | `frontend/src/views/fill/MaterialWorkspaceView.vue#reviewCopiedAgg` |

@@ -13,6 +13,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java
   - backend/src/test/java/com/pipeline/report/ReportSystemAcceptanceTest.java
+  - backend/src/test/java/com/pipeline/report/CsvExportIntegrityG1Test.java
 rules: [M11, G01, G03, AT87]
 ---
 
@@ -30,10 +31,11 @@ rules: [M11, G01, G03, AT87]
 | POST | `/api/v1/query-reports/execute-template` | `JobAndAuditController#executeQueryTemplate` |
 | POST | `/api/v1/query-reports/search` | `JobAndAuditController#searchQueryReport` |
 | POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` |
+| POST | `/api/v1/materials/{relUnitGid}/query/export-csv` | `MaterialController#exportQueryCsv` |
 
 ## 规则、落点与易错点
 
-- `QueryReportService#executeMaterialQuery` 从 `OOS_PC_SOURCE_IND_REL_UNIT` 对应的实例上下文校验查询类型、管辖单位和多选开关。`executeTemplateQuery` 按模板版本执行，检查查询菜单。
+- `QueryReportService#executeMaterialQuery` 从 `OOS_PC_SOURCE_IND_REL_UNIT` 对应的实例上下文校验查询类型、管辖单位和多选开关。`executeTemplateQuery` 按模板版本执行，检查查询菜单。`exportQueryCsvToTempFile` 实现受控全量流式 CSV 导出（默认上限 `report.query.csv-max-rows: 50000`，超限立即中止抛 `VALIDATION_ERROR` 禁止静默少行）。
 - `JobAndAuditController#searchQueryReport` 调用 `ExternalFetchAdapter` 的 `fetchPage`。资料导出由 `ExcelService#exportQueryReport` 生成。接口失败、超出分页或行数上限时检查查询条件。
 - `WriteGuardService#requireWritable` 拒绝查询类写入。查询结果不能当作填报草稿提报；后续只读投影与禁 DML 边界见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)。
 

@@ -70,6 +70,10 @@
 
 - 函数：`confirmAction`
 
+### frontend/src/utils/csvExportIntegrity.ts
+
+- 函数：`describeCsvPageMismatch`、`isCsvPageConsistent`、`collectAllDetailRows`
+
 ### frontend/src/utils/fetchMapping.ts
 
 - 函数：`readText`、`resolveContractFields`、`usedSourceFields`、`sourceFieldIssue`、`unmappedContractFields`、`buildSameNameMappings`、`repairSourceFieldsByName`、`removeInvalidMappings`、`collectMappingIssues`
@@ -169,7 +173,7 @@
 | `runAggExecute` | POST | `/materials/${relUnitGid.value}/aggregate/execute` | `MaterialController#executeAggregate` |
 | `exportExcel` | POST | `/materials/${relUnitGid.value}/export` | `ExcelController#exportExcel` |
 | `exportCsv` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `MaterialController#getMultiOrgData` |
-| `exportCsv` | GET | `/materials/${relUnitGid.value}` | `MaterialController#getMaterial` |
+| `exportCsv` | GET | `/materials/${snapshot.relUnitGid}` | `MaterialController#getMaterial` |
 | `onFileSelect` | POST | `/materials/${relUnitGid.value}/import/preview?${qs.toString()}` | `ExcelController#previewImport` |
 | `commitImport` | POST | `/import-executions/${importPreview.value.execGid}/commit` | `ExcelController#commitImport` |
 | `openHistory` | GET | `/materials/${relUnitGid.value}/approval-history` | `MaterialController#approvalHistory` |
@@ -183,6 +187,7 @@
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
 | `exportExcel` | POST | `/materials/${props.detail.relUnitGid}/query/export` | `ExcelController#exportQueryExcel` |
+| `exportCsv` | POST | `/materials/${props.detail.relUnitGid}/query/export-csv` | `MaterialController#exportQueryCsv` |
 
 ### frontend/src/views/task/BindingSettingView.vue
 

@@ -108,10 +108,10 @@ class CsvExportIntegrityG1Test {
         UserContext.set(authAdapter.loadUserByUsername("admin"));
         long rel = registerSplitDetailMaterial("G1-P01");
 
-        // 2023 年灌 250 行（> 默认页长 100，共 3 页），2024/2025 各灌 60 行，特征各异
+        // 2023 年灌 250 行（> 默认页长 100，共 3 页），2024/2025 各灌 120 行（均 > 默认页长 100），特征各异
         fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2023", "rows", splitRows("2023", 250)));
-        fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2024", "rows", splitRows("2024", 60)));
-        fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2025", "rows", splitRows("2025", 60)));
+        fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2024", "rows", splitRows("2024", 120)));
+        fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2025", "rows", splitRows("2025", 120)));
         UserContext.clear();
 
         // 逐页读取 2023 年数据（pageSize 默认 100），验证每页 100% 为 2023 且 total 恰为 250
@@ -137,17 +137,28 @@ class CsvExportIntegrityG1Test {
         assertEquals(250, accumulated, "2023 年应完整跨页读取 250 行");
     }
 
-    // P0-02：501 行查询资料（默认页长 20）全量导出精确输出 501 行 UTF-8 BOM CSV。
+    // P0-02：501 行查询资料（默认页长 20）在第 2 页场景下全量导出精确输出 501 行 UTF-8 BOM CSV。
     @Test
     void queryCsv501RowsExportsFullUtf8BomCsv() throws Exception {
         long northRel = registerQueryMaterial("G1-P02-501");
         fakeAdapter.respondWithRows(QUERY_FIELDS, buildQueryRows(501));
 
-        // StreamingResponseBody 异步写出，先 asyncStarted 再 asyncDispatch 等待流式写完
+        // 先模拟前端翻至第 2 页（pageSize=20），确认分页查询仅返回 20 行但 total=501
+        MvcResult page2Res = mvc.perform(post("/api/v1/materials/" + northRel + "/query")
+                        .header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageNum\":2,\"pageSize\":20,\"compIds\":[\"ORG_NORTH\"],\"filters\":{}}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode page2Root = objectMapper.readTree(page2Res.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(501, page2Root.path("data").path("total").asInt());
+        assertEquals(20, page2Root.path("data").path("rows").size());
+
+        // 随后在第 2 页场景下发起服务端全量 CSV 导出（StreamingResponseBody 异步写出）
         MvcResult asyncRes = mvc.perform(post("/api/v1/materials/" + northRel + "/query/export-csv")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content("{\"compIds\":[\"ORG_NORTH\"],\"filters\":{}}"))
                 .andExpect(request().asyncStarted())
                 .andReturn();
         MvcResult res = mvc.perform(asyncDispatch(asyncRes))
