@@ -580,5 +580,84 @@ class CliStrictAndDiffCheckTests(unittest.TestCase):
         self.assertNotEqual(C.exit_code_for(rep, strict=True), 0)
 
 
+class EdgeCaseHardeningTests(unittest.TestCase):
+    def test_schema_prefix_truncate_second_toplevel_class_empty_fp_and_yaml_edge_cases(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            java_dir = root / "backend/src/main/java/com/pipeline/report/module/template"
+            java_dir.mkdir(parents=True)
+            (java_dir / "TemplateService.java").write_text(
+                "package com.pipeline.report.module.template;\n"
+                "public class TemplateService {\n"
+                "  void badTruncate() { jdbc.execute(\"TRUNCATE TABLE OOS_PC_RPT_TEMPLATE\"); }\n"
+                "  void badSchemaDelete() { jdbc.update(\"DELETE FROM public.OOS_PC_RPT_CHANGE_LOG c WHERE c.ID=1\"); }\n"
+                "}\n"
+                "class SneakyHelper {\n"
+                "  void sneakyWrite() { jdbc.update(\"UPDATE OOS_PC_RPT_TEMPLATE SET A=1\"); }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            ownership = {
+                "tables": {
+                    "OOS_PC_RPT_TEMPLATE": {
+                        "ownerModule": "module.template",
+                        "ownerRepository": "com.pipeline.report.module.template.TemplateService",
+                        "allowedWriteClasses": ["com.pipeline.report.module.template.TemplateService"],
+                    },
+                    "OOS_PC_RPT_CHANGE_LOG": {
+                        "ownerModule": "kernel.audit",
+                        "ownerRepository": "com.pipeline.report.kernel.audit.AuditLogRepository",
+                        "allowedWriteClasses": ["com.pipeline.report.kernel.audit.AuditLogRepository"],
+                        "appendOnly": True,
+                    },
+                }
+            }
+            rep = C.Report()
+            C.check_table_ownership(rep, java_root=root / "backend/src/main/java", ownership=ownership, repo_root=root)
+            joined = "\n".join(rep.errors)
+            self.assertIn("TRUNCATE", joined)
+            self.assertIn("OOS_PC_RPT_CHANGE_LOG", joined)
+            self.assertIn("SneakyHelper", joined)
+
+            # 空指纹清单必须拒绝执行同步，绝不覆盖目标目录
+            src_g = root / "backend/src/main/resources/db/gaussdb"
+            dst_g = root / "database/gaussdb"
+            src_g.mkdir(parents=True)
+            dst_g.mkdir(parents=True)
+            (src_g / "V1__init.sql").write_text("NEW", encoding="utf-8")
+            (dst_g / "V1__init.sql").write_text("OLD", encoding="utf-8")
+            errs = L.sync_gaussdb_ddl(root=root, check_only=False, fingerprints={})
+            self.assertTrue(errs)
+            self.assertEqual((dst_g / "V1__init.sql").read_text(encoding="utf-8"), "OLD")
+
+            # 带引号点分 YAML 键、带行尾注释父键、System.getProperty、@ConfigurationProperties 日志字符串
+            res_dir = root / "backend/src/main/resources"
+            res_dir.mkdir(parents=True, exist_ok=True)
+            (res_dir / "application.yml").write_text(
+                "report: # parent comment\n"
+                '  "quoted.unused-key": 1\n'
+                "  sys-prop-only: 2\n"
+                "  logged-in-props: 3\n"
+                "  real-bound: 4\n",
+                encoding="utf-8",
+            )
+            (java_dir / "Props.java").write_text(
+                "package com.pipeline.report.module.template;\n"
+                '@ConfigurationProperties(prefix = "report")\n'
+                "public class Props {\n"
+                "  private int realBound;\n"
+                '  void init() { System.getProperty("report.sys-prop-only"); log.info("report.logged-in-props loggedInProps"); }\n'
+                "}\n",
+                encoding="utf-8",
+            )
+            rep2 = C.Report()
+            C.check_config_and_api_hygiene(rep2, repo_root=root, exceptions={"deadConfigKeys": {}})
+            joined2 = "\n".join(rep2.errors)
+            self.assertIn("report.quoted.unused-key", joined2)
+            self.assertIn("report.sys-prop-only", joined2)
+            self.assertIn("report.logged-in-props", joined2)
+            self.assertNotIn("report.real-bound", joined2)
+
+
 if __name__ == "__main__":
     unittest.main()

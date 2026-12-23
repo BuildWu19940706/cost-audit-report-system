@@ -652,10 +652,13 @@ def sync_gaussdb_ddl(
     fingerprints: Optional[Dict[str, str]] = None,
 ) -> List[str]:
     """单向镜像同步或校验 GaussDB DDL。
-    铁律：先完成 V1~V18 SHA-256 指纹校验；若存在任何指纹错误，立即中止且绝不修改目标目录。
+    铁律：先完成 V1~V18 SHA-256 指纹校验；若指纹清单缺失/为空或存在任何指纹错误，立即中止且绝不修改目标目录。
     """
     fps = load_immutable_fingerprints(root) if fingerprints is None else fingerprints
-    fp_errors = check_immutable_fingerprints(root, fps)
+    if not fps:
+        fp_errors = ["历史迁移脚本指纹清单 immutableMigrationSha256 缺失或为空，拒绝同步或校验"]
+    else:
+        fp_errors = check_immutable_fingerprints(root, fps)
     if fp_errors:
         if check_only:
             return fp_errors + check_gaussdb_mirror(root)
@@ -686,18 +689,19 @@ def sync_gaussdb_ddl(
 
 
 # --------------------------------------------------------------------------- Java DML 扫描辅助
+_OPT_SCHEMA = r"(?:[A-Z_][A-Z0-9_]*\.)?"
 DML_STATIC_PATTERNS = [
-    ("INSERT", re.compile(r"\bINSERT\s+INTO\s+([A-Z][A-Z0-9_]*)\b", re.I)),
+    ("INSERT", re.compile(rf"\bINSERT\s+INTO\s+{_OPT_SCHEMA}([A-Z][A-Z0-9_]*)\b", re.I)),
     (
         "UPDATE",
-        re.compile(r"\bUPDATE\s+([A-Z][A-Z0-9_]*)(?:\s+(?:AS\s+)?[A-Z][A-Z0-9_]*)?\s+SET\b", re.I),
+        re.compile(rf"\bUPDATE\s+{_OPT_SCHEMA}([A-Z][A-Z0-9_]*)(?:\s+(?:AS\s+)?[A-Z][A-Z0-9_]*)?\s+SET\b", re.I),
     ),
     (
         "DELETE",
-        re.compile(r"\bDELETE\s+FROM\s+([A-Z][A-Z0-9_]*)(?:\s+(?:AS\s+)?[A-Z][A-Z0-9_]*)?\b", re.I),
+        re.compile(rf"\bDELETE\s+FROM\s+{_OPT_SCHEMA}([A-Z][A-Z0-9_]*)(?:\s+(?:AS\s+)?[A-Z][A-Z0-9_]*)?\b", re.I),
     ),
-    ("MERGE", re.compile(r"\bMERGE\s+INTO\s+([A-Z][A-Z0-9_]*)\b", re.I)),
-    ("TRUNCATE", re.compile(r"\bTRUNCATE\s+(?:TABLE\s+)?([A-Z][A-Z0-9_]*)\b", re.I)),
+    ("MERGE", re.compile(rf"\bMERGE\s+INTO\s+{_OPT_SCHEMA}([A-Z][A-Z0-9_]*)\b", re.I)),
+    ("TRUNCATE", re.compile(rf"\bTRUNCATE\s+(?:TABLE\s+)?{_OPT_SCHEMA}([A-Z][A-Z0-9_]*)\b", re.I)),
 ]
 DML_DYNAMIC_RE = re.compile(
     r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s*[\"']\s*\+",
@@ -808,13 +812,13 @@ class JavaFileScan:
     fqcn: str
     package: str
     class_name: str
-    static_writes: List[Tuple[str, str, str, int]]   # (method, op, table, line)
-    dynamic_writes: List[Tuple[str, str, int]]       # (method, op, line)
-    sys_mock_refs: List[Tuple[str, str, int]]        # (method, table, line)
+    static_writes: List[Tuple[str, str, str, int, str]]   # (method, op, table, line, owner_fqcn)
+    dynamic_writes: List[Tuple[str, str, int, str]]       # (method, op, line, owner_fqcn)
+    sys_mock_refs: List[Tuple[str, str, int, str]]        # (method, table, line, owner_fqcn)
 
 
 def scan_java_file_dml(path: Path) -> JavaFileScan:
-    """按方法粒度扫描整个 Java 文件的静态/动态 DML 与 SYS_MOCK_* 引用。"""
+    """按顶层类与方法粒度扫描整个 Java 文件的静态/动态 DML 与 SYS_MOCK_* 引用。"""
     src = read(path)
     classes = parse_java(path)
     pkg = classes[0].package if classes else ""
@@ -824,29 +828,31 @@ def scan_java_file_dml(path: Path) -> JavaFileScan:
     cls_name = path.stem
     fqcn = f"{pkg}.{cls_name}" if pkg else cls_name
 
-    # 记录方法区间，其余类体（字段/静态常量/静态初始化块）归入 <class-body>
-    method_spans: List[Tuple[int, int, str]] = []
+    # 记录每个方法及其所属真实顶层类 FQCN（防止同文件内其他 package-private 顶层类冒充文件名 Owner）
+    method_spans: List[Tuple[int, int, str, str]] = []
     for c in classes:
+        top_name = c.parent if c.parent else c.name
+        owner_fqcn = f"{pkg}.{top_name}" if pkg else top_name
         for m in c.methods:
             mname = f"{c.name}#{m.name}" if c.parent else m.name
-            method_spans.append((m.start, m.end, mname))
+            method_spans.append((m.start, m.end, mname, owner_fqcn))
     method_spans.sort()
 
-    static_writes: List[Tuple[str, str, str, int]] = []
-    dynamic_writes: List[Tuple[str, str, int]] = []
-    sys_mock_refs: List[Tuple[str, str, int]] = []
+    static_writes: List[Tuple[str, str, str, int, str]] = []
+    dynamic_writes: List[Tuple[str, str, int, str]] = []
+    sys_mock_refs: List[Tuple[str, str, int, str]] = []
 
     covered = bytearray(len(src))
-    for start, end, mname in method_spans:
+    for start, end, mname, owner_fqcn in method_spans:
         base_ln = line_of(src, start)
         seg = src[start: end + 1]
         sw, dw = scan_java_dml(seg, base_line=base_ln)
         for op, tbl, ln in sw:
-            static_writes.append((mname, op, tbl, ln))
+            static_writes.append((mname, op, tbl, ln, owner_fqcn))
         for op, ln in dw:
-            dynamic_writes.append((mname, op, ln))
+            dynamic_writes.append((mname, op, ln, owner_fqcn))
         for tbl, ln in scan_java_sys_mock_refs(seg, base_line=base_ln):
-            sys_mock_refs.append((mname, tbl, ln))
+            sys_mock_refs.append((mname, tbl, ln, owner_fqcn))
         for k in range(start, min(end + 1, len(src))):
             covered[k] = 1
 
@@ -864,11 +870,11 @@ def scan_java_file_dml(path: Path) -> JavaFileScan:
             base_ln = line_of(src, i)
             sw, dw = scan_java_dml(seg, base_line=base_ln)
             for op, tbl, ln in sw:
-                static_writes.append(("<class-body>", op, tbl, ln))
+                static_writes.append(("<class-body>", op, tbl, ln, fqcn))
             for op, ln in dw:
-                dynamic_writes.append(("<class-body>", op, ln))
+                dynamic_writes.append(("<class-body>", op, ln, fqcn))
             for tbl, ln in scan_java_sys_mock_refs(seg, base_line=base_ln):
-                sys_mock_refs.append(("<class-body>", tbl, ln))
+                sys_mock_refs.append(("<class-body>", tbl, ln, fqcn))
         i = j
 
     return JavaFileScan(fqcn, pkg, cls_name, static_writes, dynamic_writes, sys_mock_refs)

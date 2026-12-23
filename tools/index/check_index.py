@@ -287,12 +287,27 @@ def check_table_ownership(
     for jf in L.java_files(java_root):
         rel_path = jf.resolve().relative_to(repo_root.resolve()).as_posix()
         scan = L.scan_java_file_dml(jf)
-        fqcn = scan.fqcn
 
-        for method, op, tbl, ln in scan.static_writes:
+        for method, op, tbl, ln, fqcn in scan.static_writes:
             meta = tables_cfg.get(tbl)
             if meta is None:
                 rep.err(f"[table_ownership] {rel_path}:{ln} ({fqcn}#{method}) 写入未登记归属表 `{tbl}` ({op})")
+                continue
+
+            # 0) TRUNCATE 全面禁止（即使是表 Owner 也不允许在业务代码中执行 TRUNCATE）
+            if op == "TRUNCATE":
+                tkey = (fqcn, method, tbl, op)
+                if tkey in frozen_writes:
+                    used_write_quota[tkey] += 1
+                    if used_write_quota[tkey] > frozen_writes[tkey]:
+                        rep.err(
+                            f"[table_ownership] {rel_path}:{ln} `{fqcn}#{method}` 对表 `{tbl}` 的 `TRUNCATE` "
+                            f"超过冻结上限 (允许 {frozen_writes[tkey]}，当前第 {used_write_quota[tkey]} 处)"
+                        )
+                else:
+                    rep.err(
+                        f"[table_ownership] {rel_path}:{ln} `{fqcn}#{method}` 禁止对表 `{tbl}` 执行 `TRUNCATE`"
+                    )
                 continue
 
             # 1) Append-Only 审计/审批动作表防删防改红线（精确到方法与次数上限）
@@ -311,7 +326,7 @@ def check_table_ownership(
                     )
                 continue
 
-            # 2) 唯一 Owner 写表红线（严格按 FQCN 授权，SYS_MOCK_* 禁止任何类写入）
+            # 2) 唯一 Owner 写表红线（严格按真实顶层类 FQCN 授权，SYS_MOCK_* 禁止任何类写入）
             allowed: Set[str] = {str(x) for x in (meta.get("allowedWriteClasses") or []) if x}
             owner_repo = meta.get("ownerRepository")
             if owner_repo:
@@ -336,8 +351,8 @@ def check_table_ownership(
                 )
 
         # 3) 动态表名 DML 红线（折叠静态拼接后才判动态写，精确到方法与次数上限）
-        for method, op, ln in scan.dynamic_writes:
-            if _is_fqcn_authorized(fqcn, dyn_owner_fqcns):
+        for method, op, ln, fqcn in scan.dynamic_writes:
+            if op != "TRUNCATE" and _is_fqcn_authorized(fqcn, dyn_owner_fqcns):
                 continue
             dkey = (fqcn, method, op)
             if dkey in frozen_dyn_dml:
@@ -353,7 +368,7 @@ def check_table_ownership(
                 )
 
         # 4) SYS_MOCK_* 引用隔离红线（大小写不敏感 + 跨行静态拼接，精确到方法与次数上限）
-        for method, tbl, ln in scan.sys_mock_refs:
+        for method, tbl, ln, fqcn in scan.sys_mock_refs:
             if _is_mock_adapter_fqcn(scan.package, fqcn):
                 continue
             mkey = (fqcn, method, tbl)
@@ -465,19 +480,32 @@ def check_ddl_consistency(
 
 
 # --------------------------------------------------------------------------- 门禁 3：配置与前端 API 卫生（严格 Spring 绑定）
-YAML_KEY_RE = re.compile(r"^(\s*)([A-Za-z0-9_.-]+)\s*:(.*)$")
+YAML_KEY_RE = re.compile(r'^(\s*)(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z0-9_.-]+))\s*:(.*)$')
 VALUE_ANNO_RE = re.compile(r'@Value\s*\(\s*"([^"]*)"\s*\)', re.S)
 PLACEHOLDER_KEY_RE = re.compile(r"\$\{\s*([A-Za-z0-9_.-]+)")
 ENV_GET_PROP_RE = re.compile(
-    r'\b(?:getProperty|getRequiredProperty|containsProperty|bind)\s*\(\s*"([A-Za-z0-9_.-]+)"'
+    r'(?<!System\.)\b(?:getProperty|getRequiredProperty|containsProperty|bind)\s*\(\s*"([A-Za-z0-9_.-]+)"'
 )
 CONFIG_PROPS_RE = re.compile(
     r'@ConfigurationProperties\s*\((?:[^)]*(?:prefix|value)\s*=\s*)?"([A-Za-z0-9_.-]+)"'
 )
 
 
+def _strip_yaml_inline_comment(val: str) -> str:
+    in_sq = False
+    in_dq = False
+    for idx, ch in enumerate(val):
+        if ch == "'" and not in_dq:
+            in_sq = not in_sq
+        elif ch == '"' and not in_sq:
+            in_dq = not in_dq
+        elif ch == "#" and not in_sq and not in_dq and (idx == 0 or val[idx - 1].isspace()):
+            return val[:idx].strip()
+    return val.strip()
+
+
 def _extract_yaml_leaf_keys(yml_text: str, prefix: str = "report.") -> Set[str]:
-    """缩进感知 YAML 叶子键提取器，同时支持嵌套缩进键与点分键（如 report.query.csv-max-rows）。"""
+    """缩进感知 YAML 叶子键提取器，同时支持嵌套缩进键、引号键、点分键及带行尾注释的父键。"""
     parsed: List[Tuple[int, str, str]] = []
     for raw in yml_text.splitlines():
         stripped = raw.strip()
@@ -486,7 +514,9 @@ def _extract_yaml_leaf_keys(yml_text: str, prefix: str = "report.") -> Set[str]:
         m = YAML_KEY_RE.match(raw)
         if not m:
             continue
-        parsed.append((len(m.group(1)), m.group(2), m.group(3).strip()))
+        key = m.group(2) or m.group(3) or m.group(4)
+        val = _strip_yaml_inline_comment(m.group(5))
+        parsed.append((len(m.group(1)), key, val))
 
     leaves: Set[str] = set()
     stack: List[Tuple[int, str]] = []
@@ -508,10 +538,38 @@ def _kebab_to_camel(segment: str) -> str:
     return parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:] if p)
 
 
+def _strip_java_strings(src: str) -> str:
+    """移除 Java 字符串字面量内容，防止 @ConfigurationProperties 类中的日志字符串被误判为字段绑定。"""
+    out = list(src)
+    i, n = 0, len(src)
+    while i < n:
+        if src.startswith('"""', i):
+            j = src.find('"""', i + 3)
+            j = n if j < 0 else j + 3
+            for k in range(i + 3, min(j - 3, n)):
+                if out[k] != "\n":
+                    out[k] = " "
+            i = j
+        elif src[i] in "\"'":
+            q = src[i]
+            j = i + 1
+            while j < n and src[j] != q:
+                if src[j] == "\\":
+                    j += 2
+                    continue
+                if out[j] != "\n":
+                    out[j] = " "
+                j += 1
+            i = j + 1
+        else:
+            i += 1
+    return "".join(out)
+
+
 def _collect_spring_bound_keys(java_dir: Path) -> Tuple[Set[str], List[Tuple[str, str]]]:
     """扫描主 Java 代码中真实的 Spring 配置绑定：
-    返回 (explicit_bound_keys, config_properties_classes[(prefix, class_source)])。
-    严禁将普通字符串字面量或日志输出误判为配置绑定。
+    返回 (explicit_bound_keys, config_properties_classes[(prefix, stripped_class_source)])。
+    严禁将普通字符串字面量、System.getProperty 或日志输出误判为 Spring 配置绑定。
     """
     explicit_keys: Set[str] = set()
     cfg_props_classes: List[Tuple[str, str]] = []
@@ -524,7 +582,7 @@ def _collect_spring_bound_keys(java_dir: Path) -> Tuple[Set[str], List[Tuple[str
         for em in ENV_GET_PROP_RE.finditer(folded):
             explicit_keys.add(em.group(1))
         for cm in CONFIG_PROPS_RE.finditer(folded):
-            cfg_props_classes.append((cm.group(1), folded))
+            cfg_props_classes.append((cm.group(1), _strip_java_strings(folded)))
     return explicit_keys, cfg_props_classes
 
 
@@ -537,10 +595,15 @@ def _is_config_key_spring_bound(
         return True
     for pfx, cls_src in cfg_props_classes:
         if key.startswith(pfx + "."):
-            tail = key[len(pfx) + 1:].split(".")[-1]
-            camel = _kebab_to_camel(tail)
-            # 在声明了 @ConfigurationProperties 的类体内匹配对应字段/record 属性名
-            if re.search(rf"\b{re.escape(camel)}\b", cls_src):
+            segments = key[len(pfx) + 1:].split(".")
+            # 逐段核对在声明了 @ConfigurationProperties 的类体中存在对应的字段/record 成员声明
+            if all(
+                re.search(
+                    rf"(?:private|protected|public|final|[A-Za-z_][\w<>?\[\],]*)\s+{re.escape(_kebab_to_camel(seg))}\s*(?:[=;,)])",
+                    cls_src,
+                )
+                for seg in segments
+            ):
                 return True
     return False
 
