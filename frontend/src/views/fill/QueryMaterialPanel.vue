@@ -173,7 +173,6 @@ import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
 import { useSessionStore } from '../../stores/session'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
-import { exportRowsToCsv } from '../../utils/headerTree'
 
 const props = defineProps<{ detail: any }>()
 const emit = defineEmits<{
@@ -315,21 +314,41 @@ async function exportExcel() {
 
 async function exportCsv() {
   if (!result.value || !activeBlock.value || !lastQuery) return
-  let rowsToExport = result.value.rows || []
   const request = lastQuery
-  const includeOrg = multiOrgMode.value
-  const unitTag = includeOrg ? `多单位(${request.body.compIds.length}家)` : (props.detail.sourceCompName || '')
+  const unitTag = multiOrgMode.value ? `多单位(${request.body.compIds.length}家)` : (props.detail.sourceCompName || '')
   const filename = `${props.detail.materialName}_${unitTag}_查询导出.csv`
-  const fields = activeBlock.value.fields || []
   exportingCsv.value = true
   try {
-    if (exportAllFlag.value && result.value.total > rowsToExport.length) {
-      // 沿用上次已执行的筛选条件，避免将表单中尚未提交的修改带入导出。
-      const full: any = await api.post(request.url, request.body, { params: { includeAllRows: true } })
-      rowsToExport = full.allMatchedRows ?? full.rows ?? []
+    // 封堵 P0-02：全量 CSV 改由服务端受控导出（复用管辖单位/多单位开关/筛选，含行数上限与 UTF-8 BOM），
+    // 彻底移除无效 includeAllRows=true 与 full.rows 单页静默降级。
+    const resp: any = await api.post(
+      `/materials/${props.detail.relUnitGid}/query/export-csv`,
+      {
+        blockKey: request.body.blockKey,
+        compIds: request.body.compIds,
+        filters: request.body.filters
+      },
+      { responseType: 'blob' }
+    )
+    const blob: Blob = resp.data
+    // 防御后端以 200 返回 application/json 错误体时正确解析提示（非 2xx 由 client.ts 拦截器统一还原）
+    if (blob && blob.type && blob.type.includes('application/json')) {
+      const errText = await blob.text()
+      try {
+        const errObj = JSON.parse(errText)
+        ElMessage.error(errObj.message || '导出失败')
+      } catch {
+        ElMessage.error('导出失败')
+      }
+      return
     }
-    exportRowsToCsv(filename, fields, rowsToExport, includeOrg)
-    ElMessage.success(`已导出 ${rowsToExport.length} 条记录`)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success('CSV 导出成功')
   } finally {
     exportingCsv.value = false
   }

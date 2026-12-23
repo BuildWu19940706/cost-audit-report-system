@@ -764,6 +764,7 @@ import { useSessionStore } from '../../stores/session'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
 import QueryMaterialPanel from './QueryMaterialPanel.vue'
 import { exportRowsToCsv } from '../../utils/headerTree'
+import { isCsvPageConsistent, describeCsvPageMismatch } from '../../utils/csvExportIntegrity'
 import { confirmAction } from '../../utils/confirmAction'
 import { aggregatePreviewRows } from '../../utils/aggregatePreview'
 
@@ -1797,11 +1798,22 @@ async function exportCsv() {
         if (!result.rows.length || rowsToExport.length >= result.total) break
       }
     } else if (block.tableType === 'DETAIL' && detailServerTotal.value > tableRows.value.length) {
+      // 封堵 P0-01：跨页拉取固定携带当前快照 periodKey，逐页校验期别与 dataRev 一致，中途变更立即中止
+      const snapshot = {
+        blockKey: activeBlockKey.value,
+        periodKey: activePeriodKey.value || detail.value.periodKey || 'TASK_PERIOD',
+        dataRev: Number(detail.value.dataRev)
+      }
       const allRows: any[] = []
       for (let page = 1; ; page++) {
         const res: any = await api.get(`/materials/${relUnitGid.value}`, {
-          params: { blockKey: activeBlockKey.value, pageNum: page, pageSize: 5000 }
+          params: { blockKey: snapshot.blockKey, periodKey: snapshot.periodKey, pageNum: page, pageSize: 5000 }
         })
+        const pageResult = { blockKey: res.activeBlockKey, periodKey: res.periodKey, dataRev: Number(res.dataRev) }
+        if (!isCsvPageConsistent(snapshot, pageResult)) {
+          ElMessage.error(describeCsvPageMismatch(snapshot, pageResult) || '导出中止：数据在导出期间发生变化，请刷新后重试')
+          return
+        }
         const chunk = res.data?.rows || []
         allRows.push(...chunk)
         const total = Number(res.data?.total ?? allRows.length)

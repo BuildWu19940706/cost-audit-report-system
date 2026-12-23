@@ -12,8 +12,13 @@ import com.pipeline.report.module.job.AsyncJobService;
 import com.pipeline.report.module.query.QueryReportService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 @Slf4j
@@ -59,6 +64,28 @@ public class MaterialController {
         int pageSize = Math.max(1, Math.min(rawPageSize, 500));
         // 对外查询接口固定 includeAllRows=false，全量行仅限服务端内部导出通道使用，防 OOM
         return ApiResponse.ok(queryReportService.executeMaterialQuery(relUnitGid, blockKey, compIds, filters, pageNum, pageSize, false));
+    }
+
+    /**
+     * 查询类资料全量 CSV 受控导出（封堵 P0-02 静默少行）：复用管辖单位过滤/多单位开关/筛选，服务端输出 UTF-8 BOM CSV，超限返回 VALIDATION_ERROR。
+     */
+    // @feature query-material
+    @PostMapping("/materials/{relUnitGid}/query/export-csv")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<byte[]> exportQueryCsv(
+            @PathVariable Long relUnitGid,
+            @RequestBody(required = false) Map<String, Object> req) {
+        Map<String, Object> body = req != null ? req : Map.of();
+        String blockKey = body.get("blockKey") != null ? body.get("blockKey").toString() : null;
+        List<String> compIds = body.get("compIds") instanceof List<?> list
+                ? list.stream().map(Object::toString).toList() : null;
+        Map<String, Object> filters = (Map<String, Object>) body.getOrDefault("filters", Map.of());
+        byte[] csv = queryReportService.exportQueryCsv(relUnitGid, blockKey, compIds, filters);
+        String encoded = URLEncoder.encode("query_report_" + relUnitGid + ".csv", StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encoded)
+                .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
+                .body(csv);
     }
 
     @GetMapping("/materials/{relUnitGid}")

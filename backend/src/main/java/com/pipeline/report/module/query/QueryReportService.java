@@ -9,10 +9,12 @@ import com.pipeline.report.common.UserContext;
 import com.pipeline.report.common.WriteGuardService;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -29,6 +31,10 @@ public class QueryReportService {
     private final OrgAdapter orgAdapter;
     private final WriteGuardService writeGuard;
     private final JdbcTemplate jdbcTemplate;
+
+    /** 查询资料全量 CSV 导出安全行数上限（Q7 裁决），超限返回 VALIDATION_ERROR，绝不静默截断。 */
+    @Value("${report.query.csv-max-rows:50000}")
+    private int csvMaxRows = 50000;
 
     /**
      * 按资料实例执行只读查询（穿透工作台主入口，严格按目标实例/选中单位解析 CTX_ORG）。
@@ -165,6 +171,58 @@ public class QueryReportService {
         out.put("fields", fields);
         matches.writeTo(out);
         return out;
+    }
+
+    /**
+     * 查询资料全量 CSV 受控导出（封堵 P0-02 静默少行）：
+     * 复用 {@link #executeMaterialQuery} 的管辖单位过滤、多单位开关与条件筛选，服务端输出 UTF-8 BOM CSV，
+     * 超过 {@code report.query.csv-max-rows} 上限时返回 VALIDATION_ERROR，绝不静默截断。
+     */
+    @SuppressWarnings("unchecked")
+    public byte[] exportQueryCsv(Long relUnitGid, String blockKey, List<String> compIds, Map<String, Object> filters) {
+        Map<String, Object> qr = executeMaterialQuery(relUnitGid, blockKey, compIds, filters, 1, csvMaxRows, true);
+        List<Map<String, Object>> allFields = (List<Map<String, Object>>) qr.getOrDefault("fields", List.of());
+        List<Map<String, Object>> exportFields = allFields.stream()
+                .filter(f -> f.get("exportable") == null || Boolean.TRUE.equals(f.get("exportable")))
+                .toList();
+        boolean multiOrgMode = Boolean.TRUE.equals(qr.get("multiOrgMode"));
+        List<Map<String, Object>> allRows = (List<Map<String, Object>>) qr.getOrDefault(
+                "allMatchedRows", qr.getOrDefault("rows", List.of()));
+        if (allRows.size() > csvMaxRows) {
+            throw new BizException("VALIDATION_ERROR",
+                    "查询结果共 " + allRows.size() + " 行，超过 CSV 导出上限(" + csvMaxRows + "行)，请缩小筛选范围后重试");
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append('\uFEFF');
+        List<String> header = new ArrayList<>();
+        if (multiOrgMode) header.add("编报单位");
+        for (Map<String, Object> f : exportFields) {
+            header.add(f.get("fieldName") != null ? String.valueOf(f.get("fieldName")) : String.valueOf(f.get("fieldCode")));
+        }
+        appendCsvLine(sb, header);
+        for (Map<String, Object> row : allRows) {
+            List<String> line = new ArrayList<>();
+            if (multiOrgMode) {
+                line.add(String.valueOf(row.getOrDefault("sourceCompName", row.getOrDefault("sourceCompId", ""))));
+            }
+            Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
+            for (Map<String, Object> f : exportFields) {
+                Object v = vals.get(String.valueOf(f.get("fieldCode")));
+                line.add(v == null ? "" : String.valueOf(v));
+            }
+            appendCsvLine(sb, line);
+        }
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static void appendCsvLine(StringBuilder sb, List<String> cells) {
+        for (int i = 0; i < cells.size(); i++) {
+            if (i > 0) sb.append(',');
+            String c = cells.get(i) == null ? "" : cells.get(i);
+            sb.append('"').append(c.replace("\"", "\"\"")).append('"');
+        }
+        sb.append("\r\n");
     }
 
     private Map<String, Object> resolveQueryBlock(List<Map<String, Object>> blocks, String blockKey) {
