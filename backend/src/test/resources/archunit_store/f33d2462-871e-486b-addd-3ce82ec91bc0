@@ -1,0 +1,5 @@
+Class <com.pipeline.report.adapter.MockExternalFetchAdapter> is 使用浮点类型(double/Double)或 doubleValue()/new BigDecimal(double) in (MockExternalFetchAdapter.java:0)
+Class <com.pipeline.report.common.WebConfig> is 使用浮点类型(double/Double)或 doubleValue()/new BigDecimal(double) in (WebConfig.java:0)
+Class <com.pipeline.report.module.excel.ExcelService> is 使用浮点类型(double/Double)或 doubleValue()/new BigDecimal(double) in (ExcelService.java:0)
+Class <com.pipeline.report.module.template.TemplateExcelImportService> is 使用浮点类型(double/Double)或 doubleValue()/new BigDecimal(double) in (TemplateExcelImportService.java:0)
+Class <com.pipeline.report.module.template.TemplateService> is 使用浮点类型(double/Double)或 doubleValue()/new BigDecimal(double) in (TemplateService.java:0)

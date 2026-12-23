@@ -3548,7 +3548,7 @@ const blockDefaultPlanKey = computed(() => {
 })
 
 function setDefaultFetchPlan(row: any) {
-  if (editingVer.readOnly) return
+  if (editingVer.value?.readOnly) return
   for (const p of currentBlock.value?.fetchPlans || []) p.isDefault = p.planKey === row.planKey
   if (fetchForm.value && fetchForm.value.planKey === row.planKey) fetchForm.value.isDefault = true
   else if (fetchForm.value) fetchForm.value.isDefault = false

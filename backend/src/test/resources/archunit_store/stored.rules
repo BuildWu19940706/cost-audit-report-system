@@ -1,0 +1,10 @@
+#
+#Thu Dec 24 00:49:08 CST 2026
+ARCH-07\ monetary\ and\ hashing\ core\ domains\ must\ be\ free\ of\ floating\ point=f33d2462-871e-486b-addd-3ce82ec91bc0
+ARCH-02\ engine\ and\ module\ domain\ layers\ must\ be\ framework-free=daca7ea4-7929-4bd7-ad9c-9eacecfcab70
+ARCH-01\ adapter.port\ layer\ must\ only\ depend\ on\ shared\ and\ JDK=5c1c267f-358d-4f7d-a542-17f99f1666cb
+ARCH-04\ cross-module\ access\ must\ go\ through\ facade\ only=0377407c-038a-4b91-bbbd-ca73d7bb45b7
+ARCH-05\ controllers\ must\ be\ free\ of\ SQL,\ transactions\ and\ mock\ adapters=3d1f3bc7-9b37-43be-aa2a-78faca4e6462
+ARCH-03\ business\ modules\ must\ form\ a\ DAG\ without\ cycles=5197440e-f3c0-4dc9-a37e-bea9ff06938e
+ARCH-06\ mock\ adapters\ and\ ops\ components\ must\ declare\ @Profile=9b944d6f-8cdb-4cf4-b453-ff38fbeac6b6
+ARCH-01\ shared\ layer\ must\ be\ pure=9f1b9350-094a-47de-9dda-4321c35d1018
