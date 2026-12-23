@@ -91,9 +91,8 @@
       },
       "UK_REL_UNIT_NEW_LINK": {
         "gauss": "UNIQUE UK_REL_UNIT_NEW_LINK(TASK_GID,DATA_VERSION_GID,SOURCE_INDEX_GID,SOURCE_COMP_ID) WHERE DATA_VERSION_GID IS NOT NULL",
-        "h2": "UK_REL_UNIT_NEW_LINK(TASK_GID,DATA_VERSION_GID,SOURCE_INDEX_GID,SOURCE_COMP_ID)",
-        "clearWave": "Wave 1",
-        "reason": "蓝图 3.5 节待在 Wave 1 V19 中于 H2 升级为 UNIQUE INDEX"
+        "h2": "UNIQUE UK_REL_UNIT_NEW_LINK(TASK_GID,DATA_VERSION_GID,SOURCE_INDEX_GID,SOURCE_COMP_ID)",
+        "reason": "H2 唯一索引不支持 WHERE 局部谓词，V19 已升级为 UNIQUE INDEX 并通过允许多个 NULL DATA_VERSION_GID 保持与 GaussDB 部分唯一索引语义等价"
       }
     }
   },

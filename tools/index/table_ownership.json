@@ -425,8 +425,7 @@
       "ownerModule": "bootstrap",
       "ownerRepository": "com.pipeline.report.bootstrap.GaussDbSchemaMigrator",
       "allowedWriteClasses": [
-        "com.pipeline.report.bootstrap.GaussDbSchemaMigrator",
-        "com.pipeline.report.common.GaussDbSchemaMigrator"
+        "com.pipeline.report.bootstrap.GaussDbSchemaMigrator"
       ],
       "readAccess": "仅 bootstrap.GaussDbSchemaMigrator 读写，业务代码零访问"
     }
