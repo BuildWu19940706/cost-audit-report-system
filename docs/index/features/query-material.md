@@ -48,3 +48,5 @@ rules: [M11, G01, G03, AT87]
 ## 变更历史
 
 [CR-013](../../changes/CR-013-查询匹配方式词表统一.md)。
+
+<!-- Wave 0 门禁基线同步：完成 P0-02 受控流式 CSV 导出端点登记与关联工作台视图 TS noImplicitReturns 校准。 -->
