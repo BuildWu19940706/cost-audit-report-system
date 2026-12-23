@@ -1,6 +1,152 @@
 {
-  "h2OnlyScripts": [
+  "$schemaNote": "显式门禁白名单（替代旧版盲跳过 V16/V18 机制）：所有三方 DDL 结构比对、V1~V18 不可变 SHA-256 指纹及 Wave 1 暂存死配置均在此精确声明。",
+  "dbaDeliveredScripts": [
     "V16__audit_adj_certs_entity_table.sql",
     "V18__fix_adj_certs_comments.sql"
-  ]
+  ],
+  "allowedColumnTypePairs": [
+    ["JSONB", "CLOB"],
+    ["TIMESTAMPTZ", "TIMESTAMP WITH TIME ZONE"],
+    ["TIMESTAMPTZ", "TIMESTAMP"],
+    ["NUMERIC(19)", "BIGINT"],
+    ["NUMERIC(2)", "SMALLINT"]
+  ],
+  "allowedIndexDiffs": {
+    "OOS_PC_ACCOUNT_ENTITY_REL": {
+      "IDX_ACC_ENT_INST_PERIOD": {
+        "gauss": "IDX_ACC_ENT_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY) WHERE REL_UNIT_GID IS NOT NULL",
+        "h2": "IDX_ACC_ENT_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)",
+        "reason": "H2 不支持普通索引 WHERE 局部谓词"
+      }
+    },
+    "OOS_PC_AUDIT_SPEC_CERTS": {
+      "IDX_SPEC_CERTS_DOCNO": {
+        "gauss": "IDX_SPEC_CERTS_DOCNO(REL_UNIT_GID,BLOCK_KEY,DOCUMENT_NO) WHERE REL_UNIT_GID IS NOT NULL",
+        "h2": "IDX_SPEC_CERTS_DOCNO(REL_UNIT_GID,BLOCK_KEY,DOCUMENT_NO)",
+        "reason": "H2 不支持普通索引 WHERE 局部谓词"
+      },
+      "IDX_SPEC_CERTS_INST_PERIOD": {
+        "gauss": "IDX_SPEC_CERTS_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY) WHERE REL_UNIT_GID IS NOT NULL",
+        "h2": "IDX_SPEC_CERTS_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)",
+        "reason": "H2 不支持普通索引 WHERE 局部谓词"
+      }
+    },
+    "OOS_PC_SPEC_ASSET_CARD": {
+      "IDX_SPEC_ASSET_CODE": {
+        "gauss": "IDX_SPEC_ASSET_CODE(REL_UNIT_GID,BLOCK_KEY,ASSET_CODE) WHERE REL_UNIT_GID IS NOT NULL",
+        "h2": "IDX_SPEC_ASSET_CODE(REL_UNIT_GID,BLOCK_KEY,ASSET_CODE)",
+        "reason": "H2 不支持普通索引 WHERE 局部谓词"
+      },
+      "IDX_SPEC_ASSET_INST_PERIOD": {
+        "gauss": "IDX_SPEC_ASSET_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY) WHERE REL_UNIT_GID IS NOT NULL",
+        "h2": "IDX_SPEC_ASSET_INST_PERIOD(REL_UNIT_GID,BLOCK_KEY,PERIOD_KEY)",
+        "reason": "H2 不支持普通索引 WHERE 局部谓词"
+      }
+    },
+    "OOS_PC_RPT_ASYNC_JOB": {
+      "IDX_RPT_ASYNC_JOB_TASK": {
+        "gauss": "IDX_RPT_ASYNC_JOB_TASK(TASK_GID,JOB_STATE,CRE_TIME DESC)",
+        "h2": "IDX_RPT_ASYNC_JOB_TASK(TASK_GID,JOB_STATE,CRE_TIME)",
+        "reason": "GaussDB 索引带 DESC 排序方向，H2 脚本省略 DESC"
+      }
+    },
+    "OOS_PC_RPT_CHANGE_LOG": {
+      "IDX_RPT_CHANGE_LOG_INST": {
+        "gauss": "IDX_RPT_CHANGE_LOG_INST(REL_UNIT_GID,BLOCK_KEY,ACTED_AT DESC)",
+        "h2": "IDX_RPT_CHANGE_LOG_INST(REL_UNIT_GID,BLOCK_KEY,ACTED_AT)",
+        "reason": "GaussDB 索引带 DESC 排序方向，H2 脚本省略 DESC"
+      }
+    },
+    "OOS_PC_RPT_APPROVAL_ROUND": {
+      "UK_RPT_ROUND_OPEN": {
+        "gauss": "UNIQUE UK_RPT_ROUND_OPEN(REL_UNIT_GID) WHERE ROUND_STATE = 'OPEN'",
+        "h2": "UK_RPT_ROUND_OPEN(REL_UNIT_GID)",
+        "reason": "H2 不支持带常量谓词的部分唯一索引，应用层 + openGauss G6 冒烟双保险"
+      }
+    },
+    "OOS_PC_RPT_TEMPLATE": {
+      "UK_RPT_TMPL_COMMON_CODE": {
+        "gauss": "UNIQUE UK_RPT_TMPL_COMMON_CODE(TMPL_CODE) WHERE SCOPE_TYPE = 'COMMON'",
+        "h2": "UK_RPT_TMPL_COMMON_CODE(TMPL_CODE)",
+        "reason": "H2 不支持带常量谓词的部分唯一索引，应用层 + openGauss G6 冒烟双保险"
+      },
+      "UK_RPT_TMPL_TASK_CODE": {
+        "gauss": "UNIQUE UK_RPT_TMPL_TASK_CODE(OWNER_TASK_GID,TMPL_CODE) WHERE SCOPE_TYPE = 'TASK'",
+        "h2": "UNIQUE UK_RPT_TMPL_TASK_CODE(OWNER_TASK_GID,TMPL_CODE)",
+        "reason": "H2 唯一索引忽略部分 WHERE 谓词，通过允许 NULL OWNER_TASK_GID 保持等价"
+      }
+    },
+    "OOS_PC_RPT_TMPL_VERSION": {
+      "UK_RPT_TMPL_VER_PUB_REQ": {
+        "gauss": "UNIQUE UK_RPT_TMPL_VER_PUB_REQ(TMPL_GID,PUBLISH_REQUEST_ID) WHERE VERSION_STATE = 'PUBLISHED' AND PUBLISH_REQUEST_ID IS NOT NULL",
+        "h2": "UNIQUE UK_RPT_TMPL_VER_PUB_REQ(TMPL_GID,PUBLISH_REQUEST_ID)",
+        "reason": "H2 唯一索引不支持 WHERE 谓词，草稿行 PUBLISH_REQUEST_ID 为 NULL 保持等价"
+      }
+    },
+    "OOS_PC_SOURCE_IND_REL_UNIT": {
+      "IDX_REL_UNIT_TASK_VER": {
+        "gauss": "IDX_REL_UNIT_TASK_VER(TASK_GID,DATA_VERSION_GID,SOURCE_COMP_ID) WHERE DATA_VERSION_GID IS NOT NULL",
+        "h2": "IDX_REL_UNIT_TASK_VER(TASK_GID,DATA_VERSION_GID,SOURCE_COMP_ID)",
+        "reason": "H2 不支持普通索引 WHERE 局部谓词"
+      },
+      "UK_REL_UNIT_NEW_LINK": {
+        "gauss": "UNIQUE UK_REL_UNIT_NEW_LINK(TASK_GID,DATA_VERSION_GID,SOURCE_INDEX_GID,SOURCE_COMP_ID) WHERE DATA_VERSION_GID IS NOT NULL",
+        "h2": "UK_REL_UNIT_NEW_LINK(TASK_GID,DATA_VERSION_GID,SOURCE_INDEX_GID,SOURCE_COMP_ID)",
+        "clearWave": "Wave 1",
+        "reason": "蓝图 3.5 节待在 Wave 1 V19 中于 H2 升级为 UNIQUE INDEX"
+      }
+    }
+  },
+  "deadConfigKeys": {
+    "report.db-dialect": {
+      "clearWave": "Wave 1",
+      "reason": "蓝图 3.5 节：Wave 1 引入 JdbcDialectHelper 消费该配置键"
+    },
+    "report.async-threshold-rows": {
+      "clearWave": "Wave 1",
+      "reason": "蓝图 3.4 节：Wave 1 引入 AsyncTaskDispatcher 消费该阈值替代硬编码 5000"
+    },
+    "report.original-excel-path": {
+      "clearWave": "Wave 1",
+      "reason": "application.yml 历史遗留未绑定配置键，待 Wave 1 清理或绑定"
+    }
+  },
+  "immutableMigrationSha256": {
+    "backend/src/main/resources/db/gaussdb/V1__init_existing_tables.sql": "7840f4d556ab49f07ef47f2e0dacb6f024bd74cd9e0d4c0263a16ce2db85c71d",
+    "backend/src/main/resources/db/gaussdb/V2__alter_existing_tables.sql": "816716613df188f4c33c61cf569fd5b9baa9c169956cd0ce593c9f893d63c184",
+    "backend/src/main/resources/db/gaussdb/V3__create_rpt_tables.sql": "6828e76781b3f2d98eb353fbbd18977b89a73ea6b4f25bfeb6cbf1068dd84205",
+    "backend/src/main/resources/db/gaussdb/V4__seed_mock_data.sql": "91881d0dc68e8605e41bb2543e716f654e18f307de595426950fc9205c8f3358",
+    "backend/src/main/resources/db/gaussdb/V5__enhance_prototype_features.sql": "808b520aeeef779f6158b7a7c6c7ce52f9a119bbe03698833aed3adcfc3e25ac",
+    "backend/src/main/resources/db/gaussdb/V6__update_basic_fetch_contract.sql": "05d23035f446990d1b852b3cf41f2e8303f6352576870e4c78125b114b60f5a0",
+    "backend/src/main/resources/db/gaussdb/V7__align_entity_catalog_and_indexes.sql": "d809042e4ab9489d4ece12434cd0df887f9abc69ed7d86b16cc3296e145c38c0",
+    "backend/src/main/resources/db/gaussdb/V8__performance_indexes.sql": "c7127723bafd67589229968eed34d6cdedc18887fe23dc26a2b51466c0e47000",
+    "backend/src/main/resources/db/gaussdb/V9__fetch_profile_and_rule_enhancements.sql": "01ecaa5de64a0e0c409648a9b884654ed9ec916e191d92ef5e711e234aa6f4f3",
+    "backend/src/main/resources/db/gaussdb/V10__allow_proxy_fill.sql": "fce7fc3ccb9e476fdf0df7e33ef1cec93d9f60dcae3430693b72e4f0054ffcbe",
+    "backend/src/main/resources/db/gaussdb/V11__align_unique_indexes.sql": "3c976e43a49738470fc11342a4208cd576ff20ed5dda6ac240d6b549eaf841f5",
+    "backend/src/main/resources/db/gaussdb/V12__fetch_rule_routing.sql": "b421f0caa7f56205c351cea929cc28ed83f9489f8f556ca4f6b8eab3572647be",
+    "backend/src/main/resources/db/gaussdb/V13__task_period_type_and_split.sql": "60b817b1e5e2050492a0747d21ad3c4add916fe697ad8f23233eebb0a3f5eb20",
+    "backend/src/main/resources/db/gaussdb/V14__entity_catalog_physical_columns.sql": "eaf0fa190cebed618a95e89ad40edc05bfba3e81d2fa15862de14e141d4e21c1",
+    "backend/src/main/resources/db/gaussdb/V15__normalize_query_mode.sql": "895fd667b4dd297b0bc0b8d8825858313c05445820434e1ae1b2beb48d663fd5",
+    "backend/src/main/resources/db/gaussdb/V17__register_basic_indicators_audit_contract.sql": "38663e42d3aba3fa54811a7d2725045d805fd3b8536fc1b98ef0134f4880aa06",
+    "database/ddl/V16__audit_adj_certs_entity_table.sql": "90ac8211f2517c780321d3a2f58b0d57d814d90dcbceb06e41a9bac3aca17094",
+    "database/ddl/V18__fix_adj_certs_comments.sql": "7711497ae004fde9266c05377de8e2c1e18eb36f84dd9acb4f06453b16a41393",
+    "backend/src/main/resources/db/h2/V1__init_existing_tables.sql": "8d0a2380139783563ce1ef860c976c52f7ea2fb61974321462d38527f4e695ec",
+    "backend/src/main/resources/db/h2/V2__alter_existing_tables.sql": "bd5377482cad552a78017b2906cd09ffe72430b5635ce2cd26eb4265a7d22320",
+    "backend/src/main/resources/db/h2/V3__create_rpt_tables.sql": "8d9b1c55131c102e1d740dea3d0eb7b6e92c58fb503fb7d6e6e7ad15b0aa00d5",
+    "backend/src/main/resources/db/h2/V4__seed_mock_data.sql": "93447b23f367af1dec737518c255f3fc99187cae31b92a65642fa4da4b56aeee",
+    "backend/src/main/resources/db/h2/V5__enhance_prototype_features.sql": "82858529b24ef932f4c113a690b257b745a1b3e615078aa0fbc3a213f738ffa1",
+    "backend/src/main/resources/db/h2/V6__update_basic_fetch_contract.sql": "999cf68489272716eae63403b447d6691372d0f64d6fb923a52e5c5cb7c1a051",
+    "backend/src/main/resources/db/h2/V7__align_entity_catalog_and_indexes.sql": "5b35adef9f4d2d587df97c15ba9d1405b7a2e866b9e01be6a8f8e155b7aa14c1",
+    "backend/src/main/resources/db/h2/V8__performance_indexes.sql": "c7127723bafd67589229968eed34d6cdedc18887fe23dc26a2b51466c0e47000",
+    "backend/src/main/resources/db/h2/V9__fetch_profile_and_rule_enhancements.sql": "100f5b26dc0ae895c710641ec33647f64b0519e6875c51ba6f152831fdd0e22d",
+    "backend/src/main/resources/db/h2/V10__allow_proxy_fill.sql": "048f4a1239ac56df671121e1ec48d02799db41b409a73676dec49d21b99d0ba4",
+    "backend/src/main/resources/db/h2/V11__align_unique_indexes.sql": "fc78dc78fd643587a4300fc82e3ba471bdc67c275374bbf71f7d225bdfbd176a",
+    "backend/src/main/resources/db/h2/V12__fetch_rule_routing.sql": "b421f0caa7f56205c351cea929cc28ed83f9489f8f556ca4f6b8eab3572647be",
+    "backend/src/main/resources/db/h2/V13__task_period_type_and_split.sql": "60b817b1e5e2050492a0747d21ad3c4add916fe697ad8f23233eebb0a3f5eb20",
+    "backend/src/main/resources/db/h2/V14__entity_catalog_physical_columns.sql": "b7ad1eef3e34508ee745aa8fa2604739feaade868e44195528bb7362b3dda152",
+    "backend/src/main/resources/db/h2/V15__normalize_query_mode.sql": "bf5325042382731763d65c69041e866721fff829e94bb5e72c4840c6ecb28ed9",
+    "backend/src/main/resources/db/h2/V16__audit_adj_certs_entity_table.sql": "e6276574dddf7aaf49c7469fdbf1a37af86c36056928ddd06ffe7f2298572bec",
+    "backend/src/main/resources/db/h2/V17__register_basic_indicators_audit_contract.sql": "eca0cc32757ed2e449adde8ec9ac49fcaf8c44325d1ecae72691c9031975398d",
+    "backend/src/main/resources/db/h2/V18__fix_adj_certs_comments.sql": "9d73bbffaeada6356a89c949d3bb290eb79d42759c99285809c76305f36db956"
+  }
 }

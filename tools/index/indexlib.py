@@ -19,6 +19,7 @@ FRONTEND_SRC = ROOT / "frontend/src"
 SQL_GAUSS = ROOT / "backend/src/main/resources/db/gaussdb"
 SQL_H2 = ROOT / "backend/src/main/resources/db/h2"
 SQL_DEPLOY = ROOT / "database/gaussdb"
+SQL_DDL = ROOT / "database/ddl"
 INDEX_DIR = ROOT / "docs/index"
 FEATURES_DIR = INDEX_DIR / "features"
 GENERATED_DIR = INDEX_DIR / "generated"
@@ -288,9 +289,72 @@ FN_PATTERNS = [
     (re.compile(r"^\s*(?:export\s+)?const\s+(\w+)\s*=\s*computed\b"), "computed"),
     (re.compile(r"^\s{2,}(?:async\s+)?(\w+)\s*\([^)]*\)\s*(?::\s*[^{]+)?\{\s*$"), "method"),
 ]
-API_CALL_RE = re.compile(r"\bapi\.(get|post|put|patch|delete)\s*(?:<[^>]*>)?\(\s*([`'\"])(.*?)\2", re.S)
+API_CLIENT_RE = re.compile(r"\b(?:api|http|httpClient|client)\.(get|post|put|patch|delete)\b")
+CONST_URL_RE = re.compile(r"\bconst\s+([A-Za-z_]\w*)\s*(?::\s*string\s*)?=\s*([`'\"])(.*?)\2", re.S)
 COMP_IMPORT_RE = re.compile(r"import\s+(\w+)\s+from\s+['\"]([^'\"]+\.vue)['\"]")
 JS_KEYWORDS = KEYWORDS | {"function", "catch", "constructor"}
+
+
+def _skip_ws(src: str, i: int) -> int:
+    n = len(src)
+    while i < n and src[i].isspace():
+        i += 1
+    return i
+
+
+def _skip_ts_generic(src: str, i: int) -> Optional[int]:
+    """若 src[i] == '<'，跳过任意嵌套深度的 TypeScript 泛型参数并返回 '>' 后索引。"""
+    if i >= len(src) or src[i] != "<":
+        return i
+    depth = 0
+    n = len(src)
+    quote = ""
+    while i < n:
+        ch = src[i]
+        if quote:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+        else:
+            if ch in "\"'`":
+                quote = ch
+            elif ch == "<":
+                depth += 1
+            elif ch == ">":
+                # 忽略箭头函数 `=>`
+                if i > 0 and src[i - 1] == "=":
+                    i += 1
+                    continue
+                depth -= 1
+                if depth == 0:
+                    return i + 1
+        i += 1
+    return None
+
+
+def _extract_js_string_arg(src: str, pos: int) -> Tuple[Optional[str], Optional[str]]:
+    """从 '(' 后提取首参：返回 (literal_value, var_name)。"""
+    i = _skip_ws(src, pos)
+    n = len(src)
+    if i >= n:
+        return None, None
+    if src[i] in "\"'`":
+        q = src[i]
+        j = i + 1
+        while j < n:
+            if src[j] == "\\":
+                j += 2
+                continue
+            if src[j] == q:
+                return src[i + 1: j], None
+            j += 1
+        return None, None
+    vm = re.match(r"([A-Za-z_]\w*)\s*(?:,|\))", src[i:])
+    if vm:
+        return None, vm.group(1)
+    return None, None
 
 
 def parse_front_file(path: Path) -> FrontFile:
@@ -303,14 +367,36 @@ def parse_front_file(path: Path) -> FrontFile:
             if m and m.group(1) not in JS_KEYWORDS:
                 fns.append(FrontFn(m.group(1), kind, idx))
                 break
+
+    # 收集简单的局部/模块字符串常量，便于解析 `const url = ...; http.post<...>(url, body)`
+    const_urls: List[Tuple[int, str, str]] = []
+    for cm in CONST_URL_RE.finditer(src):
+        const_urls.append((line_of(src, cm.start()), cm.group(1), cm.group(3)))
+
     calls: List[ApiCall] = []
-    for m in API_CALL_RE.finditer(src):
+    for m in API_CLIENT_RE.finditer(src):
+        pos = _skip_ws(src, m.end())
+        if pos < len(src) and src[pos] == "<":
+            after_gen = _skip_ts_generic(src, pos)
+            if after_gen is None:
+                continue
+            pos = _skip_ws(src, after_gen)
+        if pos >= len(src) or src[pos] != "(":
+            continue
+        raw, var_name = _extract_js_string_arg(src, pos + 1)
         ln = line_of(src, m.start())
+        if raw is None and var_name:
+            # 找当前行之前最近的同名常量定义
+            for cln, cname, cval in reversed(const_urls):
+                if cln <= ln and cname == var_name:
+                    raw = cval
+                    break
+        if raw is None:
+            continue
         encl = ""
         for fn in fns:
             if fn.line <= ln and fn.kind != "computed":
                 encl = fn.name
-        raw = m.group(3)
         for variant in _expand_ternary(raw):
             calls.append(ApiCall(m.group(1).upper(), raw, norm_api_path(variant), encl))
     comps = [f"{n} ← {p}" for n, p in COMP_IMPORT_RE.findall(src)]
@@ -402,9 +488,28 @@ def _vkey(p: Path) -> Tuple[int, str]:
     return (int(m.group(1)) if m else 0, p.name)
 
 
-def parse_sql_dir(d: Path) -> Dict[str, Table]:
+def _normalize_index_cols(cols_raw: str) -> str:
+    items = []
+    for part in cols_raw.split(","):
+        cleaned = re.sub(r"\s+", " ", part).strip().upper()
+        if cleaned:
+            items.append(cleaned)
+    return ",".join(items)
+
+
+def _remove_index_by_name(tables: Dict[str, Table], idx_name: str) -> None:
+    rx = re.compile(rf"^(?:UNIQUE\s+)?{re.escape(idx_name)}\(", re.I)
+    for t in tables.values():
+        t.indexes = [ix for ix in t.indexes if not rx.match(ix)]
+
+
+def parse_sql_dirs(dirs: List[Path]) -> Dict[str, Table]:
     tables: Dict[str, Table] = {}
-    for f in sorted(d.glob("V*.sql"), key=_vkey):
+    files: List[Path] = []
+    for d in dirs:
+        if d.exists():
+            files.extend(d.glob("V*.sql"))
+    for f in sorted(files, key=_vkey):
         ver = f.name.split("__")[0]
         for st in _split_sql(read(f)):
             u = re.sub(r"\s+", " ", st).strip()
@@ -418,12 +523,15 @@ def parse_sql_dir(d: Path) -> Dict[str, Table]:
                     if re.match(r"(CONSTRAINT|PRIMARY KEY|UNIQUE|FOREIGN KEY|CHECK)\b", line, re.I):
                         pk = re.search(r"PRIMARY KEY\s*\(([^)]*)\)", line, re.I)
                         if pk:
-                            t.pk = pk.group(1).replace(" ", "")
+                            t.pk = pk.group(1).replace(" ", "").upper()
                         continue
                     parts = line.split(None, 1)
                     cname = parts[0].strip('"').upper()
-                    ctype = re.split(r"\s+(?:DEFAULT|NOT|NULL|PRIMARY|GENERATED|CONSTRAINT|UNIQUE)\b", parts[1] if len(parts) > 1 else "", flags=re.I)[0].strip()
+                    rest = parts[1] if len(parts) > 1 else ""
+                    ctype = re.split(r"\s+(?:DEFAULT|NOT|NULL|PRIMARY|GENERATED|CONSTRAINT|UNIQUE)\b", rest, flags=re.I)[0].strip()
                     t.columns.setdefault(cname, Column(cname, ctype, since=ver))
+                    if re.search(r"\bPRIMARY\s+KEY\b", rest, re.I) and not t.pk:
+                        t.pk = cname
                 continue
             m = re.match(r"ALTER TABLE (?:IF EXISTS )?(\w+) ADD COLUMN (?:IF NOT EXISTS )?(\w+) (.*)$", u, re.I)
             if m:
@@ -445,11 +553,24 @@ def parse_sql_dir(d: Path) -> Dict[str, Table]:
             if m:
                 tables.pop(m.group(1).upper(), None)
                 continue
-            m = re.match(r"CREATE (UNIQUE )?INDEX (?:IF NOT EXISTS )?(\w+) ON (\w+)\s*(?:USING \w+\s*)?\((.*)\)", u, re.I)
+            m = re.match(r"DROP INDEX (?:IF EXISTS )?(\w+)", u, re.I)
+            if m:
+                _remove_index_by_name(tables, m.group(1).upper())
+                continue
+            m = re.match(
+                r"CREATE (UNIQUE )?INDEX (?:IF NOT EXISTS )?(\w+) ON (\w+)\s*(?:USING \w+\s*)?\(([^)]*)\)(?:\s+WHERE\s+(.*))?$",
+                u,
+                re.I,
+            )
             if m:
                 t = tables.get(m.group(3).upper())
                 if t:
-                    t.indexes.append(f"{'UNIQUE ' if m.group(1) else ''}{m.group(2)}({m.group(4).replace(' ', '')})")
+                    idx_name = m.group(2).upper()
+                    _remove_index_by_name({t.name: t}, idx_name)
+                    cols = _normalize_index_cols(m.group(4))
+                    where_text = re.sub(r"\s+", " ", m.group(5)).strip() if m.group(5) else ""
+                    where_clause = f" WHERE {where_text}" if where_text else ""
+                    t.indexes.append(f"{'UNIQUE ' if m.group(1) else ''}{idx_name}({cols}){where_clause}")
                 continue
             m = re.match(r"COMMENT ON TABLE (\w+) IS '(.*)'$", u, re.I | re.S)
             if m and m.group(1).upper() in tables:
@@ -461,6 +582,95 @@ def parse_sql_dir(d: Path) -> Dict[str, Table]:
                 if c:
                     c.comment = m.group(3).replace("''", "'")
     return tables
+
+
+def parse_sql_dir(d: Path) -> Dict[str, Table]:
+    return parse_sql_dirs([d])
+
+
+# --------------------------------------------------------------------------- Java DML 扫描辅助
+DML_STATIC_PATTERNS = [
+    ("INSERT", re.compile(r"\bINSERT\s+INTO\s+([A-Z][A-Z0-9_]*)\b", re.I)),
+    ("UPDATE", re.compile(r"\bUPDATE\s+([A-Z][A-Z0-9_]*)\s+SET\b", re.I)),
+    ("DELETE", re.compile(r"\bDELETE\s+FROM\s+([A-Z][A-Z0-9_]*)\b", re.I)),
+    ("MERGE", re.compile(r"\bMERGE\s+INTO\s+([A-Z][A-Z0-9_]*)\b", re.I)),
+    ("TRUNCATE", re.compile(r"\bTRUNCATE\s+(?:TABLE\s+)?([A-Z][A-Z0-9_]*)\b", re.I)),
+]
+DML_DYNAMIC_RE = re.compile(
+    r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+[\"']\s*\+",
+    re.I,
+)
+SYS_MOCK_RE = re.compile(r"\b(SYS_MOCK_[A-Z0-9_]+)\b")
+
+
+def strip_java_comments(src: str) -> str:
+    """移除 Java 单行/多行注释（保留字符串字面量与换行行号）。"""
+    out = list(src)
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if src.startswith('"""', i):
+            j = src.find('"""', i + 3)
+            i = n if j < 0 else j + 3
+        elif c in "\"'":
+            q = c
+            j = i + 1
+            while j < n and src[j] != q:
+                if src[j] == "\\":
+                    j += 1
+                elif src[j] == "\n":
+                    break
+                j += 1
+            i = j + 1
+        elif c == "/" and nxt == "/":
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            for k in range(i, j):
+                out[k] = " "
+            i = j
+        elif c == "/" and nxt == "*":
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            for k in range(i, j):
+                if out[k] != "\n":
+                    out[k] = " "
+            i = j
+        else:
+            i += 1
+    return "".join(out)
+
+
+def _collapse_java_string_concats(src: str) -> str:
+    """把跨行字符串拼接 `"..." + "..."` 折叠为单段文本（同时保持行号映射近似）。"""
+    return re.sub(r'"\s*\+\s*"', "", src)
+
+
+def scan_java_dml(src: str) -> Tuple[List[Tuple[str, str, int]], List[Tuple[str, int]]]:
+    """扫描 Java 源码中的表写 DML：
+    返回 (static_writes, dynamic_writes)：
+      - static_writes: [(op, table_upper, line_no)]，op ∈ {INSERT, UPDATE, DELETE, MERGE, TRUNCATE}
+      - dynamic_writes: [(op, line_no)]，匹配 `"DELETE FROM " + table` 等动态表名写
+    """
+    cleaned = strip_java_comments(src)
+    collapsed = _collapse_java_string_concats(cleaned)
+    static_writes: List[Tuple[str, str, int]] = []
+    for op, rx in DML_STATIC_PATTERNS:
+        for m in rx.finditer(collapsed):
+            tbl = m.group(1).upper()
+            if tbl.startswith(("OOS_PC_", "SYS_")):
+                static_writes.append((op, tbl, line_of(collapsed, m.start())))
+    dynamic_writes: List[Tuple[str, int]] = []
+    for m in DML_DYNAMIC_RE.finditer(cleaned):
+        op_token = m.group(1).upper().split()[0]
+        dynamic_writes.append((op_token, line_of(cleaned, m.start())))
+    return static_writes, dynamic_writes
+
+
+def scan_java_sys_mock_refs(src: str) -> List[Tuple[str, int]]:
+    """扫描去注释后的 Java 源码中所有 SYS_MOCK_* 引用，返回 [(table_name, line_no)]。"""
+    cleaned = strip_java_comments(src)
+    return [(m.group(1).upper(), line_of(cleaned, m.start())) for m in SYS_MOCK_RE.finditer(cleaned)]
 
 
 def _split_cols(body: str) -> List[str]:

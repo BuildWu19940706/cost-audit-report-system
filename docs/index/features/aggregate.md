@@ -33,6 +33,7 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 
 ## 后端核心符号
 - `UnitAggregationService#executeAggregate`：校验明细块禁归集、按 `fieldKey -> fieldCode` 映射参与字段、单元格级 `(itemKey, fieldCode)` 排除 `RECALCULATE` 目标；汇总后仅对本块与其依赖块触发 `RECALCULATE` 联动重算，默认不强制覆盖人工值。
+- `TemplateService#saveDraft`（经 `writeVersionBlocks` 落库）：持久化维度块 `unitAggregation` 配置并保留 `fieldKey` 语义；跨单位汇总执行、台账与实例写归属详见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)。
 
 ## 业务规则与不变量
 - **AT74**：`unitAggregation.fields` 统一存 `fieldKey` 并兼容历史 `fieldCode`；取消空列表兜底全量数值列求和；`DETAIL` 块强制返回 `FORBIDDEN`。

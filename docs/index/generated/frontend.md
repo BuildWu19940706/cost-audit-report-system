@@ -168,6 +168,7 @@
 | `runAggPreview` | POST | `/materials/${relUnitGid.value}/aggregate/preview` | `MaterialController#previewAggregate` |
 | `runAggExecute` | POST | `/materials/${relUnitGid.value}/aggregate/execute` | `MaterialController#executeAggregate` |
 | `exportExcel` | POST | `/materials/${relUnitGid.value}/export` | `ExcelController#exportExcel` |
+| `exportCsv` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `MaterialController#getMultiOrgData` |
 | `exportCsv` | GET | `/materials/${relUnitGid.value}` | `MaterialController#getMaterial` |
 | `onFileSelect` | POST | `/materials/${relUnitGid.value}/import/preview?${qs.toString()}` | `ExcelController#previewImport` |
 | `commitImport` | POST | `/import-executions/${importPreview.value.execGid}/commit` | `ExcelController#commitImport` |
