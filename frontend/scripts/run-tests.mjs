@@ -31,8 +31,8 @@ function collectTestFiles(dir) {
 const files = roots.flatMap(collectTestFiles)
 
 if (files.length === 0) {
-  console.log('未发现任何 *.test.ts，跳过测试（0 个用例）')
-  process.exit(0)
+  console.error('未发现任何 *.test.ts：测试发现为空，按门禁以非 0 退出码失败，杜绝零测试假绿。')
+  process.exit(1)
 }
 
 console.log(`发现 ${files.length} 个测试文件：\n  ${files.join('\n  ')}`)

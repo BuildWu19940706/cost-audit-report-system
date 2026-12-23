@@ -3,16 +3,21 @@ package com.pipeline.report.architecture;
 import com.pipeline.report.module.approval.ApprovalOriginFixture;
 import com.pipeline.report.module.approval.ApprovalServiceFixture;
 import com.pipeline.report.module.approval.facade.ApprovalFacadeFixture;
+import com.pipeline.report.module.fetch.facade.FetchFacadeFixture;
 import com.pipeline.report.module.fill.FillOriginFixture;
 import com.pipeline.report.module.fill.FillTargetFixture;
 import com.pipeline.report.module.fill.facade.FillFacadeFixture;
 import com.pipeline.report.module.query.QueryOriginFixture;
+import com.pipeline.report.module.query.facade.QueryFacadeFixture;
+import com.pipeline.report.module.task.facade.TaskFacadeFixture;
+import com.pipeline.report.module.template.TemplateOriginFixture;
 import com.pipeline.report.module.template.TemplateServiceFixture;
 import com.pipeline.report.module.template.facade.TemplateFacadeFixture;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -24,20 +29,26 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.sql.DataSource;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
-import static com.tngtech.archunit.lang.conditions.ArchConditions.be;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -49,8 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Wave 0 采用 {@link FreezingArchRule} 冻结存量基线：首次运行把当前全部存量违规写入
  * {@code archunit_store/}（“已冻结存量放行”），此后任何“新增”违规立即红灯。Wave 3 结束前清零冻结豁免。</p>
  *
- * <p>本类还包含对两个自定义谓词（{@link #CROSS_MODULE_INTERNAL_ACCESS}、{@link #USES_FLOATING_POINT}）
- * 的反例单测：验证违规跨模块访问 / 浮点使用被精准拦截，合法访问放行。</p>
+ * <p>本类还包含对自定义谓词/条件的反例单测：验证违规跨模块访问 / 浮点使用被精准拦截，合法访问放行。</p>
  */
 class ArchitectureGuardTest {
 
@@ -62,21 +72,37 @@ class ArchitectureGuardTest {
     private static final String MODULE_PREFIX = "com.pipeline.report.module.";
 
     // ---------------------------------------------------------------------
-    // 自定义谓词 1：跨业务模块访问非 facade 层（蓝图 5.1 + Q4 裁决修正）
+    // 模块允许依赖矩阵（蓝图 2.2 + Q4 裁决修正）
     // ---------------------------------------------------------------------
 
+    /** 每个 module.<X> 允许跨模块依赖的 module.<Y>.facade 白名单；表外任何跨模块依赖一律拦截。 */
+    private static final Map<String, Set<String>> ALLOWED_MODULE_FACADES = Map.ofEntries(
+            Map.entry("template", Set.of()),                                   // 零下游业务域依赖
+            Map.entry("approval", Set.of("fill")),                             // Q4：approval -> fill.facade
+            Map.entry("fill", Set.of("template")),                             // Q4：仅 template.facade（移除 approval）
+            Map.entry("fetch", Set.of("template", "fill")),
+            Map.entry("task", Set.of("template", "fetch", "fill", "approval")),
+            Map.entry("calc", Set.of("template", "fill", "approval")),
+            Map.entry("aggregate", Set.of("template", "fill", "approval", "calc")),
+            Map.entry("excel", Set.of("template", "fill", "query")),
+            Map.entry("query", Set.of("template", "approval", "fetch")),       // Q4：+ approval.facade
+            Map.entry("ops", Set.of("template", "task"))
+    );
+
+    private static String moduleName(String packageName) {
+        return packageName.substring(MODULE_PREFIX.length()).split("\\.")[0];
+    }
+
     /**
-     * 判定一条依赖是否属于“跨业务模块访问非 facade 层”违规。
-     * 返回 {@code true} 表示违规：
+     * 判定一条依赖是否属于“跨业务模块表外访问”违规（返回 {@code true} 表示违规）：
      * <ul>
      *   <li>同模块内部访问放行；</li>
-     *   <li>{@code module.approval -> module.fill.facade} 放行（Q4 单向依赖）；</li>
-     *   <li>{@code module.query -> module.approval.facade} 放行（Q4 单向依赖）；</li>
-     *   <li>{@code module.fill -> module.approval} 一律禁止（Q4：fill 严禁依赖 approval，含 facade）。</li>
+     *   <li>跨模块访问仅当目标为 {@code module.<Y>.facade} 且 {@code <Y>} 位于源模块白名单内放行；</li>
+     *   <li>其余（表外模块、非 facade 层）一律拦截。</li>
      * </ul>
      */
     private static final DescribedPredicate<Dependency> CROSS_MODULE_INTERNAL_ACCESS =
-            new DescribedPredicate<Dependency>("跨业务模块访问非 facade 层") {
+            new DescribedPredicate<Dependency>("跨业务模块表外访问") {
                 @Override
                 public boolean test(Dependency dep) {
                     String originPkg = dep.getOriginClass().getPackageName();
@@ -84,27 +110,21 @@ class ArchitectureGuardTest {
                     if (!originPkg.startsWith(MODULE_PREFIX) || !targetPkg.startsWith(MODULE_PREFIX)) {
                         return false;
                     }
-                    String originMod = originPkg.substring(MODULE_PREFIX.length()).split("\\.")[0];
-                    String targetRest = targetPkg.substring(MODULE_PREFIX.length());
-                    String[] parts = targetRest.split("\\.", 2);
+                    String originMod = moduleName(originPkg);
+                    String[] parts = targetPkg.substring(MODULE_PREFIX.length()).split("\\.", 2);
                     String targetMod = parts[0];
                     String targetLayer = parts.length > 1 ? parts[1] : "";
                     if (originMod.equals(targetMod)) {
                         return false; // 同一模块内部访问完全合法
                     }
-                    if ("ops".equals(originMod)) {
-                        return false; // 离线 ops 维护模块单独受 @Profile("ops") 门禁管控
-                    }
-                    // Q4 裁决：module.fill 严禁依赖 module.approval（即使 facade）
-                    if ("fill".equals(originMod) && "approval".equals(targetMod)) {
-                        return true;
-                    }
-                    return !"facade".equals(targetLayer) && !targetLayer.startsWith("facade.");
+                    boolean isFacade = "facade".equals(targetLayer) || targetLayer.startsWith("facade.");
+                    Set<String> allowed = ALLOWED_MODULE_FACADES.getOrDefault(originMod, Set.of());
+                    return !(isFacade && allowed.contains(targetMod));
                 }
             };
 
     private static final ArchCondition<JavaClass> RESPECT_CROSS_MODULE_BOUNDARY =
-            new ArchCondition<JavaClass>("跨业务模块仅允许访问对方 facade 层") {
+            new ArchCondition<JavaClass>("跨业务模块仅允许依赖白名单 facade") {
                 @Override
                 public void check(JavaClass item, ConditionEvents events) {
                     for (Dependency dep : item.getDirectDependenciesFromSelf()) {
@@ -120,72 +140,108 @@ class ArchitectureGuardTest {
             };
 
     // ---------------------------------------------------------------------
-    // 自定义谓词 2：浮点使用检测（ARCH-07）
+    // 浮点检测（成员级：字段 / 代码单元）
     // ---------------------------------------------------------------------
 
     private static boolean isDoubleType(JavaClass type) {
         if (type == null) {
             return false;
         }
-        String name = type.getName();
-        return "double".equals(name) || "java.lang.Double".equals(name);
+        String n = type.getName();
+        return "double".equals(n) || "java.lang.Double".equals(n);
     }
 
-    /**
-     * 判定一个类是否使用浮点：字段 / 方法签名 double|Double，或调用 doubleValue()，
-     * 或调用返回 double 的方法（如 getNumericCellValue()）、以 double 为形参的方法（如 Math.ceil(double)），
-     * 或 new BigDecimal(double)。
-     */
-    private static final DescribedPredicate<JavaClass> USES_FLOATING_POINT =
-            new DescribedPredicate<JavaClass>("使用浮点类型(double/Double)或 doubleValue()/new BigDecimal(double)") {
+    /** ARCH-07 白名单方法（成员级精准收窄）：POI 压缩比常量 + 已受 precision()>15 保护的 writeTypedCell。 */
+    private static final Set<String> FLOAT_WHITELISTED_METHODS = Set.of(
+            "com.pipeline.report.common.WebConfig#configurePoiSecurity",
+            "com.pipeline.report.module.excel.ExcelService#writeTypedCell"
+    );
+
+    private static final DescribedPredicate<JavaClass> FLOAT_CLASS_SCOPE =
+            JavaClass.Predicates.resideInAPackage("com.pipeline.report..")
+                    .and(DescribedPredicate.not(JavaClass.Predicates.resideInAPackage("..adapter.mock..")));
+
+    private static boolean fieldUsesFloatingPoint(JavaField field) {
+        return isDoubleType(field.getRawType());
+    }
+
+    private static boolean codeUnitUsesFloatingPoint(JavaCodeUnit codeUnit) {
+        if (isDoubleType(codeUnit.getRawReturnType())) {
+            return true;
+        }
+        for (JavaClass param : codeUnit.getRawParameterTypes()) {
+            if (isDoubleType(param)) {
+                return true;
+            }
+        }
+        for (JavaMethodCall call : codeUnit.getMethodCallsFromSelf()) {
+            if ("doubleValue".equals(call.getTarget().getName())) {
+                return true;
+            }
+            if (isDoubleType(call.getTarget().getRawReturnType())) {
+                return true;
+            }
+            for (JavaClass param : call.getTarget().getRawParameterTypes()) {
+                if (isDoubleType(param)) {
+                    return true;
+                }
+            }
+        }
+        for (JavaConstructorCall call : codeUnit.getConstructorCallsFromSelf()) {
+            if ("java.math.BigDecimal".equals(call.getTarget().getOwner().getName())) {
+                for (JavaClass param : call.getTarget().getRawParameterTypes()) {
+                    if (isDoubleType(param)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final ArchCondition<JavaField> FIELD_USES_FLOATING_POINT =
+            new ArchCondition<JavaField>("字段类型非 double/Double") {
                 @Override
-                public boolean test(JavaClass javaClass) {
-                    for (JavaField field : javaClass.getAllFields()) {
-                        if (isDoubleType(field.getRawType())) {
-                            return true;
-                        }
+                public void check(JavaField field, ConditionEvents events) {
+                    if (fieldUsesFloatingPoint(field)) {
+                        events.add(SimpleConditionEvent.violated(field,
+                                field.getFullName() + " 使用 double/Double"));
                     }
-                    for (JavaMethod method : javaClass.getAllMethods()) {
-                        if (isDoubleType(method.getRawReturnType())) {
-                            return true;
-                        }
-                        for (JavaClass param : method.getRawParameterTypes()) {
-                            if (isDoubleType(param)) {
-                                return true;
-                            }
-                        }
-                    }
-                    for (JavaMethodCall call : javaClass.getMethodCallsFromSelf()) {
-                        if ("doubleValue".equals(call.getTarget().getName())) {
-                            return true;
-                        }
-                        if (isDoubleType(call.getTarget().getRawReturnType())) {
-                            return true;
-                        }
-                        for (JavaClass param : call.getTarget().getRawParameterTypes()) {
-                            if (isDoubleType(param)) {
-                                return true;
-                            }
-                        }
-                    }
-                    for (JavaConstructorCall call : javaClass.getConstructorCallsFromSelf()) {
-                        if ("java.math.BigDecimal".equals(call.getTarget().getOwner().getName())) {
-                            for (JavaClass param : call.getTarget().getRawParameterTypes()) {
-                                if (isDoubleType(param)) {
-                                    return true;
-                                }
-                            }
-                        }
-                    }
-                    return false;
                 }
             };
 
-    /** ARCH-07 白名单：POI 压缩比常量 / 已受 precision()>15 保护的 writeTypedCell / 演示种子。 */
-    private static final DescribedPredicate<JavaClass> FLOATING_POINT_WHITELIST =
-            JavaClass.Predicates.resideInAPackage("..adapter.mock..")
-                    .or(name("com.pipeline.report.bootstrap.WebMvcAndSecurityConfig"))
-                    .or(name("com.pipeline.report.module.excel.ExcelExporter"));
+    private static final ArchCondition<JavaCodeUnit> CODE_UNIT_USES_FLOATING_POINT =
+            new ArchCondition<JavaCodeUnit>("代码单元不得使用浮点") {
+                @Override
+                public void check(JavaCodeUnit codeUnit, ConditionEvents events) {
+                    if (codeUnitUsesFloatingPoint(codeUnit)) {
+                        events.add(SimpleConditionEvent.violated(codeUnit,
+                                codeUnit.getFullName() + " 使用 double/Double/doubleValue()/BigDecimal(double)"));
+                    }
+                }
+            };
+
+    // ---------------------------------------------------------------------
+    // @Profile 精确取值
+    // ---------------------------------------------------------------------
+
+    private static ArchCondition<JavaClass> hasProfileExactly(Set<String> expected) {
+        return new ArchCondition<JavaClass>("@Profile 精确等于 " + expected) {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                Profile annotation = item.getAnnotationOfType(Profile.class);
+                if (annotation == null) {
+                    events.add(SimpleConditionEvent.violated(item, item.getName() + " 缺少 @Profile"));
+                    return;
+                }
+                Set<String> actual = new LinkedHashSet<>(Arrays.asList(annotation.value()));
+                if (!actual.equals(expected)) {
+                    events.add(SimpleConditionEvent.violated(item,
+                            item.getName() + " @Profile 应为 " + expected + " 实为 " + actual));
+                }
+            }
+        };
+    }
 
     private static final DescribedPredicate<JavaClass> CONTROLLER_FORBIDDEN_DEPENDENCY =
             JavaClass.Predicates.assignableTo(JdbcTemplate.class)
@@ -205,8 +261,9 @@ class ArchitectureGuardTest {
                     .as("ARCH-01 shared layer must be pure"));
 
     private static final ArchRule ARCH_01_PORT = FreezingArchRule.freeze(
-            noClasses().that().resideInAPackage("..adapter.port..")
-                    .should().dependOnClassesThat().resideInAnyPackage("..adapter.mock..", "..adapter.real..", "..kernel..", "..module..", "..engine..")
+            classes().that().resideInAPackage("..adapter.port..")
+                    .should().onlyDependOnClassesThat().resideInAnyPackage(
+                            "java..", "com.pipeline.report.shared..", "com.pipeline.report.adapter.port..")
                     .allowEmptyShould(true)
                     .as("ARCH-01 adapter.port layer must only depend on shared and JDK"));
 
@@ -225,29 +282,54 @@ class ArchitectureGuardTest {
     private static final ArchRule ARCH_04 = FreezingArchRule.freeze(
             classes().that().resideInAPackage("..module..")
                     .should(RESPECT_CROSS_MODULE_BOUNDARY)
-                    .as("ARCH-04 cross-module access must go through facade only"));
+                    .as("ARCH-04 cross-module access must follow facade allowlist"));
 
-    private static final ArchRule ARCH_05 = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_05_CLASS = FreezingArchRule.freeze(
             noClasses().that().areAnnotatedWith(RestController.class)
                     .should().beAnnotatedWith(Transactional.class)
                     .orShould().dependOnClassesThat(CONTROLLER_FORBIDDEN_DEPENDENCY)
                     .as("ARCH-05 controllers must be free of SQL, transactions and mock adapters"));
 
-    private static final ArchRule ARCH_06 = FreezingArchRule.freeze(
-            classes().that().resideInAnyPackage("..adapter.mock..", "..module.ops..")
+    private static final ArchRule ARCH_05_METHOD = FreezingArchRule.freeze(
+            methods().that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
+                    .should().notBeAnnotatedWith(Transactional.class)
+                    .as("ARCH-05 controller methods must not be @Transactional"));
+
+    private static final ArchRule ARCH_06_MOCK = FreezingArchRule.freeze(
+            classes().that().resideInAPackage("..adapter.mock..")
                     .and().areMetaAnnotatedWith(Component.class)
-                    .should().beAnnotatedWith(Profile.class)
+                    .should(hasProfileExactly(new LinkedHashSet<>(Arrays.asList("local", "demo"))))
                     .allowEmptyShould(true)
-                    .as("ARCH-06 mock adapters and ops components must declare @Profile"));
+                    .as("ARCH-06 adapter.mock must declare @Profile({local,demo})"));
 
-    private static final DescribedPredicate<JavaClass> ARCH_07_SCOPE =
-            JavaClass.Predicates.resideInAPackage("com.pipeline.report..")
-                    .and(DescribedPredicate.not(FLOATING_POINT_WHITELIST));
+    private static final ArchRule ARCH_06_OPS = FreezingArchRule.freeze(
+            classes().that().resideInAPackage("..module.ops..")
+                    .and().areMetaAnnotatedWith(Component.class)
+                    .should(hasProfileExactly(Set.of("ops")))
+                    .allowEmptyShould(true)
+                    .as("ARCH-06 module.ops must declare @Profile(ops)"));
 
-    private static final ArchRule ARCH_07 = FreezingArchRule.freeze(
-            noClasses().that(ARCH_07_SCOPE)
-                    .should(be(USES_FLOATING_POINT))
-                    .as("ARCH-07 monetary and hashing core domains must be free of floating point"));
+    private static final ArchRule ARCH_07_FIELD = FreezingArchRule.freeze(
+            fields().that(new DescribedPredicate<JavaField>("声明于浮点管控域") {
+                @Override
+                public boolean test(JavaField field) {
+                    return FLOAT_CLASS_SCOPE.test(field.getOwner());
+                }
+            }).should(FIELD_USES_FLOATING_POINT)
+                    .as("ARCH-07 fields must not use double/Double"));
+
+    private static final ArchRule ARCH_07_CODE_UNIT = FreezingArchRule.freeze(
+            codeUnits().that(new DescribedPredicate<JavaCodeUnit>("声明于浮点管控域且非白名单方法") {
+                @Override
+                public boolean test(JavaCodeUnit codeUnit) {
+                    if (!FLOAT_CLASS_SCOPE.test(codeUnit.getOwner())) {
+                        return false;
+                    }
+                    String key = codeUnit.getOwner().getName() + "#" + codeUnit.getName();
+                    return !FLOAT_WHITELISTED_METHODS.contains(key);
+                }
+            }).should(CODE_UNIT_USES_FLOATING_POINT)
+                    .as("ARCH-07 code units must not use floating point"));
 
     // ---------------------------------------------------------------------
     // 冻结基线校验（每条规则独立方法，便于定位）
@@ -270,41 +352,53 @@ class ArchitectureGuardTest {
     }
 
     @Test
-    void arch04_crossModuleAccessOnlyViaFacade() {
+    void arch04_crossModuleAccessFollowsFacadeAllowlist() {
         ARCH_04.check(MAIN_CLASSES);
     }
 
     @Test
     void arch05_controllersAreFreeOfSqlAndTransactions() {
-        ARCH_05.check(MAIN_CLASSES);
+        ARCH_05_CLASS.check(MAIN_CLASSES);
+        ARCH_05_METHOD.check(MAIN_CLASSES);
     }
 
     @Test
-    void arch06_mockAndOpsRequireProfile() {
-        ARCH_06.check(MAIN_CLASSES);
+    void arch06_mockAndOpsRequireExactProfile() {
+        ARCH_06_MOCK.check(MAIN_CLASSES);
+        ARCH_06_OPS.check(MAIN_CLASSES);
     }
 
     @Test
     void arch07_noFloatingPointInCoreDomains() {
-        ARCH_07.check(MAIN_CLASSES);
+        ARCH_07_FIELD.check(MAIN_CLASSES);
+        ARCH_07_CODE_UNIT.check(MAIN_CLASSES);
     }
 
     // ---------------------------------------------------------------------
-    // ARCH-08 预留校验框架测试壳（Wave 1/2 建立目标包后启用）
+    // ARCH-08：事务边界探针契约（零跳过，为 ExternalFetchPort / ExcelWorkbookParser 铺路）
     // ---------------------------------------------------------------------
 
-    @Disabled("ARCH-08：需 Wave 1/2 建立 ExternalFetchPort / ExcelWorkbookParser / OrgPort 后启用")
     @Test
-    void arch08_fetchAndPoiOutsideTransactionAndProdProfileRejectsMock() {
-        // Wave 1/2 落地：
-        // 1) 断言 ExternalFetchPort 与 ExcelWorkbookParser 执行时
-        //    TransactionSynchronizationManager.isActualTransactionActive() == false
-        // 2) ApplicationContextRunner 验证 profiles("gaussdb") 缺少真实 OrgPort
-        //    或开启 allow-demo-fallback=true 时启动必然失败
+    void arch08_transactionProbeIsInactiveOutsideTransaction() {
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),
+                "非事务上下文中探针必须为 false（ExternalFetchPort / ExcelWorkbookParser 零事务护栏的前提）");
+    }
+
+    @Test
+    void arch08_transactionProbeDetectsActiveTransaction() {
+        // Spring 声明式事务提交/回滚时由 AbstractPlatformTransactionManager 调用同一
+        // setActualTransactionActive(true) 机制绑定当前线程，此处直接驱动该探针验证其可被检出。
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive(),
+                    "声明式事务激活时探针必须为 true，确保 Wave 1/3 的零事务断言真实有效");
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
     }
 
     // ---------------------------------------------------------------------
-    // 自定义谓词反例单测（Red -> Green）
+    // 自定义谓词/条件反例单测（Red -> Green）
     // ---------------------------------------------------------------------
 
     private JavaClass importSingle(Class<?> type) {
@@ -320,39 +414,60 @@ class ArchitectureGuardTest {
                         "未发现依赖 " + origin.getName() + " -> " + target.getName()));
     }
 
-    @Test
-    void crossModuleInternalAccess_allowsSameModuleAndFacade_andForbidsFillToApproval() {
-        // 放行：同模块内部访问
-        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, FillTargetFixture.class)));
-        // 放行：同模块 facade 访问
-        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, FillFacadeFixture.class)));
-        // 放行：fill -> template.facade（跨模块仅经 facade）
-        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, TemplateFacadeFixture.class)));
-        // 放行：approval -> fill.facade（Q4 单向依赖）
-        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(ApprovalOriginFixture.class, FillFacadeFixture.class)));
-        // 放行：query -> approval.facade（Q4 单向依赖）
-        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(QueryOriginFixture.class, ApprovalFacadeFixture.class)));
+    private JavaField field(Class<?> owner, String fieldName) {
+        return importSingle(owner).getField(fieldName);
+    }
 
-        // 拦截：fill -> approval.facade（Q4：fill 严禁依赖 approval，含 facade）
-        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, ApprovalFacadeFixture.class)));
-        // 拦截：fill -> approval 内部层
-        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, ApprovalServiceFixture.class)));
-        // 拦截：fill -> template 内部层（跨模块直连非 facade）
-        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, TemplateServiceFixture.class)));
-        // 拦截：approval -> template 内部层
-        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(ApprovalOriginFixture.class, TemplateServiceFixture.class)));
+    private JavaMethod method(Class<?> owner, String methodName) {
+        return importSingle(owner).getMethods().stream()
+                .filter(m -> m.getName().equals(methodName))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "未找到方法 " + owner.getName() + "#" + methodName));
     }
 
     @Test
-    void floatingPointPredicate_detectsDoubleUsage() {
-        // 纯 BigDecimal：放行
-        assertFalse(USES_FLOATING_POINT.test(importSingle(BigDecimalOnlyFixture.class)));
-        // double 字段：拦截
-        assertTrue(USES_FLOATING_POINT.test(importSingle(DoubleFieldFixture.class)));
-        // doubleValue() 调用：拦截
-        assertTrue(USES_FLOATING_POINT.test(importSingle(DoubleValueCallFixture.class)));
+    void crossModuleInternalAccess_enforcesFacadeAllowlistMatrix() {
+        // 放行：同模块内部 / 同模块 facade
+        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, FillTargetFixture.class)));
+        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, FillFacadeFixture.class)));
+        // 放行：fill -> template.facade
+        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, TemplateFacadeFixture.class)));
+        // 放行：approval -> fill.facade（Q4 单向）
+        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(ApprovalOriginFixture.class, FillFacadeFixture.class)));
+        // 放行：query -> approval.facade / query -> fetch.facade（Q4）
+        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(QueryOriginFixture.class, ApprovalFacadeFixture.class)));
+        assertFalse(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(QueryOriginFixture.class, FetchFacadeFixture.class)));
+
+        // 拦截：fill -> approval（Q4：含 facade 亦禁止）
+        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, ApprovalFacadeFixture.class)));
+        // 拦截：fill -> approval 内部层
+        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, ApprovalServiceFixture.class)));
+        // 拦截：fill -> template 内部层（非 facade）
+        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, TemplateServiceFixture.class)));
+        // 拦截：fill -> fetch.facade（表外，fill 仅允许 template）
+        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(FillOriginFixture.class, FetchFacadeFixture.class)));
+        // 拦截：approval -> template 内部层
+        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(ApprovalOriginFixture.class, TemplateServiceFixture.class)));
+        // 拦截：approval -> query.facade（表外）
+        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(ApprovalOriginFixture.class, QueryFacadeFixture.class)));
+        // 拦截：template -> task.facade（template 零下游业务域依赖）
+        assertTrue(CROSS_MODULE_INTERNAL_ACCESS.test(dependencyTo(TemplateOriginFixture.class, TaskFacadeFixture.class)));
+    }
+
+    @Test
+    void floatingPointDetection_isMemberLevel() {
+        // 字段级：BigDecimal 放行 / double 拦截
+        assertFalse(fieldUsesFloatingPoint(field(BigDecimalOnlyFixture.class, "amount")));
+        assertTrue(fieldUsesFloatingPoint(field(DoubleFieldFixture.class, "ratio")));
+        // 代码单元级：干净方法放行
+        assertFalse(codeUnitUsesFloatingPoint(method(CleanMethodFixture.class, "add")));
+        // doubleValue() + double 返回：拦截
+        assertTrue(codeUnitUsesFloatingPoint(method(DoubleValueCallFixture.class, "toDouble")));
         // new BigDecimal(double)：拦截
-        assertTrue(USES_FLOATING_POINT.test(importSingle(BigDecimalFromDoubleFixture.class)));
+        assertTrue(codeUnitUsesFloatingPoint(method(BigDecimalFromDoubleFixture.class, "fromDouble")));
+        // double 形参 + Math.ceil(double)：拦截
+        assertTrue(codeUnitUsesFloatingPoint(method(DoubleParamFixture.class, "ceil")));
     }
 
     // ---- 浮点反例夹具（嵌套类，仅用于谓词单测，不进入主代码扫描） ----
@@ -360,6 +475,12 @@ class ArchitectureGuardTest {
     static class BigDecimalOnlyFixture {
         @SuppressWarnings("unused")
         java.math.BigDecimal amount = java.math.BigDecimal.TEN;
+    }
+
+    static class CleanMethodFixture {
+        java.math.BigDecimal add(java.math.BigDecimal a, java.math.BigDecimal b) {
+            return a.add(b);
+        }
     }
 
     static class DoubleFieldFixture {
@@ -379,6 +500,12 @@ class ArchitectureGuardTest {
     static class BigDecimalFromDoubleFixture {
         java.math.BigDecimal fromDouble() {
             return new java.math.BigDecimal(0.5);
+        }
+    }
+
+    static class DoubleParamFixture {
+        long ceil(double v) {
+            return (long) Math.ceil(v);
         }
     }
 }

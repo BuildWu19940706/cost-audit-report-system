@@ -8,11 +8,12 @@ import tseslint from 'typescript-eslint'
  * - vue/no-mutating-props：禁止原地修改 props（锁死 ReportGrid 单向数据流）
  * - @typescript-eslint/no-explicit-any：新代码零 any
  * - no-restricted-imports：架构边界（shared 不得反向导入 domains/stores；
- *   视图/组件/store 不得直导 axios 或底层 shared/http/http.ts）
+ *   视图/组件/store 不得直导 axios 或底层 shared/http/http.ts；禁止跨业务域导入私有目录）
  *
  * 尚未重构的旧代码（src/views、src/components、src/utils、src/stores/session.ts、
- * 以及 src/api、src/router、src/App.vue、src/main.ts 等入口）通过 overrides 暂设 warn，
- * 在 Wave 4 逐域迁移后清零。
+ * 以及 src/api、src/router、src/App.vue、src/main.ts 等入口）对 no-explicit-any 通过
+ * overrides 暂设 warn；vue/no-mutating-props 仅对 DynamicReportTable.vue / HeaderColumnNode.vue
+ * 两处存量突变暂设 warn，其余全仓保持 error，在 Wave 4 逐域迁移后清零。
  */
 export default [
   {
@@ -59,6 +60,17 @@ export default [
     }
   },
 
+  // vue/no-mutating-props 存量豁免：仅两处既有 props 原地突变组件（Wave 4 重构清零）
+  {
+    files: [
+      'src/components/DynamicReportTable.vue',
+      'src/components/HeaderColumnNode.vue'
+    ],
+    rules: {
+      'vue/no-mutating-props': 'warn'
+    }
+  },
+
   // no-restricted-imports：shared 反向导入禁令
   {
     files: ['src/shared/**'],
@@ -92,14 +104,38 @@ export default [
             { name: 'axios', message: '禁止直导 axios，请经 api 客户端封装' }
           ],
           patterns: [
-            { group: ['**/shared/http/http'], message: '禁止直导底层 shared/http/http.ts' }
+            { group: ['**/*shared/http'], message: '禁止直导底层 shared/http' },
+            { group: ['**/*shared/http/http'], message: '禁止直导底层 shared/http/http' },
+            { group: ['**/*shared/http/http.ts'], message: '禁止直导底层 shared/http/http.ts' }
           ]
         }
       ]
     }
   },
 
-  // 旧代码 overrides（warn，Wave 4 清零）
+  // no-restricted-imports：禁止跨业务域导入其他域的私有 components/composables/views
+  {
+    files: ['src/domains/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/domains/*/components/**',
+                '**/domains/*/composables/**',
+                '**/domains/*/views/**'
+              ],
+              message: '禁止跨业务域导入其他域的私有 components/composables/views'
+            }
+          ]
+        }
+      ]
+    }
+  },
+
+  // 旧代码 overrides（no-explicit-any warn，Wave 4 清零）
   {
     files: [
       'src/views/**',
@@ -112,7 +148,6 @@ export default [
       'src/main.ts'
     ],
     rules: {
-      'vue/no-mutating-props': 'warn',
       '@typescript-eslint/no-explicit-any': 'warn'
     }
   }
