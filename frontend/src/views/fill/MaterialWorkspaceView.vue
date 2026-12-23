@@ -764,7 +764,7 @@ import { useSessionStore } from '../../stores/session'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
 import QueryMaterialPanel from './QueryMaterialPanel.vue'
 import { exportRowsToCsv } from '../../utils/headerTree'
-import { isCsvPageConsistent, describeCsvPageMismatch } from '../../utils/csvExportIntegrity'
+import { collectAllDetailRows } from '../../utils/csvExportIntegrity'
 import { confirmAction } from '../../utils/confirmAction'
 import { aggregatePreviewRows } from '../../utils/aggregatePreview'
 
@@ -1798,28 +1798,32 @@ async function exportCsv() {
         if (!result.rows.length || rowsToExport.length >= result.total) break
       }
     } else if (block.tableType === 'DETAIL' && detailServerTotal.value > tableRows.value.length) {
-      // 封堵 P0-01：跨页拉取固定携带当前快照 periodKey，逐页校验期别与 dataRev 一致，中途变更立即中止
+      // 封堵 P0-01：跨页拉取锁定 relUnitGid/blockKey/periodKey/dataRev 快照，逐页校验一致，中途变更立即中止
       const snapshot = {
+        relUnitGid: relUnitGid.value,
         blockKey: activeBlockKey.value,
         periodKey: activePeriodKey.value || detail.value.periodKey || 'TASK_PERIOD',
         dataRev: Number(detail.value.dataRev)
       }
-      const allRows: any[] = []
-      for (let page = 1; ; page++) {
-        const res: any = await api.get(`/materials/${relUnitGid.value}`, {
-          params: { blockKey: snapshot.blockKey, periodKey: snapshot.periodKey, pageNum: page, pageSize: 5000 }
+      try {
+        const allRows = await collectAllDetailRows(snapshot, async (page, pageSize) => {
+          const res: any = await api.get(`/materials/${snapshot.relUnitGid}`, {
+            params: { blockKey: snapshot.blockKey, periodKey: snapshot.periodKey, pageNum: page, pageSize }
+          })
+          return {
+            relUnitGid: res.relUnitGid,
+            blockKey: res.activeBlockKey,
+            periodKey: res.periodKey,
+            dataRev: Number(res.dataRev),
+            rows: res.data?.rows || [],
+            total: Number(res.data?.total ?? 0)
+          }
         })
-        const pageResult = { blockKey: res.activeBlockKey, periodKey: res.periodKey, dataRev: Number(res.dataRev) }
-        if (!isCsvPageConsistent(snapshot, pageResult)) {
-          ElMessage.error(describeCsvPageMismatch(snapshot, pageResult) || '导出中止：数据在导出期间发生变化，请刷新后重试')
-          return
-        }
-        const chunk = res.data?.rows || []
-        allRows.push(...chunk)
-        const total = Number(res.data?.total ?? allRows.length)
-        if (!chunk.length || allRows.length >= total) break
+        rowsToExport = filterDetailRows(allRows)
+      } catch (err: any) {
+        ElMessage.error(err?.message || '导出中止：数据在导出期间发生变化，请刷新后重试')
+        return
       }
-      rowsToExport = filterDetailRows(allRows)
     }
   }
   exportRowsToCsv(filename, block.fields || [], rowsToExport, false)

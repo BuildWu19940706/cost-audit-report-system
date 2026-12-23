@@ -13,9 +13,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
@@ -47,6 +55,57 @@ public class QueryReportService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> executeMaterialQuery(Long relUnitGid, String blockKey, List<String> compIds,
                                                     Map<String, Object> filters, int pageNo, int pageSize, boolean includeAllRows) {
+        QueryContext qc = resolveQueryContext(relUnitGid, blockKey, compIds, filters);
+        QueryRows matches = new QueryRows(qc.queryConfig, pageNo, pageSize, includeAllRows);
+        Map<String, Object> lastResolvedParams = new LinkedHashMap<>();
+        List<Map<String, Object>> perOrgParams = new ArrayList<>();
+
+        for (String cid : qc.targetComps) {
+            OrgAdapter.OrgNode org = qc.manageableMap.get(cid);
+            Map<String, Object> resolvedParams = buildResolvedParams(org, qc.ctx.getTaskGid(), qc.ctx.getDataVersionGid(),
+                    qc.queryConfig, qc.queryInterface, qc.safeFilters);
+            lastResolvedParams = resolvedParams;
+            perOrgParams.add(resolvedParams);
+
+            forEachMappedRow(qc.resourceCode, resolvedParams, qc.queryInterface, row -> {
+                if (matchesFilters(row, qc.fields, qc.safeFilters)) {
+                    Map<String, Object> wrapped = new LinkedHashMap<>();
+                    wrapped.put("recordKey", "Q_" + cid + "_" + matches.total);
+                    wrapped.put("sourceCompId", cid);
+                    wrapped.put("sourceCompName", org.getCompName());
+                    wrapped.put("values", row);
+                    matches.add(wrapped);
+                }
+            });
+        }
+
+        String materialName = jdbcTemplate.queryForObject(
+                "SELECT PRJ_NAME FROM OOS_PC_SOURCE_INDEX WHERE SOURCE_INDEX_GID = ?",
+                String.class, qc.ctx.getSourceIndexGid());
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("relUnitGid", relUnitGid);
+        out.put("tmplVersionGid", qc.ctx.getTmplVersionGid());
+        out.put("tmplName", qc.tmplName);
+        out.put("materialName", materialName);
+        out.put("blockKey", qc.block.get("blockKey"));
+        out.put("blockName", qc.block.get("blockName"));
+        out.put("resourceCode", qc.resourceCode);
+        out.put("selectedCompIds", qc.targetComps);
+        out.put("multiOrgMode", qc.multiOrgMode);
+        out.put("resolvedParams", qc.multiOrgMode ? perOrgParams : lastResolvedParams);
+        out.put("queryConfig", qc.queryConfig);
+        out.put("reportInfo", qc.block.getOrDefault("reportInfo", Map.of()));
+        out.put("fields", qc.fields);
+        matches.writeTo(out);
+        return out;
+    }
+
+    /**
+     * 解析并校验查询资料实例上下文：复用管辖单位过滤、多单位开关与条件筛选，供查询与 CSV 导出一致使用。
+     */
+    @SuppressWarnings("unchecked")
+    private QueryContext resolveQueryContext(Long relUnitGid, String blockKey, List<String> compIds, Map<String, Object> filters) {
         WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
         if (!ctx.isQueryOnly()) {
             throw new BizException("VALIDATION_ERROR", "该资料为填报类资料，不能按只读查询接口执行");
@@ -85,49 +144,40 @@ public class QueryReportService {
         }
 
         Map<String, Object> safeFilters = filters != null ? filters : Map.of();
-        QueryRows matches = new QueryRows(queryConfig, pageNo, pageSize, includeAllRows);
-        Map<String, Object> lastResolvedParams = new LinkedHashMap<>();
-        List<Map<String, Object>> perOrgParams = new ArrayList<>();
+        return new QueryContext(ctx, block, queryInterface, queryConfig, fields, resourceCode,
+                targetComps, manageableMap, multiOrgMode, safeFilters, String.valueOf(tmpl.get("tmplName")));
+    }
 
-        for (String cid : targetComps) {
-            OrgAdapter.OrgNode org = manageableMap.get(cid);
-            Map<String, Object> resolvedParams = buildResolvedParams(org, ctx.getTaskGid(), ctx.getDataVersionGid(),
-                    queryConfig, queryInterface, safeFilters);
-            lastResolvedParams = resolvedParams;
-            perOrgParams.add(resolvedParams);
+    private static final class QueryContext {
+        final WriteGuardService.InstanceContext ctx;
+        final Map<String, Object> block;
+        final Map<String, Object> queryInterface;
+        final Map<String, Object> queryConfig;
+        final List<Map<String, Object>> fields;
+        final String resourceCode;
+        final List<String> targetComps;
+        final Map<String, OrgAdapter.OrgNode> manageableMap;
+        final boolean multiOrgMode;
+        final Map<String, Object> safeFilters;
+        final String tmplName;
 
-            forEachMappedRow(resourceCode, resolvedParams, queryInterface, row -> {
-                if (matchesFilters(row, fields, safeFilters)) {
-                    Map<String, Object> wrapped = new LinkedHashMap<>();
-                    wrapped.put("recordKey", "Q_" + cid + "_" + matches.total);
-                    wrapped.put("sourceCompId", cid);
-                    wrapped.put("sourceCompName", org.getCompName());
-                    wrapped.put("values", row);
-                    matches.add(wrapped);
-                }
-            });
+        QueryContext(WriteGuardService.InstanceContext ctx, Map<String, Object> block,
+                     Map<String, Object> queryInterface, Map<String, Object> queryConfig,
+                     List<Map<String, Object>> fields, String resourceCode, List<String> targetComps,
+                     Map<String, OrgAdapter.OrgNode> manageableMap, boolean multiOrgMode,
+                     Map<String, Object> safeFilters, String tmplName) {
+            this.ctx = ctx;
+            this.block = block;
+            this.queryInterface = queryInterface;
+            this.queryConfig = queryConfig;
+            this.fields = fields;
+            this.resourceCode = resourceCode;
+            this.targetComps = targetComps;
+            this.manageableMap = manageableMap;
+            this.multiOrgMode = multiOrgMode;
+            this.safeFilters = safeFilters;
+            this.tmplName = tmplName;
         }
-
-        String materialName = jdbcTemplate.queryForObject(
-                "SELECT PRJ_NAME FROM OOS_PC_SOURCE_INDEX WHERE SOURCE_INDEX_GID = ?",
-                String.class, ctx.getSourceIndexGid());
-
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("relUnitGid", relUnitGid);
-        out.put("tmplVersionGid", ctx.getTmplVersionGid());
-        out.put("tmplName", tmpl.get("tmplName"));
-        out.put("materialName", materialName);
-        out.put("blockKey", block.get("blockKey"));
-        out.put("blockName", block.get("blockName"));
-        out.put("resourceCode", resourceCode);
-        out.put("selectedCompIds", targetComps);
-        out.put("multiOrgMode", multiOrgMode);
-        out.put("resolvedParams", multiOrgMode ? perOrgParams : lastResolvedParams);
-        out.put("queryConfig", queryConfig);
-        out.put("reportInfo", block.getOrDefault("reportInfo", Map.of()));
-        out.put("fields", fields);
-        matches.writeTo(out);
-        return out;
     }
 
     /**
@@ -174,55 +224,99 @@ public class QueryReportService {
     }
 
     /**
-     * 查询资料全量 CSV 受控导出（封堵 P0-02 静默少行）：
-     * 复用 {@link #executeMaterialQuery} 的管辖单位过滤、多单位开关与条件筛选，服务端输出 UTF-8 BOM CSV，
-     * 超过 {@code report.query.csv-max-rows} 上限时返回 VALIDATION_ERROR，绝不静默截断。
+     * 查询资料全量 CSV 受控流式导出（封堵 P0-02 静默少行）：
+     * 复用 {@link #resolveQueryContext} 的管辖单位过滤、多单位开关与条件筛选，边拉取筛选边写入受限临时文件并实时计数，
+     * 命中 {@code csvMaxRows + 1} 行立即中止外部分页拉取并抛出 VALIDATION_ERROR（绝不先触发十万行 LIMIT_EXCEEDED 或 OOM）。
+     *
+     * @return 已写入 UTF-8 BOM CSV 的临时文件路径，由调用方流式写出并在 finally 中删除。
      */
-    @SuppressWarnings("unchecked")
-    public byte[] exportQueryCsv(Long relUnitGid, String blockKey, List<String> compIds, Map<String, Object> filters) {
-        Map<String, Object> qr = executeMaterialQuery(relUnitGid, blockKey, compIds, filters, 1, csvMaxRows, true);
-        List<Map<String, Object>> allFields = (List<Map<String, Object>>) qr.getOrDefault("fields", List.of());
-        List<Map<String, Object>> exportFields = allFields.stream()
+    public Path exportQueryCsvToTempFile(Long relUnitGid, String blockKey, List<String> compIds, Map<String, Object> filters) {
+        QueryContext qc = resolveQueryContext(relUnitGid, blockKey, compIds, filters);
+        List<Map<String, Object>> exportFields = qc.fields.stream()
                 .filter(f -> f.get("exportable") == null || Boolean.TRUE.equals(f.get("exportable")))
                 .toList();
-        boolean multiOrgMode = Boolean.TRUE.equals(qr.get("multiOrgMode"));
-        List<Map<String, Object>> allRows = (List<Map<String, Object>>) qr.getOrDefault(
-                "allMatchedRows", qr.getOrDefault("rows", List.of()));
-        if (allRows.size() > csvMaxRows) {
-            throw new BizException("VALIDATION_ERROR",
-                    "查询结果共 " + allRows.size() + " 行，超过 CSV 导出上限(" + csvMaxRows + "行)，请缩小筛选范围后重试");
+        Path temp = createExportTempFile();
+        try (OutputStream os = Files.newOutputStream(temp);
+             BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(os, StandardCharsets.UTF_8))) {
+            writer.write('\uFEFF');
+            writeCsvRow(writer, csvHeader(qc.multiOrgMode, exportFields));
+            AtomicInteger count = new AtomicInteger();
+            for (String cid : qc.targetComps) {
+                OrgAdapter.OrgNode org = qc.manageableMap.get(cid);
+                Map<String, Object> resolvedParams = buildResolvedParams(org, qc.ctx.getTaskGid(), qc.ctx.getDataVersionGid(),
+                        qc.queryConfig, qc.queryInterface, qc.safeFilters);
+                forEachMappedRow(qc.resourceCode, resolvedParams, qc.queryInterface, row -> {
+                    if (matchesFilters(row, qc.fields, qc.safeFilters)) {
+                        if (count.incrementAndGet() > csvMaxRows) {
+                            throw new BizException("VALIDATION_ERROR",
+                                    "查询结果超过 CSV 导出上限(" + csvMaxRows + "行)，请缩小筛选范围后重试");
+                        }
+                        writeCsvRow(writer, csvDataLine(qc.multiOrgMode, org, exportFields, row));
+                    }
+                });
+            }
+            return temp;
+        } catch (BizException e) {
+            deleteQuietly(temp);
+            throw e;
+        } catch (IOException e) {
+            deleteQuietly(temp);
+            throw new BizException("INTERNAL_ERROR", "导出 CSV 失败，请稍后重试", null, false);
         }
+    }
 
-        StringBuilder sb = new StringBuilder();
-        sb.append('\uFEFF');
+    private Path createExportTempFile() {
+        try {
+            return Files.createTempFile("query-export-", ".csv");
+        } catch (IOException e) {
+            throw new BizException("INTERNAL_ERROR", "创建导出临时文件失败，请稍后重试", null, false);
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        if (path == null) return;
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+        }
+    }
+
+    private static List<String> csvHeader(boolean multiOrgMode, List<Map<String, Object>> exportFields) {
         List<String> header = new ArrayList<>();
         if (multiOrgMode) header.add("编报单位");
         for (Map<String, Object> f : exportFields) {
             header.add(f.get("fieldName") != null ? String.valueOf(f.get("fieldName")) : String.valueOf(f.get("fieldCode")));
         }
-        appendCsvLine(sb, header);
-        for (Map<String, Object> row : allRows) {
-            List<String> line = new ArrayList<>();
-            if (multiOrgMode) {
-                line.add(String.valueOf(row.getOrDefault("sourceCompName", row.getOrDefault("sourceCompId", ""))));
-            }
-            Map<String, Object> vals = (Map<String, Object>) row.getOrDefault("values", Map.of());
-            for (Map<String, Object> f : exportFields) {
-                Object v = vals.get(String.valueOf(f.get("fieldCode")));
-                line.add(v == null ? "" : String.valueOf(v));
-            }
-            appendCsvLine(sb, line);
-        }
-        return sb.toString().getBytes(StandardCharsets.UTF_8);
+        return header;
     }
 
-    private static void appendCsvLine(StringBuilder sb, List<String> cells) {
-        for (int i = 0; i < cells.size(); i++) {
-            if (i > 0) sb.append(',');
-            String c = cells.get(i) == null ? "" : cells.get(i);
-            sb.append('"').append(c.replace("\"", "\"\"")).append('"');
+    private static List<String> csvDataLine(boolean multiOrgMode, OrgAdapter.OrgNode org,
+                                            List<Map<String, Object>> exportFields, Map<String, Object> row) {
+        List<String> line = new ArrayList<>();
+        if (multiOrgMode) {
+            line.add(String.valueOf(org.getCompName()));
         }
-        sb.append("\r\n");
+        for (Map<String, Object> f : exportFields) {
+            Object v = row.get(String.valueOf(f.get("fieldCode")));
+            // 原样输出字符串值，保留负数（如 -123.45）与精度，不做任何数值格式化
+            line.add(v == null ? "" : String.valueOf(v));
+        }
+        return line;
+    }
+
+    private static void writeCsvRow(Writer writer, List<String> cells) {
+        try {
+            for (int i = 0; i < cells.size(); i++) {
+                if (i > 0) writer.write(',');
+                String c = cells.get(i) == null ? "" : cells.get(i);
+                writer.write('"');
+                writer.write(c.replace("\"", "\"\""));
+                writer.write('"');
+            }
+            writer.write("\r\n");
+        } catch (IOException e) {
+            throw new BizException("INTERNAL_ERROR", "导出 CSV 写入失败，请稍后重试", null, false);
+        }
     }
 
     private Map<String, Object> resolveQueryBlock(List<Map<String, Object>> blocks, String blockKey) {

@@ -173,6 +173,7 @@ import { ElMessage } from 'element-plus'
 import { api } from '../../api/client'
 import { useSessionStore } from '../../stores/session'
 import DynamicReportTable from '../../components/DynamicReportTable.vue'
+import { exportRowsToCsv } from '../../utils/headerTree'
 
 const props = defineProps<{ detail: any }>()
 const emit = defineEmits<{
@@ -315,10 +316,19 @@ async function exportExcel() {
 async function exportCsv() {
   if (!result.value || !activeBlock.value || !lastQuery) return
   const request = lastQuery
-  const unitTag = multiOrgMode.value ? `多单位(${request.body.compIds.length}家)` : (props.detail.sourceCompName || '')
+  const includeOrg = multiOrgMode.value
+  const unitTag = includeOrg ? `多单位(${request.body.compIds.length}家)` : (props.detail.sourceCompName || '')
   const filename = `${props.detail.materialName}_${unitTag}_查询导出.csv`
+  const fields = activeBlock.value.fields || []
   exportingCsv.value = true
   try {
+    if (!exportAllFlag.value) {
+      // 导出当前页：保留前端直接生成 CSV 的既有行为
+      const rowsToExport = result.value.rows || []
+      exportRowsToCsv(filename, fields, rowsToExport, includeOrg)
+      ElMessage.success(`已导出 ${rowsToExport.length} 条记录`)
+      return
+    }
     // 封堵 P0-02：全量 CSV 改由服务端受控导出（复用管辖单位/多单位开关/筛选，含行数上限与 UTF-8 BOM），
     // 彻底移除无效 includeAllRows=true 与 full.rows 单页静默降级。
     const resp: any = await api.post(

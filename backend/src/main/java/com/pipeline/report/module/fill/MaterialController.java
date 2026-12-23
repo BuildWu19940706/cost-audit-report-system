@@ -16,9 +16,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 @Slf4j
@@ -67,12 +72,13 @@ public class MaterialController {
     }
 
     /**
-     * 查询类资料全量 CSV 受控导出（封堵 P0-02 静默少行）：复用管辖单位过滤/多单位开关/筛选，服务端输出 UTF-8 BOM CSV，超限返回 VALIDATION_ERROR。
+     * 查询类资料全量 CSV 受控导出（封堵 P0-02 静默少行）：复用管辖单位过滤/多单位开关/筛选，边拉取边写临时文件并实时计数，
+     * 超限在发送响应头前抛出 VALIDATION_ERROR（HTTP 400）；未超限经 StreamingResponseBody 流式写出 UTF-8 BOM CSV 并在 finally 删除临时文件。
      */
     // @feature query-material
     @PostMapping("/materials/{relUnitGid}/query/export-csv")
     @SuppressWarnings("unchecked")
-    public ResponseEntity<byte[]> exportQueryCsv(
+    public ResponseEntity<StreamingResponseBody> exportQueryCsv(
             @PathVariable Long relUnitGid,
             @RequestBody(required = false) Map<String, Object> req) {
         Map<String, Object> body = req != null ? req : Map.of();
@@ -80,12 +86,22 @@ public class MaterialController {
         List<String> compIds = body.get("compIds") instanceof List<?> list
                 ? list.stream().map(Object::toString).toList() : null;
         Map<String, Object> filters = (Map<String, Object>) body.getOrDefault("filters", Map.of());
-        byte[] csv = queryReportService.exportQueryCsv(relUnitGid, blockKey, compIds, filters);
+        Path temp = queryReportService.exportQueryCsvToTempFile(relUnitGid, blockKey, compIds, filters);
         String encoded = URLEncoder.encode("query_report_" + relUnitGid + ".csv", StandardCharsets.UTF_8);
+        StreamingResponseBody stream = outputStream -> {
+            try (InputStream in = Files.newInputStream(temp)) {
+                in.transferTo(outputStream);
+            } finally {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException ignored) {
+                }
+            }
+        };
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encoded)
                 .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
-                .body(csv);
+                .body(stream);
     }
 
     @GetMapping("/materials/{relUnitGid}")
