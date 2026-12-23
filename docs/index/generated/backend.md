@@ -78,6 +78,33 @@
 
 `backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java` · class · 0 个方法
 
+## com.pipeline.report.bootstrap
+
+### GaussDbSchemaMigrator
+
+`backend/src/main/java/com/pipeline/report/bootstrap/GaussDbSchemaMigrator.java` · class · @Component · 9 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `GaussDbSchemaMigrator` | public | — | — |
+| `GaussDbSchemaMigrator (重载2)` | public | — | — |
+| `migrate` | public | — | — |
+| `ensureHistoryTable` | private | — | — |
+| `handleAlreadyApplied` | private | — | — |
+| `applyInSingleTransaction` | private | — | — |
+| `readAllBytes` | private | — | — |
+| `sha256Hex` | private | — | — |
+| `extractVersionNumber` | private | — | — |
+
+### GaussDbSchemaMigrator.NamedByteArrayResource
+
+`backend/src/main/java/com/pipeline/report/bootstrap/GaussDbSchemaMigrator.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `NamedByteArrayResource` | private | — | — |
+| `getFilename` | public | — | — |
+
 ## com.pipeline.report.common
 
 ### ApiResponse
@@ -129,15 +156,6 @@
 | `toCanonicalString` | public | — | — |
 | `exceedsConstraint` | public | — | — |
 | `formatDisplay` | public | — | — |
-
-### GaussDbSchemaMigrator
-
-`backend/src/main/java/com/pipeline/report/common/GaussDbSchemaMigrator.java` · class · @Component · 2 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `migrate` | public | — | — |
-| `extractVersionNumber` | private | — | — |
 
 ### GlobalExceptionHandler
 

@@ -153,8 +153,9 @@ public class GaussDbSchemaMigrator {
             } finally {
                 try {
                     conn.setAutoCommit(originalAutoCommit);
-                } catch (Exception ignored) {
-                    // 连接即将归还/关闭，忽略恢复异常
+                } catch (Exception restoreEx) {
+                    log.warn("Failed to restore autoCommit={} on connection after migration {}: {}",
+                            originalAutoCommit, version, restoreEx.getMessage(), restoreEx);
                 }
             }
         }
