@@ -135,13 +135,20 @@ class SyncDdlTests(unittest.TestCase):
             # 同步后 --check 应返回无错误
             self.assertEqual(sync_ddl.sync_gaussdb_ddl(root, check_only=True, fingerprints=fps), [])
 
-            # 篡改历史 V1 脚本字节应触发 SHA-256 指纹拦截
+            # 篡改历史 V1 脚本字节应触发 SHA-256 指纹拦截，且 check_only=False 时严禁修改目标目录
             (src_dir / "V1__init.sql").write_bytes(v1_bytes + b"-- tampered\n")
-            (dst_dir / "V1__init.sql").write_bytes(v1_bytes + b"-- tampered\n")
+            (dst_dir / "V1__init.sql").write_bytes(v1_bytes)
             tamper_errs = sync_ddl.sync_gaussdb_ddl(root, check_only=True, fingerprints=fps)
             self.assertTrue(
                 any("SHA-256" in e or "指纹" in e or "篡改" in e for e in tamper_errs),
                 f"篡改 V1 应触发指纹报错，实际: {tamper_errs}",
+            )
+            tamper_sync_errs = sync_ddl.sync_gaussdb_ddl(root, check_only=False, fingerprints=fps)
+            self.assertTrue(tamper_sync_errs, "指纹失败时 sync 模式必须立即失败")
+            self.assertEqual(
+                (dst_dir / "V1__init.sql").read_bytes(),
+                v1_bytes,
+                "指纹校验失败前严禁覆盖或修改目标目录文件",
             )
 
 
@@ -151,32 +158,51 @@ class TableOwnershipGuardTests(unittest.TestCase):
             "tables": {
                 "OOS_PC_RPT_TEMPLATE": {
                     "ownerModule": "module.template",
-                    "ownerRepository": "TemplateRepository",
-                    "allowedWriteClasses": ["TemplateRepository", "TemplateService"],
+                    "ownerRepository": "com.pipeline.report.module.template.infra.TemplateRepository",
+                    "allowedWriteClasses": [
+                        "com.pipeline.report.module.template.infra.TemplateRepository",
+                        "com.pipeline.report.module.template.TemplateService",
+                    ],
+                },
+                "OOS_PC_SOURCE_IND_REL_UNIT": {
+                    "ownerModule": "module.fill",
+                    "ownerRepository": "com.pipeline.report.module.fill.infra.MaterialInstanceRepository",
+                    "allowedWriteClasses": [
+                        "com.pipeline.report.module.fill.infra.MaterialInstanceRepository",
+                    ],
                 },
                 "OOS_PC_RPT_CHANGE_LOG": {
                     "ownerModule": "kernel.audit",
-                    "ownerRepository": "AuditLogRepository",
-                    "allowedWriteClasses": ["AuditLogRepository", "AuditLogService"],
+                    "ownerRepository": "com.pipeline.report.kernel.audit.AuditLogRepository",
+                    "allowedWriteClasses": [
+                        "com.pipeline.report.kernel.audit.AuditLogRepository",
+                        "com.pipeline.report.module.job.AuditLogService",
+                    ],
                     "appendOnly": True,
                 },
                 "OOS_PC_RPT_APPROVAL_ACTION": {
                     "ownerModule": "module.approval",
-                    "ownerRepository": "ApprovalActionRepository",
-                    "allowedWriteClasses": ["ApprovalActionRepository", "ApprovalService"],
+                    "ownerRepository": "com.pipeline.report.module.approval.infra.ApprovalActionRepository",
+                    "allowedWriteClasses": [
+                        "com.pipeline.report.module.approval.infra.ApprovalActionRepository",
+                        "com.pipeline.report.module.approval.ApprovalService",
+                    ],
                     "appendOnly": True,
                 },
                 "SYS_MOCK_ORG": {
                     "ownerModule": "adapter.mock",
-                    "ownerRepository": "MockOrgAdapter",
-                    "allowedWriteClasses": ["MockOrgAdapter"],
+                    "ownerRepository": None,
+                    "allowedWriteClasses": [],
                 },
             },
             "dynamicEntityCatalog": {
                 "catalogFile": "backend/src/main/resources/entity-catalogs.json",
                 "ownerModule": "module.fill",
-                "ownerRepository": "EntityDataRepository",
-                "allowedWriteClasses": ["EntityDataRepository", "MaterialFillService"],
+                "ownerRepository": "com.pipeline.report.module.fill.infra.EntityDataRepository",
+                "allowedWriteClasses": [
+                    "com.pipeline.report.module.fill.infra.EntityDataRepository",
+                    "com.pipeline.report.module.fill.MaterialFillService",
+                ],
             },
             "frozenWriteExceptions": [],
             "frozenAppendOnlyExceptions": [],
@@ -190,7 +216,7 @@ class TableOwnershipGuardTests(unittest.TestCase):
             java_dir = root / "backend/src/main/java/com/pipeline/report"
             (java_dir / "module/calc").mkdir(parents=True)
             (java_dir / "module/task").mkdir(parents=True)
-            (java_dir / "module/fill").mkdir(parents=True)
+            (java_dir / "module/fill/infra").mkdir(parents=True)
             (root / "backend/src/main/resources").mkdir(parents=True)
 
             (root / "backend/src/main/resources/entity-catalogs.json").write_text(
@@ -230,9 +256,9 @@ class TableOwnershipGuardTests(unittest.TestCase):
                 encoding="utf-8",
             )
             # 3) 合法 Owner 写动态实体表，不应误报
-            (java_dir / "module/fill/EntityDataRepository.java").write_text(
+            (java_dir / "module/fill/infra/EntityDataRepository.java").write_text(
                 """
-                package com.pipeline.report.module.fill;
+                package com.pipeline.report.module.fill.infra;
                 public class EntityDataRepository {
                     void ok() {
                         jdbc.update("INSERT INTO OOS_PC_DYNAMIC_ENTITY (ID) VALUES (1)");
@@ -260,6 +286,170 @@ class TableOwnershipGuardTests(unittest.TestCase):
             self.assertIn("SYS_MOCK_ORG", joined)
             self.assertIn("动态表名", joined)
             self.assertNotIn("EntityDataRepository.java", joined)
+
+    def test_blocks_same_short_name_repo_in_wrong_package_and_sys_mock_dml(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            java_dir = root / "backend/src/main/java/com/pipeline/report"
+            (java_dir / "module/calc").mkdir(parents=True)
+            (java_dir / "adapter/mock").mkdir(parents=True)
+            (java_dir / "module/fill/infra").mkdir(parents=True)
+            (root / "backend/src/main/resources").mkdir(parents=True)
+
+            # 跨包同名仓储：短名虽为 MaterialInstanceRepository，但包名错误，必须拦截
+            (java_dir / "module/calc/MaterialInstanceRepository.java").write_text(
+                """
+                package com.pipeline.report.module.calc;
+                public class MaterialInstanceRepository {
+                    void spoof() {
+                        jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET DATA_REV = 1");
+                    }
+                }
+                """,
+                encoding="utf-8",
+            )
+            # SYS_MOCK_ORG 严禁任何 Java 类执行 DML 写（哪怕在 adapter.mock）
+            (java_dir / "adapter/mock/MockOrgAdapter.java").write_text(
+                """
+                package com.pipeline.report.adapter.mock;
+                public class MockOrgAdapter {
+                    void readOk() {
+                        jdbc.queryForList("SELECT * FROM SYS_MOCK_ORG");
+                    }
+                    void illegalWrite() {
+                        jdbc.update("INSERT INTO SYS_MOCK_ORG (COMP_ID) VALUES ('X')");
+                    }
+                }
+                """,
+                encoding="utf-8",
+            )
+            # 合法 FQCN Owner
+            (java_dir / "module/fill/infra/MaterialInstanceRepository.java").write_text(
+                """
+                package com.pipeline.report.module.fill.infra;
+                public class MaterialInstanceRepository {
+                    void ok() {
+                        jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET DATA_REV = 2");
+                    }
+                }
+                """,
+                encoding="utf-8",
+            )
+
+            rep = C.Report()
+            C.check_table_ownership(
+                rep,
+                java_root=root / "backend/src/main/java",
+                ownership=self._base_ownership(),
+                repo_root=root,
+            )
+            joined = "\n".join(rep.errors)
+            self.assertEqual(len(rep.errors), 2, f"应命中跨包同名越权与 SYS_MOCK_ORG 写入共 2 条，实际:\n{joined}")
+            self.assertIn("module/calc/MaterialInstanceRepository.java", joined)
+            self.assertIn("SYS_MOCK_ORG", joined)
+            self.assertNotIn("module/fill/infra/MaterialInstanceRepository.java", joined)
+
+    def test_frozen_exception_enforces_exact_method_and_max_count(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            java_dir = root / "backend/src/main/java/com/pipeline/report/module/template"
+            java_dir.mkdir(parents=True)
+            (root / "backend/src/main/resources").mkdir(parents=True)
+
+            (java_dir / "TemplateRebuildService.java").write_text(
+                """
+                package com.pipeline.report.module.template;
+                public class TemplateRebuildService {
+                    void deleteMaterialsAndTemplates() {
+                        jdbc.update("DELETE FROM OOS_PC_RPT_CHANGE_LOG WHERE REL_UNIT_GID = 1");
+                        jdbc.update("DELETE FROM OOS_PC_RPT_CHANGE_LOG WHERE OBJECT_KEY = 'A'");
+                    }
+                    void extraUnfrozenMethod() {
+                        jdbc.update("DELETE FROM OOS_PC_RPT_CHANGE_LOG WHERE LOG_GID = 9");
+                    }
+                }
+                """,
+                encoding="utf-8",
+            )
+            ownership = self._base_ownership()
+            ownership["frozenAppendOnlyExceptions"] = [
+                {
+                    "class": "com.pipeline.report.module.template.TemplateRebuildService",
+                    "method": "deleteMaterialsAndTemplates",
+                    "table": "OOS_PC_RPT_CHANGE_LOG",
+                    "op": "DELETE",
+                    "maxCount": 1,
+                    "clearWave": "Wave 1",
+                }
+            ]
+
+            rep = C.Report()
+            C.check_table_ownership(
+                rep,
+                java_root=root / "backend/src/main/java",
+                ownership=ownership,
+                repo_root=root,
+            )
+            joined = "\n".join(rep.errors)
+            # 1) deleteMaterialsAndTemplates 超出 maxCount=1（实际 2）必须报错
+            # 2) extraUnfrozenMethod 未在冻结方法中必须报错
+            self.assertIn("deleteMaterialsAndTemplates", joined)
+            self.assertIn("extraUnfrozenMethod", joined)
+
+    def test_aliased_dml_lowercase_concat_sys_mock_and_static_multiline_sql(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            java_dir = root / "backend/src/main/java/com/pipeline/report"
+            (java_dir / "module/calc").mkdir(parents=True)
+            (java_dir / "module/template/infra").mkdir(parents=True)
+            (root / "backend/src/main/resources").mkdir(parents=True)
+
+            # 带别名 UPDATE/DELETE + 小写与跨行拼接 SYS_MOCK_ORG
+            (java_dir / "module/calc/SneakyService.java").write_text(
+                """
+                package com.pipeline.report.module.calc;
+                public class SneakyService {
+                    void sneaky() {
+                        jdbc.update("UPDATE OOS_PC_RPT_CHANGE_LOG cl SET cl.ACTION_TYPE = 'X'");
+                        jdbc.update("UPDATE OOS_PC_RPT_TEMPLATE AS t SET t.TMPL_NAME = 'Y'");
+                        jdbc.update("DELETE FROM OOS_PC_RPT_CHANGE_LOG c WHERE c.CHANGE_GID = 1");
+                        jdbc.queryForList("select * from sys_mock_org");
+                        jdbc.queryForList("SELECT * FROM SYS_MOCK_" +
+                            "ORG WHERE COMP_ID = 'A'");
+                    }
+                }
+                """,
+                encoding="utf-8",
+            )
+            # 合法 Owner 的多行静态 SQL 拼接，不应误报为动态表名写
+            (java_dir / "module/template/infra/TemplateRepository.java").write_text(
+                """
+                package com.pipeline.report.module.template.infra;
+                public class TemplateRepository {
+                    void updateOk() {
+                        jdbc.update(
+                            "UPDATE " +
+                            "OOS_PC_RPT_TEMPLATE SET TMPL_NAME = ? WHERE TMPL_GID = ?"
+                        );
+                    }
+                }
+                """,
+                encoding="utf-8",
+            )
+
+            rep = C.Report()
+            C.check_table_ownership(
+                rep,
+                java_root=root / "backend/src/main/java",
+                ownership=self._base_ownership(),
+                repo_root=root,
+            )
+            joined = "\n".join(rep.errors)
+            self.assertEqual(len(rep.errors), 5, f"应精准命中 5 条违规且合法静态拼接零误报，实际:\n{joined}")
+            self.assertNotIn("TemplateRepository.java", joined)
+            self.assertEqual(joined.count("OOS_PC_RPT_CHANGE_LOG"), 2)
+            self.assertEqual(joined.count("OOS_PC_RPT_TEMPLATE"), 1)
+            self.assertEqual(joined.count("SYS_MOCK_ORG"), 2)
 
 
 class DdlConsistencyAndConfigHygieneTests(unittest.TestCase):
@@ -314,8 +504,12 @@ class DdlConsistencyAndConfigHygieneTests(unittest.TestCase):
 
             (res_dir / "application.yml").write_text(
                 """
+                report.query.csv-max-rows: 50000
+                report.dotted-unused: 123
                 report:
                   used-key: true
+                  env-key: abc
+                  logged-only-key: xyz
                   whitelisted-dead-key: 5000
                   secret-unused-key: foo
                 """,
@@ -327,6 +521,14 @@ class DdlConsistencyAndConfigHygieneTests(unittest.TestCase):
                 public class DemoConfig {
                     @Value("${report.used-key:false}")
                     private boolean usedKey;
+
+                    @Value("${report.query.csv-max-rows:50000}")
+                    private int csvMaxRows;
+
+                    void init(Environment env) {
+                        env.getProperty("report.env-key");
+                        log.info("report.logged-only-key should NOT count as Spring binding");
+                    }
                 }
                 """,
                 encoding="utf-8",
@@ -344,7 +546,11 @@ class DdlConsistencyAndConfigHygieneTests(unittest.TestCase):
             )
             joined = "\n".join(rep.errors)
             self.assertIn("report.secret-unused-key", joined)
+            self.assertIn("report.dotted-unused", joined)
+            self.assertIn("report.logged-only-key", joined)
             self.assertNotIn("report.used-key", joined)
+            self.assertNotIn("report.query.csv-max-rows", joined)
+            self.assertNotIn("report.env-key", joined)
             self.assertNotIn("report.whitelisted-dead-key", joined)
 
 

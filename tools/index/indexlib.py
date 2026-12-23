@@ -6,11 +6,13 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import json
 import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND_MAIN = ROOT / "backend/src/main/java"
@@ -588,19 +590,121 @@ def parse_sql_dir(d: Path) -> Dict[str, Table]:
     return parse_sql_dirs([d])
 
 
+# --------------------------------------------------------------------------- DDL 镜像与指纹共享核心
+EXCEPTIONS_REL = "tools/index/check_exceptions.json"
+GAUSS_SRC_REL = "backend/src/main/resources/db/gaussdb"
+GAUSS_DEPLOY_REL = "database/gaussdb"
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def load_immutable_fingerprints(root: Path = ROOT) -> Dict[str, str]:
+    exc_path = root / EXCEPTIONS_REL
+    if not exc_path.exists():
+        return {}
+    data = json.loads(exc_path.read_text(encoding="utf-8"))
+    fps = data.get("immutableMigrationSha256", {}) if isinstance(data, dict) else {}
+    return {str(k): str(v) for k, v in fps.items()} if isinstance(fps, dict) else {}
+
+
+def check_immutable_fingerprints(root: Path, fingerprints: Dict[str, str]) -> List[str]:
+    """校验既有 V1~V18 迁移脚本的 SHA-256 指纹，防止篡改或删除历史脚本。"""
+    errors: List[str] = []
+    for rel_path, expected in sorted(fingerprints.items()):
+        target = root / rel_path
+        if not target.exists():
+            errors.append(f"历史迁移脚本缺失（V1~V18 不可删除）: {rel_path}")
+            continue
+        actual = sha256_bytes(target.read_bytes())
+        if actual != expected:
+            errors.append(
+                f"历史迁移脚本 SHA-256 指纹被篡改: {rel_path} (期望 {expected[:12]}..., 实际 {actual[:12]}...)"
+            )
+    return errors
+
+
+def check_gaussdb_mirror(root: Path = ROOT) -> List[str]:
+    """逐字节校验 backend/src/main/resources/db/gaussdb 与 database/gaussdb 的 V*.sql 一致性。"""
+    errors: List[str] = []
+    src_dir = root / GAUSS_SRC_REL
+    dst_dir = root / GAUSS_DEPLOY_REL
+    if not src_dir.exists():
+        return [f"源 DDL 目录不存在: {GAUSS_SRC_REL}"]
+    src_files = {p.name: p.read_bytes() for p in sorted(src_dir.glob("V*.sql"))}
+    dst_files = {p.name: p.read_bytes() for p in sorted(dst_dir.glob("V*.sql"))} if dst_dir.exists() else {}
+    for name in sorted(set(src_files) | set(dst_files)):
+        if name not in dst_files:
+            errors.append(f"{GAUSS_DEPLOY_REL} 缺少镜像脚本: {name}（请运行 python3 tools/db/sync_ddl.py）")
+        elif name not in src_files:
+            errors.append(f"{GAUSS_DEPLOY_REL} 存在多余脚本（源目录无此文件）: {name}")
+        elif src_files[name] != dst_files[name]:
+            errors.append(
+                f"DDL 镜像字节不一致: {name} ({GAUSS_SRC_REL} vs {GAUSS_DEPLOY_REL}，请运行 python3 tools/db/sync_ddl.py)"
+            )
+    return errors
+
+
+def sync_gaussdb_ddl(
+    root: Path = ROOT,
+    check_only: bool = False,
+    fingerprints: Optional[Dict[str, str]] = None,
+) -> List[str]:
+    """单向镜像同步或校验 GaussDB DDL。
+    铁律：先完成 V1~V18 SHA-256 指纹校验；若存在任何指纹错误，立即中止且绝不修改目标目录。
+    """
+    fps = load_immutable_fingerprints(root) if fingerprints is None else fingerprints
+    fp_errors = check_immutable_fingerprints(root, fps)
+    if fp_errors:
+        if check_only:
+            return fp_errors + check_gaussdb_mirror(root)
+        return fp_errors
+
+    if check_only:
+        return check_gaussdb_mirror(root)
+
+    src_dir = root / GAUSS_SRC_REL
+    dst_dir = root / GAUSS_DEPLOY_REL
+    if not src_dir.exists():
+        return [f"源 DDL 目录不存在: {GAUSS_SRC_REL}"]
+
+    src_files = {p.name: p.read_bytes() for p in sorted(src_dir.glob("V*.sql"))}
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst_files = {p.name: p.read_bytes() for p in sorted(dst_dir.glob("V*.sql"))}
+
+    # 仅同步 V*.sql，保留 00_init_opengauss_auth.sh 等非迁移脚本
+    for name, content in sorted(src_files.items()):
+        target = dst_dir / name
+        if not target.exists() or target.read_bytes() != content:
+            target.write_bytes(content)
+
+    for name in sorted(set(dst_files) - set(src_files)):
+        (dst_dir / name).unlink()
+
+    return []
+
+
 # --------------------------------------------------------------------------- Java DML 扫描辅助
 DML_STATIC_PATTERNS = [
     ("INSERT", re.compile(r"\bINSERT\s+INTO\s+([A-Z][A-Z0-9_]*)\b", re.I)),
-    ("UPDATE", re.compile(r"\bUPDATE\s+([A-Z][A-Z0-9_]*)\s+SET\b", re.I)),
-    ("DELETE", re.compile(r"\bDELETE\s+FROM\s+([A-Z][A-Z0-9_]*)\b", re.I)),
+    (
+        "UPDATE",
+        re.compile(r"\bUPDATE\s+([A-Z][A-Z0-9_]*)(?:\s+(?:AS\s+)?[A-Z][A-Z0-9_]*)?\s+SET\b", re.I),
+    ),
+    (
+        "DELETE",
+        re.compile(r"\bDELETE\s+FROM\s+([A-Z][A-Z0-9_]*)(?:\s+(?:AS\s+)?[A-Z][A-Z0-9_]*)?\b", re.I),
+    ),
     ("MERGE", re.compile(r"\bMERGE\s+INTO\s+([A-Z][A-Z0-9_]*)\b", re.I)),
     ("TRUNCATE", re.compile(r"\bTRUNCATE\s+(?:TABLE\s+)?([A-Z][A-Z0-9_]*)\b", re.I)),
 ]
 DML_DYNAMIC_RE = re.compile(
-    r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+[\"']\s*\+",
+    r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s*[\"']\s*\+",
     re.I,
 )
-SYS_MOCK_RE = re.compile(r"\b(SYS_MOCK_[A-Z0-9_]+)\b")
+SYS_MOCK_RE = re.compile(r"\b(SYS_MOCK_[A-Z0-9_]+)\b", re.I)
+STRING_CONCAT_RE = re.compile(r'"\s*\+\s*"')
 
 
 def strip_java_comments(src: str) -> str:
@@ -641,36 +745,133 @@ def strip_java_comments(src: str) -> str:
     return "".join(out)
 
 
-def _collapse_java_string_concats(src: str) -> str:
-    """把跨行字符串拼接 `"..." + "..."` 折叠为单段文本（同时保持行号映射近似）。"""
-    return re.sub(r'"\s*\+\s*"', "", src)
+def fold_java_string_concats(src: str, base_line: int = 1) -> Tuple[str, List[int]]:
+    """折叠跨行静态字符串拼接 `"..." + "..."`，返回 (folded_text, char_line_numbers)。"""
+    out_chars: List[str] = []
+    line_map: List[int] = []
+    cur_line = base_line
+    i, n = 0, len(src)
+    while i < n:
+        m = STRING_CONCAT_RE.match(src, i)
+        if m:
+            cur_line += src.count("\n", i, m.end())
+            i = m.end()
+            continue
+        ch = src[i]
+        out_chars.append(ch)
+        line_map.append(cur_line)
+        if ch == "\n":
+            cur_line += 1
+        i += 1
+    return "".join(out_chars), line_map
 
 
-def scan_java_dml(src: str) -> Tuple[List[Tuple[str, str, int]], List[Tuple[str, int]]]:
-    """扫描 Java 源码中的表写 DML：
+def _line_at(line_map: List[int], pos: int, fallback: int = 1) -> int:
+    if not line_map:
+        return fallback
+    return line_map[min(pos, len(line_map) - 1)]
+
+
+def scan_java_dml(src: str, base_line: int = 1) -> Tuple[List[Tuple[str, str, int]], List[Tuple[str, int]]]:
+    """扫描 Java 源码片段中的表写 DML（先折叠静态字符串拼接再判动态表名）：
     返回 (static_writes, dynamic_writes)：
       - static_writes: [(op, table_upper, line_no)]，op ∈ {INSERT, UPDATE, DELETE, MERGE, TRUNCATE}
-      - dynamic_writes: [(op, line_no)]，匹配 `"DELETE FROM " + table` 等动态表名写
+      - dynamic_writes: [(op, line_no)]，仅匹配折叠后仍拼接变量的动态表名写
     """
     cleaned = strip_java_comments(src)
-    collapsed = _collapse_java_string_concats(cleaned)
+    folded, line_map = fold_java_string_concats(cleaned, base_line=base_line)
     static_writes: List[Tuple[str, str, int]] = []
     for op, rx in DML_STATIC_PATTERNS:
-        for m in rx.finditer(collapsed):
+        for m in rx.finditer(folded):
             tbl = m.group(1).upper()
             if tbl.startswith(("OOS_PC_", "SYS_")):
-                static_writes.append((op, tbl, line_of(collapsed, m.start())))
+                static_writes.append((op, tbl, _line_at(line_map, m.start(), base_line)))
     dynamic_writes: List[Tuple[str, int]] = []
-    for m in DML_DYNAMIC_RE.finditer(cleaned):
+    for m in DML_DYNAMIC_RE.finditer(folded):
         op_token = m.group(1).upper().split()[0]
-        dynamic_writes.append((op_token, line_of(cleaned, m.start())))
+        dynamic_writes.append((op_token, _line_at(line_map, m.start(), base_line)))
     return static_writes, dynamic_writes
 
 
-def scan_java_sys_mock_refs(src: str) -> List[Tuple[str, int]]:
-    """扫描去注释后的 Java 源码中所有 SYS_MOCK_* 引用，返回 [(table_name, line_no)]。"""
+def scan_java_sys_mock_refs(src: str, base_line: int = 1) -> List[Tuple[str, int]]:
+    """大小写不敏感地扫描去注释且静态字符串折叠后的 Java 源码中所有 SYS_MOCK_* 引用。"""
     cleaned = strip_java_comments(src)
-    return [(m.group(1).upper(), line_of(cleaned, m.start())) for m in SYS_MOCK_RE.finditer(cleaned)]
+    folded, line_map = fold_java_string_concats(cleaned, base_line=base_line)
+    return [
+        (m.group(1).upper(), _line_at(line_map, m.start(), base_line))
+        for m in SYS_MOCK_RE.finditer(folded)
+    ]
+
+
+@dataclass
+class JavaFileScan:
+    fqcn: str
+    package: str
+    class_name: str
+    static_writes: List[Tuple[str, str, str, int]]   # (method, op, table, line)
+    dynamic_writes: List[Tuple[str, str, int]]       # (method, op, line)
+    sys_mock_refs: List[Tuple[str, str, int]]        # (method, table, line)
+
+
+def scan_java_file_dml(path: Path) -> JavaFileScan:
+    """按方法粒度扫描整个 Java 文件的静态/动态 DML 与 SYS_MOCK_* 引用。"""
+    src = read(path)
+    classes = parse_java(path)
+    pkg = classes[0].package if classes else ""
+    if not pkg:
+        pkg_m = re.search(r"^\s*package\s+([\w.]+)\s*;", strip_java_comments(src), re.M)
+        pkg = pkg_m.group(1) if pkg_m else ""
+    cls_name = path.stem
+    fqcn = f"{pkg}.{cls_name}" if pkg else cls_name
+
+    # 记录方法区间，其余类体（字段/静态常量/静态初始化块）归入 <class-body>
+    method_spans: List[Tuple[int, int, str]] = []
+    for c in classes:
+        for m in c.methods:
+            mname = f"{c.name}#{m.name}" if c.parent else m.name
+            method_spans.append((m.start, m.end, mname))
+    method_spans.sort()
+
+    static_writes: List[Tuple[str, str, str, int]] = []
+    dynamic_writes: List[Tuple[str, str, int]] = []
+    sys_mock_refs: List[Tuple[str, str, int]] = []
+
+    covered = bytearray(len(src))
+    for start, end, mname in method_spans:
+        base_ln = line_of(src, start)
+        seg = src[start: end + 1]
+        sw, dw = scan_java_dml(seg, base_line=base_ln)
+        for op, tbl, ln in sw:
+            static_writes.append((mname, op, tbl, ln))
+        for op, ln in dw:
+            dynamic_writes.append((mname, op, ln))
+        for tbl, ln in scan_java_sys_mock_refs(seg, base_line=base_ln):
+            sys_mock_refs.append((mname, tbl, ln))
+        for k in range(start, min(end + 1, len(src))):
+            covered[k] = 1
+
+    # 将非方法区间（类字段常量、静态块等）按连续段扫描，归为 <class-body>
+    i, n = 0, len(src)
+    while i < n:
+        if covered[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and not covered[j]:
+            j += 1
+        seg = src[i:j]
+        if seg.strip():
+            base_ln = line_of(src, i)
+            sw, dw = scan_java_dml(seg, base_line=base_ln)
+            for op, tbl, ln in sw:
+                static_writes.append(("<class-body>", op, tbl, ln))
+            for op, ln in dw:
+                dynamic_writes.append(("<class-body>", op, ln))
+            for tbl, ln in scan_java_sys_mock_refs(seg, base_line=base_ln):
+                sys_mock_refs.append(("<class-body>", tbl, ln))
+        i = j
+
+    return JavaFileScan(fqcn, pkg, cls_name, static_writes, dynamic_writes, sys_mock_refs)
 
 
 def _split_cols(body: str) -> List[str]:

@@ -20,9 +20,10 @@
 2. **清零业务 SQL 对 `SYS_MOCK_*` 的引用**
    - 业务代码严禁任何 `SYS_MOCK_ORG / SYS_MOCK_USER / SYS_MOCK_ORG_TRANSFER` 引用，统一经 `OrgPort / MenuAuthPort` 访问；由 `tools/index/check_index.py#check_table_ownership` 静态拦截（Wave 0 仅冻结 `TaskAndVersionService` 与 `TaskBindingService` 两处存量，Wave 1 清零）。
 
-3. **离线运维隔离（`@Profile("ops")`）**
+3. **离线运维隔离（`@Profile("ops")`）与 Q7 审计/配置护栏**
    - 原 `TemplateRebuildService` 迁入 `module.ops`，全部运维组件与路由强制标注 `@Profile("ops")`，在线生产环境零注册（`G8` 断言返回 404）。
-   - 即使在 `ops` 维护窗口执行模板重建，亦严禁物理 `DELETE` `OOS_PC_RPT_CHANGE_LOG` 与 `OOS_PC_RPT_APPROVAL_ACTION`，改为追加 `TEMPLATE_REBUILD` 审计记录。
+   - 即使在 `ops` 维护窗口执行模板重建，亦严禁物理 `DELETE` `OOS_PC_RPT_CHANGE_LOG` 与 `OOS_PC_RPT_APPROVAL_ACTION`，改为追加 `TEMPLATE_REBUILD` 审计记录；同时遵循 `Q17` 护栏，仅禁止物理删除审计日志，在正式 CR 签署前不擅自新增定时清理归档任务。
+   - `application*.yml` 中全部自定义 `report.*` 配置键（含后续接入的 `report.async-threshold-rows: 5000` 及 P0-02 查询全量 CSV 上限 `report.query.csv-max-rows`，默认 `50000` 超限返回 `VALIDATION_ERROR`）必须存在真实 Spring 绑定，由 `check_index.py#check_config_and_api_hygiene` 强制守护。
 
 4. **四目录 DDL 单一事实源、SHA-256 不可篡改与容器 `gsql` 验收（Q3 裁决）**
    - `backend/src/main/resources/db/gaussdb/` 为常规迁移唯一手工编辑源；`database/gaussdb/` 通过 `python3 tools/db/sync_ddl.py` 单向镜像复制（保留 `00_init_opengauss_auth.sh` 不误删）；`database/ddl/` 存放 DBA 独立交付脚本（V16/V18）；`backend/src/main/resources/db/h2/` 存放本地全量对应脚本。

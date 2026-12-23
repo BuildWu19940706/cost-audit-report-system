@@ -1,7 +1,7 @@
 # ADR-0003: MVCC 统一升序行锁、两段式短事务与独立进度对账
 
 - **状态**：已采纳（2026-12-24，Wave 0 基线定稿）
-- **决策依据**：[终版架构优化与代码重构实施蓝图](../architecture-refactor/2026-12-23/final-refactor-plan.md) 第 3.3、3.4 节；[压力测试裁决 Q5/Q6](../architecture-refactor/2026-12-23/plan-grilling-decisions.md)
+- **决策依据**：[终版架构优化与代码重构实施蓝图](../architecture-refactor/2026-12-23/final-refactor-plan.md) 第 3.3、3.4 节；[压力测试裁决 Q5/Q6/Q7](../architecture-refactor/2026-12-23/plan-grilling-decisions.md)
 
 ## 背景
 
@@ -30,8 +30,8 @@
    - 短事务通过 `TransactionTemplate` 显式控制（禁止同类 `this.xxx()` 自调用依赖 `@Transactional` / `@Async`），落库采用每批 500 行 `batchUpdate` 并同事务追加 `OOS_PC_RPT_CHANGE_LOG`。
    - 汇总写入与本表联动公式重算必须保持在同一短事务内原子提交或回滚；模板发布进入短事务后须 `FOR UPDATE` 锁版本行并重验 `DRAFT_REV` 与依赖版本未漂移。
 
-4. **异步作业进度独立事务与持久化 `execGid` 对账（Q6 裁决）**
-   - `AsyncTaskDispatcher` 绑定 `report.async-threshold-rows`（默认 5000），超过阈值持久化 `PENDING` 作业并在外层事务 `afterCommit` 后投递有界线程池。
+4. **异步作业进度独立事务与持久化 `execGid` 对账（Q6 / Q7 裁决）**
+   - `AsyncTaskDispatcher` 绑定 `report.async-threshold-rows`（默认 `5000`），超过阈值持久化 `PENDING` 作业并在外层事务 `afterCommit` 后投递有界线程池；分份资料批量取数必传 `periodKey` 并逐项接入该调度器，遵循 `Q15` 护栏**不改动既有批量部分成功/逐项回执业务语义**，同时遵循 `Q07` 护栏**不改动既有 `BigDecimal` 精确计算与空值/比例舍入语义**。
    - `ProgressReporter.report(processedRows, totalRows, stageMsg)` 必须在独立 `Propagation.REQUIRES_NEW` 短事务中执行（按每 500 行或间隔 ≥ 1s 节流），保证前端轮询实时可见且不受外层业务回滚掩盖。
    - 创建异步作业时强制将关联 `execGid` 写入 `OOS_PC_RPT_ASYNC_JOB.PAYLOAD_JSON` 约定键；`AsyncTaskHandler` 暴露 `Optional<Long> resolveExecutionGid(Map<String, Object> payloadJson)`（不依赖重启后丢失的内存命令对象），由 `AsyncJobRecoveryRunner` 在启动期查 `OOS_PC_RPT_EXECUTION.EXEC_STATE` 对账：`COMMITTED → COMPLETED(100%)`，其余 → `FAILED`。
 

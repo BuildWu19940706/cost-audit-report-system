@@ -9,18 +9,18 @@
 
 错误（阻断提交）：
   - 卡片 frontmatter 缺失、关联文件不存在、引用的符号已不存在、锚点指向不存在的卡片；
-  - 非 Owner / 未登记冻结例外的跨表写、非法 DELETE/UPDATE 审计或审批动作表、非 adapter.mock 新增 SYS_MOCK_* 引用；
+  - 非 Owner（按完整包名+类名 FQCN 校验）或超方法/次数上限冻结例外的跨表写、非法 DELETE/UPDATE 审计或审批动作表、SYS_MOCK_* 任意 DML 写入或非 adapter.mock 新增引用；
   - db/gaussdb 与 database/gaussdb 字节不一致、V1~V18 SHA-256 指纹被篡改、三方 DDL 结构漂移；
-  - application*.yml 中未在主 Java 代码绑定且不在白名单内的 report.* 配置键。
+  - application*.yml（含嵌套键与点分键）中未在主 Java 代码做 Spring 绑定且不在白名单内的 report.* 配置键。
 警告（提示，--strict 模式下阻断）：
   - 卡片可能过期、改了代码没改卡片、端点未被卡片认领、引用未登记的规则编号。
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -31,6 +31,11 @@ SYMBOL_RE = re.compile(r"`([A-Za-z_][\w.\-/]*?)#([A-Za-z_]\w*)`")
 EXCEPTION_FILE = L.ROOT / "tools/index/check_exceptions.json"
 OWNERSHIP_FILE = L.ROOT / "tools/index/table_ownership.json"
 APPEND_ONLY_FORBIDDEN_OPS = {"DELETE", "UPDATE", "TRUNCATE"}
+LEGACY_MOCK_ADAPTER_FQCNS = {
+    "com.pipeline.report.adapter.MockOrgAdapter",
+    "com.pipeline.report.adapter.MockMenuAuthAdapter",
+    "com.pipeline.report.adapter.MockExternalFetchAdapter",
+}
 
 
 class Report:
@@ -164,13 +169,29 @@ def load_ownership() -> Dict[str, Any]:
     return load_json_file(OWNERSHIP_FILE)
 
 
-# --------------------------------------------------------------------------- 门禁 1：表唯一归属
-def _is_mock_adapter_class(rel_path: str, pkg: str, cls_name: str) -> bool:
-    if ".adapter.mock" in pkg or "/adapter/mock/" in rel_path:
+# --------------------------------------------------------------------------- 门禁 1：表唯一归属（按完整 FQCN 与方法级配额）
+def _is_mock_adapter_fqcn(pkg: str, fqcn: str) -> bool:
+    if pkg == "com.pipeline.report.adapter.mock" or pkg.startswith("com.pipeline.report.adapter.mock."):
         return True
-    # 兼容 Wave 0 重构前现状：com.pipeline.report.adapter.Mock*Adapter
-    if pkg == "com.pipeline.report.adapter" and cls_name.startswith("Mock"):
-        return True
+    # 兼容 Wave 0 迁移前的 3 个存量 Mock 适配器类
+    return fqcn in LEGACY_MOCK_ADAPTER_FQCNS
+
+
+def _is_fqcn_authorized(fqcn: str, allowed_entries: Set[str]) -> bool:
+    """严格按完整类名或包前缀通配（`pkg.*` / `pkg..`）授权，禁止裸短名匹配。"""
+    for entry in allowed_entries:
+        if not entry or "." not in entry:
+            continue
+        if entry.endswith(".."):
+            prefix = entry[:-2]
+            if fqcn.startswith(prefix + "."):
+                return True
+        elif entry.endswith(".*"):
+            prefix = entry[:-2]
+            if fqcn.rsplit(".", 1)[0] == prefix:
+                return True
+        elif fqcn == entry:
+            return True
     return False
 
 
@@ -201,93 +222,155 @@ def check_table_ownership(
                 if tbl and tbl not in tables_cfg:
                     tables_cfg[tbl] = {
                         "ownerModule": dyn_cfg.get("ownerModule", "module.fill"),
-                        "ownerRepository": dyn_cfg.get("ownerRepository", "EntityDataRepository"),
-                        "allowedWriteClasses": list(dyn_cfg.get("allowedWriteClasses") or ["EntityDataRepository"]),
+                        "ownerRepository": dyn_cfg.get(
+                            "ownerRepository",
+                            "com.pipeline.report.module.fill.infra.EntityDataRepository",
+                        ),
+                        "allowedWriteClasses": list(dyn_cfg.get("allowedWriteClasses") or []),
                     }
 
-    # 若在真实仓库运行（未传入定制最小 ownership），确保全部 DDL 表均已在 table_ownership.json 登记
+    # 若在真实仓库运行，确保全部 DDL 表均已在 table_ownership.json 登记
     if ownership is None:
-        ddl_tables = L.parse_sql_dirs([repo_root / "backend/src/main/resources/db/gaussdb", repo_root / "database/ddl"])
+        ddl_tables = L.parse_sql_dirs([repo_root / L.GAUSS_SRC_REL, repo_root / "database/ddl"])
         for tname in sorted(set(ddl_tables) - set(tables_cfg)):
             rep.err(f"[table_ownership] DDL 表 `{tname}` 未在 tools/index/table_ownership.json 登记唯一 Owner")
 
-    # 冻结例外索引
-    frozen_writes: Set[Tuple[str, str, str]] = set()
+    # 精确到 (FQCN, method, table, op) -> maxCount 的冻结例外表
+    frozen_writes: Dict[Tuple[str, str, str, str], int] = {}
     for ex in cfg.get("frozenWriteExceptions") or []:
-        t = str(ex.get("table", "")).upper()
-        c = str(ex.get("class", ""))
-        for op in ex.get("ops") or []:
-            frozen_writes.add((t, c, str(op).upper()))
+        key = (
+            str(ex.get("class", "")),
+            str(ex.get("method", "")),
+            str(ex.get("table", "")).upper(),
+            str(ex.get("op", "")).upper(),
+        )
+        frozen_writes[key] = int(ex.get("maxCount", 0))
 
-    frozen_append_only: Set[Tuple[str, str, str]] = set()
+    frozen_append_only: Dict[Tuple[str, str, str, str], int] = {}
     for ex in cfg.get("frozenAppendOnlyExceptions") or []:
-        t = str(ex.get("table", "")).upper()
-        c = str(ex.get("class", ""))
-        for op in ex.get("ops") or []:
-            frozen_append_only.add((t, c, str(op).upper()))
+        key = (
+            str(ex.get("class", "")),
+            str(ex.get("method", "")),
+            str(ex.get("table", "")).upper(),
+            str(ex.get("op", "")).upper(),
+        )
+        frozen_append_only[key] = int(ex.get("maxCount", 0))
 
-    frozen_sys_mock: Set[Tuple[str, str]] = set()
+    frozen_sys_mock: Dict[Tuple[str, str, str], int] = {}
     for ex in cfg.get("frozenSysMockRefExceptions") or []:
-        frozen_sys_mock.add((str(ex.get("table", "")).upper(), str(ex.get("class", ""))))
+        key = (
+            str(ex.get("class", "")),
+            str(ex.get("method", "")),
+            str(ex.get("table", "")).upper(),
+        )
+        frozen_sys_mock[key] = int(ex.get("maxCount", 0))
 
-    dyn_owner_classes = set(dyn_cfg.get("allowedWriteClasses") or ["EntityDataRepository", "MaterialFillService"])
-    frozen_dyn_dml: Set[Tuple[str, str]] = set()
+    dyn_owner_fqcns: Set[str] = set(dyn_cfg.get("allowedWriteClasses") or [])
+    if dyn_cfg.get("ownerRepository"):
+        dyn_owner_fqcns.add(str(dyn_cfg["ownerRepository"]))
+
+    frozen_dyn_dml: Dict[Tuple[str, str, str], int] = {}
     for ex in cfg.get("frozenDynamicDmlExceptions") or []:
-        c = str(ex.get("class", ""))
-        for op in ex.get("ops") or []:
-            frozen_dyn_dml.add((c, str(op).upper()))
+        key = (
+            str(ex.get("class", "")),
+            str(ex.get("method", "")),
+            str(ex.get("op", "")).upper(),
+        )
+        frozen_dyn_dml[key] = int(ex.get("maxCount", 0))
+
+    # 统计冻结例外消耗，超过 maxCount 立即报错
+    used_write_quota: Counter = Counter()
+    used_append_quota: Counter = Counter()
+    used_mock_quota: Counter = Counter()
+    used_dyn_quota: Counter = Counter()
 
     for jf in L.java_files(java_root):
-        src = L.read(jf)
         rel_path = jf.resolve().relative_to(repo_root.resolve()).as_posix()
-        cls_name = jf.stem
-        pkg_m = re.search(r"^\s*package\s+([\w.]+)\s*;", src, re.M)
-        pkg = pkg_m.group(1) if pkg_m else ""
+        scan = L.scan_java_file_dml(jf)
+        fqcn = scan.fqcn
 
-        static_writes, dynamic_writes = L.scan_java_dml(src)
-
-        for op, tbl, ln in static_writes:
+        for method, op, tbl, ln in scan.static_writes:
             meta = tables_cfg.get(tbl)
             if meta is None:
-                rep.err(f"[table_ownership] {rel_path}:{ln} 写入未登记归属表 `{tbl}` ({op})")
+                rep.err(f"[table_ownership] {rel_path}:{ln} ({fqcn}#{method}) 写入未登记归属表 `{tbl}` ({op})")
                 continue
 
-            # 1) Append-Only 审计/审批动作表防删防改红线
+            # 1) Append-Only 审计/审批动作表防删防改红线（精确到方法与次数上限）
             if meta.get("appendOnly") and op in APPEND_ONLY_FORBIDDEN_OPS:
-                if (tbl, cls_name, op) not in frozen_append_only:
+                akey = (fqcn, method, tbl, op)
+                if akey in frozen_append_only:
+                    used_append_quota[akey] += 1
+                    if used_append_quota[akey] > frozen_append_only[akey]:
+                        rep.err(
+                            f"[table_ownership] {rel_path}:{ln} `{fqcn}#{method}` 对 Append-Only 表 `{tbl}` 的 `{op}` "
+                            f"超过冻结上限 (允许 {frozen_append_only[akey]}，当前第 {used_append_quota[akey]} 处)"
+                        )
+                else:
                     rep.err(
-                        f"[table_ownership] {rel_path}:{ln} 禁止对 Append-Only 表 `{tbl}` 执行 `{op}`"
+                        f"[table_ownership] {rel_path}:{ln} `{fqcn}#{method}` 禁止对 Append-Only 表 `{tbl}` 执行 `{op}`"
                     )
                 continue
 
-            # 2) 唯一 Owner 写表红线
-            allowed = set(meta.get("allowedWriteClasses") or [])
+            # 2) 唯一 Owner 写表红线（严格按 FQCN 授权，SYS_MOCK_* 禁止任何类写入）
+            allowed: Set[str] = {str(x) for x in (meta.get("allowedWriteClasses") or []) if x}
             owner_repo = meta.get("ownerRepository")
             if owner_repo:
-                allowed.add(owner_repo)
-            if cls_name not in allowed and (tbl, cls_name, op) not in frozen_writes:
-                rep.err(
-                    f"[table_ownership] {rel_path}:{ln} 非 Owner 类 `{cls_name}` 对表 `{tbl}` 执行 `{op}`"
-                    f"（合法 Owner: {meta.get('ownerModule')}/{owner_repo}）"
-                )
+                allowed.add(str(owner_repo))
 
-        for op, ln in dynamic_writes:
-            if cls_name not in dyn_owner_classes and (cls_name, op) not in frozen_dyn_dml:
-                rep.err(
-                    f"[table_ownership] {rel_path}:{ln} 非实体仓储类 `{cls_name}` 执行动态表名 `{op}`"
-                )
-
-        # 3) SYS_MOCK_* 引用隔离红线
-        for tbl, ln in L.scan_java_sys_mock_refs(src):
-            if _is_mock_adapter_class(rel_path, pkg, cls_name):
+            if _is_fqcn_authorized(fqcn, allowed):
                 continue
-            if (tbl, cls_name) not in frozen_sys_mock:
+
+            wkey = (fqcn, method, tbl, op)
+            if wkey in frozen_writes:
+                used_write_quota[wkey] += 1
+                if used_write_quota[wkey] > frozen_writes[wkey]:
+                    rep.err(
+                        f"[table_ownership] {rel_path}:{ln} `{fqcn}#{method}` 对表 `{tbl}` 的 `{op}` "
+                        f"超过冻结上限 (允许 {frozen_writes[wkey]}，当前第 {used_write_quota[wkey]} 处)"
+                    )
+            else:
+                owner_hint = f"{meta.get('ownerModule')}/{owner_repo}" if owner_repo else f"{meta.get('ownerModule')} (严禁 Java DML 写入)"
                 rep.err(
-                    f"[table_ownership] {rel_path}:{ln} 非 adapter.mock 类 `{cls_name}` 禁止引用 `{tbl}`"
+                    f"[table_ownership] {rel_path}:{ln} 非 Owner 类 `{fqcn}#{method}` 对表 `{tbl}` 执行 `{op}`"
+                    f"（合法 Owner: {owner_hint}）"
+                )
+
+        # 3) 动态表名 DML 红线（折叠静态拼接后才判动态写，精确到方法与次数上限）
+        for method, op, ln in scan.dynamic_writes:
+            if _is_fqcn_authorized(fqcn, dyn_owner_fqcns):
+                continue
+            dkey = (fqcn, method, op)
+            if dkey in frozen_dyn_dml:
+                used_dyn_quota[dkey] += 1
+                if used_dyn_quota[dkey] > frozen_dyn_dml[dkey]:
+                    rep.err(
+                        f"[table_ownership] {rel_path}:{ln} `{fqcn}#{method}` 动态表名 `{op}` "
+                        f"超过冻结上限 (允许 {frozen_dyn_dml[dkey]}，当前第 {used_dyn_quota[dkey]} 处)"
+                    )
+            else:
+                rep.err(
+                    f"[table_ownership] {rel_path}:{ln} 非实体仓储类 `{fqcn}#{method}` 执行动态表名 `{op}`"
+                )
+
+        # 4) SYS_MOCK_* 引用隔离红线（大小写不敏感 + 跨行静态拼接，精确到方法与次数上限）
+        for method, tbl, ln in scan.sys_mock_refs:
+            if _is_mock_adapter_fqcn(scan.package, fqcn):
+                continue
+            mkey = (fqcn, method, tbl)
+            if mkey in frozen_sys_mock:
+                used_mock_quota[mkey] += 1
+                if used_mock_quota[mkey] > frozen_sys_mock[mkey]:
+                    rep.err(
+                        f"[table_ownership] {rel_path}:{ln} `{fqcn}#{method}` 引用 `{tbl}` "
+                        f"超过冻结上限 (允许 {frozen_sys_mock[mkey]}，当前第 {used_mock_quota[mkey]} 处)"
+                    )
+            else:
+                rep.err(
+                    f"[table_ownership] {rel_path}:{ln} 非 adapter.mock 类 `{fqcn}#{method}` 禁止引用 `{tbl}`"
                 )
 
 
-# --------------------------------------------------------------------------- 门禁 2：三方 DDL 一致性与指纹
+# --------------------------------------------------------------------------- 门禁 2：三方 DDL 一致性与指纹（复用 indexlib）
 def _index_name_of(idx_spec: str) -> str:
     m = re.match(r"^(?:UNIQUE\s+)?(\w+)\(", idx_spec, re.I)
     return m.group(1).upper() if m else idx_spec.upper()
@@ -308,48 +391,30 @@ def check_ddl_consistency(
 ) -> None:
     exc = load_exceptions() if exceptions is None else exceptions
 
-    gdir = repo_root / "backend/src/main/resources/db/gaussdb"
-    deploy_dir = repo_root / "database/gaussdb"
+    gdir = repo_root / L.GAUSS_SRC_REL
     ddl_dir = repo_root / "database/ddl"
     h2_dir = repo_root / "backend/src/main/resources/db/h2"
 
-    # 1) V1~V18 SHA-256 指纹不可篡改校验
+    # 1) 复用共享核心：V1~V18 SHA-256 指纹校验 & GaussDB 镜像字节校验
     fps = exc.get("immutableMigrationSha256") or {}
-    for rel_path, expected in sorted(fps.items()):
-        target = repo_root / rel_path
-        if not target.exists():
-            rep.err(f"[ddl] 历史迁移脚本缺失: {rel_path}")
-            continue
-        actual = hashlib.sha256(target.read_bytes()).hexdigest()
-        if actual != expected:
-            rep.err(
-                f"[ddl] 历史迁移脚本 SHA-256 指纹被篡改: {rel_path}"
-                f" (期望 {expected[:12]}..., 实际 {actual[:12]}...)"
-            )
+    for err in L.check_immutable_fingerprints(repo_root, fps):
+        rep.err(f"[ddl] {err}")
+    for err in L.check_gaussdb_mirror(repo_root):
+        rep.err(f"[ddl] {err}")
 
-    # 2) db/gaussdb 与 database/gaussdb 字节 100% 一致
-    g_bytes = {p.name: p.read_bytes() for p in sorted(gdir.glob("V*.sql"))} if gdir.exists() else {}
-    d_bytes = {p.name: p.read_bytes() for p in sorted(deploy_dir.glob("V*.sql"))} if deploy_dir.exists() else {}
-    for name in sorted(set(g_bytes) | set(d_bytes)):
-        if name not in d_bytes:
-            rep.err(f"[ddl] database/gaussdb 缺少镜像脚本: {name}（请运行 python3 tools/db/sync_ddl.py）")
-        elif name not in g_bytes:
-            rep.err(f"[ddl] database/gaussdb 存在多余脚本: {name}")
-        elif g_bytes[name] != d_bytes[name]:
-            rep.err(f"[ddl] 镜像脚本字节不一致: {name}（请运行 python3 tools/db/sync_ddl.py）")
-
-    # 3) 脚本版本号集合核对：gaussdb + database/ddl == h2
+    # 2) 脚本版本号集合核对：gaussdb + database/ddl == h2
+    g_names = {p.name for p in gdir.glob("V*.sql")} if gdir.exists() else set()
     ddl_names = {p.name for p in ddl_dir.glob("V*.sql")} if ddl_dir.exists() else set()
     h2_names = {p.name for p in h2_dir.glob("V*.sql")} if h2_dir.exists() else set()
     dba_scripts = set(exc.get("dbaDeliveredScripts") or [])
     for name in sorted(ddl_names - dba_scripts):
         rep.err(f"[ddl] database/ddl/{name} 未在 check_exceptions.json 的 dbaDeliveredScripts 中登记")
-    combined_gauss_names = set(g_bytes) | ddl_names
+    combined_gauss_names = g_names | ddl_names
     for name in sorted(combined_gauss_names ^ h2_names):
         where = "gaussdb+ddl" if name in combined_gauss_names else "h2"
         rep.err(f"[ddl] 迁移脚本不对称: {name} 仅存在于 {where}")
 
-    # 4) 合并结构对齐：db/gaussdb + database/ddl(V16,V18) vs db/h2（表、列、类型、主键、索引）
+    # 3) 合并结构对齐：db/gaussdb + database/ddl(V16,V18) vs db/h2（表、列、类型、主键、索引）
     g_tables = L.parse_sql_dirs([gdir, ddl_dir])
     h_tables = L.parse_sql_dirs([h2_dir])
 
@@ -399,15 +464,26 @@ def check_ddl_consistency(
             )
 
 
-# --------------------------------------------------------------------------- 门禁 3：配置与前端 API 卫生
+# --------------------------------------------------------------------------- 门禁 3：配置与前端 API 卫生（严格 Spring 绑定）
+YAML_KEY_RE = re.compile(r"^(\s*)([A-Za-z0-9_.-]+)\s*:(.*)$")
+VALUE_ANNO_RE = re.compile(r'@Value\s*\(\s*"([^"]*)"\s*\)', re.S)
+PLACEHOLDER_KEY_RE = re.compile(r"\$\{\s*([A-Za-z0-9_.-]+)")
+ENV_GET_PROP_RE = re.compile(
+    r'\b(?:getProperty|getRequiredProperty|containsProperty|bind)\s*\(\s*"([A-Za-z0-9_.-]+)"'
+)
+CONFIG_PROPS_RE = re.compile(
+    r'@ConfigurationProperties\s*\((?:[^)]*(?:prefix|value)\s*=\s*)?"([A-Za-z0-9_.-]+)"'
+)
+
+
 def _extract_yaml_leaf_keys(yml_text: str, prefix: str = "report.") -> Set[str]:
-    """轻量缩进解析器，提取 YAML 中所有以 prefix 开头的叶子键（含空值叶子键）。"""
+    """缩进感知 YAML 叶子键提取器，同时支持嵌套缩进键与点分键（如 report.query.csv-max-rows）。"""
     parsed: List[Tuple[int, str, str]] = []
     for raw in yml_text.splitlines():
         stripped = raw.strip()
         if not stripped or stripped.startswith("#"):
             continue
-        m = re.match(r"^(\s*)([A-Za-z0-9_-]+)\s*:(.*)$", raw)
+        m = YAML_KEY_RE.match(raw)
         if not m:
             continue
         parsed.append((len(m.group(1)), m.group(2), m.group(3).strip()))
@@ -432,15 +508,39 @@ def _kebab_to_camel(segment: str) -> str:
     return parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:] if p)
 
 
-def _is_config_key_referenced(key: str, java_corpus: str, config_prefixes: Set[str]) -> bool:
-    if key in java_corpus:
+def _collect_spring_bound_keys(java_dir: Path) -> Tuple[Set[str], List[Tuple[str, str]]]:
+    """扫描主 Java 代码中真实的 Spring 配置绑定：
+    返回 (explicit_bound_keys, config_properties_classes[(prefix, class_source)])。
+    严禁将普通字符串字面量或日志输出误判为配置绑定。
+    """
+    explicit_keys: Set[str] = set()
+    cfg_props_classes: List[Tuple[str, str]] = []
+    for jf in L.java_files(java_dir):
+        cleaned = L.strip_java_comments(L.read(jf))
+        folded, _ = L.fold_java_string_concats(cleaned)
+        for vm in VALUE_ANNO_RE.finditer(folded):
+            for pm in PLACEHOLDER_KEY_RE.finditer(vm.group(1)):
+                explicit_keys.add(pm.group(1))
+        for em in ENV_GET_PROP_RE.finditer(folded):
+            explicit_keys.add(em.group(1))
+        for cm in CONFIG_PROPS_RE.finditer(folded):
+            cfg_props_classes.append((cm.group(1), folded))
+    return explicit_keys, cfg_props_classes
+
+
+def _is_config_key_spring_bound(
+    key: str,
+    explicit_keys: Set[str],
+    cfg_props_classes: List[Tuple[str, str]],
+) -> bool:
+    if key in explicit_keys:
         return True
-    # 支持 @ConfigurationProperties(prefix = "report.xxx") + 字段 camelCase 绑定
-    for pfx in config_prefixes:
+    for pfx, cls_src in cfg_props_classes:
         if key.startswith(pfx + "."):
             tail = key[len(pfx) + 1:].split(".")[-1]
             camel = _kebab_to_camel(tail)
-            if re.search(rf"\b{re.escape(camel)}\b", java_corpus):
+            # 在声明了 @ConfigurationProperties 的类体内匹配对应字段/record 属性名
+            if re.search(rf"\b{re.escape(camel)}\b", cls_src):
                 return True
     return False
 
@@ -462,23 +562,15 @@ def check_config_and_api_hygiene(
             for key in sorted(_extract_yaml_leaf_keys(L.read(yml), prefix="report.")):
                 defined_keys.setdefault(key, []).append(yml.name)
 
-    java_parts: List[str] = []
-    config_prefixes: Set[str] = set()
-    cfg_prefix_re = re.compile(r'@ConfigurationProperties\s*\([^)]*(?:prefix|value)\s*=\s*"([^"]+)"')
-    for jf in L.java_files(java_dir):
-        cleaned = L.strip_java_comments(L.read(jf))
-        java_parts.append(cleaned)
-        for m in cfg_prefix_re.finditer(cleaned):
-            config_prefixes.add(m.group(1))
-    java_corpus = "\n".join(java_parts)
+    explicit_keys, cfg_props_classes = _collect_spring_bound_keys(java_dir)
 
     for key, files in sorted(defined_keys.items()):
-        if _is_config_key_referenced(key, java_corpus, config_prefixes):
+        if _is_config_key_spring_bound(key, explicit_keys, cfg_props_classes):
             continue
         if key in dead_whitelist:
             continue
         rep.err(
-            f"[config] 配置键 `{key}` ({', '.join(files)}) 在主 Java 代码中未绑定且未登记在 deadConfigKeys 白名单"
+            f"[config] 配置键 `{key}` ({', '.join(files)}) 在主 Java 代码中未做 Spring 绑定且未登记在 deadConfigKeys 白名单"
         )
 
 
