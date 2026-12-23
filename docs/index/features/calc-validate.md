@@ -101,3 +101,5 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：CALC 纵向汇总排除本行、VALIDATE 保持含本行、公式未声明标识符阻断发布
 
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：升级公式引擎、跨单位 `orgScope`、比较符容差及校验数据预览
+
+<!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->

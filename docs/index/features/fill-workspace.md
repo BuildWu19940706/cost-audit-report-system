@@ -164,3 +164,5 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - [CR-002 明细块新增与导入控制、工作台分块操作](../../changes/CR-002-detail-add-import-control.md)
 
 - [CR-001 按块选择单位与移除页签移动](../../changes/CR-001-block-multi-org-ux.md)
+
+<!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->

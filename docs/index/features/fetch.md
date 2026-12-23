@@ -102,3 +102,5 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 - [CR-006 全量走查确认项与组织、审批口径收口](../../changes/CR-006-full-review-fixes.md)：取数主键规范化、`CLEAR_FIELDS` 跳过未落库行
 
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：新增取数方案路由与版本级强制锁定接口（CR-009 已改为按规则路由）
+
+<!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->

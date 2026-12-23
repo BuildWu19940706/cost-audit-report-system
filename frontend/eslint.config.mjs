@@ -79,61 +79,115 @@ export default [
         'error',
         {
           patterns: [
-            { group: ['**/domains/**'], message: 'shared 层严禁反向导入 domains' },
-            { group: ['**/stores/**'], message: 'shared 层严禁反向导入 stores' }
-          ]
-        }
-      ]
-    }
-  },
-
-  // no-restricted-imports：视图/组件/store 直导 axios 或底层 http.ts 禁令
-  {
-    files: [
-      'src/views/**',
-      'src/components/**',
-      'src/stores/**',
-      'src/domains/**/views/**',
-      'src/domains/**/components/**'
-    ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            { name: 'axios', message: '禁止直导 axios，请经 api 客户端封装' }
-          ],
-          patterns: [
-            { group: ['**/*shared/http'], message: '禁止直导底层 shared/http' },
-            { group: ['**/*shared/http/http'], message: '禁止直导底层 shared/http/http' },
-            { group: ['**/*shared/http/http.ts'], message: '禁止直导底层 shared/http/http.ts' }
-          ]
-        }
-      ]
-    }
-  },
-
-  // no-restricted-imports：禁止跨业务域导入其他域的私有 components/composables/views
-  {
-    files: ['src/domains/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
             {
-              group: [
-                '**/domains/*/components/**',
-                '**/domains/*/composables/**',
-                '**/domains/*/views/**'
-              ],
-              message: '禁止跨业务域导入其他域的私有 components/composables/views'
+              group: ['**/domains/**', '../domains/**', '../../domains/**', '../../../domains/**'],
+              message: 'shared 层严禁反向导入 domains'
+            },
+            {
+              group: ['**/stores/**', '../stores/**', '../../stores/**', '../../../stores/**'],
+              message: 'shared 层严禁反向导入 stores'
             }
           ]
         }
       ]
     }
   },
+
+  // no-restricted-imports：旧视图/组件与 stores 直导 axios 或底层 shared/http 禁令
+  {
+    files: ['src/views/**', 'src/components/**', 'src/stores/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'axios', message: '禁止直导 axios，请经 api 客户端封装' }],
+          patterns: [
+            {
+              group: [
+                '**/shared/http',
+                '**/shared/http/http',
+                '**/shared/http/http.ts',
+                '../shared/http',
+                '../shared/http/http',
+                '../shared/http/http.ts',
+                '../../shared/http',
+                '../../shared/http/http',
+                '../../shared/http/http.ts'
+              ],
+              message: '禁止直导底层 shared/http，请经所属域 api.ts 封装调用'
+            }
+          ]
+        }
+      ]
+    }
+  },
+
+  // no-restricted-imports：按业务域精准隔离（同域内部放行、跨域私有目录拦截；域内 views/components 同时合并禁止 axios 与 shared/http）
+  ...['template', 'task', 'fetch', 'fill', 'approval', 'query', 'job'].flatMap((selfDomain) => {
+    const otherDomains = ['template', 'task', 'fetch', 'fill', 'approval', 'query', 'job'].filter(
+      (d) => d !== selfDomain
+    )
+    const crossDomainPatterns = otherDomains.map((d) => ({
+      group: [
+        `**/domains/${d}/components/**`,
+        `**/domains/${d}/composables/**`,
+        `**/domains/${d}/views/**`,
+        `../${d}/components/**`,
+        `../${d}/composables/**`,
+        `../${d}/views/**`,
+        `../../${d}/components/**`,
+        `../../${d}/composables/**`,
+        `../../${d}/views/**`
+      ],
+      message: `禁止跨业务域导入 ${d} 的私有 components/composables/views`
+    }))
+    const httpPatterns = [
+      {
+        group: [
+          '**/shared/http',
+          '**/shared/http/http',
+          '**/shared/http/http.ts',
+          '../shared/http',
+          '../shared/http/http',
+          '../shared/http/http.ts',
+          '../../shared/http',
+          '../../shared/http/http',
+          '../../shared/http/http.ts',
+          '../../../shared/http',
+          '../../../shared/http/http',
+          '../../../shared/http/http.ts'
+        ],
+        message: '域内 views/components 禁止直导底层 shared/http，请经本域 api.ts 封装调用'
+      }
+    ]
+    return [
+      {
+        files: [`src/domains/${selfDomain}/**`],
+        ignores: [
+          `src/domains/${selfDomain}/views/**`,
+          `src/domains/${selfDomain}/components/**`
+        ],
+        rules: {
+          'no-restricted-imports': ['error', { patterns: crossDomainPatterns }]
+        }
+      },
+      {
+        files: [
+          `src/domains/${selfDomain}/views/**`,
+          `src/domains/${selfDomain}/components/**`
+        ],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              paths: [{ name: 'axios', message: '域内 views/components 禁止直导 axios，请经本域 api.ts 调用' }],
+              patterns: [...httpPatterns, ...crossDomainPatterns]
+            }
+          ]
+        }
+      }
+    ]
+  }),
 
   // 旧代码 overrides（no-explicit-any warn，Wave 4 清零）
   {

@@ -52,3 +52,5 @@ rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, A
 - [CR-022 模板动态导出与空表声明](../../changes/CR-022-模板动态导出与空表声明.md)　未声明的空表拒绝提报，声明后仍走审批，声明本身不授予资格。
 
 [CR-006](../../changes/CR-006-full-review-fixes.md)、[CR-010](../../changes/CR-010-监审任务周期类型与按周期分份.md)。
+
+<!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->

@@ -96,3 +96,5 @@ rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, 
 - [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：业务数据表清单收敛到实体目录，换版与分份判定不再硬编码实体表
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)：分份开关与期间归属
 - [CR-005 任务绑定级“是否允许上级代填下级”开关](../../changes/CR-005-allow-proxy-fill.md)：`allowProxyFill` 配置与守卫
+
+<!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->

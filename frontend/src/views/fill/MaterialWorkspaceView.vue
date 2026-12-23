@@ -993,7 +993,10 @@ function clearDetailFilters() {
 }
 function resetDetailFilters() {
   clearDetailFilters()
-  if (multiOrgReadOnly.value) return loadMultiOrgData(1)
+  if (multiOrgReadOnly.value) {
+    void loadMultiOrgData(1)
+    return
+  }
   detailPageNum.value = 1
 }
 
@@ -1155,14 +1158,20 @@ async function onDetailPageChange(nextPageNum: number) {
   if (nextPageNum === detailPageNum.value) return
   const ok = await session.confirmDiscardIfDirty('切换分页')
   if (!ok) return
-  if (multiOrgReadOnly.value) return loadMultiOrgData(nextPageNum)
+  if (multiOrgReadOnly.value) {
+    await loadMultiOrgData(nextPageNum)
+    return
+  }
   await loadDetail(activeBlockKey.value, nextPageNum, detailPageSize.value)
 }
 
 async function onDetailPageSizeChange(nextPageSize: number) {
   const ok = await session.confirmDiscardIfDirty('调整每页条数')
   if (!ok) return
-  if (multiOrgReadOnly.value) return loadMultiOrgData(1, nextPageSize)
+  if (multiOrgReadOnly.value) {
+    await loadMultiOrgData(1, nextPageSize)
+    return
+  }
   await loadDetail(activeBlockKey.value, 1, nextPageSize)
 }
 
