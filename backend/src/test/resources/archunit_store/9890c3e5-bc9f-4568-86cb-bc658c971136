@@ -1,0 +1,4 @@
+Constructor <com.pipeline.report.common.SystemMetaController.<init>(com.pipeline.report.adapter.MenuAuthAdapter, com.pipeline.report.adapter.OrgAdapter, org.springframework.jdbc.core.JdbcTemplate)> has parameter of type <org.springframework.jdbc.core.JdbcTemplate> in (SystemMetaController.java:0)
+Field <com.pipeline.report.common.SystemMetaController.jdbcTemplate> has type <org.springframework.jdbc.core.JdbcTemplate> in (SystemMetaController.java:0)
+Method <com.pipeline.report.common.SystemMetaController.listEnums()> calls method <org.springframework.jdbc.core.JdbcTemplate.queryForList(java.lang.String)> in (SystemMetaController.java:92)
+Method <com.pipeline.report.common.SystemMetaController.listResources(java.lang.String)> calls method <org.springframework.jdbc.core.JdbcTemplate.query(java.lang.String, org.springframework.jdbc.core.RowMapper, [Ljava.lang.Object;)> in (SystemMetaController.java:71)

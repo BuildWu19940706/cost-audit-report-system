@@ -571,7 +571,8 @@ async function submitNewMaterial() {
     if (!valid) return
   }
   if (!newMatForm.costMonitorId || !newMatForm.materialName || !newMatForm.tmplVersionGid) {
-    return ElMessageBox.alert('请填写资料编码和名称，并选择已发布模板。', '资料信息不完整', { type: 'warning' })
+    ElMessageBox.alert('请填写资料编码和名称，并选择已发布模板。', '资料信息不完整', { type: 'warning' })
+    return
   }
   submittingNewMat.value = true
   try {
@@ -594,7 +595,8 @@ function openBind(row: any) {
 }
 async function submitInitialBind() {
   if (!bindForm.tmplVersionGid) {
-    return ElMessageBox.alert('请选择要绑定的已发布模板。', '缺少模板', { type: 'warning' })
+    ElMessageBox.alert('请选择要绑定的已发布模板。', '缺少模板', { type: 'warning' })
+    return
   }
   submittingBind.value = true
   try {
