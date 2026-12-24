@@ -1,6 +1,7 @@
 package com.pipeline.report.module.template.facade;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -29,4 +30,10 @@ public interface TemplateFacade {
 
     /** 查询引用指定模板的取数方案路由描述（供运维守卫检查）。 */
     List<String> fetchProfileReferrers(Long tmplGid);
+
+    /** 查询已启用的目录资源清单（供 module.query 承接 /api/v1/resources，消除跨模块直查 OOS_PC_RPT_RESOURCE）。 */
+    List<Map<String, Object>> listEnabledResources(String kind);
+
+    /** 查询已启用的标准枚举字典清单（含别名编码，供 module.query 承接 /api/v1/meta/enums）。 */
+    List<Map<String, Object>> listEnabledEnumDicts();
 }

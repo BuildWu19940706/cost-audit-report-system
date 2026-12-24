@@ -8,7 +8,7 @@
 
 ## EntityCatalogController
 
-文件：`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java`
+文件：`backend/src/main/java/com/pipeline/report/module/template/web/EntityCatalogController.java`
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
@@ -144,20 +144,20 @@
 | DELETE | `/api/v1/templates/types/{typeGid}` | `TemplateCatalogController#deleteType` | `catalogService.deleteCustomType` | `frontend/src/views/template/TemplateCenterView.vue#delReportType` |
 | DELETE | `/api/v1/templates/{tmplGid:\\d+}` | `TemplateCatalogController#deleteTemplate` | `catalogService.deleteTemplate` | `frontend/src/views/template/TemplateCenterView.vue#deleteTemplate` |
 
-## TemplateController
+## TemplateImportController
 
-文件：`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java`
+文件：`backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java`
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| POST | `/api/v1/templates/config-bundle/export` | `TemplateController#exportConfigBundle` | `templateService.exportConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#onExportBundle` |
-| POST | `/api/v1/templates/config-bundle/import` | `TemplateController#importConfigBundle` | `templateService.importConfigBundleToDraft` | `frontend/src/views/template/TemplateCenterView.vue#confirmImportBundle` |
-| POST | `/api/v1/templates/config-bundle/preview` | `TemplateController#previewConfigBundle` | `templateService.previewConfigBundleImport` | `frontend/src/views/template/TemplateCenterView.vue#onBundleFileSelect` |
-| GET | `/api/v1/templates/config-bundle/sample` | `TemplateController#getSampleConfigBundle` | `templateService.getSampleConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#downloadSampleBundle` |
-| POST | `/api/v1/templates/import-excel/create` | `TemplateController#createFromExcelPreview` | `excelImportService.createTemplatesFromPreview` | `frontend/src/views/template/TemplateCenterView.vue#confirmCreateFromExcel` |
-| POST | `/api/v1/templates/import-excel/preview` | `TemplateController#previewImportExcel` | `excelImportService.previewExcel` | `frontend/src/views/template/TemplateCenterView.vue#onExcelFileSelect` |
-| GET | `/api/v1/templates/import-excel/standard-template` | `TemplateController#downloadStandardImportTemplate` | `excelImportService.generateStandardTemplateWorkbook` | `frontend/src/views/template/TemplateCenterView.vue#downloadStandardExcelTemplate` |
-| POST | `/api/v1/templates/import-t1` | `TemplateController#importT1` | `templateService.importT1Templates` | `frontend/src/views/template/TemplateCenterView.vue#onImportT1` |
+| POST | `/api/v1/templates/config-bundle/export` | `TemplateImportController#exportConfigBundle` | `bundleService.exportConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#onExportBundle` |
+| POST | `/api/v1/templates/config-bundle/import` | `TemplateImportController#importConfigBundle` | `bundleService.applyBundle` | `frontend/src/views/template/TemplateCenterView.vue#confirmImportBundle` |
+| POST | `/api/v1/templates/config-bundle/preview` | `TemplateImportController#previewConfigBundle` | `bundleService.previewBundle` | `frontend/src/views/template/TemplateCenterView.vue#onBundleFileSelect` |
+| GET | `/api/v1/templates/config-bundle/sample` | `TemplateImportController#getSampleConfigBundle` | `bundleService.getSampleConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#downloadSampleBundle` |
+| POST | `/api/v1/templates/import-excel/create` | `TemplateImportController#createFromExcelPreview` | `excelImportService.createTemplatesFromPreview` | `frontend/src/views/template/TemplateCenterView.vue#confirmCreateFromExcel` |
+| POST | `/api/v1/templates/import-excel/preview` | `TemplateImportController#previewImportExcel` | `excelImportService.previewExcel` | `frontend/src/views/template/TemplateCenterView.vue#onExcelFileSelect` |
+| GET | `/api/v1/templates/import-excel/standard-template` | `TemplateImportController#downloadStandardImportTemplate` | `excelImportService.generateStandardTemplateWorkbook` | `frontend/src/views/template/TemplateCenterView.vue#downloadStandardExcelTemplate` |
+| POST | `/api/v1/templates/import-t1` | `TemplateImportController#importT1` | `excelImportService.importT1Templates` | `frontend/src/views/template/TemplateCenterView.vue#onImportT1` |
 
 ## TemplateVersionController
 

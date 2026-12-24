@@ -94,4 +94,44 @@ public class CustomTypeRepository {
     public void deleteByGid(Long typeGid) {
         jdbcTemplate.update("DELETE FROM OOS_PC_RPT_CUSTOM_TYPE WHERE TYPE_GID = ?", typeGid);
     }
+
+    /**
+     * 实体目录同步幂等 upsert 内置实体报表类型（CR-016），唯一收口 {@code OOS_PC_RPT_CUSTOM_TYPE} 写操作。
+     * <p>双库安全模式（H2 + openGauss）：先比对未变化跳过，再按 {@code TYPE_CODE} 执行 UPDATE，
+     * 仅当受影响行数为 0 时再 INSERT，严禁在事务内捕获唯一键异常后继续执行 SQL。</p>
+     */
+    // @feature template-designer @rule AT89
+    public boolean upsertBuiltinEntityType(String typeCode, String typeName, String description,
+                                           long resourceGid, Timestamp now, String founder) {
+        List<Map<String, Object>> current = jdbcTemplate.queryForList(
+                "SELECT TYPE_GID, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, RESOURCE_GID, DESCRIPTION " +
+                        "FROM OOS_PC_RPT_CUSTOM_TYPE WHERE TYPE_CODE = ?", typeCode);
+        if (!current.isEmpty()) {
+            Map<String, Object> row = current.get(0);
+            String curName = row.get("TYPE_NAME") == null ? "" : String.valueOf(row.get("TYPE_NAME")).trim();
+            String curTableType = row.get("TABLE_TYPE") == null ? "" : String.valueOf(row.get("TABLE_TYPE")).trim();
+            String curStorage = row.get("STORAGE_MODE") == null ? "" : String.valueOf(row.get("STORAGE_MODE")).trim();
+            String curDesc = row.get("DESCRIPTION") == null ? "" : String.valueOf(row.get("DESCRIPTION")).trim();
+            boolean same = typeName.equals(curName)
+                    && "DETAIL".equals(curTableType)
+                    && "ENTITY".equals(curStorage)
+                    && row.get("RESOURCE_GID") != null
+                    && ((Number) row.get("RESOURCE_GID")).longValue() == resourceGid
+                    && Objects.equals(description, curDesc);
+            if (same) return false;
+        }
+        int updated = jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_CUSTOM_TYPE SET TYPE_NAME = ?, TABLE_TYPE = 'DETAIL', STORAGE_MODE = 'ENTITY', " +
+                        "RESOURCE_GID = ?, DESCRIPTION = ?, IS_BUILTIN = 1 WHERE TYPE_CODE = ?",
+                typeName, resourceGid, description, typeCode);
+        if (updated > 0) {
+            return true;
+        }
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_CUSTOM_TYPE (TYPE_GID, TYPE_CODE, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, " +
+                        "RESOURCE_GID, DESCRIPTION, IS_BUILTIN, CRE_TIME, FOUNDER) " +
+                        "VALUES (?, ?, ?, 'DETAIL', 'ENTITY', ?, ?, 1, ?, ?)",
+                idGenerator.nextId(), typeCode, typeName, resourceGid, description, now, founder);
+        return true;
+    }
 }

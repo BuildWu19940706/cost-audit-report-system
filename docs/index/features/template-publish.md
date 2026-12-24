@@ -59,3 +59,5 @@ rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
 <!-- Wave 2 模板核心拆解同步（T10）：两段式发布按升序联锁模板主表（TemplateRepository#lockTemplatesForUpdateInOrder）与版本行，并按 PROFILE_GID 确定性排序比对取数路由签名快照。 -->
+
+<!-- Wave 2 模板域收官同步（T11）：TemplateService 已清理全部残余 SQL 与大段实现，仅保留极薄向后兼容委托；table_ownership.json 中 module.template 全部历史豁免清零。 -->

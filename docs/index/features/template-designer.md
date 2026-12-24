@@ -26,10 +26,13 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateVersionRepository.java
   - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java
   - backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java
+  - backend/src/main/java/com/pipeline/report/module/template/infra/CatalogResourceRepository.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java
   - backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java
   - backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/EntityCatalogController.java
   - backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateTemplateRequest.java
   - backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateCustomTypeRequest.java
   - backend/src/main/java/com/pipeline/report/module/template/web/dto/SaveDraftRequest.java
@@ -41,7 +44,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java
   - backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java
   - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
-  - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java
+  - backend/src/test/java/com/pipeline/report/TemplateBundleAndCatalogSeamTest.java
   - backend/src/main/resources/entity-catalogs.json
   - backend/src/test/java/com/pipeline/report/Cr012EntityCatalogTest.java
   - backend/src/test/java/com/pipeline/report/Cr012RebuildTest.java
@@ -79,7 +82,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 ## 启动补数据与配置包导入（CR-006）
 
 - `TemplateCatalogService#ensureDynamicHeaderPreset` 的预置补数据只作用于 `VERSION_STATE='DRAFT'`，写库前逐块复查版本状态，已发布版本的 `DIM_ITEM`、`BLOCK_CONFIG_JSON` 与 `DEFINITION_HASH` 一律不动（版本不可变）；且已从 `ApplicationReadyEvent` 启动链路剥离为显式幂等修复方法（P2-01）。
-- `TemplateService#evaluateOrApplyBundle` 导入前按包内 `sourceTmplCode` 依赖做拓扑排序，被引用模板优先导入，与包内先后顺序无关；包内成环抛 `CIRCULAR_DEPENDENCY`。
+- `TemplateBundleService#importConfigBundleToDraft` / `BundlePlanner#sortTemplatesByDependency` 导入前按包内 `sourceTmplCode` 依赖做拓扑排序，被引用模板优先导入，与包内先后顺序无关；包内成环抛 `CIRCULAR_DEPENDENCY`。
 - 解析不到的 `sourceTmplCode` 记 `MISSING_DEPENDENCY` 并只阻塞该模板（`action=BLOCKED_MISSING_DEPENDENCY`），其余模板照常导入，不回滚整包；模板中心将该动作显示为「依赖缺失已阻塞」。
 - 易错点：预览模式没有真实 gid，判断依赖是否可达要看 `satisfiedTmplCodes`（目标环境已有或本包已成功处理的编码），不能只查 `tmplGidByCode`。
 
@@ -116,14 +119,14 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 ## 实体目录物理化与一次性重建（CR-012 / AT85）
 
 - 三个实体目录（8001 会计主体、8002 特殊资产、8003 特殊凭证）改为“业务列并集”：来源 T1 的 S04、S09～S16、S26、S27，表4-13（S29）废弃；目录编码统一为大写物理列名，类型/长度/精度以物理列为准，`defaultVisible` 仅原 7 个核心列（8001 保留 `COST_RELA`）。
-- `TemplateService#loadEntityCatalogFields` 读取契约中的 `defaultVisible/defaultExportable`；`#buildEntityFieldsFromT1` 按 T1 顺序生成实体块字段，T1 未出现的目录列追加末尾并隐藏；`#normalizeEntityFields` 在保存时强制“编码∈目录、类型/storagePath 以目录为准”，只允许改显示名、显示/导出、顺序与查询条件；`#checkEntityBlockFields` 在发布前阻断未知编码、类型/路径不一致与缺列（`ENTITY_FIELD_UNKNOWN` / `ENTITY_TYPE_MISMATCH` / `ENTITY_STORAGE_MISMATCH` / `ENTITY_COLUMNS_MISSING`）。
+- `TemplateDefinitionRepository#loadEntityCatalogFields` 读取契约中的 `defaultVisible/defaultExportable`；`T1BlockMapper#buildEntityFieldsFromT1` 按 T1 顺序生成实体块字段，T1 未出现的目录列追加末尾并隐藏；`#normalizeEntityFields` 在保存时强制“编码∈目录、类型/storagePath 以目录为准”，只允许改显示名、显示/导出、顺序与查询条件；`#checkEntityBlockFields` 在发布前阻断未知编码、类型/路径不一致与缺列（`ENTITY_FIELD_UNKNOWN` / `ENTITY_TYPE_MISMATCH` / `ENTITY_STORAGE_MISMATCH` / `ENTITY_COLUMNS_MISSING`）。
 - `OfflineTemplateRebuildService#dryRun/execute`（`@Profile("ops")` 离线维护端点 `POST /api/v1/templates/rebuild-entity-templates?dryRun=`）：白名单 11 张重建、S29 只删；守卫为实例当前轮次 DRAFT、维度/JSON/实体三表 0 行、无外部规则与取数方案引用、数据版本未冻结；执行前写 JSON 备份到 `report.rebuild-backup-dir`，单事务删除→重导 T1（仅重建的 11 张重新创建，其余 24 张跳过，最终仍 35 张）→按快照恢复 11 张资料绑定；守卫失败整体中止；严禁物理删除 `OOS_PC_RPT_CHANGE_LOG` 与 `OOS_PC_RPT_APPROVAL_ACTION`（仅追加 `TEMPLATE_REBUILD` 审计记录）。
 - 易错点：目录只覆盖业务列并集，物理表其余列不可填报；实体字段布尔按“1 是 / 0 否”落库（字符列存 `'1'/'0'`），旧目录的 `COL_*` 与“序号”不得再出现。
 
 ## 查询匹配方式词表统一（CR-013 / AT87）
 
 - 字段「查询条件 / 匹配方式」只保留 `EQ` 精确、`LIKE` 模糊（包含）、`RANGE` 区间、`IN` 多值；关闭查询后可存 `NONE`。
-- `TemplateService#normalizeQueryMode` 在 T1 导入（普通块与实体块）与草稿保存落库时统一映射：`FUZZY→LIKE`、`EXACT/PERIOD→EQ`、非法值→`EQ`；V15 把既有三张字段表的历史值一次性归一。
+- `TemplateDefinitionRepository#normalizeQueryMode` 在 T1 导入（普通块与实体块）与草稿保存落库时统一映射：`FUZZY→LIKE`、`EXACT/PERIOD→EQ`、非法值→`EQ`；V15 把既有三张字段表的历史值一次性归一。
 - 易错点：旧 T1 里的 `FUZZY` 曾按精确相等执行；归一后行为变为包含匹配，属已确认的行为变化。
 
 ## 计算规则查重与执行顺序（CR-014 / AT88）
@@ -191,3 +194,5 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
 <!-- Wave 2 模板核心拆解同步（T10）：已完成 TemplateRepository 主表升序加锁与 TemplateDefinitionRepository 路由查询 PROFILE_GID 确定排序收口。 -->
+
+<!-- Wave 2 模板域收官同步（T11）：实体目录同步已迁至 application/EntityCatalogSyncService + infra/CatalogResourceRepository + web/EntityCatalogController，OOS_PC_RPT_CUSTOM_TYPE 统一收口经 CustomTypeRepository，TemplateFacade 暴露 OOS_PC_RPT_RESOURCE 只读查询，module.template 表归属豁免清零。 -->

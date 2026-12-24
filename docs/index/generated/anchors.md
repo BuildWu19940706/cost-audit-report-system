@@ -200,6 +200,21 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `exportQueryCsv` | — |
 | `backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` | `exportQueryCsvToTempFile` | M11, G01, G03 |
 
+## template-bundle
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `TemplateBundleService` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `applyBundle` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `exportConfigBundle` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `importConfigBundleToDraft` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `previewBundle` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `previewConfigBundleImport` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` | `BundlePlanner` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` | `planTemplate` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` | `sortTemplatesByDependency` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java` | `TemplateImportController` | AT94 |
+
 ## template-designer
 
 | 文件 | 符号 | 规则 |
@@ -210,18 +225,14 @@
 | `backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java` | `assemble` | AT25 |
 | `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `dryRun` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `execute` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java` | `EntityCatalogController` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `applyEntry` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `sync` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `validateStructure` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `buildEntityFieldsFromT1` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `collectPackageDependencies` | — |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `deleteTemplate` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByGid` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByTable` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `listEntityDataCatalogs` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `resolveExcelImportPolicy` | AT72 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `sortTemplatesByDependency` | — |
+| `backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java` | `EntityCatalogSyncService` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java` | `sync` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java` | `syncFromPath` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `TemplateCatalogService` | M01 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `createTemplate` | M01 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `deleteTemplate` | M33 |
@@ -237,6 +248,7 @@
 | `backend/src/main/java/com/pipeline/report/module/template/domain/EntityBindingValidator.java` | `EntityBindingValidator` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/FetchPlanValidator.java` | `FetchPlanValidator` | AT83 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/RuleAstAndDagValidator.java` | `RuleAstAndDagValidator` | AT08 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/T1BlockMapper.java` | `buildEntityFieldsFromT1` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckContext.java` | `TemplateCheckContext` | M19 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckEngine.java` | `TemplateCheckEngine` | M19 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckEngine.java` | `check` | M19 |
@@ -244,11 +256,14 @@
 | `backend/src/main/java/com/pipeline/report/module/template/facade/EntityCatalogMeta.java` | `EntityCatalogMeta` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/facade/TemplateDefinition.java` | `TemplateDefinition` | M18 |
 | `backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java` | `TemplateFacade` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/CatalogResourceRepository.java` | `CatalogResourceRepository` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java` | `CustomTypeRepository` | M03 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java` | `upsertBuiltinEntityType` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `TemplateDefinitionRepository` | M03 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `prepareVersionBlocks` | AT88 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `replaceVersionBlocks` | AT88 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` | `TemplateRepository` | M01 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/EntityCatalogController.java` | `EntityCatalogController` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `TemplateCatalogController` | M01 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `deleteTemplate` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `check` | M19 |
@@ -258,6 +273,20 @@
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT86 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `moveRule` | AT88 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `ruleOrderHints` | AT88 |
+
+## template-excel-import
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java` | `TemplateExcelImportService` | AT95 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java` | `createTemplatesFromPreview` | AT95 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java` | `importT1Templates` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java` | `previewExcel` | AT95 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/T1BlockMapper.java` | `T1BlockMapper` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/T1BlockMapper.java` | `buildBlocksFromT1` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java` | `TemplateWorkbookReader` | AT95 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java` | `readWorkbook` | AT95 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java` | `TemplateImportController` | AT95 |
 
 ## template-publish
 

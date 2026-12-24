@@ -1443,44 +1443,14 @@
 
 ## com.pipeline.report.module.template
 
-### EntityCatalogController
-
-`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java` · class · @RestController · 1 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `syncStatus` | public | — | `syncService.lastSyncResult` |
-
 ### EntityCatalogSyncService
 
-`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` · class · @Service · 24 个方法
+`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` · class · @Service · 2 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `run` | public | — | — |
 | `lastSyncResult` | public | — | — |
-| `sync` | public | OOS_PC_RPT_RESOURCE | — |
-| `resolveFilePath` | private | — | — |
-| `readCatalogFile` | private | — | — |
-| `validateStructure` | private | — | — |
-| `applyEntry` | private | OOS_PC_RPT_RESOURCE | — |
-| `skip` | private | — | — |
-| `insertResource` | private | OOS_PC_RPT_RESOURCE | — |
-| `upsertCustomType` | private | OOS_PC_RPT_CUSTOM_TYPE | — |
-| `setEnabled` | private | OOS_PC_RPT_RESOURCE | — |
-| `probeTable` | private | — | — |
-| `validateSoft` | private | OOS_PC_RPT_RESOURCE | — |
-| `familyOf` | private | — | — |
-| `normalizeColumn` | private | — | — |
-| `putIfPresent` | private | — | — |
-| `catalogRefs` | private | OOS_PC_RPT_CUSTOM_TYPE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `columnRefs` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `recordAudit` | private | — | `auditLogService.record` |
-| `castList` | private | — | — |
-| `str` | private | — | — |
-| `longOrNull` | private | — | — |
-| `intOrNull` | private | — | — |
-| `ColumnInfo` | private | — | — |
+| `sync` | public | — | — |
 
 ### HeaderAssembler
 
@@ -1502,50 +1472,25 @@
 
 ### TemplateController
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 9 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @Component · 1 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `count` | public | — | `templateService.countTemplates` |
-| `importT1` | public | — | `templateService.importT1Templates` |
-| `exportConfigBundle` | public | — | `templateService.exportConfigBundle` |
-| `getSampleConfigBundle` | public | — | `templateService.getSampleConfigBundle` |
-| `previewConfigBundle` | public | — | `templateService.previewConfigBundleImport` |
-| `downloadStandardImportTemplate` | public | — | `excelImportService.generateStandardTemplateWorkbook` |
-| `previewImportExcel` | public | — | `excelImportService.previewExcel` |
-| `createFromExcelPreview` | public | — | `excelImportService.createTemplatesFromPreview` |
-| `importConfigBundle` | public | — | `templateService.importConfigBundleToDraft` |
+| `count` | public | — | `catalogService.countTemplates` |
 
 ### TemplateExcelImportService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java` · class · @Service · 20 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java` · class · @Service · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `generateStandardTemplateWorkbook` | public | — | — |
-| `previewExcel` | public | OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
-| `createTemplatesFromPreview` | public | — | `auditLogService.record`, `authAdapter.requireMenu` |
-| `createAndSaveDraftTemplate` | private | — | `templateService.createTemplate`, `templateService.saveDraft` |
-| `buildPersistedBlock` | private | — | — |
-| `NormalizedType` | private | — | — |
-| `normalizeReportType` | private | — | — |
-| `isEntityTypeAttempt` | private | — | — |
-| `buildPreviewResponse` | private | — | — |
-| `addError` | private | — | — |
-| `mapHeaders` | private | — | — |
-| `requireColumns` | private | — | — |
-| `readCol` | private | — | — |
-| `isRowBlank` | private | — | — |
-| `readCellText` | private | — | — |
-| `parseYesNo` | private | — | — |
-| `buildStyle` | private | — | — |
-| `writeHeaderRow` | private | — | — |
-| `writeDataRows` | private | — | — |
-| `addDropdownValidation` | private | — | — |
+| `previewExcel` | public | — | — |
+| `createTemplatesFromPreview` | public | — | — |
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 58 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 30 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1572,47 +1517,66 @@
 | `listEntityDataCatalogs` | public | — | `catalogService.listEntityDataCatalogs` |
 | `findEntityCatalogByGid` | public | — | `catalogService.findEntityCatalogByGid` |
 | `findEntityCatalogByTable` | public | — | `catalogService.findEntityCatalogByTable` |
-| `loadEntityCatalogFields` | private | — | — |
-| `normalizeQueryMode` | private | — | — |
-| `defaultTable43DynamicHeaderExport` | private | — | — |
-| `defaultTable49DynamicHeaderExport` | private | — | — |
-| `defaultDynamicHeaderExport` | private | — | — |
-| `isFixedItemField` | private | — | — |
-| `buildTable49PlaceNameItem` | private | — | — |
-| `normalizeHeaderPathString` | private | — | — |
-| `buildCellCfg` | private | — | — |
-| `importT1Templates` | public | OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
-| `buildBlocksFromT1` | private | — | — |
-| `convertSingleT1Block` | private | — | — |
-| `convertT1ExpressionRules` | private | — | — |
-| `buildEntityFieldsFromT1` | private | — | — |
-| `entityCatalogByCode` | private | — | — |
-| `appendMissingCatalogFields` | private | — | — |
-| `appendMissingCatalogFields (重载2)` | private | — | — |
-| `exportConfigBundle` | public | OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
-| `getSampleConfigBundle` | public | — | — |
-| `previewConfigBundleImport` | public | — | `authAdapter.requireMenu` |
-| `importConfigBundleToDraft` | public | — | `authAdapter.requireMenu` |
-| `evaluateOrApplyBundle` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record` |
-| `sortTemplatesByDependency` | private | — | — |
-| `collectPackageDependencies` | private | — | — |
-| `resolveExportVersionGid` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
-| `loadResourceCodeMap` | private | OOS_PC_RPT_RESOURCE | — |
-| `loadResourceGidByCodeMap` | private | OOS_PC_RPT_RESOURCE | — |
-| `loadTemplateCodeMap` | private | OOS_PC_RPT_TEMPLATE | — |
-| `toPortableTemplate` | private | — | — |
-| `normalizePortableForFingerprint` | private | — | — |
-| `computeCanonicalFingerprint` | public | — | — |
+| `importT1Templates` | public | — | `excelImportService.importT1Templates` |
+| `exportConfigBundle` | public | — | `bundleService.exportConfigBundle` |
+| `getSampleConfigBundle` | public | — | `bundleService.getSampleConfigBundle` |
+| `previewConfigBundleImport` | public | — | `bundleService.previewConfigBundleImport` |
+| `importConfigBundleToDraft` | public | — | `bundleService.importConfigBundleToDraft` |
+| `computeCanonicalFingerprint` | public | — | `bundleService.computeCanonicalFingerprint` |
 | `canonicalizeForHash` | private | — | — |
-| `extractPortableTemplates` | private | — | — |
-| `buildImportManifest` | private | — | — |
-| `deepCopyMap` | private | — | — |
 
 ## com.pipeline.report.module.template.application
 
+### EntityCatalogSyncService
+
+`backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java` · class · @Service · 18 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `run` | public | — | — |
+| `lastSyncResult` | public | — | — |
+| `sync` | public | — | — |
+| `syncFromPath` | public | — | — |
+| `resolveFilePath` | private | — | — |
+| `readCatalogFile` | private | — | — |
+| `validateStructure` | private | — | — |
+| `applyEntry` | private | OOS_PC_RPT_CUSTOM_TYPE, OOS_PC_RPT_RESOURCE | — |
+| `skip` | private | — | — |
+| `validateSoft` | private | — | — |
+| `familyOf` | private | — | — |
+| `normalizeColumn` | private | — | — |
+| `putIfPresent` | private | — | — |
+| `recordAudit` | private | — | `auditLogService.record` |
+| `castList` | private | — | — |
+| `str` | private | — | — |
+| `longOrNull` | private | — | — |
+| `intOrNull` | private | — | — |
+
+### TemplateBundleService
+
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` · class · @Service · 15 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BundlePlan` | private | — | — |
+| `exportConfigBundle` | public | — | `draftService.getVersionDetail` |
+| `getSampleConfigBundle` | public | — | — |
+| `previewConfigBundleImport` | public | — | — |
+| `previewBundle` | public | — | — |
+| `importConfigBundleToDraft` | public | — | — |
+| `applyBundle` | public | — | `auditLogService.record`, `catalogService.createTemplate`, `draftService.createDraftFromPublished`, `draftService.getVersionDetail`, `draftService.saveDraft` |
+| `computeCanonicalFingerprint` | public | — | — |
+| `buildBundlePlanOutsideTx` | private | — | — |
+| `patchIntraPackageRefs` | private | — | — |
+| `toResponseItem` | private | — | — |
+| `buildBundleResponse` | private | — | — |
+| `loadExistingSnapshot` | private | — | `draftService.getVersionDetail` |
+| `resolveExportVersionGid` | private | — | — |
+| `extractPortableTemplates` | private | — | — |
+
 ### TemplateCatalogService
 
-`backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` · class · @Service · 27 个方法
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` · class · @Service · 29 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1643,6 +1607,8 @@
 | `normalizeHeaderPathString` | private | — | — |
 | `buildCellCfg` | private | — | — |
 | `reqString` | private | — | — |
+| `listEnabledResources` | public | — | — |
+| `listEnabledEnumDicts` | public | — | — |
 
 ### TemplateDraftService
 
@@ -1667,6 +1633,22 @@
 | `collectDirectExternalTemplateGids` | private | — | — |
 | `copyDefinition` | private | — | — |
 | `summarizeRefs` | package | — | — |
+
+### TemplateExcelImportService
+
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java` · class · @Service · 9 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `generateStandardTemplateWorkbook` | public | — | — |
+| `previewExcel` | public | — | — |
+| `createTemplatesFromPreview` | public | — | `auditLogService.record` |
+| `importT1Templates` | public | — | `catalogService.createTemplate`, `draftService.saveDraft`, `publishService.publishDraft` |
+| `createAndSaveDraftTemplate` | private | — | `catalogService.createTemplate`, `draftService.saveDraft` |
+| `buildPreviewResponse` | private | — | — |
+| `addError` | private | — | — |
+| `requireColumns` | private | — | — |
+| `parseYesNo` | private | — | — |
 
 ### TemplatePublishService
 
@@ -1695,6 +1677,25 @@
 | `validateQueryConfig` | private | — | — |
 | `checkDynamicHeaderExport` | private | — | — |
 | `isFixedItemField` | private | — | — |
+
+### BundlePlanner
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` · class · 12 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BundlePlanner` | private | — | — |
+| `ExistingTemplateSnapshot` | public | — | — |
+| `PlannedTemplateItem` | public | — | — |
+| `sortTemplatesByDependency` | public | — | — |
+| `collectPackageDependencies` | public | — | — |
+| `planTemplate` | public | — | — |
+| `toPortableTemplate` | public | — | — |
+| `normalizePortableForFingerprint` | public | — | — |
+| `computeCanonicalFingerprint` | public | — | — |
+| `buildImportManifest` | public | — | — |
+| `buildSampleConfigBundle` | public | — | — |
+| `deepCopyMap` | public | — | — |
 
 ### DefinitionCanonicalizer
 
@@ -1735,6 +1736,30 @@
 | `normalizeItemKey` | private | — | — |
 | `extractRuleDeps` | private | — | — |
 | `hasExternalTemplateCycle` | private | — | — |
+
+### T1BlockMapper
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/T1BlockMapper.java` · class · 17 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `T1BlockMapper` | private | — | — |
+| `NormalizedReportType` | public | — | — |
+| `buildBlocksFromT1` | public | — | — |
+| `convertSingleT1Block` | public | — | — |
+| `buildEntityFieldsFromT1` | public | — | — |
+| `buildPersistedExcelBlock` | public | — | — |
+| `normalizeReportType` | public | — | — |
+| `isEntityTypeAttempt` | public | — | — |
+| `buildTable49PlaceNameItem` | public | — | — |
+| `convertT1ExpressionRules` | private | — | — |
+| `defaultTable43DynamicHeaderExport` | private | — | — |
+| `defaultTable49DynamicHeaderExport` | private | — | — |
+| `defaultDynamicHeaderExport` | private | — | — |
+| `isFixedItemField` | private | — | — |
+| `normalizeHeaderPathString` | private | — | — |
+| `buildCellCfg` | private | — | — |
+| `normalizeQueryMode` | private | — | — |
 
 ### TemplateCheckContext
 
@@ -1796,9 +1821,35 @@
 
 ## com.pipeline.report.module.template.infra
 
+### CatalogResourceRepository
+
+`backend/src/main/java/com/pipeline/report/module/template/infra/CatalogResourceRepository.java` · class · @Repository · 19 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `PhysicalColumnInfo` | public | — | — |
+| `EnabledResourceCatalog` | public | — | — |
+| `findByKind` | public | OOS_PC_RPT_RESOURCE | — |
+| `findContractJson` | public | OOS_PC_RPT_RESOURCE | — |
+| `findSummaryForSync` | public | OOS_PC_RPT_RESOURCE | — |
+| `updateByNaturalKey` | public | OOS_PC_RPT_RESOURCE | — |
+| `upsertResource` | public | OOS_PC_RPT_RESOURCE | — |
+| `setEnabled` | public | OOS_PC_RPT_RESOURCE | — |
+| `existsEnumDict` | public | OOS_PC_RPT_RESOURCE | — |
+| `probePhysicalTable` | public | — | — |
+| `findCatalogRefs` | public | OOS_PC_RPT_CUSTOM_TYPE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `findColumnRefs` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `loadAllResourceCodeByGid` | public | OOS_PC_RPT_RESOURCE | — |
+| `loadEnabledResourceGidByCode` | public | OOS_PC_RPT_RESOURCE | — |
+| `loadEnabledCatalogForExcelPreview` | public | OOS_PC_RPT_RESOURCE | — |
+| `listEnabledResources` | public | OOS_PC_RPT_RESOURCE | — |
+| `listEnabledEnumDicts` | public | OOS_PC_RPT_RESOURCE | — |
+| `str` | private | — | — |
+| `intOrNull` | private | — | — |
+
 ### CustomTypeRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java` · class · @Repository · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java` · class · @Repository · 8 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1809,6 +1860,7 @@
 | `isBuiltin` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
 | `insertCustom` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
 | `deleteByGid` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
+| `upsertBuiltinEntityType` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
 
 ### TemplateDefinitionRepository
 
@@ -1885,7 +1937,7 @@
 
 ### TemplateRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` · class · @Repository · 14 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` · class · @Repository · 19 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1903,6 +1955,11 @@
 | `deleteByGid` | public | OOS_PC_RPT_TEMPLATE | — |
 | `findLatestVersionGids` | public | OOS_PC_RPT_TEMPLATE | — |
 | `lockTemplatesForUpdateInOrder` | public | OOS_PC_RPT_TEMPLATE | — |
+| `listAllTemplateGidsOrdered` | public | OOS_PC_RPT_TEMPLATE | — |
+| `listAllTemplateCodes` | public | OOS_PC_RPT_TEMPLATE | — |
+| `loadTemplateCodeByGid` | public | OOS_PC_RPT_TEMPLATE | — |
+| `findExportVersionMeta` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `findExistingWithDraft` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
 
 ### TemplateVersionRepository
 
@@ -1934,7 +1991,36 @@
 | `deleteByTemplate` | public | OOS_PC_RPT_TMPL_VERSION | — |
 | `findTmplAndState` | public | OOS_PC_RPT_TMPL_VERSION | — |
 
+### TemplateWorkbookReader
+
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java` · class · @Component · 14 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ParsedRow` | public | — | — |
+| `ParsedSheet` | public | — | — |
+| `ParsedWorkbook` | public | — | — |
+| `readWorkbook` | public | — | — |
+| `generateStandardTemplateWorkbook` | public | — | — |
+| `parseSheet` | private | — | — |
+| `mapHeaders` | private | — | — |
+| `isRowBlank` | private | — | — |
+| `readCellText` | private | — | — |
+| `normalizeExactDecimal` | private | — | — |
+| `buildStyle` | private | — | — |
+| `writeHeaderRow` | private | — | — |
+| `writeDataRows` | private | — | — |
+| `addDropdownValidation` | private | — | — |
+
 ## com.pipeline.report.module.template.web
+
+### EntityCatalogController
+
+`backend/src/main/java/com/pipeline/report/module/template/web/EntityCatalogController.java` · class · @RestController · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `syncStatus` | public | — | `syncService.lastSyncResult` |
 
 ### TemplateCatalogController
 
@@ -1951,6 +2037,21 @@
 | `create` | public | — | `catalogService.createTemplate` |
 | `deleteTemplate` | public | — | `catalogService.deleteTemplate` |
 
+### TemplateImportController
+
+`backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java` · class · @RestController · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `importT1` | public | — | `excelImportService.importT1Templates` |
+| `exportConfigBundle` | public | — | `bundleService.exportConfigBundle` |
+| `getSampleConfigBundle` | public | — | `bundleService.getSampleConfigBundle` |
+| `previewConfigBundle` | public | — | `bundleService.previewBundle` |
+| `importConfigBundle` | public | — | `bundleService.applyBundle` |
+| `downloadStandardImportTemplate` | public | — | `excelImportService.generateStandardTemplateWorkbook` |
+| `previewImportExcel` | public | — | `excelImportService.previewExcel` |
+| `createFromExcelPreview` | public | — | `excelImportService.createTemplatesFromPreview` |
+
 ### TemplateVersionController
 
 `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` · class · @RestController · 6 个方法
@@ -1966,9 +2067,25 @@
 
 ## com.pipeline.report.module.template.web.dto
 
+### ConfigBundleImportRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/ConfigBundleImportRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
+
 ### CreateCustomTypeRequest
 
 `backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateCustomTypeRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
+
+### CreateFromExcelPreviewRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateFromExcelPreviewRequest.java` · record · 1 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1981,6 +2098,14 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `toMap` | public | — | — |
+
+### ExportConfigBundleRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/ExportConfigBundleRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `effectiveSourceMode` | public | — | — |
 
 ### PublishTemplateRequest
 
