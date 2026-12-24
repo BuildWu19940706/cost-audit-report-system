@@ -66,22 +66,22 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| POST | `/api/v1/executions/{execGid}/commit` | `FetchExecutionController#commitFetch` | `fetchService.commitFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitFetch` |
-| POST | `/api/v1/materials/batch-fetch` | `FetchExecutionController#batchFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
-| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `FetchExecutionController#previewFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
+| POST | `/api/v1/executions/{execGid}/commit` | `FetchExecutionController#commitFetch` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitFetch` |
+| POST | `/api/v1/materials/batch-fetch` | `FetchExecutionController#batchFetch` | — | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
+| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `FetchExecutionController#previewFetch` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
 
 ## FetchProfileController
 
-文件：`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java`
+文件：`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java`
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| GET | `/api/v1/fetch-profiles` | `FetchProfileController#listProfiles` | `fetchProfileService.listProfiles` | `frontend/src/views/fetch/FetchProfileView.vue#loadAll`<br>`frontend/src/views/task/DataVersionView.vue#loadList` |
-| POST | `/api/v1/fetch-profiles` | `FetchProfileController#createProfile` | `fetchProfileService.createProfile` | `frontend/src/views/fetch/FetchProfileView.vue#saveProfile` |
-| GET | `/api/v1/fetch-profiles/template-blocks` | `FetchProfileController#listTemplateBlockCandidates` | `fetchProfileService.listTemplateBlockCandidates` | `frontend/src/views/fetch/FetchProfileView.vue#loadAll` |
-| DELETE | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#deleteProfile` | `fetchProfileService.deleteProfile` | `frontend/src/views/fetch/FetchProfileView.vue#removeProfile` |
-| GET | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#getProfile` | `fetchProfileService.getProfileDetail` | `frontend/src/views/fetch/FetchProfileView.vue#openEditor` |
-| PUT | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#updateProfile` | `fetchProfileService.updateProfile` | `frontend/src/views/fetch/FetchProfileView.vue#saveProfile` |
+| GET | `/api/v1/fetch-profiles` | `FetchProfileController#listProfiles` | — | `frontend/src/views/fetch/FetchProfileView.vue#loadAll`<br>`frontend/src/views/task/DataVersionView.vue#loadList` |
+| POST | `/api/v1/fetch-profiles` | `FetchProfileController#createProfile` | — | `frontend/src/views/fetch/FetchProfileView.vue#saveProfile` |
+| GET | `/api/v1/fetch-profiles/template-blocks` | `FetchProfileController#listTemplateBlockCandidates` | — | `frontend/src/views/fetch/FetchProfileView.vue#loadAll` |
+| DELETE | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#deleteProfile` | — | `frontend/src/views/fetch/FetchProfileView.vue#removeProfile` |
+| GET | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#getProfile` | — | `frontend/src/views/fetch/FetchProfileView.vue#openEditor` |
+| PUT | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#updateProfile` | — | `frontend/src/views/fetch/FetchProfileView.vue#saveProfile` |
 
 ## JobAndAuditController
 

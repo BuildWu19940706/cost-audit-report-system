@@ -3,15 +3,23 @@ id: fetch
 title: 接口取数与多版本取数方案路由
 files:
   - backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/facade/FetchProfileFacade.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchProfileRepository.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchExecutionReadRepository.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/application/FetchCommitUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/application/BatchFetchUseCase.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java
-  - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java
   - frontend/src/views/fetch/FetchProfileView.vue
   - frontend/src/views/fill/MaterialWorkspaceView.vue
-  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
+  - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
   - backend/src/test/java/com/pipeline/report/FetchExecutionSeamTest.java
   - backend/src/test/java/com/pipeline/report/FetchContractInventoryTest.java
+  - backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java
   - backend/src/main/resources/db/h2/V17__register_basic_indicators_audit_contract.sql
   - backend/src/main/resources/db/gaussdb/V17__register_basic_indicators_audit_contract.sql
   - database/gaussdb/V17__register_basic_indicators_audit_contract.sql
@@ -48,7 +56,7 @@ T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 
 ## 后端核心符号
 - `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定的取数规则编码与附加参数（接口由规则联查，不再随路由保存）。
 - `FetchProfileService#listTemplateBlockCandidates`：返回模板生效版本（已发布优先、无发布取最新草稿）下**全部数据块**及该块 `rules`（`planKey`/名称/接口/策略/`isDefault`）；未配置规则的块以 `routable=false`、`planCount=0` 返回，若规则只在草稿版本则带 `draftPlanCount`/`draftVersionNo`，前端置灰并提示"需先发布"。禁止静默过滤，否则新建取数方案下拉只剩"无数据"且无原因提示。
-- `FetchProfileService#replaceProfileItems`：路由项只接收 `planKey` 并校验其在生效版本存在；保存后校验已绑定该方案的数据版本下资料采用版本均含对应规则（`FETCH_PROFILE_INCOMPATIBLE`）。
+- `FetchProfileUseCase#replaceProfileItems`：路由项只接收 `planKey` 并校验其在生效版本存在；保存后校验已绑定该方案的数据版本下资料采用版本均含对应规则（`FETCH_PROFILE_INCOMPATIBLE`）。
 - `FetchExecutionService#previewFetch`：规则解析优先级为"方案锁定规则 > 调用方显式规则 > 块默认规则"；锁定态传其他规则抛 `FORBIDDEN`，锁定规则不在当前版本抛 `NOT_FOUND` 且不回退；接口只取规则 `RESOURCE_GID`，`resourceCode` 入参仅记录到预检上下文。
 - `FetchExecutionService#previewFetch` 的 `periodMode=ROW_PERIOD` 必须由调用方显式传入期间，缺失直接 `VALIDATION_ERROR`，禁止回退到硬编码期间写错分区。
 - 取数提交写入的 `valueStates=FETCHED` 仅在值实际变化时生效：同值取数保留原 `MANUAL`/`MANUAL_OVERRIDE` 状态且不递增 `DATA_REV`，避免误动作废取数资格（A10 / T07）。
@@ -65,7 +73,7 @@ T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 
 
 ## 主键规范化与清理动作边界（CR-006）
 
-- `FetchExecutionService#normalizeKeyPart` 为两侧主键共用：`Number`/`BigDecimal` 转 canonical 字符串（`1001.0` → `1001`），字符串只做 `trim` 不解析数值（保护 `01001` 前导零编码），因此 `01001` 与 `1001` 仍视为不同主键。
+- `FetchPreviewUseCase#normalizeKeyPart` 为两侧主键共用：`Number`/`BigDecimal` 转 canonical 字符串（`1001.0` → `1001`），字符串只做 `trim` 不解析数值（保护 `01001` 前导零编码），因此 `01001` 与 `1001` 仍视为不同主键。
 - `applyMappings` 与 `DELETE` 的 `before` 快照对全部数值来源及 `NUMBER` 目标列统一经 `DecimalUtils.toCanonicalString` 规范化输出，消除 `BigDecimal` 尾随零（`100.00`）与浮点精度漂移。
 - 取数暂存校验和改为逐行确定串哈希聚合：预览时存每行 `PAYLOAD_JSON` 原串与 `PAYLOAD_HASH = sha256(rawJson)`，整体 `STAGE_HASH = sha256({periodKey, payloadHashes})`；`commitFetch` 先逐行验 `PAYLOAD_HASH` 再验整体 `STAGE_HASH`，随后用 `JsonUtils#parseMapExact`（`USE_BIG_DECIMAL_FOR_FLOATS`）精确反序列化并直接从已校验载荷读取 `op`/`recordKey`，兼顾防篡改与 >15 位金额零精度损失。
 - `CLEAR_FIELDS_WRITE` 只对 `loadBlockRows` 标记 `saved=true` 的已落库行产生 `CLEAR_FIELDS`；模板合成行（未落库）不参与清理计数，避免造出空记录。
@@ -115,3 +123,5 @@ T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 
 <!-- Wave 2 T13 同步：关联共享入口 MaterialController 已迁出 7 个审批端点至 ApprovalController，本域业务规则无变更。 -->
 
 <!-- Wave 2 T14 同步：已将取数路由拆至 FetchExecutionController，FetchExecutionService 改用 kernel.period.PeriodResolver / TemplateFacade / FillDataFacade 切断最后 1 条模块环并移除重复 import。 -->
+
+<!-- Wave 3 T17 同步：module.fetch 完成深层拆解（FetchProfileFacade / FetchProfileRepository / FetchExecutionReadRepository / FetchProfileUseCase / FetchPreviewUseCase / FetchCommitUseCase / BatchFetchUseCase / web/FetchProfileController），全量执行台账读写收口至 ExecutionLedgerService，打通 AsyncTaskDispatcher 5000 行异步阈值与 FETCH_COMMIT 孤儿对账，修复批量取数分份 periodKey 透传并清零 fetch 域 table_ownership 与 ARCH-04 豁免；原 FetchExecutionService / FetchProfileService 瘦身为零 SQL @Deprecated 薄委托桥接；新增 FetchBatchAndThresholdG3Test 覆盖 G3 与 ARCH-08。 -->

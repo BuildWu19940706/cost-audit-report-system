@@ -1142,13 +1142,71 @@
 
 ### FetchExecutionService
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 13 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `previewFetch` | public | — | — |
-| `previewFetch (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fetchProfileService.resolveLockedRoute`, `orgAdapter.getOrg`, `periodResolver.normalizeForWrite` |
-| `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `periodResolver.normalizeForWrite` |
+| `previewFetch (重载2)` | public | — | — |
+| `commitFetch` | public | — | — |
+
+### FetchProfileService
+
+`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `LockedRoute` | public | — | — |
+| `listProfiles` | public | — | — |
+| `getProfileDetail` | public | — | — |
+| `listTemplateBlockCandidates` | public | — | — |
+| `createProfile` | public | — | — |
+| `updateProfile` | public | — | — |
+| `deleteProfile` | public | — | — |
+| `assertProfileCompatibleWithDataVersion` | public | — | — |
+| `resolveLockedRoute` | public | — | — |
+| `listLockedRoutesForTemplate` | public | — | — |
+
+## com.pipeline.report.module.fetch.application
+
+### BatchFetchUseCase
+
+`backend/src/main/java/com/pipeline/report/module/fetch/application/BatchFetchUseCase.java` · class · @Service · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BatchFetchItem` | public | — | — |
+| `executeBatch` | public | — | — |
+
+### FetchCommitUseCase
+
+`backend/src/main/java/com/pipeline/report/module/fetch/application/FetchCommitUseCase.java` · class · @Service · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `CommitCommand` | public | — | — |
+| `DispatchOutcome` | public | — | — |
+| `jobType` | public | — | — |
+| `resolveExecutionGid` | public | — | — |
+| `execute` | public | — | — |
+| `dispatchCommit` | public | — | — |
+| `commitFetch` | public | — | — |
+| `commitFetch (重载2)` | public | — | `auditLogService.record`, `executionLedgerService.readStages`, `executionLedgerService.updateExecution`, `periodResolver.normalizeForWrite` |
+
+### FetchPreviewUseCase
+
+`backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java` · class · @Service · 18 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `previewFetch` | public | — | `executionLedgerService.createExecution`, `executionLedgerService.writeStages`, `periodResolver.normalizeForWrite` |
+| `FetchResult` | private | — | — |
+| `fetchAllPages` | private | — | — |
+| `resolveEffectivePlan` | private | — | — |
+| `buildCallParams` | private | — | — |
+| `StagePlan` | private | — | — |
+| `buildStagePlan` | private | — | — |
+| `extractNumericFields` | private | — | — |
 | `applyPeriodPlaceholders` | private | — | — |
 | `replacePeriodPlaceholderValue` | private | — | — |
 | `applyMappings` | private | — | — |
@@ -1160,58 +1218,117 @@
 | `buildTargetNormalizedKey` | private | — | — |
 | `buildSourceNormalizedKey` | private | — | — |
 
-### FetchProfileController
+### FetchProfileUseCase
 
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java` · class · @RestController · 6 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `listProfiles` | public | — | `fetchProfileService.listProfiles` |
-| `listTemplateBlockCandidates` | public | — | `fetchProfileService.listTemplateBlockCandidates` |
-| `getProfile` | public | — | `fetchProfileService.getProfileDetail` |
-| `createProfile` | public | — | `fetchProfileService.createProfile` |
-| `updateProfile` | public | — | `fetchProfileService.updateProfile` |
-| `deleteProfile` | public | — | `fetchProfileService.deleteProfile` |
-
-### FetchProfileService
-
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 21 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` · class · @Service · 16 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `LockedRoute` | public | — | — |
-| `listProfiles` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | `authAdapter.requireMenu` |
-| `getProfileDetail` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
-| `listTemplateBlockCandidates` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
-| `createProfile` | public | OOS_PC_RPT_FETCH_PROFILE | `auditLogService.record`, `authAdapter.requireMenu` |
-| `updateProfile` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `deleteProfile` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `replaceProfileItems` | private | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `listProfiles` | public | — | — |
+| `getProfileDetail` | public | — | — |
+| `listTemplateBlockCandidates` | public | — | — |
+| `createProfile` | public | — | `auditLogService.record` |
+| `updateProfile` | public | — | `auditLogService.record` |
+| `deleteProfile` | public | — | `auditLogService.record` |
+| `assertProfileCompatibleWithDataVersion` | public | — | — |
+| `resolveLockedRoute` | public | — | — |
+| `listLockedRoutesForTemplate` | public | — | — |
+| `replaceProfileItems` | private | — | — |
 | `ensureRulesExistInBoundVersions` | private | — | — |
-| `assertProfileCompatibleWithDataVersion` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
-| `findMissingRuleBindings` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX | — |
-| `findMissingRuleBindingsInVersion` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
 | `describeMissingRuleBindings` | private | — | — |
-| `resolveLockedRoute` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
-| `listLockedRoutesForTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
-| `validateProfileLengths` | private | — | — |
-| `resolveEffectiveVersionGid` | private | OOS_PC_RPT_TMPL_VERSION | — |
-| `loadRulesInVersion` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
 | `findRuleInEffectiveVersion` | private | — | — |
+| `validateProfileLengths` | private | — | — |
 | `parseEnabled` | private | — | — |
 | `reqString` | private | — | — |
+
+## com.pipeline.report.module.fetch.facade
+
+### FetchProfileFacade
+
+`backend/src/main/java/com/pipeline/report/module/fetch/facade/FetchProfileFacade.java` · interface · 0 个方法
+
+### FetchProfileFacade.LockedRoute
+
+`backend/src/main/java/com/pipeline/report/module/fetch/facade/FetchProfileFacade.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
+
+## com.pipeline.report.module.fetch.infra
+
+### FetchExecutionReadRepository
+
+`backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchExecutionReadRepository.java` · class · @Repository · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ExecutionTarget` | public | — | — |
+| `LockedExecution` | public | — | — |
+| `findTarget` | public | OOS_PC_RPT_EXECUTION | — |
+| `lockForCommit` | public | OOS_PC_RPT_EXECUTION | — |
+
+### FetchProfileRepository
+
+`backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchProfileRepository.java` · class · @Repository · 23 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listProfiles` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
+| `findProfileHeader` | public | OOS_PC_RPT_FETCH_PROFILE | — |
+| `findProfileItemsWithTemplate` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TEMPLATE | — |
+| `findProfileItemKeys` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `existsByCode` | public | OOS_PC_RPT_FETCH_PROFILE | — |
+| `existsById` | public | OOS_PC_RPT_FETCH_PROFILE | — |
+| `countBoundVersions` | public | OOS_PC_RPT_VERSION_EXT | — |
+| `insertProfile` | public | OOS_PC_RPT_FETCH_PROFILE | — |
+| `updateProfile` | public | OOS_PC_RPT_FETCH_PROFILE | — |
+| `deleteProfileItems` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `deleteProfile` | public | OOS_PC_RPT_FETCH_PROFILE | — |
+| `insertProfileItem` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `listTemplatesWithVersions` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `findTemplateVersionMeta` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `listTemplateBlocks` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+| `countFetchPlansInVersion` | public | OOS_PC_RPT_FETCH_PLAN | — |
+| `resolveEffectiveVersionGid` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `loadRulesInVersion` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
+| `findMissingRuleBindings` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX | — |
+| `findMissingRuleBindingsInVersion` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
+| `findLockedRoute` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
+| `findLockedRoutesForTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
+| `toLockedRoute` | private | — | — |
 
 ## com.pipeline.report.module.fetch.web
 
 ### FetchExecutionController
 
-`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` · class · @RestController · 3 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` · class · @RestController · 8 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `previewFetch` | public | — | `fetchService.commitFetch`, `fetchService.previewFetch` |
-| `commitFetch` | public | — | `fetchService.commitFetch` |
-| `batchFetch` | public | — | `fetchService.commitFetch`, `fetchService.previewFetch` |
+| `PreviewFetchRequest` | public | — | — |
+| `CommitFetchRequest` | public | — | — |
+| `BatchFetchItemRequest` | public | — | — |
+| `BatchFetchRequest` | public | — | — |
+| `previewFetch` | public | — | — |
+| `previewFetch (重载2)` | public | — | — |
+| `commitFetch` | public | — | — |
+| `batchFetch` | public | — | — |
+
+### FetchProfileController
+
+`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java` · class · @RestController · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `FetchProfileItemRequest` | public | — | — |
+| `SaveFetchProfileRequest` | public | — | — |
+| `listProfiles` | public | — | — |
+| `listTemplateBlockCandidates` | public | — | — |
+| `getProfile` | public | — | — |
+| `createProfile` | public | — | — |
+| `updateProfile` | public | — | — |
+| `deleteProfile` | public | — | — |
 
 ## com.pipeline.report.module.fill
 

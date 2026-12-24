@@ -154,23 +154,38 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `commitFetch` | AT11 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `describeSourceKey` | AT49 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyPart` | AT51 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeWriteValue` | AT49 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `previewFetch` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `assertProfileCompatibleWithDataVersion` | AT79, AT83 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `createProfile` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `deleteProfile` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `getProfileDetail` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listLockedRoutesForTemplate` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listProfiles` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listTemplateBlockCandidates` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `resolveLockedRoute` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `updateProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/BatchFetchUseCase.java` | `BatchFetchUseCase` | AT84 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchCommitUseCase.java` | `FetchCommitUseCase` | AT11 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchCommitUseCase.java` | `commitFetch` | AT11 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchCommitUseCase.java` | `dispatchCommit` | T07 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java` | `FetchPreviewUseCase` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java` | `describeSourceKey` | AT49 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java` | `normalizeKeyPart` | AT51 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java` | `normalizeWriteValue` | AT49 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java` | `previewFetch` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `FetchProfileUseCase` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `assertProfileCompatibleWithDataVersion` | AT79, AT83 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `createProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `deleteProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `getProfileDetail` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `listLockedRoutesForTemplate` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `listProfiles` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `listTemplateBlockCandidates` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `resolveLockedRoute` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` | `updateProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/facade/FetchProfileFacade.java` | `FetchProfileFacade` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchExecutionReadRepository.java` | `FetchExecutionReadRepository` | AT11 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchProfileRepository.java` | `FetchProfileRepository` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `FetchExecutionController` | AT84 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `batchFetch` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `previewFetch` | AT84 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java` | `FetchProfileController` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `previewRebind` | AT83 |
+| `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `batchFetchRequiresPeriodKeyForSplitMaterialAndSucceedsWhenProvided` | AT84 |
+| `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `commitRejectedAfterBindingVersionChange` | AT11 |
+| `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `detailDirectCommitMatchesBetween5000SyncAnd5001AsyncWithProgress` | T07 |
+| `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `externalFetchPortExecutesOutsideActiveTransaction_arch08` | AT54 |
+| `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `orphanFetchCommitJobsRecoverFromExecutionState` | T07 |
 | `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `fetchReplayRequiresBothMenuAndJurisdictionEvenAfterCommit` | AT66 |
 | `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 
