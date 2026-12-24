@@ -2,6 +2,14 @@
 id: calc-validate
 title: 计算与校验引擎及溯源预览
 files:
+  - backend/src/main/java/com/pipeline/report/engine/formula/FormulaExpressionEngine.java
+  - backend/src/test/java/com/pipeline/report/engine/formula/FormulaExpressionEngineTest.java
+  - backend/src/main/java/com/pipeline/report/engine/formula/AstEvaluator.java
+  - backend/src/test/java/com/pipeline/report/engine/formula/AstEvaluatorTest.java
+  - backend/src/main/java/com/pipeline/report/engine/formula/RuleDependencyGraph.java
+  - backend/src/test/java/com/pipeline/report/engine/formula/RuleDependencyGraphTest.java
+  - backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java
+  - backend/src/test/java/com/pipeline/report/engine/period/PeriodRuleCalculatorTest.java
   - backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java
   - backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java
   - backend/src/main/java/com/pipeline/report/common/ValidationIssue.java
@@ -31,6 +39,10 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 | POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` |
 
 ## 后端核心符号
+
+- T09 扩展阶段，旧公式入口委托给 `engine.formula.FormulaExpressionEngine`，保留旧异常类型。以下纯算法供后续服务切换，当前服务仍负责原有编排和取数。
+- `AstEvaluator#evaluate` 基于行值和来源快照求值。结构化除法沿用 18 位有效数字，文本公式沿用 DECIMAL128。
+- `RuleDependencyGraph#templateOrder` 按块、项目和字段排序，`periodOrder` 按块与期间排序，报错仅列出闭环。相对期间由 `PeriodRuleCalculator#resolveRelativePeriods` 计算，偏移越界读空。
 - `FormulaExpressionEngine#evaluateNumeric` / `validateSyntax` / `collectIdentifiers`：递归下降受限公式求值、发布前语法预检与标识符采集。
 - `CalcAndValidateService#executeCalculate` / `validateMaterial`：按 `orgScope`（`SELF` / `SELF_AND_DESCENDANTS` / `DIRECT_CHILDREN` / `LEAF_DESCENDANTS`）解析跨单位与跨表来源，大明细 `SUM`/`COUNT` 下推数据库 SQL 或流式聚合。
 - `CalcAndValidateService#previewValidationSource`：按 `ValidationIssue.sources` 分页预览涉及报表与下级明细行。

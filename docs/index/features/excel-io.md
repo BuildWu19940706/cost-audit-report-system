@@ -2,6 +2,8 @@
 id: excel-io
 title: 数据 Excel 导入导出
 files:
+  - backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java
+  - backend/src/test/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolverTest.java
   - backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java
   - backend/src/test/java/com/pipeline/report/DynamicHeaderExportTest.java
   - backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java
@@ -26,6 +28,8 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 `ExcelController#commitImport` 按预检执行号提交。`ExcelController#exportMerged` 合并多份资料的展示文件，区别于一份资料选择多个单位。
 
 ## 入口与规则
+
+旧动态表头入口委托给 `engine.grid.DynamicHeaderExportResolver#resolve`，保留原分组键，隐藏空槽时保留正文实填 0 的列。
 
 - `ExcelController#exportExcel` 接收工作台导出请求。`ExcelService#exportMaterial` 对启用单位多选的目标块合并全量命中行，未指定块时合并所有启用块。其余块取主单位数据。
 - 表头和列顺序沿用模板。不可回导的多单位合并工作簿的隐藏表 `__META__` 标记 `multiOrgExport=true` 及 `reimportable=false`；单单位标准版继续使用原元数据格式。

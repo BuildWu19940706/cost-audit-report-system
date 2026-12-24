@@ -2,6 +2,11 @@
 id: template-designer
 title: 模板设计器
 files:
+  - backend/src/main/java/com/pipeline/report/module/template/HeaderAssembler.java
+  - backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java
+  - backend/src/test/java/com/pipeline/report/engine/grid/HeaderAssemblerTest.java
+  - backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java
+  - backend/src/test/java/com/pipeline/report/engine/grid/CellPolicyEvaluatorTest.java
   - frontend/src/views/template/TemplateCenterView.vue
   - frontend/src/views/template/TemplateDesignerDialog.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
@@ -33,6 +38,8 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 `TemplateController#list`、`TemplateController#count`、`TemplateController#create` 管理模板库。`TemplateController#deleteTemplate` 处理删除，CR-012 一次性重建入口已迁入 `@Profile("ops")` 的 `OpsTemplateRebuildController#rebuildEntityTemplates`（在线环境零注册返回 404），默认仅预演，实际重建需额外授权。`TemplateController#listTypes`、`TemplateController#createType`、`TemplateController#deleteType` 管理类型。实体目录启动结果见 `EntityCatalogController#syncStatus`。
 
 ## 配置入口
+
+旧表头入口委托给 `engine.grid.HeaderAssembler#assemble`，按完整祖先路径合并连续列。`CellPolicyEvaluator#evaluate` 提供字段及单元格覆盖判定，区分只读默认值回传与公式人工覆盖，权限检查仍由调用方负责。T09 尚未切换填报服务。
 
 在模板设计器的“填报页单位控制与查询操作配置”中，逐块设置 `queryConfig.allowMultiOrgSelect`。开启后，填报页默认选中可管辖的本级及下级实例；选中多家按 AT73 校验协同编辑权限，选中一家按实例权限编辑。详见[填报工作台](fill-workspace.md)。
 
