@@ -52,6 +52,42 @@
 
 - 函数：`registerAuthHeaderProvider`、`registerErrorNotifier`、`readRuntimeEnv`、`isDemoAuthFallbackAllowed`、`resolveAuthHeaderUser`、`isRecord`、`extractIssues`、`normalizeApiError`、`normalizeAxiosError`、`isApiEnvelope`、`notifyIfRegistered`、`unwrapResponse`、`httpRequest`、`httpGet`、`httpPost`、`httpPut`、`httpPatch`、`httpDelete`
 
+### frontend/src/shared/report-grid/CellEditor.vue
+
+- 函数：`toInputString`、`normalizeBool`、`datePickerType`、`dateValueFormat`、`inputPlaceholder`、`onDropdownVisibleChange`、`onDirectPatch`、`onCompositionStart`、`onCompositionEnd`、`onTextInput`、`isImeActive`、`onInputKeydown`、`onPaste`、`focus`
+- 计算属性：`numberInputStyle`
+
+### frontend/src/shared/report-grid/HeaderColumnNode.vue
+
+- 引用组件：`CellEditor ← ./CellEditor.vue`
+- 函数：`leafLabel`、`isFixedCol`、`colWidth`、`isReadonlyCell`、`activateCell`、`finishEdit`、`restoreTriggerFocus`、`onEditorNavigate`、`onEditorCancel`、`onTriggerKeydown`、`onPaste`、`onEditorPasteText`、`rawValueOf`、`fixedAttrVal`、`displayOf`、`enumOptionsOf`、`cellIssue`、`cellAriaLabel`、`cellTitle`、`cellClass`
+
+### frontend/src/shared/report-grid/ReportGrid.vue
+
+- 引用组件：`HeaderColumnNode ← ./HeaderColumnNode.vue`
+- 函数：`canEditRow`、`cellKey`、`policyCacheKey`、`getCellPolicy`、`canEditCell`、`setActiveCell`、`emitCellPatch`、`moveToAdjacentCell`、`pasteMatrix`、`onSelectionChange`、`issueCellDomId`、`focusCell`
+- 计算属性：`tableRows`、`resolvedAriaLabel`、`fields`、`headerTree`、`leafFields`、`rowPositions`、`fieldPositions`、`itemMap`、`enumMap`、`cacheByColumn`、`policyCache`
+
+### frontend/src/shared/report-grid/cellPolicy.ts
+
+- 函数：`isFixedColumn`、`buildBlockItemMap`、`buildEnumLookupMap`、`parseDisplayScale`、`resolveCellPolicy`、`canEditCellByPolicy`、`getRowCellRawValue`、`resolveRowKey`、`formatCellDisplay`
+
+### frontend/src/shared/report-grid/csvExport.ts
+
+- 函数：`escapeCsvCell`、`buildCsvContent`、`createCsvBlob`、`exportRowsToCsv`
+
+### frontend/src/shared/report-grid/headerTree.ts
+
+- 函数：`splitHeaderPath`、`buildHeaderTree`、`collectLeafFields`、`parseClipboardMatrix`
+
+### frontend/src/shared/report-grid/reportGridPatch.test.ts
+
+- 函数：`deepFreeze`、`createFixture`
+
+### frontend/src/shared/report-grid/reportGridPatch.ts
+
+- 函数：`buildCellPatch`、`buildBulkPastePatches`
+
 ### frontend/src/shared/types/index.ts
 
 - 函数：`isApiError`
