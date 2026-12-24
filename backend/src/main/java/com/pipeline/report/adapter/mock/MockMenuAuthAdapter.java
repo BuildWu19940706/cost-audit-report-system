@@ -1,20 +1,31 @@
-package com.pipeline.report.adapter;
+package com.pipeline.report.adapter.mock;
 
+import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.adapter.port.MenuAuthPort;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.CurrentUser;
 import com.pipeline.report.common.UserContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
+/**
+ * 演示/本地菜单权限适配器：仅 {@code local} / {@code demo} Profile 加载（ARCH-06）。
+ * 同时实现防腐端口 {@link MenuAuthPort} 与过渡兼容接口 {@link MenuAuthAdapter}。
+ */
 @Component
+@Profile({"local", "demo"})
 @RequiredArgsConstructor
-public class MockMenuAuthAdapter implements MenuAuthAdapter {
+public class MockMenuAuthAdapter implements MenuAuthPort, MenuAuthAdapter {
 
     private final JdbcTemplate jdbcTemplate;
 
+    @Override
     public CurrentUser loadUserByUsername(String username) {
         List<CurrentUser> users = jdbcTemplate.query(
                 "SELECT USER_ID, USERNAME, DISPLAY_NAME, COMP_ID, ROLE_CODES, MENU_CODES " +
@@ -35,6 +46,7 @@ public class MockMenuAuthAdapter implements MenuAuthAdapter {
         return users.get(0);
     }
 
+    @Override
     public List<CurrentUser> listAllUsers() {
         return jdbcTemplate.query(
                 "SELECT USER_ID, USERNAME, DISPLAY_NAME, COMP_ID, ROLE_CODES, MENU_CODES " +
@@ -50,6 +62,7 @@ public class MockMenuAuthAdapter implements MenuAuthAdapter {
         );
     }
 
+    @Override
     public void requireMenu(String menuCode) {
         CurrentUser user = UserContext.require();
         if (!user.hasMenu(menuCode)) {

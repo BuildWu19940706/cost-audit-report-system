@@ -10,7 +10,8 @@ files:
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
   - backend/src/test/java/com/pipeline/report/Cr008TemplateDeleteTest.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java
+  - backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java
+  - backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java
   - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
   - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java
   - backend/src/main/resources/entity-catalogs.json
@@ -29,7 +30,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 # 模板设计器
 
-`TemplateController#list`、`TemplateController#count`、`TemplateController#create` 管理模板库。`TemplateController#deleteTemplate` 处理删除，`TemplateController#rebuildEntityTemplates` 为 CR-012 一次性重建入口，默认仅预演，实际重建需额外授权。`TemplateController#listTypes`、`TemplateController#createType`、`TemplateController#deleteType` 管理类型。实体目录启动结果见 `EntityCatalogController#syncStatus`。
+`TemplateController#list`、`TemplateController#count`、`TemplateController#create` 管理模板库。`TemplateController#deleteTemplate` 处理删除，CR-012 一次性重建入口已迁入 `@Profile("ops")` 的 `OpsTemplateRebuildController#rebuildEntityTemplates`（在线环境零注册返回 404），默认仅预演，实际重建需额外授权。`TemplateController#listTypes`、`TemplateController#createType`、`TemplateController#deleteType` 管理类型。实体目录启动结果见 `EntityCatalogController#syncStatus`。
 
 ## 配置入口
 
@@ -85,7 +86,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 - 三个实体目录（8001 会计主体、8002 特殊资产、8003 特殊凭证）改为“业务列并集”：来源 T1 的 S04、S09～S16、S26、S27，表4-13（S29）废弃；目录编码统一为大写物理列名，类型/长度/精度以物理列为准，`defaultVisible` 仅原 7 个核心列（8001 保留 `COST_RELA`）。
 - `TemplateService#loadEntityCatalogFields` 读取契约中的 `defaultVisible/defaultExportable`；`#buildEntityFieldsFromT1` 按 T1 顺序生成实体块字段，T1 未出现的目录列追加末尾并隐藏；`#normalizeEntityFields` 在保存时强制“编码∈目录、类型/storagePath 以目录为准”，只允许改显示名、显示/导出、顺序与查询条件；`#checkEntityBlockFields` 在发布前阻断未知编码、类型/路径不一致与缺列（`ENTITY_FIELD_UNKNOWN` / `ENTITY_TYPE_MISMATCH` / `ENTITY_STORAGE_MISMATCH` / `ENTITY_COLUMNS_MISSING`）。
-- `TemplateRebuildService#dryRun/execute`（`POST /api/v1/templates/rebuild-entity-templates?dryRun=`）：白名单 11 张重建、S29 只删；守卫为实例当前轮次 DRAFT、维度/JSON/实体三表 0 行、无外部规则与取数方案引用、数据版本未冻结；执行前写 JSON 备份到 `report.rebuild-backup-dir`，单事务删除→重导 T1（仅重建的 11 张重新创建，其余 24 张跳过，最终仍 35 张）→按快照恢复 11 张资料绑定；守卫失败整体中止。
+- `OfflineTemplateRebuildService#dryRun/execute`（`@Profile("ops")` 离线维护端点 `POST /api/v1/templates/rebuild-entity-templates?dryRun=`）：白名单 11 张重建、S29 只删；守卫为实例当前轮次 DRAFT、维度/JSON/实体三表 0 行、无外部规则与取数方案引用、数据版本未冻结；执行前写 JSON 备份到 `report.rebuild-backup-dir`，单事务删除→重导 T1（仅重建的 11 张重新创建，其余 24 张跳过，最终仍 35 张）→按快照恢复 11 张资料绑定；守卫失败整体中止；严禁物理删除 `OOS_PC_RPT_CHANGE_LOG` 与 `OOS_PC_RPT_APPROVAL_ACTION`（仅追加 `TEMPLATE_REBUILD` 审计记录）。
 - 易错点：目录只覆盖业务列并集，物理表其余列不可填报；实体字段布尔按“1 是 / 0 否”落库（字符列存 `'1'/'0'`），旧目录的 `COL_*` 与“序号”不得再出现。
 
 ## 查询匹配方式词表统一（CR-013 / AT87）

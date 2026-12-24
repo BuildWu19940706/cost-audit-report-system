@@ -1,4 +1,4 @@
-package com.pipeline.report.module.template;
+package com.pipeline.report.module.ops.application;
 
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
@@ -6,9 +6,11 @@ import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.task.TaskBindingService;
+import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,14 +24,18 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * CR-012 一次性重建：把实体明细模板从 T1 的 COL_* 列编码切换到实体表物理列。
+ * CR-012 一次性重建（离线运维，仅 {@code ops} Profile 加载，ARCH-06）：把实体明细模板从 T1 的
+ * COL_* 列编码切换到实体表物理列。
  * <p>白名单 11 张模板重建（S04、S09～S16、S26、S27），S29 只删除不重建。
- * 执行前必须先 dry-run；守卫任一不满足整体中止；单事务内快照→删除→重导→重登记，失败整体回滚。
+ * 执行前必须先 dry-run；守卫任一不满足整体中止；单事务内快照→删除→重导→重登记，失败整体回滚。</p>
+ * <p>P0-05 红线：严禁物理删除 {@code OOS_PC_RPT_CHANGE_LOG} 与 {@code OOS_PC_RPT_APPROVAL_ACTION}，
+ * 仅经 {@link AuditLogService} 追加 {@code TEMPLATE_REBUILD} 审计记录。</p>
  */
 @Slf4j
 @Service
+@Profile("ops")
 @RequiredArgsConstructor
-public class TemplateRebuildService {
+public class OfflineTemplateRebuildService {
 
     private static final String TMPL_CODE_PREFIX = "COST_0e182f78_";
     /** 需要重建的 11 张模板（顺序即重建后的资料顺序）。 */
@@ -330,22 +336,16 @@ public class TemplateRebuildService {
                     instIds.toArray());
             jdbcTemplate.update("DELETE FROM OOS_PC_RPT_EXECUTION WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
                     instIds.toArray());
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_APPROVAL_ACTION WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
-                    instIds.toArray());
+            // P0-05：不再物理删除审批历史动作表 OOS_PC_RPT_APPROVAL_ACTION（改为仅追加审计记录）
             jdbcTemplate.update("DELETE FROM OOS_PC_RPT_APPROVAL_ROUND WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
                     instIds.toArray());
             for (String table : dataTables()) {
                 jdbcTemplate.update("DELETE FROM " + table + " WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
                         instIds.toArray());
             }
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_CHANGE_LOG WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
-                    instIds.toArray());
+            // P0-05：不再物理删除审计日志表 OOS_PC_RPT_CHANGE_LOG（严格 Append-Only）
             jdbcTemplate.update("DELETE FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID IN (" + placeholders(instIds) + ")",
                     instIds.toArray());
-        }
-        if (!roundIds.isEmpty()) {
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_APPROVAL_ACTION WHERE ROUND_GID IN (" + placeholders(roundIds) + ")",
-                    roundIds.toArray());
         }
         if (!bindingIds.isEmpty()) {
             jdbcTemplate.update("DELETE FROM OOS_PC_RPT_MIGRATION WHERE BINDING_GID IN (" + placeholders(bindingIds) + ")",
@@ -356,9 +356,6 @@ public class TemplateRebuildService {
                     bindingIds.toArray());
         }
         if (!sourceIndexIds.isEmpty()) {
-            List<String> keys = sourceIndexIds.stream().map(String::valueOf).toList();
-            jdbcTemplate.update("DELETE FROM OOS_PC_RPT_CHANGE_LOG WHERE OBJECT_KEY IN (" + placeholders(keys) + ")",
-                    keys.toArray());
             jdbcTemplate.update("DELETE FROM OOS_PC_SOURCE_INDEX WHERE SOURCE_INDEX_GID IN (" + placeholders(sourceIndexIds) + ")",
                     sourceIndexIds.toArray());
         }

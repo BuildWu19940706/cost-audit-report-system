@@ -2,7 +2,8 @@
 id: write-guard
 title: 写入守卫与权限
 files:
-  - backend/src/main/java/com/pipeline/report/common/WebConfig.java
+  - backend/src/main/java/com/pipeline/report/bootstrap/WebMvcAndSecurityConfig.java
+  - backend/src/main/java/com/pipeline/report/bootstrap/JacksonAndAsyncConfig.java
   - backend/src/main/java/com/pipeline/report/common/UserContext.java
   - backend/src/main/java/com/pipeline/report/common/CurrentUser.java
   - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java

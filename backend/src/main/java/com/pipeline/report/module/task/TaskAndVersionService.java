@@ -1,11 +1,14 @@
 package com.pipeline.report.module.task;
 
 import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.adapter.port.OrgNode;
+import com.pipeline.report.adapter.port.OrgPort;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.fetch.FetchProfileService;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +27,8 @@ public class TaskAndVersionService {
     private final AuditLogService auditLogService;
     private final FetchProfileService fetchProfileService;
     private final TemplateService templateService;
+    @Autowired
+    private OrgPort orgPort;
 
     public List<Map<String, Object>> listTasks() {
         return jdbcTemplate.query(
@@ -46,26 +51,38 @@ public class TaskAndVersionService {
 
     public List<Map<String, Object>> listTaskScopes(Long taskGid) {
         authAdapter.requireMenu("TASK_SETTING");
-        return jdbcTemplate.query(
-                "SELECT s.TASK_SCOPE_GID, s.TASK_GID, s.SOURCE_COMP_ID, s.IS_PUBLISH, s.IS_LOCKED, " +
-                "o.COMP_CODE, o.COMP_NAME, o.PARENT_COMP_ID, o.ORG_LEVEL " +
-                "FROM OOS_PC_AUDIT_TASK_SCOPE s LEFT JOIN SYS_MOCK_ORG o ON s.SOURCE_COMP_ID = o.COMP_ID " +
-                "WHERE s.TASK_GID = ? AND s.IS_DELETE = 0 ORDER BY o.SORT_NO, s.SOURCE_COMP_ID",
+        // P0-04：业务范围只查 SOURCE_COMP_ID，机构名称/编码/层级/排序经 OrgPort 在内存关联，清零 SYS_MOCK_ORG 直查
+        List<Map<String, Object>> scopes = jdbcTemplate.query(
+                "SELECT TASK_SCOPE_GID, TASK_GID, SOURCE_COMP_ID, IS_PUBLISH, IS_LOCKED " +
+                "FROM OOS_PC_AUDIT_TASK_SCOPE WHERE TASK_GID = ? AND IS_DELETE = 0 ORDER BY SOURCE_COMP_ID",
                 (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("taskScopeGid", rs.getLong("TASK_SCOPE_GID"));
                     m.put("taskGid", rs.getLong("TASK_GID"));
                     m.put("sourceCompId", rs.getString("SOURCE_COMP_ID"));
-                    m.put("compCode", rs.getString("COMP_CODE"));
-                    m.put("compName", rs.getString("COMP_NAME"));
-                    m.put("parentCompId", rs.getString("PARENT_COMP_ID"));
-                    m.put("orgLevel", rs.getInt("ORG_LEVEL"));
                     m.put("published", rs.getInt("IS_PUBLISH") == 1);
                     m.put("locked", rs.getInt("IS_LOCKED") == 1);
                     return m;
                 },
                 taskGid
         );
+        List<String> compIds = scopes.stream().map(s -> String.valueOf(s.get("sourceCompId"))).distinct().toList();
+        Map<String, OrgNode> orgs = orgPort.findByCompIds(compIds);
+        for (Map<String, Object> s : scopes) {
+            OrgNode org = orgs.get(String.valueOf(s.get("sourceCompId")));
+            s.put("compCode", org != null ? org.getCompCode() : null);
+            s.put("compName", org != null ? org.getCompName() : null);
+            s.put("parentCompId", org != null ? org.getParentCompId() : null);
+            s.put("orgLevel", org != null && org.getOrgLevel() != null ? org.getOrgLevel() : 0);
+            s.put("_sortNo", org != null && org.getSortNo() != null ? org.getSortNo() : Integer.MAX_VALUE);
+        }
+        scopes.sort(Comparator
+                .comparing((Map<String, Object> m) -> (Integer) m.get("_sortNo"))
+                .thenComparing(m -> String.valueOf(m.get("sourceCompId"))));
+        for (Map<String, Object> s : scopes) {
+            s.remove("_sortNo");
+        }
+        return scopes;
     }
 
     @Transactional

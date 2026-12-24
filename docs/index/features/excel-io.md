@@ -57,7 +57,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 
 ## 安全与防护约定
 
-- `WebConfig#configurePoiSecurity` 收紧 Apache POI `ZipSecureFile` 解压阈值防 Zip Bomb；`ExcelService#previewImport` 强制校验 20MB 大小上限与 `.xlsx` ZIP 魔数，元数据表使用 `DataFormatter` 安全读取。
+- `WebMvcAndSecurityConfig#configurePoiSecurity` 收紧 Apache POI `ZipSecureFile` 解压阈值防 Zip Bomb；`ExcelService#previewImport` 强制校验 20MB 大小上限与 `.xlsx` ZIP 魔数，元数据表使用 `DataFormatter` 安全读取。
 - 展示版导出与查询导出对以 `= + - @ \t \r` 开头的文本单元格执行前置单引号转义防 Excel 公式注入（CWE-1236），标准可回导导出保持原值无损。
 - 多层表头分隔符统一为 `/`（CR-006）：`HeaderAssembler#parseHeaderPath` 不再把 `>`、`|` 当作层级分隔符，与前端 `utils/headerTree.ts` 一致；否则同一 `headerPath="A>B"` 在页面是单层、导出却是两层合并表头。
 

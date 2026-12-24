@@ -26,7 +26,7 @@ services:
       context: ./backend
     container_name: report-backend
     environment:
-      SPRING_PROFILES_ACTIVE: gaussdb
+      SPRING_PROFILES_ACTIVE: gaussdb,demo
       DB_HOST: opengauss
       DB_PORT: 5432
       DB_NAME: report_system
