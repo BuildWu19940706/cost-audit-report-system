@@ -778,27 +778,106 @@
 
 ### UnitAggregationService
 
-`backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` · class · @Service · 5 个方法
+`backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` · class · @Service · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `listAggregationCandidates` | public | — | `approvalService.evaluateQualifications`, `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
-| `previewAggregate` | public | OOS_PC_AUDIT_TASK_SCOPE | `approvalService.evaluateQualifications`, `orgAdapter.detectAncestorDescendantConflicts`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
-| `loadSourceContexts` | private | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `executeAggregate` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `calcService.executeCalculate`, `periodResolver.defaultPeriod`, `periodResolver.resolve`, `templateService.getVersionDetail` |
-| `aggregateDimensionBlock` | private | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData` |
+| `listAggregationCandidates` | public | — | — |
+| `previewAggregate` | public | — | — |
+| `executeAggregate` | public | — | — |
+
+## com.pipeline.report.module.aggregate.application
+
+### AggregateCandidateUseCase
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregateCandidateUseCase.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listAggregationCandidates` | public | — | — |
+| `selectDescendants` | public | — | — |
+| `descendants` | private | — | — |
+| `dimensionBlock` | package | — | — |
+
+### AggregatePreviewUseCase
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregatePreviewUseCase.java` · class · @Service · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `previewAggregate` | public | — | — |
+| `prepare` | package | — | — |
+| `sources` | private | — | — |
+| `recheckLocked` | package | — | — |
+| `evaluate` | private | — | — |
+
+### AggregatePreviewUseCase.Plan
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregatePreviewUseCase.java` · record · 0 个方法
+
+### AggregateResults
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregateResults.java` · class · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `AggregateResults` | private | — | — |
+| `Candidates` | public | — | — |
+| `Candidate` | public | — | — |
+| `Eligible` | public | — | — |
+| `Missing` | public | — | — |
+| `Preview` | public | — | — |
+| `Execution` | public | — | — |
+| `asMap` | public | — | — |
+
+### ExecuteAggregateUseCase
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/application/ExecuteAggregateUseCase.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `executeAggregate` | public | — | — |
+| `requireAvailable` | private | — | — |
+| `apply` | private | — | — |
+| `rows` | private | — | — |
+
+## com.pipeline.report.module.aggregate.domain
+
+### DimensionAggregator
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/domain/DimensionAggregator.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `DimensionAggregator` | private | — | — |
+| `aggregate` | public | — | — |
+
+## com.pipeline.report.module.aggregate.infra
+
+### AggregateReadProjection
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/infra/AggregateReadProjection.java` · class · @Repository · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `taskMembers` | public | OOS_PC_AUDIT_TASK_SCOPE | — |
+| `loadSourceContexts` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `Previous` | public | — | — |
+| `previous` | public | OOS_PC_RPT_EXECUTION | — |
 
 ## com.pipeline.report.module.aggregate.web
 
 ### AggregateController
 
-`backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java` · class · @RestController · 3 个方法
+`backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java` · class · @RestController · 5 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `listAggregateCandidates` | public | — | `aggregationService.listAggregationCandidates` |
-| `previewAggregate` | public | — | `aggregationService.previewAggregate` |
-| `executeAggregate` | public | — | `aggregationService.executeAggregate` |
+| `PreviewRequest` | public | — | — |
+| `ExecuteRequest` | public | — | — |
+| `listAggregateCandidates` | public | — | — |
+| `previewAggregate` | public | — | — |
+| `executeAggregate` | public | — | — |
 
 ## com.pipeline.report.module.approval
 
@@ -1652,7 +1731,7 @@
 
 ### FillInstanceLockCoordinator
 
-`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 12 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 13 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1668,6 +1747,7 @@
 | `requireLockedTarget` | private | — | — |
 | `updateApprovalPointer` | public | — | — |
 | `mergeBlockStatesWithoutRevBump` | public | — | — |
+| `recordAggregationBlockState` | public | — | — |
 
 ### FillInstanceLockCoordinator.LockScope
 
@@ -1861,7 +1941,7 @@
 
 ### MaterialInstanceRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 11 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 12 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1876,6 +1956,7 @@
 | `reopen` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `updateApprovalPointer` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `mergeBlockMetadata` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
+| `recordAggregationBlockState` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 
 ## com.pipeline.report.module.fill.web
 

@@ -45,6 +45,8 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 
 ## 两段式回导与导出（T15）
 
+回导与单位汇总共用 `FillInstanceFacade` 锁序。回导只更新实际变更的业务行，不调用汇总专用的完整性写入方法。
+
 - `StageImportUseCase#previewImport` 先校验模板、单位与期间。`ExcelWorkbookParser#parse` 挂起调用方事务，在解压前检查活动事务，按块读取行矩阵。数字和公式数值缓存从原始 XML 数值构造十进制数。
 - `ImportDiffPlanner#plan` 根据快照和文件行计算四种明细模式的增改删。多单位覆盖更新先比对可编辑列指纹，仅复核实际改动的单位和记录。完成规划和摘要后才开启短事务，经 `ExecutionLedgerService` 原子写入执行记录和每批 500 行的暂存明细。
 - `CommitImportUseCase#commitImport` 通过 `FillInstanceFacade` 按实例编号升序锁定主单位和涉改单位，菜单及管辖鉴权通过后才允许幂等回放。锁后复核可写性、绑定与数据修订、暂存行校验和及 STAGE_HASH。每个单位独立维护 inTxDataRev，下一块使用 `FillDataFacade` 上一块实际返回的修订号。写数、审计与台账提交共用事务。

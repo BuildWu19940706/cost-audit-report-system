@@ -7,7 +7,17 @@ files:
   - backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
-  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
+  - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
+  - backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregateCandidateUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregatePreviewUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/aggregate/application/ExecuteAggregateUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregateResults.java
+  - backend/src/main/java/com/pipeline/report/module/aggregate/domain/DimensionAggregator.java
+  - backend/src/main/java/com/pipeline/report/module/aggregate/infra/AggregateReadProjection.java
+  - backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java
+  - backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java
+  - backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java
+  - backend/src/test/java/com/pipeline/report/AggregateAtomicRollbackG4Test.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - frontend/src/utils/aggregatePreview.ts
   - frontend/src/utils/aggregatePreview.test.ts
@@ -33,15 +43,19 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 | POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `AggregateController#executeAggregate` |
 
 ## 后端核心符号
-- `UnitAggregationService#executeAggregate`：校验明细块禁归集、按 `fieldKey -> fieldCode` 映射参与字段、单元格级 `(itemKey, fieldCode)` 排除 `RECALCULATE` 目标；汇总后仅对本块与其依赖块触发 `RECALCULATE` 联动重算，默认不强制覆盖人工值。
+- `AggregateCandidateUseCase#listAggregationCandidates` 返回全部下级及实时资格。现有 `OrgPort` 无子树枚举方法，由 `OrgAdapter` 读取子树，`OrgPort` 检查混选。`AggregateCandidateUseCase#selectDescendants` 在预检与执行时挂起已有事务，返回后恢复。
+- `AggregatePreviewUseCase#prepare` 在开启写事务前读取模板、期间、组织关系和来源修订。预检与执行共用该逻辑。
+- `ExecuteAggregateUseCase#executeAggregate` 经 `FillInstanceLockCoordinator#withLockedInstances` 将目标、已有来源（含未合格单位）及依赖上级按实例号升序加锁。目标复核可写性，来源按有效范围重读并比对实例、模板和修订，再由 `ApprovalFacade` 依最新审批动作评估资格。详见 [ADR-0003](../../adr/0003-mvcc-lock-ordering-and-two-phase-tx.md)。
+- `FillDataFacade` 写维度补丁，`ExecutionLedgerService` 记录合格与缺失来源，`FillInstanceLockCoordinator#recordAggregationBlockState` 合并完整性并清除待更新标志。写入、联动重算和审计共用同一事务。旧 `UnitAggregationService` 仅兼容 Java 调用。
+- `DimensionAggregator#aggregate` 按 `fieldKey -> fieldCode` 映射参与字段、单元格级 `(itemKey, fieldCode)` 排除 `RECALCULATE` 目标；汇总后仅对本块与其依赖块触发 `RECALCULATE` 联动重算，默认不强制覆盖人工值。
 - `TemplateService#saveDraft`（经 `writeVersionBlocks` 落库）：持久化维度块 `unitAggregation` 配置并保留 `fieldKey` 语义；跨单位汇总执行、台账与实例写归属详见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)。
 
 ## 业务规则与不变量
 - **AT74**：`unitAggregation.fields` 统一存 `fieldKey` 并兼容历史 `fieldCode`；取消空列表兜底全量数值列求和；`DETAIL` 块强制返回 `FORBIDDEN`。
-- **汇总后重算范围（CR-018 / H10 / BUG-004）**：调用 `CalcAndValidateService#executeCalculate(target, blockKey, period, "RECALCULATE", false)`；重算范围 = 当前汇总块 + 依赖它的块（按 `CALC` 规则反向依赖闭包），无关块不参与、行修订不变；人工覆盖默认保留，只重算本次汇总影响的非覆盖单元格。
+- **汇总后重算范围（CR-018 / H10 / BUG-004）**：调用 `CalcFacade#executeCalculateInLockedTx(target, blockKey, period, "RECALCULATE", false, rev)`；重算范围 = 当前汇总块 + 依赖它的块（按 `CALC` 规则反向依赖闭包），无关块不参与、行修订不变；人工覆盖默认保留，只重算本次汇总影响的非覆盖单元格。
 - 易错点：不要用 `blockKey=null + forceOverwriteManual=true` 做汇总联动，会把全表无关块的人工覆盖一并覆盖并递增修订，导致审批资格失效。
 - **待更新范围（CR-015）**：`dependencyStale` 只在块为 `DIMENSION`、`unitAggregation.enabled=true` 且非预置表时下发；未启用汇总的块即使库内残留旧标记，详情与编制列表也不显示“待更新”。读取侧过滤而不改写块状态。
-- **编报范围过滤（CR-006 4.7）**：`UnitAggregationService#loadSourceContexts` 经 `OOS_PC_RPT_TASK_BINDING` 关联 `MATERIAL_SCOPE` 且只取 `IS_ACTIVE=1`，被移出编报范围的单位不再作为汇总来源；数据本身不删，重新加入即恢复。
+- **编报范围过滤（CR-006 4.7）**：`AggregateReadProjection#loadSourceContexts` 经 `OOS_PC_RPT_TASK_BINDING` 关联 `MATERIAL_SCOPE` 且只取 `IS_ACTIVE=1`，被移出编报范围的单位不再作为汇总来源；数据本身不删，重新加入即恢复。
 - 易错点：实例表 `OOS_PC_SOURCE_IND_REL_UNIT` 没有 `BINDING_GID` 列，绑定必须按 `(TASK_GID, SOURCE_INDEX_GID)` 解析；漏掉该关联会让已移除单位继续出现在汇总候选中。
 
 ## 预检逐单位状态展示（H06）
@@ -52,6 +66,8 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 - `MaterialWorkspaceView.vue` 在 `aggPreview.message` 后渲染限高（`max-height`）紧凑表格；模式切换、选中单位切换、关闭重开、发起新预检均作废旧结果（序号令牌），旧异步响应不得重新写回并重新启用执行。
 
 ## 测试
+- `AggregateAtomicRollbackG4Test` 覆盖联动异常回滚、组织树事务边界、来源改数与审批交错、不完整草稿拒绝提报和幂等回放。
+- `DimensionAggregatorTest` 在无 Spring 上下文时验证高精度金额及整列重算排除。
 - `UnitAggregationSeamTest#detailBlockPhysicalAggregationIsStrictlyForbidden`
 - `UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc`
 - `UnitAggregationSeamTest#staleFlagIsIgnoredWhenBlockHasNoUnitAggregation`（未启用汇总块不显示遗留待更新）

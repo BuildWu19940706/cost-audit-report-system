@@ -238,4 +238,13 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
         var snap = requireLockedTarget(id);
         return instances.mergeBlockMetadata(snap, updates, UserContext.require().getUsername());
     }
+
+    // @feature aggregate @rule AT84
+    @Override
+    public void recordAggregationBlockState(long id, String block, String period, String defaultPeriod,
+            long execGid, List<Map<String, Object>> missing) {
+        if (!currentScope().writable.contains(id)) throw new IllegalStateException("未完成写入复核");
+        instances.recordAggregationBlockState(requireLockedTarget(id), block, period, defaultPeriod,
+                execGid, missing, UserContext.require().getUsername());
+    }
 }
