@@ -97,10 +97,6 @@
     }
   },
   "deadConfigKeys": {
-    "report.db-dialect": {
-      "clearWave": "Wave 1",
-      "reason": "蓝图 3.5 节：Wave 1 引入 JdbcDialectHelper 消费该配置键"
-    },
     "report.async-threshold-rows": {
       "clearWave": "Wave 1",
       "reason": "蓝图 3.4 节：Wave 1 引入 AsyncTaskDispatcher 消费该阈值替代硬编码 5000"

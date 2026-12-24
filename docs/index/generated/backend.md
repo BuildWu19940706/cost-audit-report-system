@@ -128,22 +128,25 @@
 
 ### BizException
 
-`backend/src/main/java/com/pipeline/report/common/BizException.java` · class · 3 个方法
+`backend/src/main/java/com/pipeline/report/common/BizException.java` · class · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `BizException` | public | — | — |
 | `BizException (重载2)` | public | — | — |
 | `BizException (重载3)` | public | — | — |
+| `getIssues` | public | — | — |
 
 ### CurrentUser
 
-`backend/src/main/java/com/pipeline/report/common/CurrentUser.java` · class · 2 个方法
+`backend/src/main/java/com/pipeline/report/common/CurrentUser.java` · class · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `hasMenu` | public | — | — |
 | `hasRole` | public | — | — |
+| `toShared` | public | — | — |
+| `fromShared` | public | — | — |
 
 ### DecimalUtils
 
@@ -159,12 +162,7 @@
 
 ### GlobalExceptionHandler
 
-`backend/src/main/java/com/pipeline/report/common/GlobalExceptionHandler.java` · class · 2 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `handleBiz` | public | — | — |
-| `handleOther` | public | — | — |
+`backend/src/main/java/com/pipeline/report/common/GlobalExceptionHandler.java` · class · 0 个方法
 
 ### JsonUtils
 
@@ -186,11 +184,7 @@
 
 ### SnowflakeIdGenerator
 
-`backend/src/main/java/com/pipeline/report/common/SnowflakeIdGenerator.java` · class · @Component · 1 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `nextId` | public | — | — |
+`backend/src/main/java/com/pipeline/report/common/SnowflakeIdGenerator.java` · class · @Component · 0 个方法
 
 ### SystemMetaController
 
@@ -1111,4 +1105,160 @@
 | `copyDefinition` | private | — | — |
 | `deepCopyMap` | private | — | — |
 | `reqString` | private | — | — |
+
+## com.pipeline.report.shared.api
+
+### ApiResponse
+
+`backend/src/main/java/com/pipeline/report/shared/api/ApiResponse.java` · class · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ok` | public | — | — |
+| `ok (重载2)` | public | — | — |
+| `error` | public | — | — |
+
+### PageResult
+
+`backend/src/main/java/com/pipeline/report/shared/api/PageResult.java` · class · 0 个方法
+
+### ValidationIssue
+
+`backend/src/main/java/com/pipeline/report/shared/api/ValidationIssue.java` · class · 0 个方法
+
+## com.pipeline.report.shared.error
+
+### BizException
+
+`backend/src/main/java/com/pipeline/report/shared/error/BizException.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BizException` | public | — | — |
+| `BizException (重载2)` | public | — | — |
+| `BizException (重载3)` | public | — | — |
+| `BizException (重载4)` | public | — | — |
+| `BizException (重载5)` | public | — | — |
+
+### ErrorCode
+
+`backend/src/main/java/com/pipeline/report/shared/error/ErrorCode.java` · enum · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ErrorCode` | package | — | — |
+| `numericCode` | public | — | — |
+| `code` | public | — | — |
+| `status` | public | — | — |
+| `retryable` | public | — | — |
+| `fromCode` | public | — | — |
+
+### GlobalExceptionHandler
+
+`backend/src/main/java/com/pipeline/report/shared/error/GlobalExceptionHandler.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `handleBiz` | public | — | — |
+| `handleOther` | public | — | — |
+
+## com.pipeline.report.shared.identity
+
+### CurrentUser
+
+`backend/src/main/java/com/pipeline/report/shared/identity/CurrentUser.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `hasMenu` | public | — | — |
+| `hasRole` | public | — | — |
+
+### UserContext
+
+`backend/src/main/java/com/pipeline/report/shared/identity/UserContext.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `UserContext` | private | — | — |
+| `set` | public | — | — |
+| `get` | public | — | — |
+| `require` | public | — | — |
+| `clear` | public | — | — |
+
+## com.pipeline.report.shared.jdbc
+
+### BatchQuery
+
+`backend/src/main/java/com/pipeline/report/shared/jdbc/BatchQuery.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BatchQuery` | private | — | — |
+| `forEach` | public | — | — |
+
+### JdbcDialectHelper
+
+`backend/src/main/java/com/pipeline/report/shared/jdbc/JdbcDialectHelper.java` · class · @Component · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `JdbcDialectHelper` | public | — | — |
+| `isGaussDb` | public | — | — |
+| `getNullableLong` | public | — | — |
+| `bindJsonParameter` | public | — | — |
+| `jsonCastExpression` | public | — | — |
+| `valueIgnoreCase` | public | — | — |
+| `resolveColumnName` | public | — | — |
+
+### JsonCodec
+
+`backend/src/main/java/com/pipeline/report/shared/jdbc/JsonCodec.java` · class · 13 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `JsonCodec` | private | — | — |
+| `buildStorageMapper` | private | — | — |
+| `storageMapper` | public | — | — |
+| `configure` | public | — | — |
+| `toJson` | public | — | — |
+| `fromJson` | public | — | — |
+| `fromJson (重载2)` | public | — | — |
+| `parseMap` | public | — | — |
+| `parseFilters` | public | — | — |
+| `parseMap (重载2)` | public | — | — |
+| `parseMapExact` | public | — | — |
+| `parseMapExact (重载2)` | public | — | — |
+| `sha256` | public | — | — |
+
+## com.pipeline.report.shared.value
+
+### DecimalUtils
+
+`backend/src/main/java/com/pipeline/report/shared/value/DecimalUtils.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `DecimalUtils` | private | — | — |
+| `parse` | public | — | — |
+| `toCanonicalString` | public | — | — |
+| `exceedsConstraint` | public | — | — |
+| `formatDisplay` | public | — | — |
+
+### GidCodec
+
+`backend/src/main/java/com/pipeline/report/shared/value/GidCodec.java` · class · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `GidCodec` | private | — | — |
+| `toLong` | public | — | — |
+| `toPlainString` | public | — | — |
+
+### SnowflakeIdGenerator
+
+`backend/src/main/java/com/pipeline/report/shared/value/SnowflakeIdGenerator.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `nextId` | public | — | — |
 

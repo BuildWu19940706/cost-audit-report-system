@@ -92,7 +92,6 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/common/JsonUtils.java` | `parseMapExact` | AT50 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `describeSourceKey` | AT49 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyPart` | AT51 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeWriteValue` | AT49 |

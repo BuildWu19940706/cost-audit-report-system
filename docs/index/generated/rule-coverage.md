@@ -202,7 +202,7 @@
 | AT47 | 来源备注和目标未参与字段并存 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT48 | 方案选择预置接口 | fetch | 1 | ❌ |
 | AT49 | 字段更新，返回A且目标已有A、B | fetch | 1 | ❌ |
-| AT50 | 清空结果字段后写入，旧A、B，新A、C | fetch | 1 | FetchExecutionSeamTest#clearFieldsWriteUpdatesMatchedClearsUnmatchedMappedFieldsKeepsRemarkAndInsertsNewKeys |
+| AT50 | 清空结果字段后写入，旧A、B，新A、C | fetch | 0 | FetchExecutionSeamTest#clearFieldsWriteUpdatesMatchedClearsUnmatchedMappedFieldsKeepsRemarkAndInsertsNewKeys |
 | AT51 | 清空数据后写入，旧A、B，新A、C | fetch | 1 | ❌ |
 | AT52 | 主键同步，旧A、B，新A、C | fetch | 1 | ❌ |
 | AT53 | 明细接口成功零条分别选择3种空集策略 | fetch | 1 | FetchExecutionSeamTest#emptySuccessResultHonorsKeepErrorAndClearScopeWithoutTouchingOtherPeriods |
@@ -230,7 +230,7 @@
 | AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 2 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
+| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 5 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 8 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 3 | WriteGuardHttpSeamTest#setupMaterial |
