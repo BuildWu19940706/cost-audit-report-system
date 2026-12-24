@@ -1,0 +1,356 @@
+<template>
+  <div class="block-toolbar-wrap">
+    <div class="block-toolbar">
+      <div class="block-controls">
+        <span class="rpt-section-title">{{ block.blockName }}</span>
+        <el-tag size="small" type="info" effect="plain" class="rpt-num-inline">
+          {{ serverTotal }} 行
+        </el-tag>
+
+        <template v-if="allowMultiOrg">
+          <el-select
+            :model-value="selectedCompIds"
+            aria-label="查看单位"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            size="small"
+            class="multi-org-select"
+            @change="(v: string[]) => emit('change-multi-org', v)"
+          >
+            <el-option
+              v-for="s in siblingInstances"
+              :key="s.compId"
+              :label="s.compName"
+              :value="s.compId"
+            />
+          </el-select>
+          <template v-if="siblingCompIds.length > 1">
+            <el-button size="small" @click="emit('change-multi-org', siblingCompIds)">全选</el-button>
+            <el-button size="small" @click="emit('change-multi-org', [sourceCompId])">仅本级</el-button>
+          </template>
+        </template>
+        <el-select
+          v-else
+          :model-value="sourceCompId"
+          aria-label="填报单位"
+          size="small"
+          class="single-org-select"
+          @change="(v: string) => emit('change-single-org', v)"
+        >
+          <el-option
+            v-for="s in siblingInstances"
+            :key="s.compId"
+            :label="s.compName"
+            :value="s.compId"
+          />
+        </el-select>
+
+        <el-button
+          v-if="block.tableType === 'DETAIL' && queryableFields.length"
+          size="small"
+          text
+          type="primary"
+          :aria-expanded="showDetailFilters"
+          @click="emit('toggle-filters')"
+        >
+          {{ showDetailFilters ? '收起筛选' : '明细筛选' }}
+          <span v-if="activeFilterCount" class="filter-count-dot">{{ activeFilterCount }}</span>
+        </el-button>
+      </div>
+
+      <div class="block-controls">
+        <el-button v-if="canShowCalc" size="small" :loading="calculating" :disabled="!canEdit" @click="emit('calc')">
+          公式计算
+        </el-button>
+        <el-button
+          v-if="canShowFetch"
+          size="small"
+          :disabled="!canEdit || proxyFillBlocked"
+          @click="emit('open-fetch')"
+        >
+          接口取数
+        </el-button>
+        <el-button
+          v-if="canShowAggregate"
+          size="small"
+          :disabled="!writable || noBusinessDeclared"
+          @click="emit('open-aggregate')"
+        >
+          跨单位汇总
+        </el-button>
+        <el-button
+          v-if="canShowBlockImport"
+          size="small"
+          :disabled="!canImportInCurrentView || proxyFillBlocked || proxyFillBlockedUnitNames.length > 0 || noBusinessDeclared"
+          @click="emit('open-import')"
+        >
+          {{ blockExcelImportLabel }}
+        </el-button>
+        <el-button
+          v-if="canShowBlockExport"
+          size="small"
+          @click="emit('open-export')"
+        >
+          本块导出
+        </el-button>
+        <el-button
+          v-if="block.tableType === 'DETAIL' && allowManualAdd && canEdit && !proxyFillBlocked"
+          size="small"
+          type="primary"
+          plain
+          @click="emit('add-row')"
+        >
+          + 新增明细行
+        </el-button>
+        <el-button
+          v-if="canShowBatchDelete"
+          size="small"
+          type="danger"
+          plain
+          :disabled="!selectedRowCount || proxyFillBlocked || selectedRowsBlocked"
+          @click="emit('batch-delete')"
+        >
+          批量删除选中({{ selectedRowCount }})
+        </el-button>
+        <el-button
+          v-if="canShowSave"
+          size="small"
+          type="primary"
+          title="快捷键 Ctrl+S / Cmd+S"
+          :loading="savingBlock"
+          :disabled="!canModifyRows"
+          @click="emit('save')"
+        >
+          保存本块
+        </el-button>
+      </div>
+    </div>
+
+    <div v-if="activeFixedParams.length" class="fixed-params-bar">
+      <span class="rpt-secondary">当前块固定查询参数（自动拼接）：</span>
+      <el-tag v-for="fp in activeFixedParams" :key="fp.paramKey" size="small" type="info" effect="plain">
+        {{ fp.label ? `${fp.label}(${fp.paramKey})` : fp.paramKey }} = {{ fp.value }}
+      </el-tag>
+    </div>
+
+    <el-alert
+      v-if="multiOrgReadOnly"
+      type="info"
+      show-icon
+      :closable="false"
+      class="ws-alert"
+      :title="`当前数据块选中了 ${selectedCompIds.length} 家单位，支持直接修改或删除已有数据并保存，以及多单位覆盖更新回导；不支持新增行与导入新增（如需新增请点“仅本级”或单选 1 家单位）。`"
+    />
+    <el-alert
+      v-if="currentBlockState?.dependencyStale"
+      type="warning"
+      show-icon
+      :closable="false"
+      class="ws-alert"
+      title="提示：下级来源单位已修改数据，本表显示“待更新”。原汇总值、人工调整及审批资格已保留，不阻断提报；如需同步最新数据请重新执行跨单位汇总。"
+    />
+    <el-alert
+      v-if="currentBlockState?.completeness === 'INCOMPLETE'"
+      type="error"
+      show-icon
+      :closable="false"
+      class="ws-alert"
+      title="当前块为不完整汇总草稿，存在未合格的下级来源单位；补齐并重新汇总后才能执行整表提报。"
+    />
+
+    <div
+      v-if="block.tableType === 'DETAIL' && queryableFields.length && showDetailFilters"
+      class="detail-filter-bar"
+    >
+      <el-form inline size="small">
+        <el-form-item v-for="f in queryableFields" :key="f.fieldCode" :label="f.fieldName || f.fieldCode">
+          <template v-if="f.queryMode === 'RANGE'">
+            <el-input
+              :model-value="readFilter(f.fieldCode + '_min')"
+              :aria-label="(f.fieldName || f.fieldCode) + ' 最小值'"
+              placeholder="最小"
+              style="width:88px"
+              clearable
+              @update:model-value="(v: string) => emit('update-filter', { key: f.fieldCode + '_min', value: v })"
+            />
+            <span class="range-sep">-</span>
+            <el-input
+              :model-value="readFilter(f.fieldCode + '_max')"
+              :aria-label="(f.fieldName || f.fieldCode) + ' 最大值'"
+              placeholder="最大"
+              style="width:88px"
+              clearable
+              @update:model-value="(v: string) => emit('update-filter', { key: f.fieldCode + '_max', value: v })"
+            />
+          </template>
+          <el-select
+            v-else-if="f.dataType === 'ENUM' || f.enumCode || f.dictCode"
+            :model-value="readFilter(f.fieldCode)"
+            clearable
+            placeholder="全部"
+            style="width:135px"
+            @update:model-value="(v: string) => emit('update-filter', { key: f.fieldCode, value: v })"
+          >
+            <el-option
+              v-for="o in enumOptions(f.enumCode || f.dictCode || '')"
+              :key="o.value"
+              :label="o.label"
+              :value="o.value"
+            />
+          </el-select>
+          <el-input
+            v-else
+            :model-value="readFilter(f.fieldCode)"
+            :placeholder="f.queryMode === 'LIKE' ? '模糊匹配' : '精确值'"
+            clearable
+            style="width:145px"
+            @update:model-value="(v: string) => emit('update-filter', { key: f.fieldCode, value: v })"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button v-if="multiOrgReadOnly" size="small" type="primary" plain @click="emit('query-multi-org')">
+            查询
+          </el-button>
+          <el-button size="small" @click="emit('reset-filters')">重置筛选</el-button>
+          <span v-if="multiOrgReadOnly" class="rpt-secondary filter-hit-hint">
+            命中 <strong class="rpt-num-inline">{{ serverTotal }}</strong> 条
+          </span>
+          <span v-else class="rpt-secondary filter-hit-hint">
+            仅筛选显示（命中 <strong class="rpt-num-inline">{{ filteredRowCount }}</strong> / 共
+            <span class="rpt-num-inline">{{ totalLoadedRowCount }}</span> 条，保留完整填报记录）
+          </span>
+        </el-form-item>
+      </el-form>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { EnumDict, EnumOption } from '../../../shared/types'
+import type {
+  BlockFixedParam,
+  BlockStateInfo,
+  FillBlockColumn,
+  FillBlockSchema,
+  SiblingInstance
+} from '../types'
+
+const props = defineProps<{
+  block: FillBlockSchema
+  serverTotal: number
+  sourceCompId: string
+  siblingInstances: readonly SiblingInstance[]
+  allowMultiOrg: boolean
+  selectedCompIds: readonly string[]
+  multiOrgReadOnly: boolean
+  currentBlockState?: BlockStateInfo
+  queryableFields: readonly FillBlockColumn[]
+  detailFilters: Readonly<Record<string, string>>
+  showDetailFilters: boolean
+  activeFilterCount: number
+  filteredRowCount: number
+  totalLoadedRowCount: number
+  enums: readonly EnumDict[]
+  activeFixedParams: readonly BlockFixedParam[]
+  writable: boolean
+  canEdit: boolean
+  canModifyRows: boolean
+  noBusinessDeclared: boolean
+  proxyFillBlocked: boolean
+  proxyFillBlockedUnitNames: readonly string[]
+  canShowCalc: boolean
+  calculating: boolean
+  canShowFetch: boolean
+  canShowAggregate: boolean
+  canShowBlockExport: boolean
+  canShowBlockImport: boolean
+  canImportInCurrentView: boolean
+  blockExcelImportLabel: string
+  allowManualAdd: boolean
+  canShowBatchDelete: boolean
+  selectedRowCount: number
+  selectedRowsBlocked: boolean
+  canShowSave: boolean
+  savingBlock: boolean
+}>()
+
+const emit = defineEmits<{
+  'change-multi-org': [compIds: string[]]
+  'change-single-org': [compId: string]
+  'toggle-filters': []
+  'update-filter': [payload: { key: string; value: string }]
+  'query-multi-org': []
+  'reset-filters': []
+  calc: []
+  'open-fetch': []
+  'open-aggregate': []
+  'open-import': []
+  'open-export': []
+  'add-row': []
+  'batch-delete': []
+  save: []
+}>()
+
+const siblingCompIds = computed(() => props.siblingInstances.map((s) => s.compId))
+
+function readFilter(key: string): string {
+  return props.detailFilters[key] ?? ''
+}
+
+function enumOptions(code: string): EnumOption[] {
+  return props.enums.find((e) => e.code === code)?.options ?? []
+}
+</script>
+
+<style scoped>
+.block-toolbar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-2);
+  align-items: center;
+  margin-bottom: var(--rpt-space-2);
+}
+.block-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-2);
+}
+.block-controls :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+.multi-org-select {
+  width: 210px;
+}
+.single-org-select {
+  width: 185px;
+}
+.fixed-params-bar {
+  margin-top: var(--rpt-space-2);
+  margin-bottom: var(--rpt-space-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ws-alert {
+  margin-bottom: var(--rpt-space-2);
+}
+.detail-filter-bar {
+  padding: 10px 12px 0;
+  margin-bottom: var(--rpt-space-2);
+  background: var(--rpt-bg-subtle);
+  border: 1px solid var(--rpt-border-default);
+  border-radius: var(--rpt-radius-md);
+}
+.range-sep {
+  margin: 0 4px;
+  color: var(--rpt-text-muted);
+}
+.filter-hit-hint {
+  margin-left: var(--rpt-space-2);
+}
+</style>

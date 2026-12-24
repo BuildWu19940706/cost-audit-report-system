@@ -12,9 +12,9 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `AggregateController#listAggregateCandidates` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `AggregateController#executeAggregate` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `AggregateController#previewAggregate` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggPreview` |
+| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `AggregateController#listAggregateCandidates` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `AggregateController#executeAggregate` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `AggregateController#previewAggregate` | — | — |
 
 ## ApprovalController
 
@@ -23,12 +23,12 @@
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
 | POST | `/api/v1/materials/batch-review` | `ApprovalController#batchReview` | — | `frontend/src/views/approval/ApprovalCenterView.vue#batchPass` |
-| POST | `/api/v1/materials/batch-submit` | `ApprovalController#batchSubmit` | — | `frontend/src/views/fill/DataCompileView.vue#confirmBatchSubmit` |
-| GET | `/api/v1/materials/{relUnitGid}/approval-history` | `ApprovalController#approvalHistory` | — | `frontend/src/views/approval/ApprovalCenterView.vue#openHistory`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#openHistory` |
-| POST | `/api/v1/materials/{relUnitGid}/reopen` | `ApprovalController#reopen` | — | `frontend/src/views/fill/DataCompileView.vue#reopenCompletedSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#reopenCompletedMaterial` |
+| POST | `/api/v1/materials/batch-submit` | `ApprovalController#batchSubmit` | — | — |
+| GET | `/api/v1/materials/{relUnitGid}/approval-history` | `ApprovalController#approvalHistory` | — | `frontend/src/views/approval/ApprovalCenterView.vue#openHistory` |
+| POST | `/api/v1/materials/{relUnitGid}/reopen` | `ApprovalController#reopen` | — | — |
 | POST | `/api/v1/materials/{relUnitGid}/review` | `ApprovalController#review` | — | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
-| POST | `/api/v1/materials/{relUnitGid}/submit` | `ApprovalController#submit` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
-| POST | `/api/v1/materials/{relUnitGid}/withdraw` | `ApprovalController#withdraw` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#doWithdraw` |
+| POST | `/api/v1/materials/{relUnitGid}/submit` | `ApprovalController#submit` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/withdraw` | `ApprovalController#withdraw` | — | — |
 
 ## CalcController
 
@@ -36,9 +36,9 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| POST | `/api/v1/materials/{relUnitGid}/calculate` | `CalcController#calculate` | `calculationService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
-| POST | `/api/v1/materials/{relUnitGid}/validate` | `CalcController#validate` | `validationService.executeValidate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
-| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `CalcController#previewValidationSource` | `previewService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
+| POST | `/api/v1/materials/{relUnitGid}/calculate` | `CalcController#calculate` | `calculationService.executeCalculate` | — |
+| POST | `/api/v1/materials/{relUnitGid}/validate` | `CalcController#validate` | `validationService.executeValidate` | — |
+| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `CalcController#previewValidationSource` | `previewService.previewValidationSource` | — |
 
 ## EntityCatalogController
 
@@ -54,10 +54,10 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| POST | `/api/v1/import-executions/{execGid}/commit` | `ExcelController#commitImport` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitImport` |
-| POST | `/api/v1/materials/export-merged` | `ExcelController#exportMerged` | — | `frontend/src/views/fill/DataCompileView.vue#exportMerged` |
-| POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportExcel` |
-| POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#onFileSelect` |
+| POST | `/api/v1/import-executions/{execGid}/commit` | `ExcelController#commitImport` | — | — |
+| POST | `/api/v1/materials/export-merged` | `ExcelController#exportMerged` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | — | — |
 | POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` | — | `frontend/src/views/fill/QueryMaterialPanel.vue#exportExcel` |
 
 ## FetchExecutionController
@@ -66,9 +66,9 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| POST | `/api/v1/executions/{execGid}/commit` | `FetchExecutionController#commitFetch` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitFetch` |
-| POST | `/api/v1/materials/batch-fetch` | `FetchExecutionController#batchFetch` | — | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
-| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `FetchExecutionController#previewFetch` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
+| POST | `/api/v1/executions/{execGid}/commit` | `FetchExecutionController#commitFetch` | — | — |
+| POST | `/api/v1/materials/batch-fetch` | `FetchExecutionController#batchFetch` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `FetchExecutionController#previewFetch` | — | — |
 
 ## FetchProfileController
 
@@ -89,8 +89,8 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| GET | `/api/v1/audit-logs` | `JobAndAuditController#listAuditLogs` | `auditLogService.queryLogs`<br>`authAdapter.requireMenu` | `frontend/src/views/audit/AuditLogView.vue#loadLogs` |
-| GET | `/api/v1/jobs` | `JobAndAuditController#listJobs` | `asyncJobService.listJobs` | `frontend/src/views/audit/AuditLogView.vue#loadJobs` |
+| GET | `/api/v1/audit-logs` | `JobAndAuditController#listAuditLogs` | `auditLogService.queryLogs`<br>`authAdapter.requireMenu` | — |
+| GET | `/api/v1/jobs` | `JobAndAuditController#listJobs` | `asyncJobService.listJobs` | — |
 | GET | `/api/v1/jobs/{jobGid}` | `JobAndAuditController#getJob` | `asyncJobService.getJob` | — |
 
 ## MaterialFillController
@@ -99,12 +99,12 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}` | `MaterialFillController#saveBlock` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#persistCurrentBlock` |
-| PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}/multi-org-save` | `MaterialFillController#saveMultiOrgBlock` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#persistCurrentBlock` |
-| POST | `/api/v1/materials/{relUnitGid}/business-state` | `MaterialFillController#setBusinessState` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#toggleNoBusiness` |
-| POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialFillController#freeze` | — | `frontend/src/views/fill/DataCompileView.vue#freezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
-| POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#reviewCopiedAgg` |
-| POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` | — | `frontend/src/views/fill/DataCompileView.vue#unfreezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
+| PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}` | `MaterialFillController#saveBlock` | — | — |
+| PATCH | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}/multi-org-save` | `MaterialFillController#saveMultiOrgBlock` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/business-state` | `MaterialFillController#setBusinessState` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialFillController#freeze` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` | — | — |
 
 ## MetaQueryController
 
@@ -207,10 +207,10 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| GET | `/api/v1/materials` | `WorkspaceQueryController#listMaterials` | `workspaceQueryService.listMaterials` | `frontend/src/views/approval/ApprovalCenterView.vue#loadList`<br>`frontend/src/views/fill/DataCompileView.vue#loadMaterials` |
-| GET | `/api/v1/materials/{relUnitGid}` | `WorkspaceQueryController#getMaterial` | `workspaceQueryService.getMaterialDetail` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchDetail`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#matchesRow` |
-| GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` | `workspaceQueryService.getAllBlocksPreview` | `frontend/src/views/approval/ApprovalCenterView.vue#openInlineReview`<br>`frontend/src/views/fill/DataCompileView.vue#openGroupPreview` |
-| GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` | `workspaceQueryService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchMergedPage` |
+| GET | `/api/v1/materials` | `WorkspaceQueryController#listMaterials` | `workspaceQueryService.listMaterials` | `frontend/src/views/approval/ApprovalCenterView.vue#loadList` |
+| GET | `/api/v1/materials/{relUnitGid}` | `WorkspaceQueryController#getMaterial` | `workspaceQueryService.getMaterialDetail` | — |
+| GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` | `workspaceQueryService.getAllBlocksPreview` | `frontend/src/views/approval/ApprovalCenterView.vue#openInlineReview` |
+| GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` | `workspaceQueryService.getMultiOrgBlockData` | — |
 | POST | `/api/v1/materials/{relUnitGid}/query` | `WorkspaceQueryController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
 | POST | `/api/v1/materials/{relUnitGid}/query/export-csv` | `WorkspaceQueryController#exportQueryCsv` | `queryReportService.exportQueryCsvToTempFile` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportCsv` |
 
