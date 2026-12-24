@@ -501,4 +501,5 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `lockWritable` | AT11 |
 | `backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` | `lock` | AT18 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `saveCannotPassACommittedTransitionWithUnchangedRevision` | AT18 |
+| `frontend/src/shared/api/bootstrapApi.ts` | `bootstrapApi` | — |
 

@@ -260,7 +260,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ReportGrid } from '../../../shared/report-grid'
-import QueryMaterialPanel from '../../../views/fill/QueryMaterialPanel.vue'
+import { QueryMaterialPanel } from '../../query'
 import AggregateDialog from '../components/AggregateDialog.vue'
 import ApprovalDialog from '../components/ApprovalDialog.vue'
 import BlockToolbar from '../components/BlockToolbar.vue'

@@ -183,6 +183,7 @@ const checkCodesByTab = {
 }
 
 async function locateCheckIssue(issue: CheckIssue) {
+  if (!editingVer.value) return
   const blocks = editingVer.value.blocks
   const tab = Object.entries(checkCodesByTab).find(([, codes]) => codes.includes(issue.code))?.[0] || 'blocks'
   let idx = blocks.findIndex((block) => block.blockKey === issue.blockKey)

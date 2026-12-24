@@ -11,7 +11,6 @@ import { confirmAction } from '../../../shared/utils/confirmAction.ts'
 import { useAuthStore } from '../../../stores/auth.store.ts'
 import { useContextStore } from '../../../stores/context.store.ts'
 import { useMetaStore } from '../../../stores/meta.store.ts'
-import { useSessionStore } from '../../../stores/session.ts'
 import {
   calculateMaterial,
   freezeMaterial,
@@ -61,7 +60,6 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   const authStore = useAuthStore()
   const contextStore = useContextStore()
   const metaStore = useMetaStore()
-  const sessionStore = useSessionStore()
 
   const relUnitGid = computed(() => String(route.params.relUnitGid ?? ''))
   const detail = ref<MaterialDetail | null>(null)
@@ -117,10 +115,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       label: () =>
         `${detail.value?.materialName || '当前资料'} / ${activeBlock.value?.blockName || '数据块'}`,
       registerDirtyGuard: contextStore.registerDirtyGuard,
-      setUnsaved: (dirty, label) => {
-        contextStore.setUnsaved(dirty, label)
-        sessionStore.setUnsaved(dirty, label)
-      }
+      setUnsaved: contextStore.setUnsaved
     }
   })
 

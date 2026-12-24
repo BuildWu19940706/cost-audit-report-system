@@ -1,8 +1,9 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useContextStore } from '../../../stores/context.store'
-import { useSessionStore } from '../../../stores/session'
-import { collectMappingIssues } from '../../../utils/fetchMapping'
+import { useAuthStore } from '../../../stores/auth.store'
+import { useMetaStore } from '../../../stores/meta.store'
+import { collectMappingIssues } from '../../fetch/utils/fetchMapping'
 import { templateApi as api } from '../api'
 import type { Id, TemplateSummary, VersionSummary, CheckIssue } from '../types'
 import { loadedDraft, saveResult, type Draft } from './draft'
@@ -18,7 +19,8 @@ export function useTemplateDesigner(
   emit: (event: 'saved' | 'published') => void,
   flushForms: () => void
 ) {
-  const session = useSessionStore()
+  const auth = useAuthStore()
+  const meta = useMetaStore()
   const context = useContextStore()
   const state = shallowRef<Draft>()
   const editingVer = computed(() => state.value?.version)
@@ -40,7 +42,7 @@ export function useTemplateDesigner(
   )
 
   function discard() {
-    if (dirty.value) state.value = { ...state.value, dirty: false }
+    if (state.value?.dirty) state.value = { ...state.value, dirty: false }
   }
   const unregister = context.registerDirtyGuard({
     id: 'template-designer',
@@ -48,11 +50,11 @@ export function useTemplateDesigner(
     label: () => editingVer.value?.tmplName || '模板草稿',
     onDiscard: discard
   })
-  watch(dirty, value => session.setUnsaved(value, editingVer.value?.tmplName || '模板草稿'), { flush: 'sync' })
+  watch(dirty, value => context.setUnsaved(value, editingVer.value?.tmplName || '模板草稿'), { flush: 'sync' })
   onScopeDispose(() => {
     generation++
     unregister()
-    if (dirty.value) session.setUnsaved(false)
+    if (dirty.value) context.setUnsaved(false)
   })
 
   function update(next: Draft) {
@@ -85,11 +87,11 @@ export function useTemplateDesigner(
   }
 
   watch(
-    () => [props.visible, props.versionGid, session.currentUsername] as const,
+    () => [props.visible, props.versionGid, auth.currentUsername] as const,
     async ([visible, id]) => {
       generation++
       state.value = undefined
-      if (visible && id) await Promise.all([session.ensureDesignerMetaLoaded(), loadVersion(id)])
+      if (visible && id) await Promise.all([meta.ensureDesignerMetaLoaded(), loadVersion(id)])
     },
     { immediate: true }
   )
@@ -111,7 +113,7 @@ export function useTemplateDesigner(
   async function onSwitchVersion(id: string) {
     if (busy.value) return
     const previous = state.value
-    if (dirty.value && !(await session.confirmDiscardIfDirty('切换模板版本'))) return
+    if (dirty.value && !(await context.confirmLeaveIfDirty('切换模板版本'))) return
     try {
       await loadVersion(id)
     } catch (error) {
@@ -122,6 +124,7 @@ export function useTemplateDesigner(
   }
 
   async function createAdjustmentDraft() {
+    if (!editingVer.value) return
     const { tmplGid, tmplVersionGid, versionNo } = editingVer.value
     const request = generation
     const draft = await api.newDraft(tmplGid, tmplVersionGid)
@@ -133,7 +136,7 @@ export function useTemplateDesigner(
 
   /** 落库前汇总检查取数映射与接口契约，返回 false 表示用户选择返回修改。 */
   async function confirmMappingIssuesBeforeSave(): Promise<boolean> {
-    const issues = collectMappingIssues(editingVer.value?.blocks || [], session.resources || [])
+    const issues = collectMappingIssues(editingVer.value?.blocks || [], meta.resources || [])
     if (!issues.length) return true
     const detail = issues
       .slice(0, 3)
@@ -162,6 +165,7 @@ export function useTemplateDesigner(
       if (action === 'save' || dirty.value) {
         if (!await confirmMappingIssuesBeforeSave() || request !== generation) return
         const sent = state.value
+        if (!sent) return
         const saved = await api.save(sent.version)
         if (request !== generation) return
         if (sent !== state.value) {
@@ -202,6 +206,7 @@ export function useTemplateDesigner(
     } catch (error) {
       if (request !== generation) return
       if (error && typeof error === 'object' && 'code' in error && error.code === 'REV_CONFLICT') {
+        if (!state.value) return
         state.value = saveResult(state.value, 'REV_CONFLICT')
         ElMessage.warning('草稿版本冲突，已保留本地修改。请核对最新版本后再保存。')
         return

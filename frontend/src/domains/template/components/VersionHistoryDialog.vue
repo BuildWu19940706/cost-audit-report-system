@@ -37,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { versionStateLabel } from '../../../utils/labels'
+import { versionStateLabel } from '../../../shared/utils/labels'
 import type { VersionSummary, Id } from '../types'
 
 const verListVisible = defineModel<boolean>()

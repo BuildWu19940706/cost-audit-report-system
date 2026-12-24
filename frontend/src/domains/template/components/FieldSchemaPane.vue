@@ -335,7 +335,7 @@ function moveField(fromIdx: number, toIdx: number) {
 }
 
 const renameVisible = ref(false)
-const renameTarget = ref<Field>(null)
+const renameTarget = ref<Field | null>(null)
 const renameNewCode = ref('')
 function openRenameCode(f: Field) {
   renameTarget.value = f
@@ -348,6 +348,7 @@ function confirmRenameCode() {
     ElMessage.warning('字段编码须以字母或下划线开头，仅含字母/数字/下划线')
     return
   }
+  if (!renameTarget.value) return
   const oldCode = renameTarget.value.fieldCode
   if (oldCode !== code && currentBlock.value.fields.some((x) => x.fieldCode === code)) {
     ElMessage.warning('字段编码已存在')
@@ -414,7 +415,7 @@ function confirmRenameCode() {
 }
 
 const propsVisible = ref(false)
-const propsTarget = ref<Field>(null)
+const propsTarget = ref<Field | null>(null)
 const propsForm = reactive<Partial<Field>>({})
 function openFieldProps(f: Field) {
   propsTarget.value = f
@@ -446,6 +447,7 @@ function onPropsFormulaOverridableChange(val: boolean | string | number) {
   }
 }
 function saveFieldProps() {
+  if (!propsTarget.value) return
   Object.assign(propsTarget.value, {
     headerPath: propsForm.headerPath,
     defaultPurpose: propsForm.defaultPurpose,

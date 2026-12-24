@@ -18,8 +18,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java
   - backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java
   - backend/src/test/java/com/pipeline/report/AggregateAtomicRollbackG4Test.java
-  - frontend/src/views/fill/MaterialWorkspaceView.vue
-  - frontend/src/utils/aggregatePreview.ts
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
   - frontend/src/shared/utils/aggregatePreview.ts
   - frontend/src/shared/utils/aggregatePreview.test.ts
   - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java

@@ -184,24 +184,24 @@ import { copy, type Draft } from '../composables/draft'
 import { watch, computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { Field, Id, FetchPlan } from '../types'
-import type { FetchMappingRow } from '../../../utils/fetchMapping'
-import { buildSameNameMappings, removeInvalidMappings, repairSourceFieldsByName, resolveContractFields, sourceFieldIssue, unmappedContractFields, usedSourceFields } from '../../../utils/fetchMapping'
-import { writeStrategyLabel } from '../../../utils/labels'
-import { useSessionStore } from '../../../stores/session'
+import type { FetchMappingRow } from '../../fetch/utils/fetchMapping'
+import { buildSameNameMappings, removeInvalidMappings, repairSourceFieldsByName, resolveContractFields, sourceFieldIssue, unmappedContractFields, usedSourceFields } from '../../fetch/utils/fetchMapping'
+import { writeStrategyLabel } from '../../../shared/utils/labels'
+import { useMetaStore } from '../../../stores/meta.store'
 import ResourceCatalog from './ResourceCatalog.vue'
 import { usePane, type PaneProps } from '../composables/usePane'
 
 const props = defineProps<PaneProps>()
 const emit = defineEmits<{ change: [draft: Draft], pending: [] }>()
 const { editingVer, currentBlock, markDirty, confirmRemoval } = usePane(props, next => emit('change', next))
-const session = useSessionStore()
+const meta = useMetaStore()
 const apiResources = computed(() =>
-  session.resources.filter((r) => ['MID_API', 'INNER_API', 'QUERY_API', 'API'].includes(r.resourceKind) || String(r.resourceCode || '').startsWith('IF_'))
+  meta.resources.filter((r) => ['MID_API', 'INNER_API', 'QUERY_API', 'API'].includes(r.resourceKind ?? '') || String(r.resourceCode || '').startsWith('IF_'))
 )
 const resourceCatalogVisible = ref(false)
 const fetchContractFields = computed<string[]>(() => {
   if (!fetchForm.value?.resourceGid) return []
-  const r = apiResources.value.find((x) => String(x.resourceGid) === String(fetchForm.value.resourceGid))
+  const r = apiResources.value.find((x) => String(x.resourceGid) === String(fetchForm.value?.resourceGid))
   return resolveContractFields(r?.contract ?? r?.contractJson)
 })
 const fetchMappedSourceFields = computed(() => usedSourceFields(fetchForm.value?.mappings || []))
@@ -232,6 +232,7 @@ function addMappingRow() {
 }
 
 function applySameNameMappings() {
+  if (!fetchForm.value) return
   const rows = fetchSameNameCandidates.value
   if (!rows.length) {
     ElMessage.info('接口返回契约与本块字段没有可自动补全的同名字段')
@@ -243,6 +244,7 @@ function applySameNameMappings() {
 }
 
 function repairInvalidByTargetName() {
+  if (!fetchForm.value) return
   const result = repairSourceFieldsByName(fetchForm.value?.mappings || [], fetchContractFields.value)
   if (!result.repaired) {
     ElMessage.info('没有可同名修复的失效映射，请手动重选或移除失效行')
@@ -253,6 +255,7 @@ function repairInvalidByTargetName() {
 }
 
 function removeInvalidMappingRows() {
+  if (!fetchForm.value) return
   const before = (fetchForm.value?.mappings || []).length
   fetchForm.value.mappings = removeInvalidMappings(fetchForm.value?.mappings || [], fetchContractFields.value)
   const removed = before - fetchForm.value.mappings.length
@@ -260,7 +263,7 @@ function removeInvalidMappingRows() {
 }
 // 9. 可视化取数方案 (D-13)
 const fetchIdx = ref(-1)
-const fetchForm = ref<FetchPlan>(null)
+const fetchForm = ref<FetchPlan | null>(null)
 // 仅选择已有记录不会使草稿变脏，编辑表单或新建时才纳入离开拦截。
 let pending = false
 watch(fetchForm, (value, previous) => {
@@ -297,7 +300,7 @@ function selectFetchPlan(row: FetchPlan) {
 }
 function onFetchApiChange(gid: Id) {
   const apiRes = apiResources.value.find((r) => r.resourceGid === gid)
-  if (apiRes) fetchForm.value.resourceCode = apiRes.resourceCode
+  if (apiRes && fetchForm.value) fetchForm.value.resourceCode = apiRes.resourceCode ?? ''
   // 切换接口不清空已有映射，按新契约重新判定失效项（避免误切一次就丢整张映射表）
   const invalid = (fetchForm.value?.mappings || []).filter((row) => !!sourceFieldIssue(row, fetchContractFields.value))
   if (invalid.length) {
@@ -319,6 +322,7 @@ function setDefaultFetchPlan(row: FetchPlan) {
 }
 
 function saveFetchPlanForm() {
+  if (!fetchForm.value) return
   const payload = copy(fetchForm.value)
   if (fetchIdx.value >= 0) currentBlock.value.fetchPlans[fetchIdx.value] = payload
   else {

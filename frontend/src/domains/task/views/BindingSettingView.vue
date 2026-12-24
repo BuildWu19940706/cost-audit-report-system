@@ -425,10 +425,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { taskApi } from '../api'
-import { useSessionStore } from '../../../stores/session'
+import { useContextStore } from '../../../stores/context.store'
 
 const router = useRouter()
-const session = useSessionStore()
+const context = useContextStore()
 const bindings = ref<BindingRow[]>([])
 const loadingList = ref(false)
 let listRequest = 0
@@ -529,9 +529,9 @@ async function loadData() {
   loadingList.value = true
   try {
     const [bindingList, templates, scopes] = await Promise.all([
-      taskApi.bindings(session.activeTaskGid),
+      taskApi.bindings(context.activeTaskGid),
       taskApi.templates(),
-      taskApi.scopes(session.activeTaskGid)
+      taskApi.scopes(context.activeTaskGid)
     ])
     if (request !== listRequest) return
     bindings.value = bindingList
@@ -579,7 +579,7 @@ async function submitNewMaterial() {
   }
   submittingNewMat.value = true
   try {
-    await taskApi.createMaterial(session.activeTaskGid, newMatForm)
+    await taskApi.createMaterial(context.activeTaskGid, newMatForm)
     ElMessage.success('报表资料已登记并初始化全部数据版本与编报单位实例')
     newMatVisible.value = false
     await loadData()
@@ -606,7 +606,7 @@ async function submitInitialBind() {
   if (!currentRow.value) return
   submittingBind.value = true
   try {
-    await taskApi.bind(session.activeTaskGid, {
+    await taskApi.bind(context.activeTaskGid, {
       sourceIndexGid: currentRow.value.sourceIndexGid,
       tmplVersionGid: bindForm.tmplVersionGid,
       scopeCompIds: bindForm.scopeCompIds,

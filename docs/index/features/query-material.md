@@ -10,9 +10,8 @@ files:
   - frontend/src/router/index.ts
   - backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java
   - backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java
-  - frontend/src/views/fill/MaterialWorkspaceView.vue
-  - frontend/src/views/fill/QueryMaterialPanel.vue
-  - frontend/src/views/fill/DataCompileView.vue
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
+  - frontend/src/domains/fill/views/DataCompileView.vue
   - backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java
   - backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java
   - backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java
@@ -30,7 +29,7 @@ rules: [M11, G01, G03, AT87]
 
 # 查询资料与只读导出
 
-T25 前端迁移。查询面板以只读 ReportGrid 展示结果。全量 CSV 通过 queryApi 和共享下载工具提交上次查询条件，当前页 CSV 在本地生成。
+T25 前端迁移。填报工作台经 `domains/query/index.ts` 引入 `QueryMaterialPanel`，以只读 ReportGrid 展示结果。全量 CSV 通过 queryApi 和共享下载工具提交上次查询条件，当前页 CSV 在本地生成。
 
 T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQueryProjection` + `WorkspaceQueryService` + `QueryFacade`）与 3 个薄壳控制器（`WorkspaceQueryController`、`QueryReportController`、`MetaQueryController`），承接原 `MaterialController` 读端点、原 `JobAndAuditController` 的 `/query-reports/*` 与原 `SystemMetaController` 元数据端点；严守 Q4（仅依赖 `template.facade` / `approval.facade` / `fetch.facade`）且零 DML。
 

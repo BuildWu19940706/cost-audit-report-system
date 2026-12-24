@@ -14,7 +14,6 @@ files:
   - backend/src/test/java/com/pipeline/report/TaskRebindAndCopySeamTest.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodCalculator.java
   - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
-  - frontend/src/views/task/TaskOrgView.vue
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java

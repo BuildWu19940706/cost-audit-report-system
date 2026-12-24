@@ -1,5 +1,5 @@
 /**
- * 前端共享核心强类型契约定义（零 any，与后端 ApiResponse / PageResult / ValidationIssue / GID 规范对齐）。
+ * 前端共享核心强类型契约定义（与后端 ApiResponse / PageResult / ValidationIssue / GID 规范对齐）。
  */
 
 /** 19 位 Snowflake 主键统一以字符串在前端传递，防止 IEEE-754 精度截断（P0-06 / G5）。 */

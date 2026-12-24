@@ -9,7 +9,7 @@
     :block="currentBlock"
     :rows="previewSampleRows"
     :editable="currentBlock.tableType !== 'QUERY'"
-    :enums="session.enums"
+    :enums="meta.enums"
     :selectable="!!currentBlock.queryConfig?.multiple"
     :max-height="390"
   />
@@ -19,13 +19,13 @@
 import { computed, ref, toRef, watch } from 'vue'
 import ReportGrid from '../../../shared/report-grid/ReportGrid.vue'
 import type { CellPatch, GridCellValue } from '../../../shared/report-grid/types'
-import { useSessionStore } from '../../../stores/session'
+import { useMetaStore } from '../../../stores/meta.store'
 import { previewHeaders } from '../composables/draft'
 import type { Block } from '../types'
 const props = defineProps<{ block: Block }>()
 const currentBlock = toRef(props, 'block')
 const headers = computed(() => previewHeaders(props.block))
-const session = useSessionStore()
+const meta = useMetaStore()
 // 10. 实时预览样例行
 const samples = computed(() => {
   const b = currentBlock.value

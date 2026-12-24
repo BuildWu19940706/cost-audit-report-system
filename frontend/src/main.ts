@@ -1,5 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { useAuthStore } from './stores/auth.store'
+import { registerAuthHeaderProvider } from './shared/http/http'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
@@ -15,6 +17,8 @@ for (const [key, component] of Object.entries({ Document, Promotion, OfficeBuild
   app.component(key, component)
 }
 app.use(createPinia())
+const auth = useAuthStore()
+registerAuthHeaderProvider(() => auth.currentUsername)
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 app.mount('#app')

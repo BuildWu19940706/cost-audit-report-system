@@ -344,7 +344,7 @@
       <el-form-item v-if="createForm.scopeType === 'TASK'" label="归属监审任务" prop="ownerTaskGid">
         <el-select v-model="createForm.ownerTaskGid" style="width:100%" placeholder="选择该专用模板归属的监审任务">
           <el-option
-            v-for="tk in session.tasks"
+            v-for="tk in context.tasks"
             :key="tk.taskGid"
             :label="`${tk.taskTitle} (${tk.startYear}-${tk.endYear})`"
             :value="String(tk.taskGid)"
@@ -454,7 +454,7 @@
     :version-history-title="versionHistoryTitle" :version-history="versionHistory" @open="openDesigner" />
   <ExcelImportDialog v-if="excelImportVisible" v-model="excelImportVisible" @created="onExcelCreated" />
   <BundleImportDialog v-if="bundleImportVisible" v-model="bundleImportVisible" @imported="loadTemplates" />
-  <BundleExport v-if="exportRequest" v-bind="exportRequest" @closed="exportRequest = null" />
+  <BundleExport v-if="exportRequest" v-bind="exportRequest" @closed="exportRequest = undefined" />
   <T1ImportDialog v-if="t1Mode" :mode="t1Mode" @imported="loadTemplates" @closed="t1Mode = null" />
   <!-- 多块可视化设计器弹窗 -->
   <TemplateDesignerDialog
@@ -474,9 +474,10 @@ import { useRoute } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { templateApi as api } from '../api'
 import type { Id, CreateTemplate, TemplateSummary, VersionSummary, ReportType } from '../types'
-import { useSessionStore } from '../../../stores/session'
-import { confirmAction } from '../../../utils/confirmAction'
-import { storageModeLabel, tableTypeLabel } from '../../../utils/labels'
+import { useContextStore } from '../../../stores/context.store'
+import { useMetaStore } from '../../../stores/meta.store'
+import { confirmAction } from '../../../shared/utils/confirmAction'
+import { storageModeLabel, tableTypeLabel } from '../../../shared/utils/labels'
 
 const TemplateDesignerDialog = defineAsyncComponent(() => import('../components/TemplateDesignerDialog.vue'))
 const ExcelImportDialog = defineAsyncComponent(() => import('../components/ExcelImportDialog.vue'))
@@ -486,7 +487,8 @@ const T1ImportDialog = defineAsyncComponent(() => import('../components/T1Import
 const VersionHistoryDialog = defineAsyncComponent(() => import('../components/VersionHistoryDialog.vue'))
 
 const route = useRoute()
-const session = useSessionStore()
+const context = useContextStore()
+const meta = useMetaStore()
 
 const keyword = ref('')
 const scopeType = ref('')
@@ -513,7 +515,7 @@ const exportRequest = ref<{ sourceMode: string, selected: TemplateSummary[] }>()
 const excelImportVisible = ref(false)
 const bundleImportVisible = ref(false)
 const selectedTemplates = ref<TemplateSummary[]>([])
-const mainTableRef = ref<{clearSelection(): void}>(null)
+const mainTableRef = ref<{clearSelection(): void} | null>(null)
 const creatingDraftId = ref('')
 const deletingTmplId = ref('')
 const loadingVersionId = ref('')
@@ -607,7 +609,7 @@ async function loadTemplates() {
     if (request !== latestListRequest) return
     templates.value = list
     if (!params.keyword && !params.scopeType && !params.tableType) {
-      session.templateCount = templates.value.length
+      meta.templateCount = templates.value.length
     }
     pageNo.value = 1
   } finally {
@@ -678,7 +680,7 @@ function openCreateDialog() {
   createForm.tmplCode = ''
   createForm.tmplName = ''
   createForm.scopeType = 'COMMON'
-  createForm.ownerTaskGid = session.activeTaskGid || (session.tasks[0] ? String(session.tasks[0].taskGid) : '')
+  createForm.ownerTaskGid = context.activeTaskGid || (context.tasks[0] ? String(context.tasks[0].taskGid) : '')
   createForm.blocks = [{ blockKey: 'BLK_MAIN', blockName: '主数据块', typeCode: 'DIMENSION' }]
   createVisible.value = true
 }
@@ -702,7 +704,7 @@ async function submitCreate() {
     tmplCode: createForm.tmplCode.trim(),
     tmplName: createForm.tmplName.trim(),
     scopeType: createForm.scopeType,
-    ownerTaskGid: createForm.scopeType === 'TASK' ? (createForm.ownerTaskGid || session.activeTaskGid) : null
+    ownerTaskGid: createForm.scopeType === 'TASK' ? (createForm.ownerTaskGid || context.activeTaskGid) : null
   }
   if (createForm.createMode === 'COPY') {
     payload.copyFromVersionGid = createForm.copyFromVersionGid
@@ -759,6 +761,7 @@ async function addReportType() {
   }
 }
 async function delReportType(row: ReportType) {
+  if (row.typeGid == null) return
   const confirmed = await confirmAction(
     `删除后新建模板将无法再选择「${row.typeName}（${row.typeCode}）」，不影响已创建的模板。是否继续？`,
     `删除报表类型「${row.typeName}」`,
@@ -776,7 +779,7 @@ const designerOpenCount = ref(0)
 const designerVerGid = ref<string | number | null>(null)
 const verListVisible = ref(false)
 const versionHistory = ref<VersionSummary[]>([])
-const versionHistoryTarget = ref<TemplateSummary>(null)
+const versionHistoryTarget = ref<TemplateSummary | null>(null)
 const versionHistoryTitle = computed(() =>
   versionHistoryTarget.value
     ? `模板版本历史 · ${versionHistoryTarget.value.tmplName} (${versionHistoryTarget.value.tmplCode})`

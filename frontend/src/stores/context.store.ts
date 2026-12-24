@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../api/client'
+import { bootstrapApi } from '../shared/api/bootstrapApi'
 import type { DataVersionSummary, Gid, TaskSummary } from '../shared/types'
 import { confirmAction } from '../shared/utils/confirmAction'
 
@@ -17,7 +17,7 @@ function readStorage(key: string, fallback: string): string {
 }
 
 /**
- * 全局业务上下文薄 Store（零 any）：
+ * 全局业务上下文薄 Store：
  * 管理当前激活监审任务、数据版本列表与全局路由/切换未保存脏拦截钩子注册表。
  */
 export const useContextStore = defineStore('context', () => {
@@ -110,7 +110,7 @@ export const useContextStore = defineStore('context', () => {
   }
 
   async function loadTasks(): Promise<void> {
-    const list = await api.get<TaskSummary[], TaskSummary[]>('/tasks')
+    const list = await bootstrapApi.tasks()
     tasks.value = list ?? []
     if (
       tasks.value.length > 0 &&
@@ -122,9 +122,7 @@ export const useContextStore = defineStore('context', () => {
 
   async function loadDataVersions(): Promise<void> {
     if (!activeTaskGid.value) return
-    const list = await api.get<DataVersionSummary[], DataVersionSummary[]>(
-      `/tasks/${activeTaskGid.value}/data-versions`
-    )
+    const list = await bootstrapApi.dataVersions(activeTaskGid.value)
     dataVersions.value = list ?? []
     if (
       dataVersions.value.length > 0 &&

@@ -23,9 +23,8 @@ files:
   - backend/src/test/java/com/pipeline/report/ApprovalSeamTest.java
   - backend/src/test/java/com/pipeline/report/ApprovalStateMachineSeamTest.java
   - backend/src/test/java/com/pipeline/report/RouteAHardeningTest.java
-  - frontend/src/views/approval/ApprovalCenterView.vue
-  - frontend/src/views/fill/DataCompileView.vue
-  - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/domains/fill/views/DataCompileView.vue
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
 rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, AT15, AT22, AT65, AT66, AT67]
 ---
 

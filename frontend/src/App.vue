@@ -19,8 +19,8 @@
             <el-icon><Document /></el-icon>
             <span class="menu-label-row">
               <span>报表模板库</span>
-              <el-tag v-if="session.templateCount" size="small" effect="dark" type="info" class="menu-badge">
-                {{ session.templateCount }}
+              <el-tag v-if="meta.templateCount" size="small" effect="dark" type="info" class="menu-badge">
+                {{ meta.templateCount }}
               </el-tag>
             </span>
           </el-menu-item>
@@ -85,28 +85,28 @@
               任务：{{ currentTaskTitle }}
             </el-tag>
             <el-select
-              :model-value="session.activeDataVersionGid"
+              :model-value="context.activeDataVersionGid"
               size="small"
               style="width: 175px"
               placeholder="监审数据版本"
               @change="onSwitchVersion"
             >
               <el-option
-                v-for="v in session.dataVersions"
+                v-for="v in context.dataVersions"
                 :key="v.dataVersionGid"
                 :label="`${v.versionName}${v.frozen ? ' (已冻结)' : ''}`"
                 :value="String(v.dataVersionGid)"
               />
             </el-select>
           </template>
-          <el-tag v-if="session.unsavedDirty" type="warning" size="small" effect="light">
+          <el-tag v-if="context.hasDirtyState" type="warning" size="small" effect="light">
             有未保存修改
           </el-tag>
         </div>
 
         <div class="header-right">
-          <span class="user-org" v-if="session.org">
-            所属单位：<strong>{{ session.org.compName }}</strong>
+          <span class="user-org" v-if="auth.org">
+            所属单位：<strong>{{ auth.org.compName }}</strong>
           </span>
           <span class="user-roles" v-if="currentRoleLabels.length">
             岗位：<el-tag
@@ -119,14 +119,14 @@
             >{{ r }}</el-tag>
           </span>
           <el-select
-            :model-value="session.currentUsername"
+            :model-value="auth.currentUsername"
             size="small"
             style="width: 240px"
             placeholder="切换演示岗位账号"
             @change="onSwitchUser"
           >
             <el-option
-              v-for="u in session.availableUsers"
+              v-for="u in auth.availableUsers"
               :key="u.username"
               :label="`${u.displayName} (${u.username})`"
               :value="u.username"
@@ -151,15 +151,19 @@
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useSessionStore } from './stores/session'
+import { useMetaStore } from './stores/meta.store'
+import { useContextStore } from './stores/context.store'
+import { useAuthStore } from './stores/auth.store'
 
 const route = useRoute()
-const session = useSessionStore()
+const meta = useMetaStore()
+const context = useContextStore()
+const auth = useAuthStore()
 
 const activeMenu = computed(() => String(route.meta.activeMenu || route.path))
 
 const currentTaskTitle = computed(() => {
-  const t = session.tasks.find((x: any) => String(x.taskGid) === session.activeTaskGid)
+  const t = context.tasks.find(x => String(x.taskGid) === context.activeTaskGid)
   return t ? t.taskTitle : ''
 })
 
@@ -172,7 +176,7 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 const currentRoleLabels = computed<string[]>(() => {
-  const roles = session.user?.roles || []
+  const roles = auth.user?.roles || []
   return roles.map((r: string) => ROLE_LABELS[r] || r)
 })
 
@@ -182,24 +186,34 @@ function formatRoles(roles?: string[]) {
 }
 
 async function onSwitchVersion(verGid: string) {
-  if (verGid === session.activeDataVersionGid) return
-  const ok = await session.confirmDiscardIfDirty('切换数据版本')
+  if (verGid === context.activeDataVersionGid) return
+  const ok = await context.confirmLeaveIfDirty('切换数据版本')
   if (!ok) return
-  session.activeDataVersionGid = verGid
-  localStorage.setItem('rpt_ver', verGid)
+  context.setActiveDataVersionGid(verGid)
 }
 
 async function onSwitchUser(username: string) {
-  if (username === session.currentUsername) return
-  const ok = await session.confirmDiscardIfDirty('切换账号')
+  if (username === auth.currentUsername) return
+  const ok = await context.confirmLeaveIfDirty('切换账号')
   if (!ok) return
-  await session.switchUser(username)
-  ElMessage.success(`已切换演示账号：${session.user?.displayName} (${session.org?.compName})`)
+  meta.resetDesignerMeta()
+  auth.setCurrentUsername(username)
+  if (!await loadSession()) return
+  ElMessage.success(`已切换演示账号：${auth.user?.displayName} (${auth.org?.compName})`)
 }
 
-onMounted(() => {
-  session.loadSession()
-})
+async function loadSession() {
+  try {
+    await Promise.all([auth.loadAuth(), context.loadTasks(), meta.loadBaseMeta()])
+    await context.loadDataVersions()
+    return true
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '加载基础数据失败')
+    return false
+  }
+}
+
+onMounted(loadSession)
 </script>
 
 <style>

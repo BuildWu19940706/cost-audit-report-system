@@ -38,7 +38,7 @@ export const dynamicHeaderDefaults = {
 }
 
 export function isFixedField(f: Field) {
-  return ['ITEM_CODE', 'ITEM_NAME', 'FIXED_ITEM'].includes(f.role) || !!f.fixedItem
+  return ['ITEM_CODE', 'ITEM_NAME', 'FIXED_ITEM'].includes(f.role ?? '') || !!f.fixedItem
 }
 /**
  * 补齐并归一化模板草稿的默认结构与历史版本向前兼容兜底：
@@ -89,7 +89,7 @@ function normalizeBlockDefaults(ver: TemplateVersion) {
     if (b.tableType === 'DETAIL') {
       b.queryConfig.allowManualAdd ??= true
       const rawPolicy = b.queryConfig.excelImportPolicy
-      b.queryConfig.excelImportPolicy = ['FULL', 'UPDATE_ONLY', 'DISABLED'].includes(rawPolicy)
+      b.queryConfig.excelImportPolicy = ['FULL', 'UPDATE_ONLY', 'DISABLED'].includes(rawPolicy ?? '')
         ? rawPolicy
         : (b.queryConfig.allowExcelImport === false ? 'DISABLED' : 'FULL')
       b.queryConfig.allowExcelImport = b.queryConfig.excelImportPolicy !== 'DISABLED'

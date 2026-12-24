@@ -27,7 +27,9 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java
-  - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
+  - frontend/src/shared/report-grid/csvExport.ts
+  - frontend/src/shared/report-grid/headerTree.ts
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
@@ -90,7 +92,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 
 - `WebMvcAndSecurityConfig#configurePoiSecurity` 收紧 Apache POI `ZipSecureFile` 解压阈值防 Zip Bomb；`ExcelWorkbookParser#parse` 强制校验 20MB 大小上限与 `.xlsx` ZIP 魔数，元数据表使用 `DataFormatter` 安全读取。
 - 展示版导出与查询导出对以 `= + - @ \t \r` 开头的文本单元格执行前置单引号转义防 Excel 公式注入（CWE-1236），标准可回导导出保持原值无损。
-- 多层表头分隔符统一为 `/`（CR-006）：`HeaderAssembler#parseHeaderPath` 不再把 `>`、`|` 当作层级分隔符，与前端 `utils/headerTree.ts` 一致；否则同一 `headerPath="A>B"` 在页面是单层、导出却是两层合并表头。
+- 多层表头分隔符统一为 `/`（CR-006）：`HeaderAssembler#parseHeaderPath` 不再把 `>`、`|` 当作层级分隔符，与前端 `shared/report-grid/headerTree.ts` 一致；否则同一 `headerPath="A>B"` 在页面是单层、导出却是两层合并表头。
 
 ## 期间双校验（CR-010）
 
@@ -102,7 +104,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 - 块级开关 `reportInfo.exportOptions.showRowNo`（模板设计器「报表信息与操作配置」，默认关闭）。
 - `MaterialSheetRenderer#renderMaterialSheet` 仅在 `presentation=true` 且 `tableType=DETAIL` 时，在动态表头解析之后、列数计算之前向 `exportFields` 头部插入合成列 `__ROW_NO__`（表头“序号”、`role=ROW_NO`）；表头按无 `headerPath` 列在全部表头行纵向合并。
 - 编号由 `exportMaterial` / `exportMergedPresentation` 传入的同一计数器累加：同一工作簿内跨块连续，合并导出跨多 sheet 连续。
-- 标准 Excel（可回导）不插入序号列，隐藏主键列索引与 `__RPT_META__` 不变；CSV 由前端 `headerTree.ts#exportRowsToCsv` 生成，不加序号。
+- 标准 Excel（可回导）不插入序号列，隐藏主键列索引与 `__RPT_META__` 不变；CSV 由前端 `csvExport.ts#exportRowsToCsv` 生成，不加序号。
 - 易错点：序号列必须在 `DynamicHeaderExportResolver` 之后插入，否则会被 `HIDE_EMPTY_COLUMNS` 当作空列剔除；计数器必须定义在 sheet 循环之外，否则每张表从 1 重开。
 
 ## 整表标准导出版式（CR-022）

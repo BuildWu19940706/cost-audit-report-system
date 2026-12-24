@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
-import { severityLabel, severityTagType } from '../../../utils/labels'
+import { severityLabel, severityTagType } from '../../../shared/utils/labels'
 import type { CheckIssue } from '../types'
 const checkVisible = defineModel<boolean>()
 const props = defineProps<{ issues: CheckIssue[] }>()

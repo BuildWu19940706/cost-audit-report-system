@@ -1,6 +1,6 @@
 import { isApiError } from '../../../shared/types/index.ts'
 
-/** 从 ApiError / Error / 任意异常对象中提取用户可读提示文本（零 any）。 */
+/** 从 ApiError / Error / 任意异常对象中提取用户可读提示文本。 */
 export function getErrorMessage(err: unknown, fallback = '操作失败，请稍后重试'): string {
   if (isApiError(err)) {
     return err.message || fallback

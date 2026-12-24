@@ -48,23 +48,23 @@ export function isCsvPageConsistent(snapshot: CsvExportSnapshot, page: CsvExport
   return describeCsvPageMismatch(snapshot, page) === null
 }
 
-export interface CsvDetailPage extends CsvExportPageResult {
-  rows: any[]
+export interface CsvDetailPage<TRow> extends CsvExportPageResult {
+  rows: TRow[]
   total: number
 }
 
-export type CsvDetailFetcher = (pageNum: number, pageSize: number) => Promise<CsvDetailPage>
+export type CsvDetailFetcher<TRow> = (pageNum: number, pageSize: number) => Promise<CsvDetailPage<TRow>>
 
 /**
  * 按快照跨页拉取明细全量行：逐页校验 relUnitGid / blockKey / periodKey / dataRev 一致，
  * 任一分页发生漂移或改数立即抛错中止（不产出任何下载数据）。
  */
-export async function collectAllDetailRows(
+export async function collectAllDetailRows<TRow>(
   snapshot: CsvExportSnapshot,
-  fetchPage: CsvDetailFetcher,
+  fetchPage: CsvDetailFetcher<TRow>,
   pageSize = 5000
-): Promise<any[]> {
-  const allRows: any[] = []
+): Promise<TRow[]> {
+  const allRows: TRow[] = []
   for (let page = 1; ; page++) {
     const res = await fetchPage(page, pageSize)
     if (!isCsvPageConsistent(snapshot, res)) {

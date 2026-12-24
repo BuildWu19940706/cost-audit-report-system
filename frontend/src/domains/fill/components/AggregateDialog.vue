@@ -32,7 +32,7 @@
             :model-value="selectedCompIds.includes(row.compId)"
             :disabled="aggMode === 'DIRECT'"
             :aria-label="`选择候选下级单位 ${row.compName}`"
-            @change="(checked) => toggleComp(row.compId, Boolean(checked))"
+            @change="toggleComp(row.compId, Boolean($event))"
           />
         </template>
       </el-table-column>
@@ -98,7 +98,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { Gid } from '../../../shared/types'
-import { aggregatePreviewRows } from '../../../utils/aggregatePreview'
+import { aggregatePreviewRows } from '../../../shared/utils/aggregatePreview'
 import { executeAggregate, getAggregateCandidates, previewAggregate } from '../api'
 import { getErrorMessage } from '../composables/errorMessage'
 import type { AggregateCandidatesResponse, AggregatePreviewResponse } from '../types'

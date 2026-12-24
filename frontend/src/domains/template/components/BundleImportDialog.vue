@@ -67,11 +67,11 @@
 <script setup lang="ts">
 import { templateApi as api } from '../api'
 import { ElMessage } from 'element-plus'
-import { useSessionStore } from '../../../stores/session'
+import { useContextStore } from '../../../stores/context.store'
 import { ref } from 'vue'
 import type { BundlePreview, ConfigBundle } from '../types'
 
-const session = useSessionStore()
+const context = useContextStore()
 const bundleImportVisible = defineModel<boolean>()
 const emit = defineEmits<{ imported: [] }>()
 async function downloadSampleBundle() {
@@ -82,8 +82,8 @@ async function downloadSampleBundle() {
 
 const bundleFileInputRef = ref<HTMLInputElement | null>(null)
 const bundleFileName = ref('')
-const parsedBundlePayload = ref<ConfigBundle>(null)
-const bundlePreview = ref<BundlePreview>(null)
+const parsedBundlePayload = ref<ConfigBundle | null>(null)
+const bundlePreview = ref<BundlePreview | null>(null)
 const applyingBundle = ref(false)
 
 function resetBundleImport() {
@@ -103,7 +103,7 @@ async function onBundleFileSelect(ev: Event) {
     const text = await file.text()
     const parsed = JSON.parse(text)
     parsedBundlePayload.value = parsed
-    bundlePreview.value = await api.bundle('preview', parsed, session.activeTaskGid)
+    bundlePreview.value = await api.bundle('preview', parsed, context.activeTaskGid)
   } catch (error) {
     if (error instanceof SyntaxError) ElMessage.error('JSON 文件格式无效，请检查文件内容后重新上传')
     else if (error instanceof DOMException) ElMessage.error('配置包读取失败，请重新选择文件')
@@ -115,7 +115,7 @@ async function confirmImportBundle() {
   if (!parsedBundlePayload.value) return
   applyingBundle.value = true
   try {
-    const res = await api.bundle('import', parsedBundlePayload.value, session.activeTaskGid)
+    const res = await api.bundle('import', parsedBundlePayload.value, context.activeTaskGid)
     ElMessage.success(
       `导入完成：新建 ${res.createdTemplateCount}、派生草稿 ${res.createdDraftCount}、更新草稿 ${res.updatedDraftCount}、无变动跳过 ${res.skippedNoChangeCount}（均未自动发布，请核验后发布）`
     )

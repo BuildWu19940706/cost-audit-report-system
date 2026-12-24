@@ -160,20 +160,20 @@
 <script setup lang="ts">
 import { templateApi as api } from '../api'
 import { ElMessage } from 'element-plus'
-import { useSessionStore } from '../../../stores/session'
+import { useContextStore } from '../../../stores/context.store'
 import { nextTick, ref } from 'vue'
-import { dataTypeLabel, queryModeLabel } from '../../../utils/labels'
+import { dataTypeLabel, queryModeLabel } from '../../../shared/utils/labels'
 import type { ExcelTemplate, ExcelPreview, Id } from '../types'
 
-const session = useSessionStore()
+const context = useContextStore()
 const excelImportVisible = defineModel<boolean>()
 const emit = defineEmits<{ created: [id?: Id] }>()
 const excelFileInputRef = ref<HTMLInputElement | null>(null)
-const excelTmplTableRef = ref<{toggleRowSelection(row: ExcelTemplate, selected: boolean): void}>(null)
+const excelTmplTableRef = ref<{toggleRowSelection(row: ExcelTemplate, selected: boolean): void} | null>(null)
 const downloadingStdExcel = ref(false)
 const parsingExcel = ref(false)
 const creatingFromExcel = ref(false)
-const excelPreview = ref<ExcelPreview>(null)
+const excelPreview = ref<ExcelPreview | null>(null)
 const excelFileName = ref('')
 const selectedExcelTemplates = ref<ExcelTemplate[]>([])
 
@@ -231,7 +231,7 @@ async function confirmCreateFromExcel() {
   if (!excelPreview.value?.valid || !selectedExcelTemplates.value.length) return
   creatingFromExcel.value = true
   try {
-    const res = await api.createExcel(session.activeTaskGid || null, selectedExcelTemplates.value)
+    const res = await api.createExcel(context.activeTaskGid || null, selectedExcelTemplates.value)
     ElMessage.success(`已生成 ${res.createdCount} 张报表模板草稿`)
     excelImportVisible.value = false
     emit('created', res.created?.length === 1 ? res.created[0].tmplVersionGid : undefined)

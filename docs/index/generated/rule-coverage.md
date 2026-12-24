@@ -42,7 +42,7 @@
 | M21 | 合并表头组装 | template-designer | 4 | ❌ |
 | M22 | 预置行列结构 | template-designer | 0 | ❌ |
 | M23 | 指定行字段默认值 | template-designer | 0 | ❌ |
-| M24 | 单元格配置 | template-designer | 4 | ❌ |
+| M24 | 单元格配置 | template-designer | 3 | ❌ |
 | M25 | 明细业务类型与存储模式 | template-designer | 0 | ❌ |
 | M26 | 实体业务字段预置 | template-designer | 0 | ❌ |
 | M27 | 内置系统上下文 | template-designer | 0 | ❌ |
@@ -198,7 +198,7 @@
 | AT41 | 新任务需要不同年度 | template-designer | 0 | ❌ |
 | AT42 | 选择“枚举－资产类型” | template-designer | 0 | ❌ |
 | AT43 | 固定项目调整排序 | template-designer | 0 | ❌ |
-| AT44 | 同一数值列某比率格保存0.125 | fill-workspace | 6 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT44 | 同一数值列某比率格保存0.125 | fill-workspace | 5 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT45 | 表4-3、4-16、4-9进入填报 | aggregate | 0 | ❌ |
 | AT46 | 已启用汇总的维度表选定字段 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT47 | 来源备注和目标未参与字段并存 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |

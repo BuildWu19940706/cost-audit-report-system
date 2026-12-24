@@ -29,8 +29,6 @@ files:
   - backend/src/test/java/com/pipeline/report/engine/grid/HeaderAssemblerTest.java
   - backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java
   - backend/src/test/java/com/pipeline/report/engine/grid/CellPolicyEvaluatorTest.java
-  - frontend/src/views/template/TemplateCenterView.vue
-  - frontend/src/views/template/TemplateDesignerDialog.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
   - backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java
@@ -87,7 +85,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 ## 配置入口
 
-旧视图路径重导出 `domains/template` 中的实现。`TemplateDesignerDialog.vue` 组织十个子面板，查询和存储由基础配置面板按块类型展示。面板通过 `usePane` 编辑独立副本并提交新快照，`useTemplateDesigner` 统一管理修订号和离开拦截。遇到 `REV_CONFLICT` 保留本地内容及原修订号。预览使用共享 `ReportGrid`，样例编辑不会写入草稿。
+路由直接加载 `domains/template/views/` 下的页面。`TemplateDesignerDialog.vue` 组织十个子面板，查询和存储由基础配置面板按块类型展示。面板通过 `usePane` 编辑独立副本并提交新快照，`useTemplateDesigner` 统一管理修订号和离开拦截。遇到 `REV_CONFLICT` 保留本地内容及原修订号。预览使用共享 `ReportGrid`，样例编辑不会写入草稿。
 
 旧表头入口委托给 `engine.grid.HeaderAssembler#assemble`，按完整祖先路径合并连续列。`CellPolicyEvaluator#evaluate` 提供字段及单元格覆盖判定，区分只读默认值回传与公式人工覆盖，权限检查仍由调用方负责。T09 尚未切换填报服务。
 

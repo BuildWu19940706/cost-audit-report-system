@@ -527,7 +527,7 @@ function syncRuleSourceFieldKey(src: RuleSource) {
 }
 
 const sourceFilterVisible = ref(false)
-const filterTargetSource = ref<RuleSource>(null)
+const filterTargetSource = ref<RuleSource | null>(null)
 function openSourceFilterDialog(src: RuleSource) {
   if (!Array.isArray(src.itemKeys)) src.itemKeys = []
   if (!Array.isArray(src.fieldFilters)) src.fieldFilters = []
@@ -545,7 +545,7 @@ function sourceFilterCount(src: RuleSource) {
 }
 
 const ruleIdx = ref(-1)
-const ruleForm = ref<RuleForm>(null)
+const ruleForm = ref<RuleForm | null>(null)
 // 仅选择已有记录不会使草稿变脏，编辑表单或新建时才纳入离开拦截。
 let pending = false
 watch(ruleForm, (value, previous) => {
@@ -553,7 +553,7 @@ watch(ruleForm, (value, previous) => {
   if (pending) emit('pending')
 }, { deep: true, flush: 'sync' })
 
-const ruleTableRef = ref<{setCurrentRow(row: Rule): void}>(null)
+const ruleTableRef = ref<{setCurrentRow(row: Rule): void} | null>(null)
 const expressionTokens = computed(() => [
   ...dataFields.value.filter((field) => field.fieldCode).map((field) => ({
     code: field.fieldCode, label: field.fieldName, source: false
@@ -563,7 +563,7 @@ const expressionTokens = computed(() => [
   }))
 ])
 function appendExpressionToken(code: string) {
-  ruleForm.value.expressionText += code
+  if (ruleForm.value) ruleForm.value.expressionText += code
 }
 function newRule(purpose: 'CALC' | 'VALIDATE') {
   ruleIdx.value = -1
@@ -590,12 +590,12 @@ async function selectRule(row: Rule) {
   ruleIdx.value = (currentBlock.value.rules || []).indexOf(row)
   const ns: Rule["config"]["nullStrategy"] = row.config?.nullStrategy || {}
   const srcs = copy(row.expression?.sources || []).map((s): RuleSource => ({
-    aggMode: s.sourceKind === 'CURRENT_RECORD' ? 'SINGLE' : 'SUM',
+    ...s,
+    aggMode: s.aggMode ?? (s.sourceKind === 'CURRENT_RECORD' ? 'SINGLE' : 'SUM'),
     orgScope: s.orgScope || 'SELF',
     sourcePeriod: s.sourcePeriod || 'CURRENT',
-    itemKeys: [],
-    fieldFilters: [],
-    ...s,
+    itemKeys: s.itemKeys ?? [],
+    fieldFilters: s.fieldFilters ?? [],
     sourceTmplGid: s.sourceTmplGid != null ? String(s.sourceTmplGid) : ''
   }))
   ruleForm.value = {
@@ -642,6 +642,7 @@ function onRuleSourceOrgScopeChange(row: RuleSource) {
   }
 }
 function addRuleSource() {
+  if (!ruleForm.value) return
   const f0 = dataFields.value[0]
   ruleForm.value.sources.push({
     alias: `V${ruleForm.value.sources.length + 1}`,
@@ -704,6 +705,7 @@ function moveRule(idx: number, delta: number) {
 }
 function saveRuleForm() {
   const f = ruleForm.value
+  if (!f) return
   const targetField = currentBlock.value.fields.find((x) => x.fieldKey === f.targetFieldKey)
   const effectiveAggPhase = f.rulePurpose === 'CALC' && currentBlock.value?.tableType === 'DIMENSION'
     ? (hasCrossOrgSource.value ? 'RECALCULATE' : f.aggPhase)

@@ -1,5 +1,5 @@
 import type { GridColumn, GridCellConfig, GridReportInfo } from '../../shared/report-grid/types'
-import type { FetchMappingRow } from '../../utils/fetchMapping'
+import type { FetchMappingRow } from '../fetch/utils/fetchMapping'
 
 export type Id = string | number
 export interface ReportType {
@@ -110,7 +110,7 @@ export interface Block {
   tableType: string
   storageMode: string
   businessType: string
-  resourceGid?: Id
+  resourceGid?: Id | null
   matchFields: string[]
   reportInfo: GridReportInfo & {
     presetTable?: boolean
@@ -149,7 +149,7 @@ export interface CreateTemplate {
   tmplCode: string
   tmplName: string
   scopeType: string
-  ownerTaskGid: Id
+  ownerTaskGid: Id | null
   copyFromVersionGid?: Id
   blocks?: Partial<Block>[]
 }

@@ -3,11 +3,9 @@ import { exportRowsToCsv } from '../../../shared/report-grid/csvExport.ts'
 import type { GridColumn, GridRow } from '../../../shared/report-grid/types.ts'
 import type { Gid } from '../../../shared/types/index.ts'
 import {
-  describeCsvPageMismatch,
-  isCsvPageConsistent,
-  type CsvExportPageResult,
+  collectAllDetailRows as collectVerifiedDetailRows,
   type CsvExportSnapshot
-} from '../../../utils/csvExportIntegrity.ts'
+} from '../../../shared/utils/csvExportIntegrity.ts'
 import {
   exportMaterialExcel,
   getMaterialDetail,
@@ -22,40 +20,11 @@ import type {
   WorkspaceExportMode
 } from '../types.ts'
 
-export interface VerifiedDetailPage<TRow> extends CsvExportPageResult {
-  rows: TRow[]
-  total: number
-}
-
-export type VerifiedDetailFetcher<TRow> = (
-  pageNum: number,
-  pageSize: number
-) => Promise<VerifiedDetailPage<TRow>>
-
-/**
- * 强类型跨页全量拉取器（复用 csvExportIntegrity 的 P0-01 / G1 一致性判定）：
- * 逐页锁定 relUnitGid / blockKey / periodKey / dataRev，任一分页漂移或改数立即中止抛错。
- */
-export async function collectVerifiedDetailRows<TRow>(
-  snapshot: CsvExportSnapshot,
-  fetchPage: VerifiedDetailFetcher<TRow>,
-  pageSize = 5000
-): Promise<TRow[]> {
-  const allRows: TRow[] = []
-  for (let page = 1; ; page++) {
-    const res = await fetchPage(page, pageSize)
-    if (!isCsvPageConsistent(snapshot, res)) {
-      throw new Error(
-        describeCsvPageMismatch(snapshot, res) || '导出中止：数据在导出期间发生变化，请刷新后重试'
-      )
-    }
-    const chunk = res.rows ?? []
-    allRows.push(...chunk)
-    const total = Number(res.total ?? allRows.length)
-    if (!chunk.length || allRows.length >= total) break
-  }
-  return allRows
-}
+export { collectVerifiedDetailRows }
+export type {
+  CsvDetailPage as VerifiedDetailPage,
+  CsvDetailFetcher as VerifiedDetailFetcher
+} from '../../../shared/utils/csvExportIntegrity.ts'
 
 export interface WorkspaceExportDeps {
   fetchMaterialPage?: (

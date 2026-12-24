@@ -18,8 +18,8 @@ files:
   - backend/src/test/java/com/pipeline/report/FillFacadeSeamTest.java
   - backend/src/test/java/com/pipeline/report/module/fill/RowChangePlannerUnitTest.java
   - backend/src/test/java/com/pipeline/report/Cr017AdjustVoucherEntityTest.java
-  - frontend/src/views/fill/MaterialWorkspaceView.vue
-  - frontend/src/views/fill/DataCompileView.vue
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
+  - frontend/src/domains/fill/views/DataCompileView.vue
   - frontend/src/domains/fill/index.ts
   - frontend/src/domains/fill/types.ts
   - frontend/src/domains/fill/api.ts
@@ -32,8 +32,6 @@ files:
   - frontend/src/domains/fill/composables/useFetchExecution.ts
   - frontend/src/domains/fill/composables/useMaterialWorkspace.ts
   - frontend/src/domains/fill/composables/errorMessage.ts
-  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
-  - frontend/src/domains/fill/views/DataCompileView.vue
   - frontend/src/domains/fill/components/WorkspaceHeaderBar.vue
   - frontend/src/domains/fill/components/BlockToolbar.vue
   - frontend/src/domains/fill/components/FetchDialog.vue
@@ -44,11 +42,12 @@ files:
   - frontend/src/domains/fill/components/NoBusinessDialog.vue
   - frontend/src/domains/fill/components/ValidationDrawer.vue
   - frontend/src/domains/fill/components/BatchFetchDialog.vue
-  - frontend/src/components/DynamicReportTable.vue
-  - frontend/src/components/HeaderColumnNode.vue
-  - frontend/src/utils/headerTree.ts
-  - frontend/src/utils/csvExportIntegrity.ts
-  - frontend/src/utils/csvExportIntegrity.test.ts
+  - frontend/src/shared/report-grid/ReportGrid.vue
+  - frontend/src/shared/report-grid/HeaderColumnNode.vue
+  - frontend/src/shared/report-grid/headerTree.ts
+  - frontend/src/shared/report-grid/headerTreeIntegration.test.ts
+  - frontend/src/shared/utils/csvExportIntegrity.ts
+  - frontend/src/shared/utils/csvExportIntegrity.test.ts
   - backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java
   - backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java
   - backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java
@@ -58,7 +57,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
-  - frontend/src/views/task/BindingSettingView.vue
+  - frontend/src/domains/task/views/BindingSettingView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/CalcAndValidateSeamTest.java
@@ -133,7 +132,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 - 在「报送数据设置」按“任务 + 目录资料”绑定配置开关 `allowProxyFill`（默认允许）。关闭后仅禁止上级对下级实例的**数据填写类**写入：手工保存、Excel 导入、接口取数、无业务声明、复核沿用复制汇总；提报、撤回、单表冻结/重开、公式重算、汇总到本级均放行。
 - 服务端统一拦截：`WriteGuardService#requireWritable` 新增 `guardProxyFill` 维度，仅数据填写类入口传 `true`；在任务/绑定有效性校验之后判定，命中 `!allowProxyFill && 目标单位 ≠ 操作人本单位` 抛 `PROXY_FILL_FORBIDDEN`。绑定缺失时 `ALLOW_PROXY_FILL` 视为允许，与绑定列表读取口径一致。
-- 前端 `MaterialWorkspaceView` 在下级且被禁时置灰数据填写类按钮并提示，保留汇总与公式计算；多单位协同模式（同时查看本单位与下级）下通过 `DynamicReportTable.vue#canEditRow` 行级判定，下级单位行只读、本单位行仍可编辑。切换开关不递增 `BINDING_REV`，换版沿用原值。
+- 前端 `MaterialWorkspaceView` 在下级且被禁时置灰数据填写类按钮并提示，保留汇总与公式计算；多单位协同模式（同时查看本单位与下级）下通过 `ReportGrid.vue#canEditRow` 行级判定，下级单位行只读、本单位行仍可编辑。切换开关不递增 `BINDING_REV`，换版沿用原值。
 - 易错点：Excel 多单位覆盖更新回导的逐单位守卫失败时，禁代填（`PROXY_FILL_FORBIDDEN`）不能用“数据已被修改”措辞包装，否则会把权限拦截误报成修订冲突。
 
 ## 无相关业务与写入互斥（CR-006 4.4）
@@ -228,4 +227,4 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 <!-- Wave 2 T13 同步：MaterialController 审批端点与 MaterialFillService#reopenCompleted 已迁回 module.approval，FillInstanceFacade 对齐 ApprovalInstancePort 过渡端口，本域填报规则无变更。 -->
 
-<!-- Wave 4 T23 同步：前端工作台与数据编制垂直迁入 domains/fill/（MaterialWorkspaceView 主壳 ≤ 300 行 + 受控 ReportGrid 切换 + WorkspaceKey 防串页 + useBlockDraft 补丁/冲突保留 + useWorkspaceExport G1 跨期校验 + useFetchExecution 异步进度 + 6 弹窗 1 抽屉 v-if 按需挂载 + DataCompileView 分份批取期间选择器），旧 views/fill/{MaterialWorkspaceView,DataCompileView}.vue 保留为薄包装入口。 -->
+<!-- Wave 4 T23 同步：前端工作台与数据编制垂直迁入 domains/fill/（MaterialWorkspaceView 主壳 ≤ 300 行 + 受控 ReportGrid 切换 + WorkspaceKey 防串页 + useBlockDraft 补丁/冲突保留 + useWorkspaceExport G1 跨期校验 + useFetchExecution 异步进度 + 6 弹窗 1 抽屉 v-if 按需挂载 + DataCompileView 分份批取期间选择器），路由直接加载域内页面。 -->

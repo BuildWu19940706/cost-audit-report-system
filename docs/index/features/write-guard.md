@@ -10,8 +10,14 @@ files:
   - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
   - backend/src/main/java/com/pipeline/report/adapter/MenuAuthAdapter.java
   - backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java
-  - frontend/src/api/client.ts
-  - frontend/src/stores/session.ts
+  - frontend/src/shared/http/http.ts
+  - frontend/src/shared/api/bootstrapApi.ts
+  - frontend/src/main.ts
+  - frontend/src/App.vue
+  - frontend/src/router/index.ts
+  - frontend/src/stores/auth.store.ts
+  - frontend/src/stores/context.store.ts
+  - frontend/src/stores/meta.store.ts
   - backend/src/test/java/com/pipeline/report/WriteGuardHttpSeamTest.java
   - backend/src/main/java/com/pipeline/report/shared/error/ErrorCode.java
   - backend/src/main/java/com/pipeline/report/shared/error/GlobalExceptionHandler.java
@@ -29,7 +35,7 @@ rules: [F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80]
 
 ## 职责与入口
 
-演示客户端 `client.ts` 发送 `X-User`，服务端结合 `UserContext` 和菜单、组织适配器判断办理条件。组织树端点见任务范围卡。
+`main.ts` 注入当前身份，由 `shared/http/http.ts` 发送 `X-User`，服务端结合 `UserContext` 和菜单、组织适配器判断办理条件。组织树端点见任务范围卡。
 
 ## API
 
@@ -41,7 +47,7 @@ rules: [F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80]
 | GET | `/api/v1/resources` | `MetaQueryController#listResources` |
 
 ## 规则、落点与易错点
-- 兼容入口 `useSessionStore` 的用户、所辖单位和组织树由 `useAuthStore` 提供，任务与数据版本来自 `useContextStore`。服务端仍独立复核管辖范围。
+- 用户、所辖单位和组织树由 `useAuthStore` 提供，任务与数据版本来自 `useContextStore`，枚举及设计器元数据由 `useMetaStore` 缓存。三个 Store 均通过 `shared/api/bootstrapApi.ts` 读取基础数据。服务端仍独立复核管辖范围。
 
 - `WriteGuardService#loadContext` 联查 `OOS_PC_SOURCE_IND_REL_UNIT`、绑定与数据版本扩展。`requireReadable` 检查管辖，不能替代写入判断。
 - `requireWritable` 检查菜单、查询类型、单位与任务范围，按操作选择是否校验代填，再检查冻结和可写节点（`DRAFT`、`MGMT_FILL`、`LEGAL_FILL`）。审核流转另核对其允许节点。

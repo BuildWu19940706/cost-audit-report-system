@@ -25,7 +25,6 @@ files:
   - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
-  - frontend/src/views/task/BindingSettingView.vue
   - backend/src/test/java/com/pipeline/report/BindingAndVersionSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
   - backend/src/test/java/com/pipeline/report/GidAndDecimalRoundTripG5Test.java
