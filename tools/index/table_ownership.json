@@ -303,8 +303,7 @@
       "ownerModule": "module.approval",
       "ownerRepository": "com.pipeline.report.module.approval.infra.ApprovalRoundRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.approval.infra.ApprovalRoundRepository",
-        "com.pipeline.report.module.approval.ApprovalService"
+        "com.pipeline.report.module.approval.infra.ApprovalRoundRepository"
       ],
       "readAccess": "ApprovalFacade / kernel.guard / module.query"
     },
@@ -314,8 +313,7 @@
       "ownerModule": "module.approval",
       "ownerRepository": "com.pipeline.report.module.approval.infra.ApprovalActionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.approval.infra.ApprovalActionRepository",
-        "com.pipeline.report.module.approval.ApprovalService"
+        "com.pipeline.report.module.approval.infra.ApprovalActionRepository"
       ],
       "appendOnly": true,
       "readAccess": "ApprovalFacade / module.query（严禁 UPDATE/DELETE）"
@@ -536,60 +534,6 @@
       "maxCount": 1,
       "clearWave": "Wave 1",
       "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.approval.ApprovalService",
-      "method": "submit",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 收口至 FillInstanceFacade 统一锁序写主表"
-    },
-    {
-      "class": "com.pipeline.report.module.approval.ApprovalService",
-      "method": "review",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 2,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 收口至 FillInstanceFacade 统一锁序写主表"
-    },
-    {
-      "class": "com.pipeline.report.module.approval.ApprovalService",
-      "method": "withdraw",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 收口至 FillInstanceFacade 统一锁序写主表"
-    },
-    {
-      "class": "com.pipeline.report.module.fill.MaterialFillService",
-      "method": "reopenCompleted",
-      "table": "OOS_PC_RPT_APPROVAL_ROUND",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 将 reopenCompleted 迁回 module.approval"
-    },
-    {
-      "class": "com.pipeline.report.module.fill.MaterialFillService",
-      "method": "reopenCompleted",
-      "table": "OOS_PC_RPT_APPROVAL_ROUND",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 将 reopenCompleted 迁回 module.approval"
-    },
-    {
-      "class": "com.pipeline.report.module.fill.MaterialFillService",
-      "method": "reopenCompleted",
-      "table": "OOS_PC_RPT_APPROVAL_ACTION",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 将 reopenCompleted 迁回 module.approval"
     },
     {
       "class": "com.pipeline.report.module.calc.CalcAndValidateService",

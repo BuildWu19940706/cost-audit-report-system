@@ -680,6 +680,30 @@
 
 ## com.pipeline.report.kernel.guard
 
+### ApprovalInstancePort
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · interface · 0 个方法
+
+### ApprovalInstancePort.ApprovalChange
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · interface · 0 个方法
+
+### ApprovalInstancePort.Passed
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
+
+### ApprovalInstancePort.Returned
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
+
+### ApprovalInstancePort.Submitted
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
+
+### ApprovalInstancePort.Withdrawn
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
+
 ### ChangeOrigin
 
 `backend/src/main/java/com/pipeline/report/kernel/guard/ChangeOrigin.java` · enum · 1 个方法
@@ -781,24 +805,160 @@
 
 ### ApprovalService
 
-`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · @Service · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · @Service · 7 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `QualificationContext` | public | — | — |
 | `evaluateQualification` | public | — | — |
-| `PassAction` | private | — | — |
-| `evaluateQualifications` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
-| `evaluateQualification (重载2)` | private | — | — |
-| `submit` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve` |
-| `review` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.checkReviewerExclusion` |
-| `withdraw` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
-| `listApprovalHistory` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND | — |
-| `buildAuditSnapshot` | private | — | — |
+| `evaluateQualifications` | public | — | — |
+| `submit` | public | — | — |
+| `review` | public | — | — |
+| `withdraw` | public | — | — |
+| `listApprovalHistory` | public | — | — |
 
 ### ApprovalService.QualificationResult
 
-`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · 0 个方法
+`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `from` | package | — | — |
+
+## com.pipeline.report.module.approval.application
+
+### ApprovalUseCase
+
+`backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` · class · @Service · 15 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `evaluateQualification` | public | — | — |
+| `evaluateQualifications` | public | — | — |
+| `initializeRound` | public | — | — |
+| `resetRound` | public | — | — |
+| `submit` | public | — | — |
+| `doSubmit` | private | — | `auditLogService.record`, `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve` |
+| `review` | public | — | — |
+| `doReview` | private | — | `auditLogService.record`, `authAdapter.checkReviewerExclusion` |
+| `withdraw` | public | — | — |
+| `doWithdraw` | private | — | `auditLogService.record` |
+| `listApprovalHistory` | public | — | — |
+| `batchSubmit` | public | — | — |
+| `batchReview` | public | — | — |
+| `toPassSnapshot` | private | — | — |
+| `buildAuditSnapshot` | private | — | — |
+
+### ReopenMaterialUseCase
+
+`backend/src/main/java/com/pipeline/report/module/approval/application/ReopenMaterialUseCase.java` · class · @Service · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `reopenCompleted` | public | — | `auditLogService.record` |
+
+## com.pipeline.report.module.approval.domain
+
+### ApprovalStateMachine
+
+`backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` · class · 14 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ApprovalStateMachine` | private | — | — |
+| `SubmitTransition` | public | — | — |
+| `ReviewTransition` | public | — | — |
+| `WithdrawTransition` | public | — | — |
+| `isValidNode` | public | — | — |
+| `isWritableNode` | public | — | — |
+| `isReviewableNode` | public | — | — |
+| `resolveSubmitTransition` | public | — | — |
+| `resolveReviewTransition` | public | — | — |
+| `countsTowardReviewExclusion` | public | — | — |
+| `isParticipantExcludedFromReview` | public | — | — |
+| `validateThreeRoleExclusion` | public | — | — |
+| `resolveWithdrawTransition` | public | — | — |
+| `validateReopenTransition` | public | — | — |
+
+### QualificationEvaluator
+
+`backend/src/main/java/com/pipeline/report/module/approval/domain/QualificationEvaluator.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `QualificationEvaluator` | private | — | — |
+| `QualificationInput` | public | — | — |
+| `PassActionSnapshot` | public | — | — |
+| `QualificationDecision` | public | — | — |
+| `evaluate` | public | — | — |
+
+## com.pipeline.report.module.approval.facade
+
+### ApprovalFacade
+
+`backend/src/main/java/com/pipeline/report/module/approval/facade/ApprovalFacade.java` · interface · 0 个方法
+
+### ApprovalQualification
+
+`backend/src/main/java/com/pipeline/report/module/approval/facade/ApprovalQualification.java` · record · 0 个方法
+
+### QualificationSnapshot
+
+`backend/src/main/java/com/pipeline/report/module/approval/facade/QualificationSnapshot.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `read` | public | — | — |
+
+## com.pipeline.report.module.approval.infra
+
+### ApprovalActionRepository
+
+`backend/src/main/java/com/pipeline/report/module/approval/infra/ApprovalActionRepository.java` · class · @Repository · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `IdempotentActionRecord` | public | — | — |
+| `PassActionRecord` | public | — | — |
+| `findByRequestId` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
+| `findLatestQualifyingPassByRounds` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
+| `findSubmitAndAuditActors` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
+| `countLegalFillHistory` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
+| `appendAction` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
+| `listHistoryByRelUnitGid` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND | — |
+
+### ApprovalRoundRepository
+
+`backend/src/main/java/com/pipeline/report/module/approval/infra/ApprovalRoundRepository.java` · class · @Repository · 9 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `updateOnSubmit` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `updateOnPass` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `invalidateRound` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `updateOnWithdraw` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `invalidateOpenRounds` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `findRoundNo` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `nextRoundNo` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `insertRound` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `findRequiredNonQueryBlockKeys` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+
+## com.pipeline.report.module.approval.web
+
+### ApprovalController
+
+`backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` · class · @RestController · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `submit` | public | — | — |
+| `review` | public | — | — |
+| `withdraw` | public | — | — |
+| `approvalHistory` | public | — | — |
+| `reopen` | public | — | — |
+| `batchReview` | public | — | — |
+| `batchSubmit` | public | — | — |
+| `parseRelUnitGids` | private | — | — |
 
 ## com.pipeline.report.module.calc
 
@@ -1034,7 +1194,7 @@
 
 ### MaterialController
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 22 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 15 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1045,7 +1205,6 @@
 | `getAllBlocks` | public | — | `fillService.getAllBlocksPreview` |
 | `getMultiOrgData` | public | — | `fillService.getMultiOrgBlockData` |
 | `listAggregateCandidates` | public | — | `aggregationService.listAggregationCandidates` |
-| `reopen` | public | — | `fillService.reopenCompleted` |
 | `calculate` | public | — | `calcService.executeCalculate` |
 | `validate` | public | — | `calcService.validateMaterial` |
 | `previewValidationSource` | public | — | `calcService.previewValidationSource` |
@@ -1053,17 +1212,11 @@
 | `commitFetch` | public | — | `fetchService.commitFetch` |
 | `previewAggregate` | public | — | `aggregationService.previewAggregate` |
 | `executeAggregate` | public | — | `aggregationService.executeAggregate` |
-| `submit` | public | — | `approvalService.submit` |
-| `review` | public | — | `approvalService.review` |
-| `withdraw` | public | — | `approvalService.withdraw` |
-| `approvalHistory` | public | — | `approvalService.listApprovalHistory` |
-| `batchReview` | public | — | `approvalService.review` |
-| `batchSubmit` | public | — | `approvalService.submit` |
 | `batchFetch` | public | — | `fetchService.commitFetch`, `fetchService.previewFetch` |
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 39 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 38 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1090,7 +1243,6 @@
 | `saveGeneratedBlockData` | public | — | — |
 | `setBusinessState` | public | — | — |
 | `setSingleFreeze` | public | — | — |
-| `reopenCompleted` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND | `auditLogService.record` |
 | `hasAnyBusinessData` | public | — | — |
 | `loadBlockRows` | public | — | — |
 | `countBlockRows` | private | OOS_PC_RPT_DTL_DATA | — |
@@ -1261,26 +1413,6 @@
 ### FillInstanceFacade
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
-
-### FillInstanceFacade.ApprovalChange
-
-`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
-
-### FillInstanceFacade.Passed
-
-`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
-
-### FillInstanceFacade.Returned
-
-`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
-
-### FillInstanceFacade.Submitted
-
-`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
-
-### FillInstanceFacade.Withdrawn
-
-`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
 
 ### InstanceLockPolicy
 

@@ -6,6 +6,20 @@
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
+## ApprovalController
+
+文件：`backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| POST | `/api/v1/materials/batch-review` | `ApprovalController#batchReview` | — | `frontend/src/views/approval/ApprovalCenterView.vue#batchPass` |
+| POST | `/api/v1/materials/batch-submit` | `ApprovalController#batchSubmit` | — | `frontend/src/views/fill/DataCompileView.vue#confirmBatchSubmit` |
+| GET | `/api/v1/materials/{relUnitGid}/approval-history` | `ApprovalController#approvalHistory` | — | `frontend/src/views/approval/ApprovalCenterView.vue#openHistory`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#openHistory` |
+| POST | `/api/v1/materials/{relUnitGid}/reopen` | `ApprovalController#reopen` | — | `frontend/src/views/fill/DataCompileView.vue#reopenCompletedSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#reopenCompletedMaterial` |
+| POST | `/api/v1/materials/{relUnitGid}/review` | `ApprovalController#review` | — | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
+| POST | `/api/v1/materials/{relUnitGid}/submit` | `ApprovalController#submit` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
+| POST | `/api/v1/materials/{relUnitGid}/withdraw` | `ApprovalController#withdraw` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#doWithdraw` |
+
 ## EntityCatalogController
 
 文件：`backend/src/main/java/com/pipeline/report/module/template/web/EntityCatalogController.java`
@@ -60,25 +74,18 @@
 | POST | `/api/v1/executions/{execGid}/commit` | `MaterialController#commitFetch` | `fetchService.commitFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitFetch` |
 | GET | `/api/v1/materials` | `MaterialController#listMaterials` | `fillService.listMaterials` | `frontend/src/views/approval/ApprovalCenterView.vue#loadList`<br>`frontend/src/views/fill/DataCompileView.vue#loadMaterials` |
 | POST | `/api/v1/materials/batch-fetch` | `MaterialController#batchFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
-| POST | `/api/v1/materials/batch-review` | `MaterialController#batchReview` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#batchPass` |
-| POST | `/api/v1/materials/batch-submit` | `MaterialController#batchSubmit` | `approvalService.submit` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchSubmit` |
 | GET | `/api/v1/materials/{relUnitGid}` | `MaterialController#getMaterial` | `fillService.getMaterialDetail` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchDetail`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#matchesRow` |
 | GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `MaterialController#listAggregateCandidates` | `aggregationService.listAggregationCandidates` | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
 | POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `MaterialController#executeAggregate` | `aggregationService.executeAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
 | POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `MaterialController#previewAggregate` | `aggregationService.previewAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggPreview` |
 | GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` | `fillService.getAllBlocksPreview` | `frontend/src/views/approval/ApprovalCenterView.vue#openInlineReview`<br>`frontend/src/views/fill/DataCompileView.vue#openGroupPreview` |
-| GET | `/api/v1/materials/{relUnitGid}/approval-history` | `MaterialController#approvalHistory` | `approvalService.listApprovalHistory` | `frontend/src/views/approval/ApprovalCenterView.vue#openHistory`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#openHistory` |
 | POST | `/api/v1/materials/{relUnitGid}/calculate` | `MaterialController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
 | POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` | `asyncJobService.createJob`<br>`asyncJobService.runAsync`<br>`fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
 | GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `MaterialController#getMultiOrgData` | `fillService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchMergedPage` |
 | POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
 | POST | `/api/v1/materials/{relUnitGid}/query/export-csv` | `MaterialController#exportQueryCsv` | `queryReportService.exportQueryCsvToTempFile` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportCsv` |
-| POST | `/api/v1/materials/{relUnitGid}/reopen` | `MaterialController#reopen` | `fillService.reopenCompleted` | `frontend/src/views/fill/DataCompileView.vue#reopenCompletedSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#reopenCompletedMaterial` |
-| POST | `/api/v1/materials/{relUnitGid}/review` | `MaterialController#review` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
-| POST | `/api/v1/materials/{relUnitGid}/submit` | `MaterialController#submit` | `approvalService.submit` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
 | POST | `/api/v1/materials/{relUnitGid}/validate` | `MaterialController#validate` | `calcService.validateMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
 | POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` | `calcService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
-| POST | `/api/v1/materials/{relUnitGid}/withdraw` | `MaterialController#withdraw` | `approvalService.withdraw` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doWithdraw` |
 
 ## MaterialFillController
 

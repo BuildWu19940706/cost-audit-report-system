@@ -11,7 +11,7 @@
 ## 缺口概览
 
 - 未被任何卡片认领：0 条
-- 无测试引用：154 条
+- 无测试引用：153 条
 
 ⚠ 卡片/锚点引用了规则清单中不存在的编号：`AT94`、`AT95`
 
@@ -61,7 +61,7 @@
 | S07 | 兼容数据迁移 | binding | 1 | ❌ |
 | S08 | 完整生效与历史兼容 | binding | 1 | ❌ |
 | S09 | 任务周期类型与数据分份 | fill-workspace, task-scope | 2 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions |
-| F01 | 列表与穿透 | fill-workspace | 2 | ❌ |
+| F01 | 列表与穿透 | fill-workspace | 4 | ApprovalStateMachineSeamTest#qualificationEvaluatorEnforcesPassSnapshotIncompleteBlockAndInvalidatedBarrier |
 | F02 | 信息与状态展示 | fill-workspace | 2 | ❌ |
 | F03 | 维度表填报 | fill-workspace | 3 | ❌ |
 | F04 | 明细表填报 | fill-workspace | 1 | DetailManualAddControlTest#unrestrictedDetailDeleteIsScopedToCurrentPeriod |
@@ -107,19 +107,19 @@
 | H08 | 再汇总覆盖 | aggregate | 1 | ❌ |
 | H09 | 来源复核与异常 | aggregate | 0 | ❌ |
 | H10 | 汇总规则阶段 | aggregate | 2 | ❌ |
-| A01 | 资料级统一审批单元 | approval | 1 | UnitAggregationSeamTest#recalculationAfterAggregationOnlyTouchesDependentBlocksAndKeepsManualOverride |
+| A01 | 资料级统一审批单元 | approval | 4 | UnitAggregationSeamTest#recalculationAfterAggregationOnlyTouchesDependentBlocksAndKeepsManualOverride |
 | A02 | 多人填报与岗位 | approval | 0 | ❌ |
 | A03 | 首次提报口径 | approval | 0 | ❌ |
-| A04 | 管理口径链路 | approval | 0 | ❌ |
-| A05 | 法人口径链路 | approval | 0 | ❌ |
-| A06 | 整表通过与退回 | approval | 0 | ❌ |
-| A07 | 整表节点可写控制 | approval, write-guard | 1 | WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
-| A08 | 整表提报条件 | approval | 1 | ❌ |
-| A09 | 整表取数资格 | approval | 1 | ❌ |
+| A04 | 管理口径链路 | approval | 1 | ❌ |
+| A05 | 法人口径链路 | approval | 3 | ❌ |
+| A06 | 整表通过与退回 | approval | 1 | ❌ |
+| A07 | 整表节点可写控制 | approval, write-guard | 2 | WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
+| A08 | 整表提报条件 | approval | 2 | ❌ |
+| A09 | 整表取数资格 | approval | 3 | ❌ |
 | A10 | 任一块改数的资格失效与恢复 | approval | 2 | ❌ |
 | A11 | 整表审批记录与轮次 | approval | 0 | ❌ |
-| A12 | 单表及整版本冻结 | approval, write-guard | 3 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
-| A13 | 撤回及批量办理 | approval | 2 | ApprovalSeamTest#withdrawRevertsPendingInitialAuditPreservesQualificationWhenUneditedAndRejectsReviewedOrCrossOrg |
+| A12 | 单表及整版本冻结 | approval, write-guard | 5 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
+| A13 | 撤回及批量办理 | approval | 3 | ApprovalSeamTest#withdrawRevertsPendingInitialAuditPreservesQualificationWhenUneditedAndRejectsReviewedOrCrossOrg |
 | V01 | 基础及复制版本 | data-version | 1 | ❌ |
 | V02 | 复制当前保存值 | data-version | 1 | ❌ |
 | V03 | 复制后重填重审 | data-version | 1 | ❌ |
@@ -168,8 +168,8 @@
 | AT11 | 取数预览后另一人保存或任务换版 | fetch, write-guard | 2 | FetchExecutionSeamTest#compositeBusinessKeySyncsIndependentlyAndCommitRejectsConcurrentModification |
 | AT12 | 下级甲合格、乙未审核，先生成汇总 | aggregate | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT13 | 汇总后二次修改，再执行汇总 | aggregate | 0 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
-| AT14 | 管理复核通过进入法人填报，随后改数 | approval | 1 | ApprovalSeamTest#managementToLegalFlowInvalidatesQualificationOnEditRequiresReturnReasonAndRecoversAfterReAudit |
-| AT15 | A填写完成、B必填未完成，分别关闭／开启提报校验 | approval | 2 | ApprovalSeamTest#multiBlockSubmitHonorsValidationSwitchAndBlocksStaleValidationAfterEdit |
+| AT14 | 管理复核通过进入法人填报，随后改数 | approval | 2 | ApprovalSeamTest#managementToLegalFlowInvalidatesQualificationOnEditRequiresReturnReasonAndRecoversAfterReAudit |
+| AT15 | A填写完成、B必填未完成，分别关闭／开启提报校验 | approval | 3 | ApprovalSeamTest#multiBlockSubmitHonorsValidationSwitchAndBlocksStaleValidationAfterEdit |
 | AT16 | 从旧版复制新监审数据版本 | data-version | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT17 | 任务改用最新模板 | binding | 1 | ❌ |
 | AT18 | 冻结或审核中，从导入／批量取数入口尝试改数 | data-version, write-guard | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
@@ -219,7 +219,7 @@
 | AT62 | 甲未提报、乙审核中，两家均无可汇总数据，分别在首次和已有结果时执行汇总 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT63 | 任务期间单位调动；汇总当天同时选择某分公司及其下属单位 | aggregate, task-scope | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT64 | 上级已有完整汇总并取得资格，随后下级改数 | aggregate | 6 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT65 | 某单位本期整表无业务 | approval, fill-workspace | 6 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards |
+| AT65 | 某单位本期整表无业务 | approval, fill-workspace | 8 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards |
 | AT66 | 有对应菜单访问权的人员办理所列操作，随后在冻结版本中单独重开甲表 | approval, fetch, fill-workspace, write-guard | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT67 | 同一绑定版本下仅调整页签顺序，随后在允许编辑的节点修改一个受审块金额 | approval, fill-workspace | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT68 | 填报页按块选择单位及合并查询 | fill-workspace, template-designer | 2 | ❌ |
@@ -235,7 +235,7 @@
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 5 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 8 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
-| AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 4 | WriteGuardHttpSeamTest#setupMaterial |
+| AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 5 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
 | AT83 | 取数规则引用保护与版本兼容预检 | fetch, template-designer | 3 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
