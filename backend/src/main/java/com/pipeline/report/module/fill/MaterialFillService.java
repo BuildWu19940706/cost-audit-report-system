@@ -3,14 +3,19 @@ package com.pipeline.report.module.fill;
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.approval.ApprovalService.QualificationContext;
 import com.pipeline.report.module.fetch.FetchProfileService;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
+import com.pipeline.report.module.fill.facade.InstanceLockPolicy;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +27,7 @@ import java.util.*;
 
 @Service
 @RequiredArgsConstructor
-public class MaterialFillService {
+public class MaterialFillService implements FillDataFacade {
 
     /** CR-016：实体物理表名白名单格式（目录 IMPLEMENTATION_REF 不得拼接任意表名）。 */
     private static final java.util.regex.Pattern ENTITY_TABLE_RE = java.util.regex.Pattern.compile("^OOS_PC_[A-Z0-9_]+$");
@@ -30,6 +35,7 @@ public class MaterialFillService {
     private final JdbcTemplate jdbcTemplate;
     private final SnowflakeIdGenerator idGenerator;
     private final WriteGuardService writeGuard;
+    @Autowired private FillInstanceFacade instances;
     private final TemplateService templateService;
     private final ApprovalService approvalService;
     private final OrgAdapter orgAdapter;
@@ -643,7 +649,9 @@ public class MaterialFillService {
         record ValidatedUnitSave(long targetUnitGid, String compName, Map<String, Object> savePayload) {}
         List<ValidatedUnitSave> validatedUnits = new ArrayList<>();
 
-        // 第一阶段：全量前置校验所有涉改单位的归属、管辖权、可写性、乐观锁与禁新增，任一失败零写入
+        Map<Long, Integer> dataRevs = new HashMap<>();
+        Map<Long, Integer> bindingRevs = new HashMap<>();
+        // 此处只读。禁新增校验会锁明细行，必须等全部实例按序锁定之后再执行。
         for (Map<String, Object> unitReq : units) {
             if (unitReq.get("relUnitGid") == null) continue;
             long targetUnitGid = Long.parseLong(unitReq.get("relUnitGid").toString());
@@ -666,10 +674,9 @@ public class MaterialFillService {
             Integer expDataRev = unitReq.get("expectedDataRev") != null ? Integer.parseInt(unitReq.get("expectedDataRev").toString()) : null;
             Integer expBindingRev = unitReq.get("expectedBindingRev") != null ? Integer.parseInt(unitReq.get("expectedBindingRev").toString()) : null;
             try {
-                writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", expDataRev, expBindingRev, true);
-                if ("DETAIL".equals(block.get("tableType"))) {
-                    uDelKeys = validateExistingDetailRows(targetUnitGid, block, periodKey, uRows, uDelKeys);
-                }
+                var checked = writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", expDataRev, expBindingRev, true);
+                dataRevs.put(targetUnitGid, checked.getDataRev());
+                bindingRevs.put(targetUnitGid, checked.getBindingRev());
             } catch (BizException ex) {
                 throw new BizException(ex.getCode(),
                         "单位「" + compName + "」保存失败：" + ex.getMessage(),
@@ -685,7 +692,10 @@ public class MaterialFillService {
             validatedUnits.add(new ValidatedUnitSave(targetUnitGid, compName, savePayload));
         }
 
-        // 第二阶段：全部校验通过后按单位依次落库
+        instances.lockWritable("REPORT_FILL", ChangeOrigin.MANUAL_FILL, dataRevs, bindingRevs);
+        validatedUnits.sort(Comparator.comparingLong(ValidatedUnitSave::targetUnitGid));
+
+        // 全部实例锁后复核通过，按单位校验已有行并写入。任一失败整次回滚。
         int totalUpserted = 0;
         int totalDeleted = 0;
         int affectedUnits = 0;
@@ -812,12 +822,19 @@ public class MaterialFillService {
         return detail;
     }
 
+    // @feature fill-workspace @rule AT66
+    private WriteGuardService.InstanceContext lockedContext(long id, boolean includeParents, InstanceLockPolicy policy) {
+        var locked = instances.lockInstances(List.of(id), includeParents, policy);
+        return new WriteGuardService.InstanceContext(locked.snapshot(id));
+    }
+
     /**
      * 复核并沿用复制版本的当前汇总值与人工调整（F-09）。
      */
     @Transactional
     public Map<String, Object> reviewCopiedAggregation(Long relUnitGid) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", null, null, true);
+        var policy = InstanceLockPolicy.writable(relUnitGid, ChangeOrigin.MANUAL_FILL, null, null);
+        var ctx = lockedContext(relUnitGid, false, policy);
         Map<String, Object> bState = new LinkedHashMap<>(ctx.getBlockState());
         bState.put("_copiedAggregationReviewed", true);
         bState.put("_copiedAggregationReviewedAt", Instant.now().toString());
@@ -852,7 +869,10 @@ public class MaterialFillService {
                                               boolean manualSave, boolean forbidDetailInsert) {
         Integer expectedDataRev = req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
         Integer expectedBindingRev = req.get("expectedBindingRev") != null ? Integer.parseInt(req.get("expectedBindingRev").toString()) : null;
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, expectedBindingRev, manualSave);
+        // 公共生成入口沿用计算、汇总的免代填策略；回导和取数在各自的提交入口已持锁按真实来源校验。
+        ChangeOrigin origin = manualSave ? ChangeOrigin.MANUAL_FILL : ChangeOrigin.FORMULA_CALC;
+        var policy = InstanceLockPolicy.writable(relUnitGid, origin, expectedDataRev, expectedBindingRev);
+        var ctx = lockedContext(relUnitGid, true, policy);
 
         Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
@@ -1194,7 +1214,8 @@ public class MaterialFillService {
         if (!Set.of("HAS_DATA", "NO_BUSINESS").contains(businessState)) {
             throw new BizException("VALIDATION_ERROR", "非法的业务声明状态: " + businessState);
         }
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expectedDataRev, null, true);
+        var policy = InstanceLockPolicy.writable(relUnitGid, ChangeOrigin.MANUAL_FILL, expectedDataRev, null);
+        var ctx = lockedContext(relUnitGid, true, policy);
         if ("NO_BUSINESS".equals(businessState) && hasAnyBusinessData(relUnitGid)) {
             throw new BizException("VALIDATION_ERROR", "当前资料已填报业务数据，不能掩盖已有数据声明无相关业务；请先清空数据或直接提报");
         }
@@ -1208,7 +1229,7 @@ public class MaterialFillService {
         if (updated == 0) {
             throw new BizException("REV_CONFLICT", "数据已被其他用户并发更新，请刷新重试", null, true);
         }
-        markDependentParentsStale(relUnitGid, user, now);
+        instances.markDependentParentsStale(relUnitGid, user, now);
         auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "BUSINESS_STATE", String.valueOf(relUnitGid),
                 null, null, Map.of("businessState", ctx.getBusinessState()), Map.of("businessState", businessState), "变更无业务声明");
         return Map.of("relUnitGid", relUnitGid, "businessState", businessState, "dataRev", newRev);
@@ -1219,13 +1240,11 @@ public class MaterialFillService {
      */
     @Transactional
     public Map<String, Object> setSingleFreeze(Long relUnitGid, boolean freeze) {
-        authAdapter.requireMenu(freeze ? "VERSION_MANAGE" : "REOPEN_FROZEN");
-        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        var policy = InstanceLockPolicy.active(freeze ? "VERSION_MANAGE" : "REOPEN_FROZEN");
+        var ctx = lockedContext(relUnitGid, false, policy);
         if (ctx.isQueryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料仅支持只读查询与导出，不支持冻结或解冻操作");
         }
-        // G01/AT66：冻结与解冻属状态办理动作，仍须满足任务有效、范围下发未锁定、资料在编报范围内且绑定可用
-        writeGuard.requireTaskAndBindingActive(ctx);
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
 
@@ -1254,19 +1273,16 @@ public class MaterialFillService {
      */
     @Transactional
     public Map<String, Object> reopenCompleted(Long relUnitGid, String reason) {
-        authAdapter.requireMenu("REOPEN_FROZEN");
+        var ctx = lockedContext(relUnitGid, false, InstanceLockPolicy.active("REOPEN_FROZEN"));
         if (reason == null || reason.isBlank()) {
             throw new BizException("VALIDATION_ERROR", "已办结单表重开必须填写重开原因");
         }
-        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
         if (ctx.isQueryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料不参与审批流转，不支持已办结重开");
         }
         if (!"COMPLETED".equals(ctx.getProcessNode())) {
             throw new BizException("VALIDATION_ERROR", "仅已办结（COMPLETED）的报表支持“已办结重开”；当前节点为 [" + ctx.getProcessNode() + "]，若被冻结请使用“单表解冻”");
         }
-        // G01/AT66：重开会作废历史办结轮次，必须限制在任务有效、范围未锁定且仍在编报范围内的资料上执行
-        writeGuard.requireTaskAndBindingActive(ctx);
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
 
@@ -1327,38 +1343,34 @@ public class MaterialFillService {
     }
 
     // @feature fill-workspace @rule AT89
+    @Override
     public boolean hasAnyBusinessData(Long relUnitGid) {
-        Integer c1 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
-        if (c1 != null && c1 > 0) {
-            List<String> jsons = jdbcTemplate.queryForList("SELECT DATA_JSON FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ?", String.class, relUnitGid);
-            for (String j : jsons) {
-                Map<String, Object> m = JsonUtils.parseMap(j);
-                for (Object v : m.values()) {
-                    if (v != null && !v.toString().isBlank()) return true;
-                }
-            }
-        }
-        Integer c2 = jdbcTemplate.queryForObject("SELECT COUNT(1) FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
-        if (c2 != null && c2 > 0) return true;
-        // CR-016：实体表清单统一来自实体目录（遍历全部 ENTITY_CATALOG，忽略 IS_ENABLED，避免漏检历史数据）
+        // 提报期间持有实例锁，找到首个非空业务值即可结束。实填的 0 也属于有数。
+        Boolean hasDimensionValue = jdbcTemplate.query(
+                "SELECT DATA_JSON FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ?", rs -> {
+                    while (rs.next()) {
+                        for (Object value : JsonUtils.parseMap(rs.getString(1)).values()) {
+                            if (value != null && !value.toString().isBlank()) return true;
+                        }
+                    }
+                    return false;
+                }, relUnitGid);
+        if (Boolean.TRUE.equals(hasDimensionValue)) return true;
+        if (!jdbcTemplate.queryForList("SELECT 1 FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? LIMIT 1",
+                Integer.class, relUnitGid).isEmpty()) return true;
+        // CR-016：包含停用实体目录，避免漏检历史数据。
         for (Map<String, Object> catalog : templateService.listEntityDataCatalogs()) {
-            Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(1) FROM " + catalog.get("table") + " WHERE REL_UNIT_GID = ?", Integer.class, relUnitGid);
-            if (count != null && count > 0) return true;
+            if (!jdbcTemplate.queryForList("SELECT 1 FROM " + catalog.get("table") + " WHERE REL_UNIT_GID = ? LIMIT 1",
+                    Integer.class, relUnitGid).isEmpty()) return true;
         }
         return false;
     }
 
     @SuppressWarnings("unchecked")
-    public int bumpInstanceRevisionAndNotifyParents(WriteGuardService.InstanceContext ctx, String blockKey,
+    private int bumpInstanceRevisionAndNotifyParents(WriteGuardService.InstanceContext ctx, String blockKey,
                                                     String periodKey, String user, Timestamp now) {
-        // BLOCK_STATE_JSON 为读-改-写结构：先加行锁重读，避免用请求开始时的快照覆盖并发写入的
-        // completeness（汇总）、dependencyStale（下级改数）与校验状态
-        List<String> lockedStates = jdbcTemplate.queryForList(
-                "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
-                String.class, ctx.getRelUnitGid());
-        Map<String, Object> bStates = new LinkedHashMap<>(
-                lockedStates.isEmpty() ? ctx.getBlockState() : JsonUtils.parseMap(lockedStates.get(0)));
+        // 本块开始写入前已在实例锁内重读，包含同一事务前面各块的最新标记。
+        Map<String, Object> bStates = new LinkedHashMap<>(ctx.getBlockState());
         String defaultPeriod = periodResolver.defaultPeriod(periodResolver.resolve(ctx.getRelUnitGid()));
         Map<String, Object> bs = new LinkedHashMap<>(
                 (Map<String, Object>) PeriodResolver.readBlockState(bStates, blockKey, periodKey, defaultPeriod));
@@ -1378,45 +1390,8 @@ public class MaterialFillService {
             throw new BizException("REV_CONFLICT", "数据已被其他用户并发更新，请刷新后重试", null, true);
         }
         // AT64：下级改数后，标记曾经汇总引用本实例的上级实例为“待更新”，保留上级原值与已有资格
-        markDependentParentsStale(ctx.getRelUnitGid(), user, now);
+        instances.markDependentParentsStale(ctx.getRelUnitGid(), user, now);
         return newDataRev;
-    }
-
-    @SuppressWarnings("unchecked")
-    public void markDependentParentsStale(Long sourceRelUnitGid, String user, Timestamp now) {
-        List<Map<String, Object>> parentExecs = jdbcTemplate.queryForList(
-                "SELECT DISTINCT e.REL_UNIT_GID, e.BLOCK_KEY FROM OOS_PC_RPT_EXEC_SOURCE es " +
-                "JOIN OOS_PC_RPT_EXECUTION e ON es.EXEC_GID = e.EXEC_GID " +
-                "WHERE es.SOURCE_REL_UNIT_GID = ? AND e.EXEC_STATE = 'COMMITTED' AND e.REL_UNIT_GID IS NOT NULL",
-                sourceRelUnitGid);
-        for (Map<String, Object> pe : parentExecs) {
-            long parentRelId = ((Number) pe.get("REL_UNIT_GID")).longValue();
-            String bk = pe.get("BLOCK_KEY") != null ? pe.get("BLOCK_KEY").toString() : null;
-            List<String> bsList = jdbcTemplate.queryForList(
-                    "SELECT BLOCK_STATE_JSON FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
-                    String.class, parentRelId);
-            if (bsList.isEmpty()) continue;
-            Map<String, Object> bStates = JsonUtils.parseMap(bsList.get(0));
-            if (bk != null && bStates.get(bk) instanceof Map<?, ?> m) {
-                Map<String, Object> sub = new LinkedHashMap<>((Map<String, Object>) m);
-                sub.put("dependencyStale", true);
-                bStates.put(bk, sub);
-            }
-            // CR-010 K15：块状态按块×期间存，标记需同时覆盖该块全部期间键，避免只改旧扁平键导致读不到
-            for (Map.Entry<String, Object> entry : new ArrayList<>(bStates.entrySet())) {
-                String key = entry.getKey();
-                if (bk != null && !key.equals(bk) && !key.startsWith(bk + PeriodResolver.SCOPE_SEPARATOR)) continue;
-                if (entry.getValue() instanceof Map<?, ?> m) {
-                    Map<String, Object> sub = new LinkedHashMap<>((Map<String, Object>) m);
-                    sub.put("dependencyStale", true);
-                    bStates.put(key, sub);
-                }
-            }
-            // 注意：不递增上级 DATA_REV，从而严格落实 AT64（保留上级原汇总值、人工调整及已有审批资格）
-            jdbcTemplate.update(
-                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
-                    JsonUtils.toJson(bStates), now, user, parentRelId);
-        }
     }
 
     @SuppressWarnings("unchecked")

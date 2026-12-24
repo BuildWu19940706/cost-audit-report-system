@@ -1,14 +1,16 @@
 package com.pipeline.report.module.approval;
 
 import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
-import com.pipeline.report.module.job.AuditLogService;
-import com.pipeline.report.module.task.PeriodResolver;
+import com.pipeline.report.kernel.audit.AuditLogService;
+import com.pipeline.report.kernel.guard.InstanceBusinessDataPort;
+import com.pipeline.report.kernel.guard.InstanceLockPort;
+import com.pipeline.report.kernel.period.PeriodResolver;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +29,9 @@ public class ApprovalService {
     private final SnowflakeIdGenerator idGenerator;
     private final WriteGuardService writeGuard;
     private final MenuAuthAdapter authAdapter;
-    private final OrgAdapter orgAdapter;
+    private final InstanceLockPort instances;
+    // 工作台查询仍依赖审批资格。延迟获取填报实现，避免构造期循环依赖。
+    private final ObjectProvider<InstanceBusinessDataPort> fillDataFacade;
     private final AuditLogService auditLogService;
     private final PeriodResolver periodResolver;
 
@@ -136,12 +140,12 @@ public class ApprovalService {
     /**
      * 整表提报（A01～A08 / AT12 / AT15 / 用户确认：提报必须有数据或已显式声明无相关业务）。
      */
+    // @feature approval @rule AT65
     @Transactional
     @SuppressWarnings("unchecked")
     public Map<String, Object> submit(Long relUnitGid, String reportBasis, Integer expectedDataRev,
-                                      boolean hasData, String requestId) {
-        authAdapter.requireMenu("REPORT_FILL");
-        writeGuard.requireReadable(relUnitGid);
+                                      boolean ignoredHasData, String requestId) {
+        instances.lockReadable(List.of(relUnitGid), false, "REPORT_FILL");
         String reqId = (requestId != null && !requestId.isBlank()) ? requestId : ("SUB-" + UUID.randomUUID());
         Map<String, Object> reqBody = Map.of(
                 "op", "SUBMIT",
@@ -172,6 +176,7 @@ public class ApprovalService {
         }
 
         // 2. 用户确认（AT65）：提报必须有数据，或已显式声明“无相关业务”
+        boolean hasData = fillDataFacade.getObject().hasAnyBusinessData(relUnitGid);
         if (!"NO_BUSINESS".equals(ctx.getBusinessState()) && !hasData) {
             throw new BizException("VALIDATION_ERROR", "当前资料尚未填报任何业务数据；若本期无相关业务，请先显式声明“无相关业务”后再提报");
         }
@@ -181,7 +186,7 @@ public class ApprovalService {
             List<String> requiredBlocks = jdbcTemplate.queryForList(
                     "SELECT BLOCK_KEY FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ? AND TABLE_TYPE <> 'QUERY'",
                     String.class, ctx.getTmplVersionGid());
-            PeriodResolver.MaterialPeriod mp = periodResolver.resolve(relUnitGid);
+            var mp = periodResolver.resolve(relUnitGid);
             String defaultPeriod = periodResolver.defaultPeriod(mp);
             for (String bk : requiredBlocks) {
                 for (String period : periodResolver.allowedPeriods(mp)) {
@@ -253,16 +258,13 @@ public class ApprovalService {
      */
     @Transactional
     public Map<String, Object> review(Long relUnitGid, String actionType, String reason, String expectedNode, String requestId) {
-        authAdapter.requireMenu("APPROVAL_CENTER");
-        WriteGuardService.InstanceContext ctx = writeGuard.loadContext(relUnitGid);
+        var ctx = new WriteGuardService.InstanceContext(
+                instances.lockReadable(List.of(relUnitGid), false, "APPROVAL_CENTER").get(relUnitGid));
         if (ctx.isQueryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料不参与审核流转，禁止执行审核操作");
         }
         CurrentUser user = UserContext.require();
 
-        if (!orgAdapter.isSelfOrDescendant(user.getCompId(), ctx.getSourceCompId())) {
-            throw new BizException("FORBIDDEN", "无权审核非本单位及下属单位的资料");
-        }
         writeGuard.requireTaskAndBindingActive(ctx);
         if (ctx.isEffectiveFrozen()) {
             throw new BizException("FROZEN", "当前资料已冻结，禁止审批流转");
@@ -395,15 +397,12 @@ public class ApprovalService {
      */
     @Transactional
     public Map<String, Object> withdraw(Long relUnitGid, String requestId) {
-        authAdapter.requireMenu("WITHDRAW");
-        WriteGuardService.InstanceContext ctx = writeGuard.loadContext(relUnitGid);
+        var ctx = new WriteGuardService.InstanceContext(
+                instances.lockReadable(List.of(relUnitGid), false, "WITHDRAW").get(relUnitGid));
         if (ctx.isQueryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料不参与提报审批，禁止执行撤回操作");
         }
         CurrentUser user = UserContext.require();
-        if (!orgAdapter.isSelfOrDescendant(user.getCompId(), ctx.getSourceCompId())) {
-            throw new BizException("FORBIDDEN", "无权撤回非管辖单位的资料");
-        }
         writeGuard.requireTaskAndBindingActive(ctx);
         if (ctx.isEffectiveFrozen()) {
             throw new BizException("FROZEN", "当前资料已冻结，禁止撤回");

@@ -2,6 +2,8 @@ package com.pipeline.report.module.excel;
 
 import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.kernel.guard.InstanceLockPort;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.query.QueryReportService;
@@ -15,6 +17,7 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +51,7 @@ public class ExcelService {
     private final JdbcTemplate jdbcTemplate;
     private final SnowflakeIdGenerator idGenerator;
     private final WriteGuardService writeGuard;
+    @Autowired private InstanceLockPort instances;
     private final TemplateService templateService;
     private final MaterialFillService fillService;
     private final AuditLogService auditLogService;
@@ -1574,55 +1578,64 @@ public class ExcelService {
     }
 
     /**
-     * 确认提交标准 Excel 回导（从 OOS_PC_RPT_EXEC_STAGE 暂存表读取并单实例原子生效）。
+     * 确认提交标准 Excel 回导，按预检目标锁定全部涉改实例后原子生效。
      */
+    // @feature excel-io @rule AT20
     @Transactional
     @SuppressWarnings("unchecked")
     public Map<String, Object> commitImport(Long execGid) {
-        List<Map<String, Object>> execList = jdbcTemplate.queryForList(
-                "SELECT * FROM OOS_PC_RPT_EXECUTION WHERE EXEC_GID = ?", execGid);
-        if (execList.isEmpty()) {
-            throw new BizException("NOT_FOUND", "导入预检记录不存在: " + execGid);
+        // 多单位只授权主表还不够，预检记录中的每个实际写入目标都必须在当前用户管辖内。
+        List<Map<String, Object>> targets = jdbcTemplate.queryForList("""
+                SELECT EXEC_KIND, REL_UNIT_GID, EXPECTED_CONTEXT_JSON FROM OOS_PC_RPT_EXECUTION WHERE EXEC_GID = ?
+                """, execGid);
+        if (targets.isEmpty()) throw new BizException("NOT_FOUND", "导入预检记录不存在: " + execGid);
+        Map<String, Object> target = targets.get(0);
+        if (!"IMPORT".equals(target.get("EXEC_KIND"))) {
+            throw new BizException("CONTEXT_MISMATCH", "执行记录类型不是 Excel 导入: " + target.get("EXEC_KIND"));
         }
-        Map<String, Object> exec = execList.get(0);
-        if (!"IMPORT".equals(exec.get("EXEC_KIND"))) {
-            throw new BizException("CONTEXT_MISMATCH", "执行记录类型不是 Excel 导入: " + exec.get("EXEC_KIND"));
+        long relUnitGid = ((Number) target.get("REL_UNIT_GID")).longValue();
+        Map<String, Object> payload = JsonUtils.parseMap(target.get("EXPECTED_CONTEXT_JSON"));
+        boolean multiOrgUpdateOnly = Boolean.TRUE.equals(payload.get("multiOrgUpdateOnly"));
+        Map<String, Map<String, Object>> unitExps = multiOrgUpdateOnly
+                ? (Map<String, Map<String, Object>>) payload.getOrDefault("unitExpectations", Map.of())
+                : Map.of(String.valueOf(relUnitGid), payload);
+        Set<Long> readableIds = new TreeSet<>();
+        readableIds.add(relUnitGid);
+        for (String id : unitExps.keySet()) readableIds.add(Long.parseLong(id));
+        var readable = instances.lockReadable(readableIds, true, "REPORT_FILL");
+        List<Map<String, Object>> lockedRows = jdbcTemplate.queryForList("""
+                SELECT * FROM OOS_PC_RPT_EXECUTION
+                 WHERE EXEC_GID = ? AND REL_UNIT_GID = ? AND EXEC_KIND = 'IMPORT' FOR UPDATE
+                """, execGid, relUnitGid);
+        if (lockedRows.isEmpty() || !Objects.equals(target.get("EXPECTED_CONTEXT_JSON"), lockedRows.get(0).get("EXPECTED_CONTEXT_JSON"))) {
+            throw new BizException("CONTEXT_MISMATCH", "导入预检范围已变更，请重新预检");
         }
+        Map<String, Object> exec = lockedRows.get(0);
         if ("COMMITTED".equals(exec.get("EXEC_STATE"))) {
             return Map.of("execGid", execGid, "status", "COMMITTED", "idempotent", true);
         }
-        Object expAtObj = exec.get("EXPIRES_AT");
-        if (expAtObj instanceof Timestamp ts && ts.toInstant().isBefore(Instant.now())) {
+        if (exec.get("EXPIRES_AT") instanceof Timestamp ts && ts.toInstant().isBefore(Instant.now())) {
             throw new BizException("PREVIEW_EXPIRED", "导入预检已过期，请重新上传文件预检");
         }
 
-        Long relUnitGid = ((Number) exec.get("REL_UNIT_GID")).longValue();
-        Map<String, Object> payload = JsonUtils.parseMap(exec.get("EXPECTED_CONTEXT_JSON"));
-        Integer expDataRev = ((Number) payload.get("expectedDataRev")).intValue();
-        Integer expBindingRev = ((Number) payload.get("expectedBindingRev")).intValue();
         String periodKey = String.valueOf(payload.get("periodKey"));
         String detailMode = String.valueOf(payload.get("detailImportMode"));
-
-        boolean multiOrgUpdateOnly = Boolean.TRUE.equals(payload.get("multiOrgUpdateOnly"));
-        WriteGuardService.InstanceContext ctx = multiOrgUpdateOnly
-                ? writeGuard.requireReadable(relUnitGid)
-                : writeGuard.requireWritable(relUnitGid, "REPORT_FILL", expDataRev, expBindingRev, true);
-        Map<String, Map<String, Object>> tmplBlockByKey = templateBlocksByKey(templateService.getVersionDetail(ctx.getTmplVersionGid()));
+        Map<Long, Integer> dataRevs = new HashMap<>();
+        Map<Long, Integer> bindingRevs = new HashMap<>();
+        unitExps.forEach((id, expectation) -> {
+            long unitId = Long.parseLong(id);
+            dataRevs.put(unitId, ((Number) expectation.get("expectedDataRev")).intValue());
+            bindingRevs.put(unitId, ((Number) expectation.get("expectedBindingRev")).intValue());
+        });
+        var writable = instances.lockWritable("REPORT_FILL", ChangeOrigin.EXCEL_IMPORT, dataRevs, bindingRevs);
+        var ctx = readable.get(relUnitGid);
+        Map<String, Map<String, Object>> tmplBlockByKey = templateBlocksByKey(templateService.getVersionDetail(ctx.tmplVersionGid()));
         Set<String> importBlocks = validateImportBlocks(tmplBlockByKey,
                 (List<Map<String, Object>>) payload.get("blocks"), (String) payload.get("targetBlockKey"), detailMode);
         if (multiOrgUpdateOnly) {
             String targetBk = (String) payload.get("targetBlockKey");
             if (targetBk == null || "DISABLED".equals(resolveExcelImportPolicy(requireFillBlock(tmplBlockByKey, targetBk)))) {
                 throw new BizException("VALIDATION_ERROR", "当前明细块策略已变更，不再支持多单位覆盖更新回导");
-            }
-            Map<String, Object> unitExps = payload.get("unitExpectations") instanceof Map<?, ?> m
-                    ? (Map<String, Object>) m : Map.of();
-            for (Map.Entry<String, Object> entry : unitExps.entrySet()) {
-                long targetUnitGid = Long.parseLong(entry.getKey());
-                Map<String, Object> ue = (Map<String, Object>) entry.getValue();
-                int uDataRev = ((Number) ue.get("expectedDataRev")).intValue();
-                int uBindRev = ((Number) ue.get("expectedBindingRev")).intValue();
-                writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", uDataRev, uBindRev, true);
             }
         }
 
@@ -1650,32 +1663,36 @@ public class ExcelService {
         int totalUpserted = 0;
         int totalDeleted = 0;
         if (multiOrgUpdateOnly) {
-            Map<Long, Map<String, List<Map<String, Object>>>> upsertByUnitAndBlock = new LinkedHashMap<>();
+            Map<Long, Map<String, List<Map<String, Object>>>> upsertByUnitAndBlock = new TreeMap<>();
             for (Map<String, Object> sr : stageRows) {
                 long targetUnitGid = ((Number) sr.get("TARGET_REL_UNIT_GID")).longValue();
                 String bk = String.valueOf(sr.get("BLOCK_KEY"));
-                if (!importBlocks.contains(bk)) {
+                if (!writable.containsKey(targetUnitGid) || !importBlocks.contains(bk)) {
                     throw new BizException("STAGE_CORRUPTED", "导入暂存数据超出预检范围，请重新上传预检");
                 }
                 Map<String, Object> pMap = JsonUtils.parseMap(sr.get("PAYLOAD_JSON"));
                 upsertByUnitAndBlock
-                        .computeIfAbsent(targetUnitGid, k -> new LinkedHashMap<>())
+                        .computeIfAbsent(targetUnitGid, k -> new TreeMap<>())
                         .computeIfAbsent(bk, k -> new ArrayList<>())
                         .add(pMap);
             }
             for (Map.Entry<Long, Map<String, List<Map<String, Object>>>> uEntry : upsertByUnitAndBlock.entrySet()) {
                 long targetUnitGid = uEntry.getKey();
                 int unitUpserted = 0;
+                int inTxDataRev = writable.get(targetUnitGid).dataRev();
                 for (Map.Entry<String, List<Map<String, Object>>> bEntry : uEntry.getValue().entrySet()) {
                     Map<String, Object> res = fillService.saveGeneratedBlockData(targetUnitGid, bEntry.getKey(), Map.of(
                             "periodKey", periodKey,
+                            "expectedDataRev", inTxDataRev,
+                            "expectedBindingRev", bindingRevs.get(targetUnitGid),
                             "rows", bEntry.getValue(),
                             "deleteRecordKeys", List.of()
                     ));
+                    inTxDataRev = ((Number) res.get("dataRev")).intValue();
                     unitUpserted += ((Number) res.get("upsertedCount")).intValue();
                 }
                 totalUpserted += unitUpserted;
-                auditLogService.record(ctx.getTaskGid(), targetUnitGid, execGid, "EXCEL_IMPORT", String.valueOf(execGid),
+                auditLogService.record(ctx.taskGid(), targetUnitGid, execGid, "EXCEL_IMPORT", String.valueOf(execGid),
                         null, null, null,
                         Map.of("detailImportMode", detailMode, "multiOrgUpdateOnly", true, "totalUpserted", unitUpserted),
                         "多单位覆盖更新Excel回导提交", periodKey);
@@ -1706,31 +1723,36 @@ public class ExcelService {
             }
         }
 
-        Set<String> allBlocks = new LinkedHashSet<>();
+        Set<String> allBlocks = new TreeSet<>();
         allBlocks.addAll(upsertByBlock.keySet());
         allBlocks.addAll(deleteByBlock.keySet());
 
+        // 预检修订只用于首块。无变化块不抬升修订，后续块使用上一次实际返回值。
+        int inTxDataRev = writable.get(relUnitGid).dataRev();
         for (String bk : allBlocks) {
             List<Map<String, Object>> rows = upsertByBlock.getOrDefault(bk, List.of());
             List<String> deleteKeys = deleteByBlock.getOrDefault(bk, List.of());
             if (!rows.isEmpty() || !deleteKeys.isEmpty()) {
                 Map<String, Object> res = fillService.saveGeneratedBlockData(relUnitGid, bk, Map.of(
                         "periodKey", periodKey,
+                        "expectedDataRev", inTxDataRev,
+                        "expectedBindingRev", bindingRevs.get(relUnitGid),
                         "rows", rows,
                         "deleteRecordKeys", deleteKeys
                 ));
+                inTxDataRev = ((Number) res.get("dataRev")).intValue();
                 totalUpserted += ((Number) res.get("upsertedCount")).intValue();
                 totalDeleted += ((Number) res.get("deletedCount")).intValue();
             }
         }
 
-        auditLogService.record(ctx.getTaskGid(), relUnitGid, execGid, "EXCEL_IMPORT", String.valueOf(execGid),
+        auditLogService.record(ctx.taskGid(), relUnitGid, execGid, "EXCEL_IMPORT", String.valueOf(execGid),
                 null, null, null,
                 Map.of("detailImportMode", detailMode, "totalUpserted", totalUpserted, "totalDeleted", totalDeleted),
                 "标准Excel回导提交", periodKey);
         return Map.of("execGid", execGid, "status", "COMMITTED",
                 "totalUpserted", totalUpserted, "totalDeleted", totalDeleted,
-                "dataRev", writeGuard.loadContext(relUnitGid).getDataRev());
+                "dataRev", inTxDataRev);
     }
 
     private void writeTypedCell(Workbook wb, Cell cell, Map<String, Object> field, Map<String, Object> item, Object rawVal,

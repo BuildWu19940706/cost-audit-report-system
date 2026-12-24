@@ -301,8 +301,8 @@ public class MaterialController {
         String basis = req != null && req.get("reportBasis") != null ? req.get("reportBasis").toString() : "MANAGEMENT";
         Integer expRev = req != null && req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
         String reqId = req != null && req.get("requestId") != null ? req.get("requestId").toString() : null;
-        boolean hasData = fillService.hasAnyBusinessData(relUnitGid);
-        return ApiResponse.ok(approvalService.submit(relUnitGid, basis, expRev, hasData, reqId));
+        // 兼容参数不参与判定，整表是否有数据由提报事务持锁复核。
+        return ApiResponse.ok(approvalService.submit(relUnitGid, basis, expRev, false, reqId));
     }
 
     @PostMapping("/materials/{relUnitGid}/review")
@@ -368,8 +368,7 @@ public class MaterialController {
         int ok = 0;
         for (Long id : uniqueIds) {
             try {
-                boolean hasData = fillService.hasAnyBusinessData(id);
-                approvalService.submit(id, basis, null, hasData, null);
+                approvalService.submit(id, basis, null, false, null);
                 results.add(Map.of("relUnitGid", id, "success", true, "message", "整张资料提报成功"));
                 ok++;
             } catch (BizException be) {
