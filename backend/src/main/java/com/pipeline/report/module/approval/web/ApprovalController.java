@@ -1,12 +1,13 @@
 package com.pipeline.report.module.approval.web;
 
-import com.pipeline.report.common.ApiResponse;
+import com.pipeline.report.shared.api.ApiResponse;
 import com.pipeline.report.module.approval.application.ApprovalUseCase;
 import com.pipeline.report.module.approval.application.ReopenMaterialUseCase;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.pipeline.report.module.approval.facade.ApprovalQualification;
 import java.util.List;
 import java.util.Map;
 
@@ -25,35 +26,30 @@ public class ApprovalController {
 
     // @feature approval @rule AT65
     @PostMapping("/materials/{relUnitGid}/submit")
-    public ApiResponse<Map<String, Object>> submit(
+    public ApiResponse<ActionResult> submit(
             @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        String basis = req != null && req.get("reportBasis") != null ? req.get("reportBasis").toString() : "MANAGEMENT";
-        Integer expRev = req != null && req.get("expectedDataRev") != null
-                ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
-        String reqId = req != null && req.get("requestId") != null ? req.get("requestId").toString() : null;
-        return ApiResponse.ok(approvalUseCase.submit(relUnitGid, basis, expRev, reqId));
+            @RequestBody(required = false) SubmitRequest req) {
+        String basis = req == null || req.reportBasis() == null ? "MANAGEMENT" : req.reportBasis();
+        return ApiResponse.ok(ActionResult.from(approvalUseCase.submit(relUnitGid, basis,
+                req == null ? null : req.expectedDataRev(), req == null ? null : req.requestId())));
     }
 
     // @feature approval @rule A05
     @PostMapping("/materials/{relUnitGid}/review")
-    public ApiResponse<Map<String, Object>> review(
+    public ApiResponse<ActionResult> review(
             @PathVariable Long relUnitGid,
-            @RequestBody Map<String, Object> req) {
-        String actionType = req.get("actionType").toString();
-        String reason = req.get("reason") != null ? req.get("reason").toString() : null;
-        String expectedNode = req.get("expectedNode") != null ? req.get("expectedNode").toString() : null;
-        String requestId = req.get("requestId") != null ? req.get("requestId").toString() : null;
-        return ApiResponse.ok(approvalUseCase.review(relUnitGid, actionType, reason, expectedNode, requestId));
+            @RequestBody ReviewRequest req) {
+        return ApiResponse.ok(ActionResult.from(approvalUseCase.review(relUnitGid, req.actionType(),
+                req.reason(), req.expectedNode(), req.requestId())));
     }
 
     // @feature approval @rule A13
     @PostMapping("/materials/{relUnitGid}/withdraw")
-    public ApiResponse<Map<String, Object>> withdraw(
+    public ApiResponse<ActionResult> withdraw(
             @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        String requestId = req != null && req.get("requestId") != null ? req.get("requestId").toString() : null;
-        return ApiResponse.ok(approvalUseCase.withdraw(relUnitGid, requestId));
+            @RequestBody(required = false) WithdrawRequest req) {
+        return ApiResponse.ok(ActionResult.from(approvalUseCase.withdraw(relUnitGid,
+                req == null ? null : req.requestId())));
     }
 
     // @feature approval @rule A01
@@ -64,39 +60,54 @@ public class ApprovalController {
 
     // @feature approval @rule A12
     @PostMapping("/materials/{relUnitGid}/reopen")
-    public ApiResponse<Map<String, Object>> reopen(
+    public ApiResponse<ReopenResult> reopen(
             @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        String reason = req != null && req.get("reason") != null ? req.get("reason").toString() : null;
-        return ApiResponse.ok(reopenMaterialUseCase.reopenCompleted(relUnitGid, reason));
+            @RequestBody(required = false) ReopenRequest req) {
+        var result = reopenMaterialUseCase.reopenCompleted(relUnitGid, req == null ? null : req.reason());
+        return ApiResponse.ok(new ReopenResult((Long) result.get("relUnitGid"), (boolean) result.get("effectiveFrozen"),
+                (boolean) result.get("freezeOverride"), (String) result.get("processNode"),
+                (Long) result.get("newRoundGid"), (String) result.get("reason")));
     }
 
     /** 批量审核（A13 / Q15：按资料去重，逐实例独立原子提交，返回成功与失败逐项明细）。 */
     // @feature approval @rule A13
     @PostMapping("/materials/batch-review")
-    @SuppressWarnings("unchecked")
-    public ApiResponse<Map<String, Object>> batchReview(@RequestBody Map<String, Object> req) {
-        List<Long> ids = parseRelUnitGids((List<Object>) req.getOrDefault("relUnitGids", List.of()));
-        String actionType = req.get("actionType").toString();
-        String reason = req.get("reason") != null ? req.get("reason").toString() : null;
-        return ApiResponse.ok(approvalUseCase.batchReview(ids, actionType, reason));
+    public ApiResponse<BatchReviewResult> batchReview(@RequestBody BatchReviewRequest req) {
+        var result = approvalUseCase.batchReview(req.relUnitGids(), req.actionType(), req.reason());
+        return ApiResponse.ok(new BatchReviewResult((int) result.get("total"),
+                (List<?>) result.get("succeeded"), (List<?>) result.get("failed")));
     }
 
     /** 批量整表提报（F-02：逐资料原子提报，返回成功/失败逐项明细）。 */
     // @feature approval @rule A13
     @PostMapping("/materials/batch-submit")
-    @SuppressWarnings("unchecked")
-    public ApiResponse<Map<String, Object>> batchSubmit(@RequestBody Map<String, Object> req) {
-        List<Long> ids = parseRelUnitGids((List<Object>) req.getOrDefault("relUnitGids", List.of()));
-        String basis = req.get("reportBasis") != null ? req.get("reportBasis").toString() : "MANAGEMENT";
-        return ApiResponse.ok(approvalUseCase.batchSubmit(ids, basis));
+    public ApiResponse<BatchSubmitResult> batchSubmit(@RequestBody BatchSubmitRequest req) {
+        String basis = req.reportBasis() == null ? "MANAGEMENT" : req.reportBasis();
+        var result = approvalUseCase.batchSubmit(req.relUnitGids(), basis);
+        return ApiResponse.ok(new BatchSubmitResult((int) result.get("total"), (int) result.get("successCount"),
+                (int) result.get("failCount"), (List<?>) result.get("results")));
     }
 
-    private List<Long> parseRelUnitGids(List<Object> rawIds) {
-        List<Long> ids = new ArrayList<>(rawIds.size());
-        for (Object o : rawIds) {
-            ids.add(Long.parseLong(o.toString()));
+    public record SubmitRequest(String reportBasis, Integer expectedDataRev, String requestId) {}
+    public record ReviewRequest(String actionType, String reason, String expectedNode, String requestId) {}
+    public record WithdrawRequest(String requestId) {}
+    public record ReopenRequest(String reason) {}
+    public record BatchSubmitRequest(List<Long> relUnitGids, String reportBasis) {}
+    public record BatchReviewRequest(List<Long> relUnitGids, String actionType, String reason) {}
+
+    // 幂等回放只返回实例、节点与幂等标记，其他键保持缺省。
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ActionResult(Long relUnitGid, String fromNode, String processNode, String reportBasis,
+                               ApprovalQualification qualification, Boolean idempotent) {
+        static ActionResult from(Map<String, Object> result) {
+            return new ActionResult((Long) result.get("relUnitGid"), (String) result.get("fromNode"),
+                    (String) result.get("processNode"), (String) result.get("reportBasis"),
+                    (ApprovalQualification) result.get("qualification"), (Boolean) result.get("idempotent"));
         }
-        return ids;
     }
+
+    public record ReopenResult(Long relUnitGid, boolean effectiveFrozen, boolean freezeOverride,
+                               String processNode, Long newRoundGid, String reason) {}
+    public record BatchSubmitResult(int total, int successCount, int failCount, List<?> results) {}
+    public record BatchReviewResult(int total, List<?> succeeded, List<?> failed) {}
 }

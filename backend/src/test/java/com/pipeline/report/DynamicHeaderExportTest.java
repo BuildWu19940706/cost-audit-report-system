@@ -1,15 +1,21 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.excel.application.StageImportUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.excel.application.CommitImportUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.HeaderAssembler;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.engine.grid.HeaderAssembler;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -38,12 +44,18 @@ class DynamicHeaderExportTest {
     private static final String PERIOD = "TASK_PERIOD";
     private static final String GROUP_TWO = "主要社保缴纳地2";
     private static final String EXPANDED_GROUP = "主要社保缴纳地2(扩1)";
-    @Autowired private MenuAuthAdapter auth;
-    @Autowired private TemplateService templates;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort auth;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplateExcelImportService templateExcelImportService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private ExcelService excel;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private CommitImportUseCase commitImportUseCase;
+    @Autowired private ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired private StageImportUseCase stageImportUseCase;
     private long originalAssets;
     private long originalPlaces;
     private long ordinaryVersion;
@@ -52,7 +64,7 @@ class DynamicHeaderExportTest {
     void importT1() {
         asAdmin();
         try {
-            templates.importT1Templates(true);
+            templateExcelImportService.importT1Templates(true);
             originalAssets = importedVersion("S19");
             originalPlaces = importedVersion("S25");
             ordinaryVersion = importedVersion("S03");
@@ -77,15 +89,15 @@ class DynamicHeaderExportTest {
         var header = HeaderAssembler.assemble(List.of(
                 Map.of("headerPath", List.of("2023年")),
                 Map.of("headerPath", "资产\\/设备>金额")), true);
-        assertEquals(1, header.getGroupLevels().size());
-        assertEquals("2023年", header.getGroupLevels().get(0).get(0).getCaption());
-        assertEquals("资产/设备>金额", header.getGroupLevels().get(0).get(1).getCaption());
+        assertEquals(1, header.groupLevels().size());
+        assertEquals("2023年", header.groupLevels().get(0).get(0).caption());
+        assertEquals("资产/设备>金额", header.groupLevels().get(0).get(1).caption());
 
         // 正斜杠仍按层级切分，导出时合并为两层表头
         var nested = HeaderAssembler.assemble(List.of(Map.of("headerPath", "2023年/管输")), true);
-        assertEquals(2, nested.getGroupLevels().size());
-        assertEquals("2023年", nested.getGroupLevels().get(0).get(0).getCaption());
-        assertEquals("管输", nested.getGroupLevels().get(1).get(0).getCaption());
+        assertEquals(2, nested.groupLevels().size());
+        assertEquals("2023年", nested.groupLevels().get(0).get(0).caption());
+        assertEquals("管输", nested.groupLevels().get(1).get(0).caption());
     }
 
     @Test
@@ -96,8 +108,8 @@ class DynamicHeaderExportTest {
         save(places, "PLACE_NAME", Map.of("COL_C", "北京市", "COL_I_G1", "0007"));
         save(places, "ROW_9", Map.of("COL_C", "42"));
 
-        byte[] assetFile = excel.exportOriginalLayout(assets.rel(), PERIOD);
-        byte[] placeFile = excel.exportOriginalLayout(places.rel(), PERIOD);
+        byte[] assetFile = exportWorkbookUseCase.exportMaterial(assets.rel(), PERIOD, "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        byte[] placeFile = exportWorkbookUseCase.exportMaterial(places.rel(), PERIOD, "STANDARD", null, java.util.List.of(), Map.of(), false, false);
         try (var a = workbook(assetFile); var p = workbook(placeFile)) {
             for (var book : List.of(a, p)) {
                 assertEquals("PIPELINE_STANDARD_EXCEL_V1", metadata(book).get("format"));
@@ -136,7 +148,7 @@ class DynamicHeaderExportTest {
         var assets = assetMaterial();
         save(assets, "ASSET_NAME", Map.of("COL_B", "西气东输", "COL_C_E1", "扩容支线", "COL_D", "……"));
         save(assets, "ROW_7", Map.of("COL_C", "0"));
-        try (var book = workbook(excel.exportPresentationLayout(assets.rel(), PERIOD))) {
+        try (var book = workbook(exportWorkbookUseCase.exportMaterial(assets.rel(), PERIOD, "PRESENTATION", null, java.util.List.of(), Map.of(), false, false))) {
             Sheet sheet = book.getSheetAt(0);
             Row leaf = cell(sheet, "扩容支线").getRow();
             assertEquals(6, leaf.getLastCellNum());
@@ -156,7 +168,7 @@ class DynamicHeaderExportTest {
         var places = placeMaterial(false);
         save(places, "PLACE_NAME", Map.of("COL_C", "北京市", "COL_I_G1", "上海市"));
         save(places, "ROW_9", Map.of("COL_I_G1", "23"));
-        try (var book = workbook(excel.exportPresentationLayout(places.rel(), PERIOD))) {
+        try (var book = workbook(exportWorkbookUseCase.exportMaterial(places.rel(), PERIOD, "PRESENTATION", null, java.util.List.of(), Map.of(), false, false))) {
             Sheet sheet = book.getSheetAt(0);
             assertSixColumns(sheet, cell(sheet, "北京市"));
             Cell shanghai = cell(sheet, "上海市");
@@ -181,7 +193,7 @@ class DynamicHeaderExportTest {
     void keepTemplateRetainsEmptyGroupsAndSeparatesAdjacentIdenticalCaptions() throws IOException {
         var places = placeMaterial(true);
         save(places, "PLACE_NAME", Map.of("COL_C", "北京市", "COL_I", "北京市"));
-        try (var book = workbook(excel.exportPresentationLayout(places.rel(), PERIOD))) {
+        try (var book = workbook(exportWorkbookUseCase.exportMaterial(places.rel(), PERIOD, "PRESENTATION", null, java.util.List.of(), Map.of(), false, false))) {
             Sheet sheet = book.getSheetAt(0);
             Row groups = cell(sheet, "北京市").getRow();
             assertEquals("北京市", groups.getCell(4).getStringCellValue());
@@ -196,8 +208,8 @@ class DynamicHeaderExportTest {
     @Test
     void bothPresentationExportsCarryHiddenMarkerAndRejectStandardReimport() throws IOException {
         var assets = assetMaterial();
-        for (byte[] file : List.of(excel.exportPresentationLayout(assets.rel(), PERIOD),
-                excel.exportMergedPresentation(List.of(assets.rel()), PERIOD))) {
+        for (byte[] file : List.of(exportWorkbookUseCase.exportMaterial(assets.rel(), PERIOD, "PRESENTATION", null, java.util.List.of(), Map.of(), false, false),
+                exportWorkbookUseCase.exportMergedPresentation(List.of(assets.rel()), PERIOD))) {
             try (var book = workbook(file)) {
                 Map<String, Object> meta = metadata(book);
                 assertEquals("PRESENTATION", meta.get("exportMode"));
@@ -205,7 +217,7 @@ class DynamicHeaderExportTest {
                 assertEquals(false, meta.get("reimportable"));
                 assertFalse(meta.containsKey("blocks"));
             }
-            var ex = assertThrows(BizException.class, () -> excel.previewImport(assets.rel(), file, "SYNC_KEYS", List.of()));
+            var ex = assertThrows(BizException.class, () -> stageImportUseCase.previewImport(assets.rel(), file, "SYNC_KEYS", List.of(), null, null));
             assertEquals("VALIDATION_ERROR", ex.getCode());
             assertTrue(ex.getMessage().contains("不支持标准回导"));
             assertTrue(ex.getMessage().contains("导出原版式Excel"));
@@ -220,7 +232,7 @@ class DynamicHeaderExportTest {
         save(assets, "ASSET_NAME", Map.of("COL_B", "西气东输"));
         save(places, "PLACE_NAME", Map.of("COL_I_G1", "上海市"));
         save(ordinary, "ROW_8", Map.of("COL_B", "21"));
-        try (var book = workbook(excel.exportMergedPresentation(
+        try (var book = workbook(exportWorkbookUseCase.exportMergedPresentation(
                 List.of(places.rel(), assets.rel(), places.rel(), ordinary.rel()), PERIOD))) {
             assertEquals(4, book.getNumberOfSheets());
             assertEquals(true, metadata(book).get("merged"));
@@ -240,9 +252,9 @@ class DynamicHeaderExportTest {
                 assertTrue(hasText(o, String.valueOf(item.get("itemCode"))));
             }
         }
-        bindings.ensureDefaultQueryMaterial(1001L);
+        bindingUseCase.ensureDefaultQueryMaterial(1001L);
         long queryRel = materialRel("Q-01");
-        var ex = assertThrows(BizException.class, () -> excel.exportMergedPresentation(List.of(assets.rel(), queryRel), PERIOD));
+        var ex = assertThrows(BizException.class, () -> exportWorkbookUseCase.exportMergedPresentation(List.of(assets.rel(), queryRel), PERIOD));
         assertEquals("VALIDATION_ERROR", ex.getCode());
         assertTrue(ex.getMessage().contains("查询"));
     }
@@ -263,21 +275,21 @@ class DynamicHeaderExportTest {
             assertEquals(item(block, code).get("itemKey"), imported.get("sourceItemKey"));
 
             info.remove("dynamicHeaderExport");
-            templates.saveDraft(draftId, Map.of("blocks", List.of(block)));
-            templates.ensureTable49PresetStructure();
-            block = firstBlock(templates.getVersionDetail(draftId));
+            templateDraftService.saveDraft(draftId, Map.of("blocks", List.of(block)));
+            templateCatalogService.ensureTable49PresetStructure();
+            block = firstBlock(templateDraftService.getVersionDetail(draftId));
             assertEquals(imported, map(map(block, "reportInfo"), "dynamicHeaderExport"));
 
             var overrides = map(map(block, "reportInfo"), "dynamicHeaderExport");
             overrides.put("emptySlotPolicy", "KEEP_TEMPLATE");
             overrides.put("sourceItemCode", "MISSING_CODE");
             overrides.put("sourceItemKey", "MISSING_KEY");
-            templates.saveDraft(draftId, Map.of("blocks", List.of(block)));
-            templates.ensureTable49PresetStructure();
-            Map<String, Object> stored = firstBlock(templates.getVersionDetail(draftId));
+            templateDraftService.saveDraft(draftId, Map.of("blocks", List.of(block)));
+            templateCatalogService.ensureTable49PresetStructure();
+            Map<String, Object> stored = firstBlock(templateDraftService.getVersionDetail(draftId));
             assertEquals(overrides, map(map(stored, "reportInfo"), "dynamicHeaderExport"));
             assertEquals(1L, list(stored, "items").stream().filter(i -> code.equals(i.get("itemCode"))).count());
-            assertTrue(templates.checkDraft(draftId).stream().anyMatch(issue ->
+            assertTrue(templateDraftService.checkDraft(draftId).stream().anyMatch(issue ->
                     "MISSING_HEADER_SOURCE_ITEM".equals(issue.getCode()) && "BLOCKING".equals(issue.getSeverity())));
         }
     }
@@ -328,11 +340,11 @@ class DynamicHeaderExportTest {
     }
 
     private long importedVersion(String shortCode) {
-        return id(templates.listTemplates("COST_0e182f78_" + shortCode, "COMMON", null).get(0), "latestVersionGid");
+        return id(templateCatalogService.listTemplates("COST_0e182f78_" + shortCode, "COMMON", null, null).get(0), "latestVersionGid");
     }
 
     private Map<String, Object> draftOf(long version) {
-        return templates.createDraftFromPublished(id(templates.getVersionDetail(version), "tmplGid"), version);
+        return templateDraftService.createDraftFromPublished(id(templateDraftService.getVersionDetail(version), "tmplGid"), version);
     }
 
     private long publishEdit(long version, Consumer<Map<String, Object>> edit) {
@@ -340,14 +352,14 @@ class DynamicHeaderExportTest {
         var block = firstBlock(draft);
         edit.accept(block);
         long draftId = id(draft, "tmplVersionGid");
-        var saved = templates.saveDraft(draftId, Map.of("blocks", List.of(block)));
-        templates.publishDraft(draftId, ((Number) saved.get("draftRev")).intValue(), "PUBLISH-" + draftId);
+        var saved = templateDraftService.saveDraft(draftId, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(draftId, ((Number) saved.get("draftRev")).intValue(), "PUBLISH-" + draftId);
         return draftId;
     }
 
     private Material bind(long version, String code, String name) {
-        bindings.registerNewMaterial(1001L, code, name, "", version, List.of("ORG_EAST"), false);
-        return new Material(materialRel(code), firstBlock(templates.getVersionDetail(version)));
+        bindingUseCase.registerNewMaterial(1001L, code, name, "", version, List.of("ORG_EAST"), false);
+        return new Material(materialRel(code), firstBlock(templateDraftService.getVersionDetail(version)));
     }
 
     private long materialRel(String code) {
@@ -357,17 +369,17 @@ class DynamicHeaderExportTest {
 
     private void save(Material material, String itemCode, Map<String, Object> values) {
         var row = Map.of("itemKey", item(material.block(), itemCode).get("itemKey"), "values", values);
-        fill.saveBlockData(material.rel(), "MAIN", Map.of("periodKey", PERIOD, "rows", List.of(row)));
+        saveBlockUseCase.saveBlockData(material.rel(), "MAIN", Map.of("periodKey", PERIOD, "rows", List.of(row)));
     }
 
     private Map<String, Object> values(Material material, String itemCode) {
-        var rows = list(fill.loadBlockRows(material.rel(), material.block(), PERIOD, 1, 1000), "rows");
+        var rows = list(fillDataFacade.loadBlockRows(material.rel(), material.block(), PERIOD, 1, 1000), "rows");
         return map(rows.stream().filter(r -> itemCode.equals(r.get("itemCode"))).findFirst().orElseThrow(), "values");
     }
 
     private void reimport(Material material, byte[] file) {
-        var preview = excel.previewImport(material.rel(), file, "SYNC_KEYS", List.of());
-        assertEquals("COMMITTED", excel.commitImport(id(preview, "execGid")).get("status"));
+        var preview = stageImportUseCase.previewImport(material.rel(), file, "SYNC_KEYS", List.of(), null, null);
+        assertEquals("COMMITTED", commitImportUseCase.commitImport(id(preview, "execGid")).get("status"));
     }
 
     private static XSSFWorkbook workbook(byte[] bytes) throws IOException {
@@ -380,7 +392,7 @@ class DynamicHeaderExportTest {
         assertTrue(book.isSheetHidden(book.getSheetIndex(sheet)));
         var json = new StringBuilder();
         for (Row row : sheet) json.append(row.getCell(0).getStringCellValue());
-        return JsonUtils.parseMap(json.toString());
+        return JsonCodec.parseMap(json.toString());
     }
 
     private static void assertSixColumns(Sheet sheet, Cell anchor) {

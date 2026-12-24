@@ -1,13 +1,17 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+
+import com.pipeline.report.adapter.port.FetchPageResponse;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pipeline.report.adapter.ExternalFetchAdapter;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.ExternalFetchPort;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -59,7 +63,7 @@ class CsvExportIntegrityG1Test {
     }
 
     /** 支持按页切片的可控分页假适配器（查询接口每页 500 行）。 */
-    static class FakeExternalFetchAdapter implements ExternalFetchAdapter {
+    static class FakeExternalFetchAdapter implements ExternalFetchPort {
         private List<String> expectedFields = List.of();
         private List<Map<String, Object>> rows = List.of();
 
@@ -95,10 +99,12 @@ class CsvExportIntegrityG1Test {
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper objectMapper;
-    @Autowired private MenuAuthAdapter authAdapter;
-    @Autowired private TemplateService templateService;
-    @Autowired private TaskBindingService taskBindingService;
-    @Autowired private MaterialFillService fillService;
+    @Autowired private MenuAuthPort authAdapter;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private FakeExternalFetchAdapter fakeAdapter;
     @Autowired private JdbcTemplate jdbc;
 
@@ -109,9 +115,9 @@ class CsvExportIntegrityG1Test {
         long rel = registerSplitDetailMaterial("G1-P01");
 
         // 2023 年灌 250 行（> 默认页长 100，共 3 页），2024/2025 各灌 120 行（均 > 默认页长 100），特征各异
-        fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2023", "rows", splitRows("2023", 250)));
-        fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2024", "rows", splitRows("2024", 120)));
-        fillService.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2025", "rows", splitRows("2025", 120)));
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2023", "rows", splitRows("2023", 250)));
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2024", "rows", splitRows("2024", 120)));
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", "YEAR:2025", "rows", splitRows("2025", 120)));
         UserContext.clear();
 
         // 逐页读取 2023 年数据（pageSize 默认 100），验证每页 100% 为 2023 且 total 恰为 250
@@ -225,12 +231,12 @@ class CsvExportIntegrityG1Test {
                 Map.of("fieldKey", "FK_NO", "fieldCode", "contractNo", "fieldName", "合同号", "dataType", "TEXT", "exportable", true),
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "amount", "fieldName", "金额", "dataType", "NUMBER", "exportable", true)
         ));
-        Map<String, Object> created = templateService.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", code, "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templateService.saveDraft(verGid, Map.of("blocks", List.of(block)));
-        templateService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(1001L, code, code, "", verGid, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(1001L, code, code, "", verGid, List.of("ORG_EAST"), false);
         long sourceIndexGid = ((Number) reg.get("sourceIndexGid")).longValue();
         jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE SOURCE_INDEX_GID = ?", sourceIndexGid);
         return jdbc.queryForObject(
@@ -241,8 +247,8 @@ class CsvExportIntegrityG1Test {
     /** 注册查询类资料，返回 ORG_NORTH 实例主键。 */
     private long registerQueryMaterial(String code) {
         UserContext.set(authAdapter.loadUserByUsername("admin"));
-        Long queryVerGid = templateService.ensureDefaultQueryTemplate();
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+        Long queryVerGid = templateCatalogService.ensureDefaultQueryTemplate();
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, code, code, "", queryVerGid, List.of("ORG_EAST", "ORG_NORTH"), false);
         long sourceIndexGid = ((Number) reg.get("sourceIndexGid")).longValue();
         Long rel = jdbc.queryForObject(

@@ -8,12 +8,9 @@ files:
   - frontend/src/domains/template/components/import.css
   - frontend/src/domains/template/types.ts
   - frontend/src/domains/template/views/TemplateCenterView.vue
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/template/domain/T1BlockMapper.java
   - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java
-  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java
   - backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateFromExcelPreviewRequest.java
   - backend/src/test/java/com/pipeline/report/TemplateBundleAndCatalogSeamTest.java

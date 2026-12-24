@@ -8,11 +8,10 @@ files:
   - frontend/src/domains/query/queryExport.test.ts
   - frontend/src/domains/query/types.ts
   - frontend/src/router/index.ts
-  - backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java
+  - backend/src/main/java/com/pipeline/report/adapter/port/ExternalFetchPort.java
   - backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java
   - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
   - frontend/src/domains/fill/views/DataCompileView.vue
-  - backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java
   - backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java
   - backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java
   - backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java

@@ -1,7 +1,7 @@
 package com.pipeline.report.module.fill.application;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
@@ -34,7 +34,7 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
     private final MaterialInstanceRepository instances;
     private final ExecutionLedgerService ledger;
     private final WriteGuardService guard;
-    private final MenuAuthAdapter auth;
+    private final MenuAuthPort auth;
     private final PlatformTransactionManager transactions;
 
     @Override
@@ -250,7 +250,7 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
 
     private final com.pipeline.report.module.template.facade.TemplateFacade templates;
     private final com.pipeline.report.shared.value.SnowflakeIdGenerator ids;
-    private final com.pipeline.report.adapter.OrgAdapter organizations;
+    private final com.pipeline.report.adapter.port.OrgPort organizations;
 
     // @feature binding @rule S04
     @Override

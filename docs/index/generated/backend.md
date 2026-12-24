@@ -14,49 +14,6 @@
 |---|---|---|---|
 | `main` | public | — | — |
 
-## com.pipeline.report.adapter
-
-### ExternalFetchAdapter
-
-`backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java` · interface · 0 个方法
-
-### ExternalFetchAdapter.FetchPageResponse
-
-`backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java` · class · 1 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `builder` | public | — | — |
-
-### FetchPageResponse.Builder
-
-`backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java` · class · 10 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `success` | public | — | — |
-| `sourceBatch` | public | — | — |
-| `errorMessage` | public | — | — |
-| `pageNo` | public | — | — |
-| `totalPages` | public | — | — |
-| `totalCount` | public | — | — |
-| `hasMore` | public | — | — |
-| `expectedFields` | public | — | — |
-| `rows` | public | — | — |
-| `build` | public | — | — |
-
-### MenuAuthAdapter
-
-`backend/src/main/java/com/pipeline/report/adapter/MenuAuthAdapter.java` · interface · 0 个方法
-
-### OrgAdapter
-
-`backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java` · interface · 0 个方法
-
-### OrgAdapter.OrgNode
-
-`backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java` · class · 0 个方法
-
 ## com.pipeline.report.adapter.mock
 
 ### MockExternalFetchAdapter
@@ -110,7 +67,7 @@
 
 ### FetchPageResponse
 
-`backend/src/main/java/com/pipeline/report/adapter/port/FetchPageResponse.java` · class · 19 个方法
+`backend/src/main/java/com/pipeline/report/adapter/port/FetchPageResponse.java` · class · 20 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -133,6 +90,24 @@
 | `setExpectedFields` | public | — | — |
 | `getRows` | public | — | — |
 | `setRows` | public | — | — |
+| `builder` | public | — | — |
+
+### FetchPageResponse.Builder
+
+`backend/src/main/java/com/pipeline/report/adapter/port/FetchPageResponse.java` · class · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `success` | public | — | — |
+| `sourceBatch` | public | — | — |
+| `errorMessage` | public | — | — |
+| `pageNo` | public | — | — |
+| `totalPages` | public | — | — |
+| `totalCount` | public | — | — |
+| `hasMore` | public | — | — |
+| `expectedFields` | public | — | — |
+| `rows` | public | — | — |
+| `build` | public | — | — |
 
 ### MenuAuthPort
 
@@ -219,10 +194,11 @@
 
 ### JacksonAndAsyncConfig
 
-`backend/src/main/java/com/pipeline/report/bootstrap/JacksonAndAsyncConfig.java` · class · @Configuration · 2 个方法
+`backend/src/main/java/com/pipeline/report/bootstrap/JacksonAndAsyncConfig.java` · class · @Configuration · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `snowflakeIdGenerator` | public | — | — |
 | `longToStringCustomizer` | public | — | — |
 | `reportTaskExecutor` | public | — | — |
 
@@ -237,148 +213,6 @@
 | `isLocalOrDemo` | private | — | — |
 | `addCorsMappings` | public | — | — |
 | `addInterceptors` | public | — | `authAdapter.loadUserByUsername` |
-
-## com.pipeline.report.common
-
-### ApiResponse
-
-`backend/src/main/java/com/pipeline/report/common/ApiResponse.java` · class · 3 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `ok` | public | — | — |
-| `ok (重载2)` | public | — | — |
-| `error` | public | — | — |
-
-### BatchQuery
-
-`backend/src/main/java/com/pipeline/report/common/BatchQuery.java` · class · 2 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `BatchQuery` | private | — | — |
-| `forEach` | public | — | — |
-
-### BizException
-
-`backend/src/main/java/com/pipeline/report/common/BizException.java` · class · 4 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `BizException` | public | — | — |
-| `BizException (重载2)` | public | — | — |
-| `BizException (重载3)` | public | — | — |
-| `getIssues` | public | — | — |
-
-### CurrentUser
-
-`backend/src/main/java/com/pipeline/report/common/CurrentUser.java` · class · 4 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `hasMenu` | public | — | — |
-| `hasRole` | public | — | — |
-| `toShared` | public | — | — |
-| `fromShared` | public | — | — |
-
-### DecimalUtils
-
-`backend/src/main/java/com/pipeline/report/common/DecimalUtils.java` · class · 5 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `DecimalUtils` | private | — | — |
-| `parse` | public | — | — |
-| `toCanonicalString` | public | — | — |
-| `exceedsConstraint` | public | — | — |
-| `formatDisplay` | public | — | — |
-
-### GlobalExceptionHandler
-
-`backend/src/main/java/com/pipeline/report/common/GlobalExceptionHandler.java` · class · 0 个方法
-
-### JsonUtils
-
-`backend/src/main/java/com/pipeline/report/common/JsonUtils.java` · class · 11 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `JsonUtils` | private | — | — |
-| `mapper` | public | — | — |
-| `toJson` | public | — | — |
-| `fromJson` | public | — | — |
-| `fromJson (重载2)` | public | — | — |
-| `parseMap` | public | — | — |
-| `parseFilters` | public | — | — |
-| `parseMap (重载2)` | public | — | — |
-| `parseMapExact` | public | — | — |
-| `parseMapExact (重载2)` | public | — | — |
-| `sha256` | public | — | — |
-
-### SnowflakeIdGenerator
-
-`backend/src/main/java/com/pipeline/report/common/SnowflakeIdGenerator.java` · class · @Component · 0 个方法
-
-### UserContext
-
-`backend/src/main/java/com/pipeline/report/common/UserContext.java` · class · 5 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `UserContext` | private | — | — |
-| `set` | public | — | — |
-| `get` | public | — | — |
-| `require` | public | — | — |
-| `clear` | public | — | — |
-
-### ValidationIssue
-
-`backend/src/main/java/com/pipeline/report/common/ValidationIssue.java` · class · 0 个方法
-
-### WriteGuardService
-
-`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · @Service · 5 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `loadContext` | public | — | — |
-| `requireReadable` | public | — | — |
-| `requireTaskAndBindingActive` | public | — | — |
-| `requireWritable` | public | — | — |
-| `requireWritable (重载2)` | public | — | — |
-
-### WriteGuardService.InstanceContext
-
-`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · 26 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `getRelUnitGid` | public | — | — |
-| `getTaskGid` | public | — | — |
-| `getDataVersionGid` | public | — | — |
-| `getSourceIndexGid` | public | — | — |
-| `getSourceCompId` | public | — | — |
-| `getTmplVersionGid` | public | — | — |
-| `getBindingRev` | public | — | — |
-| `getDataRev` | public | — | — |
-| `getCurrentRoundGid` | public | — | — |
-| `getProcessNode` | public | — | — |
-| `getRoundState` | public | — | — |
-| `getReportBasis` | public | — | — |
-| `getRoundRev` | public | — | — |
-| `isInstanceFrozen` | public | — | — |
-| `isVersionFrozen` | public | — | — |
-| `isFreezeOverride` | public | — | — |
-| `isEffectiveFrozen` | public | — | — |
-| `getBusinessState` | public | — | — |
-| `getBlockState` | public | — | — |
-| `getBindingGid` | public | — | — |
-| `getBindingState` | public | — | — |
-| `getBindingTmplVersionGid` | public | — | — |
-| `getLatestBindingRev` | public | — | — |
-| `isRequireValidation` | public | — | — |
-| `isAllowProxyFill` | public | — | — |
-| `isQueryOnly` | public | — | — |
 
 ## com.pipeline.report.engine.formula
 
@@ -674,30 +508,6 @@
 
 ## com.pipeline.report.kernel.guard
 
-### ApprovalInstancePort
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · interface · 0 个方法
-
-### ApprovalInstancePort.ApprovalChange
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · interface · 0 个方法
-
-### ApprovalInstancePort.Passed
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
-
-### ApprovalInstancePort.Returned
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
-
-### ApprovalInstancePort.Submitted
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
-
-### ApprovalInstancePort.Withdrawn
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java` · record · 0 个方法
-
 ### ChangeOrigin
 
 `backend/src/main/java/com/pipeline/report/kernel/guard/ChangeOrigin.java` · enum · 1 个方法
@@ -705,14 +515,6 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `rejectClientValue` | private | — | — |
-
-### InstanceBusinessDataPort
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/InstanceBusinessDataPort.java` · interface · 0 个方法
-
-### InstanceLockPort
-
-`backend/src/main/java/com/pipeline/report/kernel/guard/InstanceLockPort.java` · interface · 0 个方法
 
 ### InstanceSnapshot
 
@@ -788,18 +590,6 @@
 | `scopedBlockKey` | public | — | — |
 | `readBlockState` | public | — | — |
 | `writeBlockState` | public | — | — |
-
-## com.pipeline.report.module.aggregate
-
-### UnitAggregationService
-
-`backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` · class · @Service · 3 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `listAggregationCandidates` | public | — | — |
-| `previewAggregate` | public | — | — |
-| `executeAggregate` | public | — | — |
 
 ## com.pipeline.report.module.aggregate.application
 
@@ -893,30 +683,6 @@
 | `listAggregateCandidates` | public | — | — |
 | `previewAggregate` | public | — | — |
 | `executeAggregate` | public | — | — |
-
-## com.pipeline.report.module.approval
-
-### ApprovalService
-
-`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · @Service · 7 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `QualificationContext` | public | — | — |
-| `evaluateQualification` | public | — | — |
-| `evaluateQualifications` | public | — | — |
-| `submit` | public | — | — |
-| `review` | public | — | — |
-| `withdraw` | public | — | — |
-| `listApprovalHistory` | public | — | — |
-
-### ApprovalService.QualificationResult
-
-`backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` · class · 1 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `from` | package | — | — |
 
 ## com.pipeline.report.module.approval.application
 
@@ -1040,7 +806,7 @@
 
 ### ApprovalController
 
-`backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` · class · @RestController · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` · class · @RestController · 17 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1051,32 +817,16 @@
 | `reopen` | public | — | — |
 | `batchReview` | public | — | — |
 | `batchSubmit` | public | — | — |
-| `parseRelUnitGids` | private | — | — |
-
-## com.pipeline.report.module.calc
-
-### CalcAndValidateService
-
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 5 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `executeCalculate` | public | — | — |
-| `executeCalculate (重载2)` | public | — | — |
-| `validateMaterial` | public | — | — |
-| `previewValidationSource` | public | — | — |
-| `legacy` | private | — | — |
-
-### FormulaExpressionEngine
-
-`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 4 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `FormulaExpressionEngine` | private | — | — |
-| `validateSyntax` | public | — | — |
-| `collectIdentifiers` | public | — | — |
-| `evaluateNumeric` | public | — | — |
+| `SubmitRequest` | public | — | — |
+| `ReviewRequest` | public | — | — |
+| `WithdrawRequest` | public | — | — |
+| `ReopenRequest` | public | — | — |
+| `BatchSubmitRequest` | public | — | — |
+| `BatchReviewRequest` | public | — | — |
+| `ActionResult` | public | — | — |
+| `ReopenResult` | public | — | — |
+| `BatchSubmitResult` | public | — | — |
+| `BatchReviewResult` | public | — | — |
 
 ## com.pipeline.report.module.calc.application
 
@@ -1284,38 +1034,6 @@
 |---|---|---|---|
 | `deserialize` | public | — | — |
 
-## com.pipeline.report.module.excel
-
-### DynamicHeaderExportResolver
-
-`backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java` · class · 4 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `DynamicHeaderExportResolver` | private | — | — |
-| `ResolvedBlockExport` | public | — | — |
-| `resolve` | public | — | — |
-| `isMeaningfulValue` | package | — | — |
-
-### ExcelService
-
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 12 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `exportQueryReport` | public | — | — |
-| `exportOriginalLayout` | public | — | — |
-| `exportPresentationLayout` | public | — | — |
-| `exportMaterial` | public | — | — |
-| `exportMaterial (重载2)` | public | — | — |
-| `exportMaterial (重载3)` | public | — | — |
-| `exportMaterial (重载4)` | public | — | — |
-| `exportMergedPresentation` | public | — | — |
-| `previewImport` | public | — | — |
-| `previewImport (重载2)` | public | — | — |
-| `previewImport (重载3)` | public | — | — |
-| `commitImport` | public | — | — |
-
 ## com.pipeline.report.module.excel.application
 
 ### CommitImportUseCase
@@ -1501,35 +1219,6 @@
 | `previewImport` | public | — | — |
 | `commitImport` | public | — | — |
 
-## com.pipeline.report.module.fetch
-
-### FetchExecutionService
-
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` · class · @Service · 3 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `previewFetch` | public | — | — |
-| `previewFetch (重载2)` | public | — | — |
-| `commitFetch` | public | — | — |
-
-### FetchProfileService
-
-`backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` · class · @Service · 10 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `LockedRoute` | public | — | — |
-| `listProfiles` | public | — | — |
-| `getProfileDetail` | public | — | — |
-| `listTemplateBlockCandidates` | public | — | — |
-| `createProfile` | public | — | — |
-| `updateProfile` | public | — | — |
-| `deleteProfile` | public | — | — |
-| `assertProfileCompatibleWithDataVersion` | public | — | — |
-| `resolveLockedRoute` | public | — | — |
-| `listLockedRoutesForTemplate` | public | — | — |
-
 ## com.pipeline.report.module.fetch.application
 
 ### BatchFetchUseCase
@@ -1668,7 +1357,7 @@
 
 ### FetchExecutionController
 
-`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` · class · @RestController · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` · class · @RestController · 9 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1677,13 +1366,14 @@
 | `BatchFetchItemRequest` | public | — | — |
 | `BatchFetchRequest` | public | — | — |
 | `previewFetch` | public | — | — |
-| `previewFetch (重载2)` | public | — | — |
 | `commitFetch` | public | — | — |
 | `batchFetch` | public | — | — |
+| `FetchPreview` | public | — | — |
+| `BatchFetchResult` | public | — | — |
 
 ### FetchProfileController
 
-`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java` · class · @RestController · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java` · class · @RestController · 10 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1695,32 +1385,8 @@
 | `createProfile` | public | — | — |
 | `updateProfile` | public | — | — |
 | `deleteProfile` | public | — | — |
-
-## com.pipeline.report.module.fill
-
-### MaterialFillService
-
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 17 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `saveMultiOrgBlockData` | public | — | — |
-| `loadMultiOrgFilteredRows` | public | — | — |
-| `selectedCompanies` | private | — | — |
-| `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve` |
-| `matchesFilters` | private | — | — |
-| `reviewCopiedAggregation` | public | — | — |
-| `saveBlockData` | public | — | — |
-| `saveGeneratedBlockData` | public | — | — |
-| `setBusinessState` | public | — | — |
-| `setSingleFreeze` | public | — | — |
-| `hasAnyBusinessData` | public | — | — |
-| `loadBlockRows` | public | — | — |
-| `resolveEntityTable` | public | — | — |
-| `resolveEntityPk` | public | — | — |
-| `itemsByKey` | public | — | — |
-| `cellConfigOf` | public | — | — |
-| `cellDataType` | public | — | — |
+| `ProfileDetail` | public | — | — |
+| `ProfileDeletion` | public | — | — |
 
 ## com.pipeline.report.module.fill.application
 
@@ -1891,11 +1557,31 @@
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
 
+### FillInstanceFacade.ApprovalChange
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
+
 ### FillInstanceFacade.BlockMetadata
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
 
 ### FillInstanceFacade.CreatedInstance
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
+### FillInstanceFacade.Passed
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
+### FillInstanceFacade.Returned
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
+### FillInstanceFacade.Submitted
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
+### FillInstanceFacade.Withdrawn
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
 
@@ -2039,38 +1725,17 @@
 
 ## com.pipeline.report.module.job
 
-### AsyncJobService
-
-`backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java` · class · @Service · 4 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `createJob` | public | — | — |
-| `runAsync` | public | — | — |
-| `getJob` | public | — | — |
-| `listJobs` | public | — | — |
-
-### AuditLogService
-
-`backend/src/main/java/com/pipeline/report/module/job/AuditLogService.java` · class · @Service · 4 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `record` | public | — | — |
-| `record (重载2)` | public | — | — |
-| `queryLogs` | public | — | — |
-| `queryLogs (重载2)` | public | — | — |
-
 ### JobAndAuditController
 
-`backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java` · class · @RestController · 4 个方法
+`backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java` · class · @RestController · 5 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listAuditLogs` | public | — | `auditLogService.queryLogs`, `authAdapter.requireMenu` |
-| `listJobs` | public | — | `asyncJobService.listJobs` |
-| `getJob` | public | — | `asyncJobService.getJob` |
+| `listJobs` | public | — | `asyncJobQueryService.listJobs` |
+| `getJob` | public | — | `asyncJobQueryService.getJob` |
 | `requireJobAccess` | private | — | — |
+| `JobDetail` | public | — | — |
 
 ## com.pipeline.report.module.ops.application
 
@@ -2080,14 +1745,14 @@
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `dataTables` | private | — | `templateService.listEntityDataCatalogs` |
+| `dataTables` | private | — | `templateCatalogService.listEntityDataCatalogs` |
 | `dryRun` | public | — | — |
-| `execute` | public | — | `auditLogService.record`, `templateService.importT1Templates` |
+| `execute` | public | — | `auditLogService.record`, `templateExcelImportService.importT1Templates` |
 | `requireAdmin` | private | — | `authAdapter.requireMenu` |
-| `analyze` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_RULE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.fetchProfileReferrersForRebuild` |
+| `analyze` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_RULE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateCatalogService.fetchProfileReferrers` |
 | `templateLabel` | private | OOS_PC_RPT_TEMPLATE | — |
-| `deleteMaterialsAndTemplates` | private | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_ASYNC_JOB, OOS_PC_RPT_CHANGE_LOG, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_RPT_EXEC_STAGE, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.deleteTemplate` |
-| `restoreBindings` | private | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `taskBindingService.registerNewMaterial` |
+| `deleteMaterialsAndTemplates` | private | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_ASYNC_JOB, OOS_PC_RPT_CHANGE_LOG, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_RPT_EXEC_STAGE, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateCatalogService.deleteTemplate` |
+| `restoreBindings` | private | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
 | `writeBackup` | private | — | — |
 | `suffixOf` | private | — | — |
 | `placeholders` | private | — | — |
@@ -2110,26 +1775,12 @@
 
 ### OpsTemplateRebuildController
 
-`backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java` · class · @RestController · 1 个方法
+`backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java` · class · @RestController · 2 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `rebuildEntityTemplates` | public | — | `rebuildService.dryRun`, `rebuildService.execute` |
-
-## com.pipeline.report.module.query
-
-### QueryReportService
-
-`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · @Service · 6 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `QueryReportService` | public | — | — |
-| `executeMaterialQuery` | public | — | — |
-| `executeMaterialQuery (重载2)` | public | — | — |
-| `executeTemplateQuery` | public | — | — |
-| `executeTemplateQuery (重载2)` | public | — | — |
-| `exportQueryCsvToTempFile` | public | — | — |
+| `RebuildReport` | public | — | — |
 
 ## com.pipeline.report.module.query.application
 
@@ -2250,10 +1901,12 @@
 
 ### MetaQueryController
 
-`backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java` · class · @RestController · 6 个方法
+`backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java` · class · @RestController · 8 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `Identity` | public | — | — |
+| `OrgView` | public | — | — |
 | `me` | public | — | `authAdapter.listAllUsers`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
 | `orgTree` | public | — | `orgAdapter.listAllActiveOrgs` |
 | `manageableOrgs` | public | — | `orgAdapter.listSelfAndDescendants` |
@@ -2263,18 +1916,21 @@
 
 ### QueryReportController
 
-`backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` · class · @RestController · 4 个方法
+`backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` · class · @RestController · 7 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `searchQueryReport` | public | — | `authAdapter.requireMenu`, `fetchAdapter.fetchPage` |
 | `executeQueryTemplate` | public | — | `queryReportService.executeTemplateQuery` |
 | `enforceManageableOrgParams` | private | — | `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
+| `SearchRequest` | public | — | — |
+| `TemplateQueryRequest` | public | — | — |
 | `resolvePageNum` | private | — | — |
+| `TemplateQueryResult` | public | — | — |
 
 ### WorkspaceQueryController
 
-`backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` · class · @RestController · 6 个方法
+`backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` · class · @RestController · 11 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2284,42 +1940,11 @@
 | `getMaterial` | public | — | `workspaceQueryService.getMaterialDetail` |
 | `getAllBlocks` | public | — | `workspaceQueryService.getAllBlocksPreview` |
 | `getMultiOrgData` | public | — | `workspaceQueryService.getMultiOrgBlockData` |
-
-## com.pipeline.report.module.task
-
-### TaskAndVersionService
-
-`backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` · class · @Service · 8 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `listTasks` | public | — | — |
-| `listTaskScopes` | public | — | — |
-| `updateTaskScope` | public | — | — |
-| `listDataVersions` | public | — | — |
-| `setVersionFreeze` | public | — | — |
-| `bindFetchProfile` | public | — | — |
-| `copyDataVersion` | public | — | — |
-| `copyDataVersion (重载2)` | public | — | — |
-
-### TaskBindingService
-
-`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 12 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `ensureDefaultQueryMaterial` | public | — | — |
-| `listTaskBindings` | public | — | — |
-| `registerNewMaterial` | public | — | — |
-| `registerNewMaterial (重载2)` | public | — | — |
-| `createInitialBinding` | public | — | — |
-| `createInitialBinding (重载2)` | public | — | — |
-| `updateBindingConfig` | public | — | — |
-| `updateBindingConfig (重载2)` | public | — | — |
-| `updateBindingConfig (重载3)` | public | — | — |
-| `updateDisplayOrder` | public | — | — |
-| `previewRebind` | public | — | — |
-| `adoptMigration` | public | — | — |
+| `MaterialQueryRequest` | public | — | — |
+| `MaterialList` | public | — | — |
+| `MaterialQueryResult` | public | — | — |
+| `MaterialDetail` | public | — | — |
+| `MultiOrgPage` | public | — | — |
 
 ## com.pipeline.report.module.task.application
 
@@ -2560,90 +2185,6 @@
 | `Preview` | public | — | — |
 | `Adopted` | public | — | — |
 
-## com.pipeline.report.module.template
-
-### EntityCatalogSyncService
-
-`backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` · class · @Service · 2 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `lastSyncResult` | public | — | — |
-| `sync` | public | — | — |
-
-### HeaderAssembler
-
-`backend/src/main/java/com/pipeline/report/module/template/HeaderAssembler.java` · class · 3 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `HeaderAssembler` | private | — | — |
-| `parseHeaderPath` | public | — | — |
-| `assemble` | public | — | — |
-
-### HeaderAssembler.AssembledHeader
-
-`backend/src/main/java/com/pipeline/report/module/template/HeaderAssembler.java` · class · 0 个方法
-
-### HeaderAssembler.HeaderGroup
-
-`backend/src/main/java/com/pipeline/report/module/template/HeaderAssembler.java` · class · 0 个方法
-
-### TemplateController
-
-`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @Component · 1 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `count` | public | — | `catalogService.countTemplates` |
-
-### TemplateExcelImportService
-
-`backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java` · class · @Service · 3 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `generateStandardTemplateWorkbook` | public | — | — |
-| `previewExcel` | public | — | — |
-| `createTemplatesFromPreview` | public | — | — |
-
-### TemplateService
-
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 30 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `countTemplates` | public | — | `catalogService.countTemplates` |
-| `listTemplates` | public | — | `catalogService.listTemplates` |
-| `listTemplates (重载2)` | public | — | `catalogService.listTemplates` |
-| `getPublishOverview` | public | — | `catalogService.getPublishOverview` |
-| `listCustomTypes` | public | — | `catalogService.listCustomTypes` |
-| `createCustomType` | public | — | `catalogService.createCustomType` |
-| `deleteCustomType` | public | — | `catalogService.deleteCustomType` |
-| `isQueryOnlyVersion` | public | — | `catalogService.isQueryOnlyVersion` |
-| `ensureTable49PresetStructure` | public | — | `catalogService.ensureTable49PresetStructure` |
-| `ensureDefaultQueryTemplate` | public | — | `catalogService.ensureDefaultQueryTemplate` |
-| `listVersions` | public | — | `draftService.listVersions` |
-| `createTemplate` | public | — | `catalogService.createTemplate` |
-| `deleteTemplate` | public | — | `catalogService.deleteTemplate` |
-| `fetchProfileReferrersForRebuild` | public | — | `catalogService.fetchProfileReferrers` |
-| `createDraftFromPublished` | public | — | `draftService.createDraftFromPublished` |
-| `getVersionDetail` | public | — | `draftService.getVersionDetail` |
-| `saveDraft` | public | — | `draftService.saveDraft` |
-| `checkDraft` | public | — | `draftService.checkDraft` |
-| `publishDraft` | public | — | `publishService.publishDraft` |
-| `resolveExcelImportPolicy` | public | — | — |
-| `listEntityDataCatalogs` | public | — | `catalogService.listEntityDataCatalogs` |
-| `findEntityCatalogByGid` | public | — | `catalogService.findEntityCatalogByGid` |
-| `findEntityCatalogByTable` | public | — | `catalogService.findEntityCatalogByTable` |
-| `importT1Templates` | public | — | `excelImportService.importT1Templates` |
-| `exportConfigBundle` | public | — | `bundleService.exportConfigBundle` |
-| `getSampleConfigBundle` | public | — | `bundleService.getSampleConfigBundle` |
-| `previewConfigBundleImport` | public | — | `bundleService.previewConfigBundleImport` |
-| `importConfigBundleToDraft` | public | — | `bundleService.importConfigBundleToDraft` |
-| `computeCanonicalFingerprint` | public | — | `bundleService.computeCanonicalFingerprint` |
-| `canonicalizeForHash` | private | — | — |
-
 ## com.pipeline.report.module.template.application
 
 ### EntityCatalogSyncService
@@ -2747,7 +2288,7 @@
 | `checkDraft` | public | — | — |
 | `buildCheckContext` | public | — | — |
 | `copyVersionContent` | public | — | — |
-| `toCommonIssue` | public | — | — |
+| `toApiIssue` | public | — | — |
 | `requireTemplateViewMenu` | private | — | — |
 | `ensureRuleKeysUniquePerBlock` | private | — | — |
 | `ensureReferencedRuleKeysKept` | private | — | — |
@@ -3144,15 +2685,16 @@
 
 ### EntityCatalogController
 
-`backend/src/main/java/com/pipeline/report/module/template/web/EntityCatalogController.java` · class · @RestController · 1 个方法
+`backend/src/main/java/com/pipeline/report/module/template/web/EntityCatalogController.java` · class · @RestController · 2 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `syncStatus` | public | — | `syncService.lastSyncResult` |
+| `SyncStatus` | public | — | — |
 
 ### TemplateCatalogController
 
-`backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` · class · @RestController · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` · class · @RestController · 13 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -3164,10 +2706,15 @@
 | `deleteType` | public | — | `catalogService.deleteCustomType` |
 | `create` | public | — | `catalogService.createTemplate` |
 | `deleteTemplate` | public | — | `catalogService.deleteTemplate` |
+| `TemplateCount` | public | — | — |
+| `PublishOverview` | public | — | — |
+| `CustomType` | public | — | — |
+| `TypeDeletion` | public | — | — |
+| `TemplateDeletion` | public | — | — |
 
 ### TemplateImportController
 
-`backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java` · class · @RestController · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java` · class · @RestController · 14 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -3179,10 +2726,16 @@
 | `downloadStandardImportTemplate` | public | — | `excelImportService.generateStandardTemplateWorkbook` |
 | `previewImportExcel` | public | — | `excelImportService.previewExcel` |
 | `createFromExcelPreview` | public | — | `excelImportService.createTemplatesFromPreview` |
+| `T1ImportResult` | public | — | — |
+| `ConfigBundle` | public | — | — |
+| `BundlePreview` | public | — | — |
+| `BundleImportResult` | public | — | — |
+| `ExcelPreview` | public | — | — |
+| `ExcelCreationResult` | public | — | — |
 
 ### TemplateVersionController
 
-`backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` · class · @RestController · 6 个方法
+`backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` · class · @RestController · 7 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -3192,6 +2745,7 @@
 | `saveDraft` | public | — | `draftService.saveDraft` |
 | `check` | public | — | `draftService.checkDraft` |
 | `publish` | public | — | `publishService.publishDraft` |
+| `VersionDetail` | public | — | — |
 
 ## com.pipeline.report.module.template.web.dto
 

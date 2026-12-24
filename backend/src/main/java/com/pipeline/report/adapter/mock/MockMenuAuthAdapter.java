@@ -1,10 +1,9 @@
 package com.pipeline.report.adapter.mock;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.adapter.port.MenuAuthPort;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.CurrentUser;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.CurrentUser;
+import com.pipeline.report.shared.identity.UserContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,12 +15,11 @@ import java.util.Set;
 
 /**
  * 演示/本地菜单权限适配器：仅 {@code local} / {@code demo} Profile 加载（ARCH-06）。
- * 同时实现防腐端口 {@link MenuAuthPort} 与过渡兼容接口 {@link MenuAuthAdapter}。
  */
 @Component
 @Profile({"local", "demo"})
 @RequiredArgsConstructor
-public class MockMenuAuthAdapter implements MenuAuthPort, MenuAuthAdapter {
+public class MockMenuAuthAdapter implements MenuAuthPort {
 
     private final JdbcTemplate jdbcTemplate;
 

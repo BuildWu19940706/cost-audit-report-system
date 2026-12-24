@@ -1,8 +1,8 @@
 package com.pipeline.report.kernel.guard;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
 import com.pipeline.report.shared.identity.UserContext;
 import lombok.RequiredArgsConstructor;
@@ -12,8 +12,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class WriteGuardService {
     private final MaterialContextReader reader;
-    private final MenuAuthAdapter auth;
-    private final OrgAdapter org;
+    private final MenuAuthPort auth;
+    private final OrgPort org;
     private final WritePolicy policy;
 
     public InstanceSnapshot loadFreshSnapshot(long relUnitGid) {

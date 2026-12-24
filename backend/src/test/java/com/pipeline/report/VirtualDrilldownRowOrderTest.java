@@ -1,11 +1,12 @@
 package com.pipeline.report;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,13 +30,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VirtualDrilldownRowOrderTest {
 
     @Autowired
-    private MenuAuthAdapter users;
+    private MenuAuthPort users;
     @Autowired
-    private TemplateService templates;
+    private TemplateCatalogService templateCatalogService;
     @Autowired
-    private TaskBindingService bindings;
+    private TemplatePublishService templatePublishService;
     @Autowired
-    private MaterialFillService fill;
+    private TemplateDraftService templateDraftService;
+    @Autowired
+    private BindingUseCase bindingUseCase;
+
     @Autowired
     private WorkspaceQueryService workspaceQuery;
 
@@ -54,9 +58,9 @@ class VirtualDrilldownRowOrderTest {
     @SuppressWarnings("unchecked")
     void virtualDrilldownRowSortsByCostMonitorIdWithNormalRows() {
         long version = publishDetailTemplate();
-        bindings.registerNewMaterial(1001L, "VRT-900", "上级常规资料", "", version,
+        bindingUseCase.registerNewMaterial(1001L, "VRT-900", "上级常规资料", "", version,
                 List.of("ORG_HQ", "ORG_EAST"), false);
-        bindings.registerNewMaterial(1001L, "VRT-100", "下级填报资料", "", version,
+        bindingUseCase.registerNewMaterial(1001L, "VRT-100", "下级填报资料", "", version,
                 List.of("ORG_EAST"), false);
 
         List<Map<String, Object>> items = (List<Map<String, Object>>)
@@ -84,14 +88,14 @@ class VirtualDrilldownRowOrderTest {
                         "dataType", "NUMBER", "visible", true, "exportable", true)
         ));
 
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "VRT_ORDER_TMPL", "tmplName", "虚拟行排序测试模板", "scopeType", "COMMON",
                 "blocks", List.of(block)));
         long version = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(version, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(version, Map.of(
                 "expectedDraftRev", created.get("draftRev"),
                 "blocks", List.of(block)));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-VRT-ORDER");
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-VRT-ORDER");
         return version;
     }
 

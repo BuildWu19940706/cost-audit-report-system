@@ -1,12 +1,15 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.excel.application.StageImportUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -36,12 +39,15 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 @Transactional
 class Cr021ReportTest {
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
     @Autowired JdbcTemplate jdbc;
-    @Autowired ExcelService excel;
+    @Autowired ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired StageImportUseCase stageImportUseCase;
 
     private long version;
     private long rel;
@@ -50,7 +56,7 @@ class Cr021ReportTest {
     @SuppressWarnings("unchecked")
     void prepare() {
         UserContext.set(users.loadUserByUsername("admin"));
-        var template = templates.createTemplate(Map.of(
+        var template = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR021",
                 "tmplName", "CR021整表标准导出",
                 "scopeType", "COMMON",
@@ -82,9 +88,9 @@ class Cr021ReportTest {
                             : ""));
         }
         version = ((Number) template.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(version, Map.of("blocks", blocks));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-CR021");
-        var material = bindings.registerNewMaterial(1001L, "CR021-MAT", "CR021资料", "", version,
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-CR021");
+        var material = bindingUseCase.registerNewMaterial(1001L, "CR021-MAT", "CR021资料", "", version,
                 List.of("ORG_EAST"), false);
         rel = jdbc.queryForObject("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT "
                 + "WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
@@ -102,7 +108,7 @@ class Cr021ReportTest {
     }
 
     private byte[] export() {
-        return excel.exportMaterial(rel, "TASK_PERIOD", "STANDARD");
+        return exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
     }
 
     @SuppressWarnings("unchecked")
@@ -111,7 +117,7 @@ class Cr021ReportTest {
         assertNotNull(sheet);
         var json = new StringBuilder();
         sheet.forEach(row -> json.append(text(row.getCell(0))));
-        return JsonUtils.parseMap(json.toString());
+        return JsonCodec.parseMap(json.toString());
     }
 
     @SuppressWarnings("unchecked")
@@ -145,9 +151,9 @@ class Cr021ReportTest {
     // @feature excel-io @rule AT19
     @Test
     void wholeTableStandardExportStacksBlocksAndSetsPrintLayout() throws Exception {
-        fill.saveBlockData(rel, "A", Map.of("rows", List.of(Map.of("values",
+        saveBlockUseCase.saveBlockData(rel, "A", Map.of("rows", List.of(Map.of("values",
                 Map.of("f0", "很长的合同名称用于验证列宽按内容自适应", "f1", "短")))));
-        fill.saveBlockData(rel, "C", Map.of("rows", List.of(Map.of("values",
+        saveBlockUseCase.saveBlockData(rel, "C", Map.of("rows", List.of(Map.of("values",
                 Map.of("f0", "短")))));
         byte[] bytes = export();
         try (Workbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
@@ -229,7 +235,7 @@ class Cr021ReportTest {
             wb.write(out);
             edited = out.toByteArray();
         }
-        var result = excel.previewImport(rel, edited, "SYNC_KEYS", List.of());
+        var result = stageImportUseCase.previewImport(rel, edited, "SYNC_KEYS", List.of(), null, null);
         assertEquals(0, ((Number) result.get("totalRows")).intValue());
         assertEquals(0, ((Number) result.get("insertCount")).intValue());
     }
@@ -250,7 +256,7 @@ class Cr021ReportTest {
             wb.write(out);
             edited = out.toByteArray();
         }
-        var result = excel.previewImport(rel, edited, "SYNC_KEYS", List.of());
+        var result = stageImportUseCase.previewImport(rel, edited, "SYNC_KEYS", List.of(), null, null);
         assertEquals(1, ((Number) result.get("insertCount")).intValue());
     }
 }

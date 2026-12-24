@@ -90,8 +90,8 @@
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
 | GET | `/api/v1/audit-logs` | `JobAndAuditController#listAuditLogs` | `auditLogService.queryLogs`<br>`authAdapter.requireMenu` | — |
-| GET | `/api/v1/jobs` | `JobAndAuditController#listJobs` | `asyncJobService.listJobs` | — |
-| GET | `/api/v1/jobs/{jobGid}` | `JobAndAuditController#getJob` | `asyncJobService.getJob` | — |
+| GET | `/api/v1/jobs` | `JobAndAuditController#listJobs` | `asyncJobQueryService.listJobs` | — |
+| GET | `/api/v1/jobs/{jobGid}` | `JobAndAuditController#getJob` | `asyncJobQueryService.getJob` | — |
 
 ## MaterialFillController
 

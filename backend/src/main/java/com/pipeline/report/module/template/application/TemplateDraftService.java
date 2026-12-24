@@ -2,7 +2,7 @@ package com.pipeline.report.module.template.application;
 
 import com.pipeline.report.adapter.port.MenuAuthPort;
 import com.pipeline.report.kernel.audit.AuditLogService;
-import com.pipeline.report.module.template.HeaderAssembler;
+import com.pipeline.report.engine.grid.HeaderAssembler;
 import com.pipeline.report.module.template.domain.TemplateCheckContext;
 import com.pipeline.report.module.template.domain.TemplateCheckEngine;
 import com.pipeline.report.module.template.domain.ValidationIssue;
@@ -10,7 +10,7 @@ import com.pipeline.report.module.template.facade.TemplateDefinition;
 import com.pipeline.report.module.template.infra.TemplateDefinitionRepository;
 import com.pipeline.report.module.template.infra.TemplateRepository;
 import com.pipeline.report.module.template.infra.TemplateVersionRepository;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
 import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.shared.jdbc.JsonCodec;
@@ -235,11 +235,11 @@ public class TemplateDraftService {
     }
 
     /**
-     * 兼容既有 {@code common.ValidationIssue} 契约的检查入口。
+     * 兼容既有 {@code shared.api.ValidationIssue} 契约的检查入口。
      */
     // @feature template-designer @rule M19
-    public List<com.pipeline.report.common.ValidationIssue> checkDraft(Long tmplVersionGid) {
-        return checkDraftDomain(tmplVersionGid).stream().map(TemplateDraftService::toCommonIssue).toList();
+    public List<com.pipeline.report.shared.api.ValidationIssue> checkDraft(Long tmplVersionGid) {
+        return checkDraftDomain(tmplVersionGid).stream().map(TemplateDraftService::toApiIssue).toList();
     }
 
     /**
@@ -366,8 +366,8 @@ public class TemplateDraftService {
         }
     }
 
-    public static com.pipeline.report.common.ValidationIssue toCommonIssue(ValidationIssue issue) {
-        return com.pipeline.report.common.ValidationIssue.builder()
+    public static com.pipeline.report.shared.api.ValidationIssue toApiIssue(ValidationIssue issue) {
+        return com.pipeline.report.shared.api.ValidationIssue.builder()
                 .severity(issue.severity())
                 .code(issue.code())
                 .blockKey(issue.blockKey())

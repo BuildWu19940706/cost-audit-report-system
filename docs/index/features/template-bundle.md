@@ -8,8 +8,6 @@ files:
   - frontend/src/domains/template/components/import.css
   - frontend/src/domains/template/types.ts
   - frontend/src/domains/template/views/TemplateCenterView.vue
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java
   - backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java

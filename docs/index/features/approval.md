@@ -8,8 +8,6 @@ files:
   - frontend/src/domains/approval/index.ts
   - frontend/src/domains/approval/types.ts
   - frontend/src/domains/approval/views/ApprovalCenterView.vue
-  - backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java
-  - backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java
   - backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java
   - backend/src/main/java/com/pipeline/report/module/approval/application/ReopenMaterialUseCase.java
   - backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java

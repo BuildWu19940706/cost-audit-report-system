@@ -51,10 +51,8 @@ files:
   - backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java
   - backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java
   - backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java
-  - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
-  - backend/src/main/java/com/pipeline/report/common/JsonUtils.java
-  - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
-  - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
+  - backend/src/main/java/com/pipeline/report/shared/jdbc/JsonCodec.java
+  - backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
   - frontend/src/domains/task/views/BindingSettingView.vue
@@ -69,7 +67,7 @@ files:
   - backend/src/test/java/com/pipeline/report/VirtualDrilldownRowOrderTest.java
   - backend/src/test/java/com/pipeline/report/Cr012EntityCatalogTest.java
   - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
-  - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java
   - backend/src/main/resources/entity-catalogs.json
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
   - backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java
@@ -108,7 +106,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 - `WorkspaceQueryController#getMaterial` 返回主单位、同资料可选实例和模板定义。
 - `WorkspaceQueryController#getAllBlocks` 返回整张资料全部数据块及业务数据预览。
-- `WorkspaceQueryController#getMultiOrgData` 接收单位、块、期间、筛选及分页参数。`WorkspaceQueryService#loadMultiOrgFilteredRows`（以及过渡兼容的 `MaterialFillService#loadMultiOrgFilteredRows`）校验管辖范围，用字段的 EQ、LIKE、RANGE 策略过滤各单位行后再分页。
+- `WorkspaceQueryController#getMultiOrgData` 接收单位、块、期间、筛选及分页参数。`WorkspaceQueryService#loadMultiOrgFilteredRows`校验管辖范围，用字段的 EQ、LIKE、RANGE 策略过滤各单位行后再分页。
 - MultiOrgBlockViewAndExportTest 与 WorkspaceQueryProjectionSeamTest 验证跨单位分页、来源、只读零 DML 及越权拒绝。
 
 顶部下拉框显示块名及行数，切块前确认是否放弃未保存修改。顶部办理整表校验、导出、状态及审批。块工具栏集中单位选择、保存、计算、取数、汇总、本块文件及行操作。
@@ -172,7 +170,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## 查询筛选语义（CR-013 / AT87）
 
-- `MaterialFillService#matchesFilters`：`LIKE` 按忽略大小写的包含匹配，`RANGE` 按 `字段_min`/`字段_max` 数值区间，其余（`EQ` 及历史值）按全等匹配。
+- `WorkspaceQueryService#matchesFilters`：`LIKE` 按忽略大小写的包含匹配，`RANGE` 按 `字段_min`/`字段_max` 数值区间，其余（`EQ` 及历史值）按全等匹配。
 - 旧 `FUZZY` 字段经 V15 归一为 `LIKE` 后，填报页筛选从全等变为包含；`EXACT`/`PERIOD` 归一为 `EQ`。
 - 易错点：填报页过滤暂不支持 `IN`（查询报表支持），设计器仍提供该选项时按全等处理。
 

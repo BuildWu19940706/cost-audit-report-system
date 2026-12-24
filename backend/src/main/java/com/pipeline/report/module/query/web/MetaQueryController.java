@@ -1,10 +1,11 @@
 package com.pipeline.report.module.query.web;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.ApiResponse;
-import com.pipeline.report.common.CurrentUser;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.api.ApiResponse;
+import com.pipeline.report.shared.identity.CurrentUser;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.template.facade.TemplateFacade;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,48 +22,56 @@ import java.util.*;
 @RequiredArgsConstructor
 public class MetaQueryController {
 
-    private final MenuAuthAdapter authAdapter;
-    private final OrgAdapter orgAdapter;
+    private final MenuAuthPort authAdapter;
+    private final OrgPort orgAdapter;
     private final TemplateFacade templateFacade;
 
     @Value("${report.security.expose-available-users:false}")
     private boolean exposeAvailableUsers;
 
+    public record Identity(CurrentUser user, OrgView org, List<OrgView> manageableOrgs, List<CurrentUser> availableUsers) {}
+
+    // 端口的 sortNo 仅用于内部排序，不进入组织树 HTTP 契约。
+    public record OrgView(String compId, String compCode, String compName, String parentCompId, Integer orgLevel,
+                          String orgPath, String financeOrgCode, List<OrgView> children) {
+        static OrgView from(OrgNode node) {
+            return new OrgView(node.getCompId(), node.getCompCode(), node.getCompName(), node.getParentCompId(),
+                    node.getOrgLevel(), node.getOrgPath(), node.getFinanceOrgCode(),
+                    node.getChildren() == null ? null : node.getChildren().stream().map(OrgView::from).toList());
+        }
+    }
+
     @GetMapping("/auth/me")
-    public ApiResponse<Map<String, Object>> me() {
+    public ApiResponse<Identity> me() {
         CurrentUser u = UserContext.require();
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("user", u);
-        data.put("org", orgAdapter.getOrg(u.getCompId()));
-        data.put("manageableOrgs", orgAdapter.listSelfAndDescendants(u.getCompId()));
-        // 仅在本地演示模式开启时返回可切换账号列表，避免生产环境泄露账号与权限字典
-        data.put("availableUsers", exposeAvailableUsers ? authAdapter.listAllUsers() : List.of());
-        return ApiResponse.ok(data);
+        return ApiResponse.ok(new Identity(u, OrgView.from(orgAdapter.getOrg(u.getCompId())),
+                orgAdapter.listSelfAndDescendants(u.getCompId()).stream().map(OrgView::from).toList(),
+                exposeAvailableUsers ? authAdapter.listAllUsers() : List.of()));
     }
 
     @GetMapping("/orgs/tree")
-    public ApiResponse<List<OrgAdapter.OrgNode>> orgTree() {
-        List<OrgAdapter.OrgNode> flat = orgAdapter.listAllActiveOrgs();
-        Map<String, OrgAdapter.OrgNode> map = new LinkedHashMap<>();
-        for (OrgAdapter.OrgNode n : flat) {
+    public ApiResponse<List<OrgView>> orgTree() {
+        List<OrgNode> flat = orgAdapter.listAllActiveOrgs();
+        Map<String, OrgNode> map = new LinkedHashMap<>();
+        for (OrgNode n : flat) {
             n.setChildren(new ArrayList<>());
             map.put(n.getCompId(), n);
         }
-        List<OrgAdapter.OrgNode> roots = new ArrayList<>();
-        for (OrgAdapter.OrgNode n : flat) {
+        List<OrgNode> roots = new ArrayList<>();
+        for (OrgNode n : flat) {
             if (n.getParentCompId() != null && map.containsKey(n.getParentCompId())) {
                 map.get(n.getParentCompId()).getChildren().add(n);
             } else {
                 roots.add(n);
             }
         }
-        return ApiResponse.ok(roots);
+        return ApiResponse.ok(roots.stream().map(OrgView::from).toList());
     }
 
     @GetMapping("/orgs/manageable")
-    public ApiResponse<List<OrgAdapter.OrgNode>> manageableOrgs() {
+    public ApiResponse<List<OrgView>> manageableOrgs() {
         CurrentUser u = UserContext.require();
-        return ApiResponse.ok(orgAdapter.listSelfAndDescendants(u.getCompId()));
+        return ApiResponse.ok(orgAdapter.listSelfAndDescendants(u.getCompId()).stream().map(OrgView::from).toList());
     }
 
     @GetMapping("/resources")

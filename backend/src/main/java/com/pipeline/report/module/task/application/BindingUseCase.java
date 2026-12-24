@@ -1,8 +1,8 @@
 package com.pipeline.report.module.task.application;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.shared.value.SnowflakeIdGenerator;
 import com.pipeline.report.kernel.audit.AuditTrailService;
@@ -28,7 +28,7 @@ public class BindingUseCase {
     private final MaterialCatalogRepository catalog;
     private final TaskBindingRepository links;
     private final MaterialScopeRepository scopesRepo;
-    private final MenuAuthAdapter authAdapter;
+    private final MenuAuthPort authAdapter;
     private final SnowflakeIdGenerator idGenerator;
     private final AuditTrailService auditLogService;
     private final TemplateFacade templateService;
@@ -262,7 +262,7 @@ public class BindingUseCase {
         Timestamp now = Timestamp.from(Instant.now());
 
         Map<String, Object> b = links.policy(bindingGid);
-        Map<String, Object> policy = JsonUtils.parseMap(b.get("SOURCE_POLICY_JSON"));
+        Map<String, Object> policy = JsonCodec.parseMap(b.get("SOURCE_POLICY_JSON"));
         List<String> oldOrder = (List<String>) policy.get("displayBlockOrder");
         policy.put("displayBlockOrder", blockOrder);
 

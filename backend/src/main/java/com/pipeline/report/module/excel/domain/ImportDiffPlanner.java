@@ -1,6 +1,6 @@
 package com.pipeline.report.module.excel.domain;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 
 import java.util.*;
 

@@ -1,16 +1,21 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.aggregate.application.AggregateResults;
+import com.pipeline.report.module.aggregate.application.ExecuteAggregateUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.approval.application.ApprovalUseCase;
+import com.pipeline.report.module.approval.facade.ApprovalFacade;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.aggregate.UnitAggregationService;
-import com.pipeline.report.module.approval.ApprovalService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.kernel.period.PeriodResolver;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,13 +34,17 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class UnitAggregationSeamTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
+    @Autowired private InstanceStateUseCase instanceStateUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private ApprovalService approval;
-    @Autowired private UnitAggregationService aggregation;
+    @Autowired private ApprovalFacade approvalFacade;
+    @Autowired private ApprovalUseCase approvalUseCase;
+    @Autowired private ExecuteAggregateUseCase executeAggregateUseCase;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
@@ -69,8 +78,8 @@ class UnitAggregationSeamTest {
         Map<String, Long> rels = createAndBind("AGG_AT74_NO_DTL", List.of(dtlBlock), List.of("ORG_HQ", "ORG_EAST"));
         long hqRel = rels.get("ORG_HQ");
 
-        BizException ex = assertThrows(BizException.class, () -> aggregation.executeAggregate(
-                hqRel, "BLK_DTL", "TASK_PERIOD", List.of("ORG_EAST"), false, "AGG-DTL-FORBID"));
+        BizException ex = assertThrows(BizException.class, () -> AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hqRel, "BLK_DTL", "TASK_PERIOD", List.of("ORG_EAST"), false, "AGG-DTL-FORBID")));
         assertEquals("FORBIDDEN", ex.getCode());
     }
 
@@ -117,21 +126,21 @@ class UnitAggregationSeamTest {
         long eastRel = rels.get("ORG_EAST");
         long northRel = rels.get("ORG_NORTH");
 
-        fill.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_BASE", "values", Map.of("costAmt", "120")))
         ));
         qualifyByMgmtReview(eastRel, "east_filler", "east_reviewer", "AT74-E");
 
-        fill.saveBlockData(northRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(northRel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_BASE", "values", Map.of("costAmt", "80")))
         ));
         qualifyByMgmtReview(northRel, "north_filler", "north_reviewer", "AT74-N");
 
         login("admin");
-        Map<String, Object> agg = aggregation.executeAggregate(
-                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-AT74-1");
+        Map<String, Object> agg = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-AT74-1"));
         assertEquals(true, agg.get("complete"));
 
         Map<String, String> byItem = new HashMap<>();
@@ -167,32 +176,32 @@ class UnitAggregationSeamTest {
         long northRel = rels.get("ORG_NORTH");
 
         // 华东正常填报 150 并合格；华北声明无相关业务并合格（H06）
-        fill.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("costAmt", "150", "remark", "华东备注")))
         ));
         qualifyByMgmtReview(eastRel, "east_filler", "east_reviewer", "H06-E");
 
         login("north_filler");
-        fill.setBusinessState(northRel, "NO_BUSINESS", null);
+        instanceStateUseCase.setBusinessState(northRel, "NO_BUSINESS", null);
         qualifyByMgmtReview(northRel, "north_filler", "north_reviewer", "H06-N");
 
         // 1. H06：无业务来源也算合格，允许完整汇总（complete=true），且结果等于 150
         login("admin");
-        Map<String, Object> agg1 = aggregation.executeAggregate(
-                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-H06-1");
+        Map<String, Object> agg1 = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-H06-1"));
         assertEquals(true, agg1.get("complete"));
         assertEquals(2, ((Number) agg1.get("includedCount")).intValue());
         Map<String, Object> vals1 = (Map<String, Object>) loadBlockRows(hqRel, "BLK_DIM").get(0).get("values");
         assertEquals("150", vals1.get("costAmt"));
 
         // 2. AT13 / DQ06：总部二次人工修改 costAmt=999 并自填未参与字段 remark，再执行汇总 -> costAmt 覆盖回 150，remark 保留
-        fill.saveBlockData(hqRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(hqRel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("costAmt", "999", "remark", "总部核对说明")))
         ));
-        aggregation.executeAggregate(
-                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-H06-2");
+        AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-H06-2"));
         Map<String, Object> vals2 = (Map<String, Object>) loadBlockRows(hqRel, "BLK_DIM").get(0).get("values");
         assertEquals("150", vals2.get("costAmt"));
         assertEquals("总部核对说明", vals2.get("remark"));
@@ -236,18 +245,18 @@ class UnitAggregationSeamTest {
                 Map.of("fieldKey", "FK_DAMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true)
         ));
 
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "TMPL_AT74_CHECK", "tmplName", "发布前阻断校验测试", "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        templates.saveDraft(verGid, Map.of(
+        templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"),
                 "blocks", List.of(badDimBlock, badDetailBlock)
         ));
 
-        List<com.pipeline.report.common.ValidationIssue> issues = templates.checkDraft(verGid);
+        List<com.pipeline.report.shared.api.ValidationIssue> issues = templateDraftService.checkDraft(verGid);
         Set<String> codes = new HashSet<>();
-        for (com.pipeline.report.common.ValidationIssue i : issues) {
+        for (com.pipeline.report.shared.api.ValidationIssue i : issues) {
             codes.add(i.getCode());
         }
         assertTrue(codes.contains("MISSING_AGG_FIELDS"), "启用维度汇总但未选字段应阻断");
@@ -280,7 +289,7 @@ class UnitAggregationSeamTest {
         String periodKey = String.valueOf(detail.get("periodKey"));
         // 模拟历史汇总遗留：块曾被标记待更新，但当前模板该块未启用跨单位汇总
         jdbcTemplate.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
-                JsonUtils.toJson(Map.of(PeriodResolver.scopedBlockKey("BLK_DIM", periodKey),
+                JsonCodec.toJson(Map.of(PeriodResolver.scopedBlockKey("BLK_DIM", periodKey),
                         Map.of("dependencyStale", true))), hqRel);
 
         Map<String, Object> reloaded = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 100);
@@ -348,12 +357,12 @@ class UnitAggregationSeamTest {
         long eastRel = rels.get("ORG_EAST");
         long northRel = rels.get("ORG_NORTH");
 
-        fill.saveBlockData(eastRel, "BLK_A", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_A", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_A", "values", Map.of("amt", "120")))
         ));
         qualifyByMgmtReview(eastRel, "east_filler", "east_reviewer", "REC-E");
-        fill.saveBlockData(northRel, "BLK_A", Map.of(
+        saveBlockUseCase.saveBlockData(northRel, "BLK_A", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_A", "values", Map.of("amt", "80")))
         ));
@@ -361,7 +370,7 @@ class UnitAggregationSeamTest {
 
         login("admin");
         // B 块人工覆盖 999 并填写备注，重算规则若全表强制执行会被改成 10 并清除覆盖
-        fill.saveBlockData(hqRel, "BLK_B", Map.of(
+        saveBlockUseCase.saveBlockData(hqRel, "BLK_B", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of(
                         "itemKey", "IK_B",
@@ -371,8 +380,8 @@ class UnitAggregationSeamTest {
         ));
         long revBefore = rowRev(hqRel, "BLK_B", "IK_B");
 
-        Map<String, Object> agg = aggregation.executeAggregate(
-                hqRel, "BLK_A", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-RECALC-1");
+        Map<String, Object> agg = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hqRel, "BLK_A", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-RECALC-1"));
         assertEquals(true, agg.get("complete"));
 
         Map<String, Map<String, Object>> aVals = dimValuesByItem(hqRel, "BLK_A");
@@ -403,25 +412,25 @@ class UnitAggregationSeamTest {
 
     private void qualifyByMgmtReview(long relUnitGid, String filler, String reviewer, String reqPrefix) {
         login(filler);
-        approval.submit(relUnitGid, "MANAGEMENT", null, fill.hasAnyBusinessData(relUnitGid), reqPrefix + "-SUB");
-        approval.review(relUnitGid, "PASS", "管理初审通过", "MGMT_AUDIT", reqPrefix + "-AUD");
+        approvalUseCase.submit(relUnitGid, "MANAGEMENT", null, reqPrefix + "-SUB");
+        approvalUseCase.review(relUnitGid, "PASS", "管理初审通过", "MGMT_AUDIT", reqPrefix + "-AUD");
         login(reviewer);
-        approval.review(relUnitGid, "PASS", "管理复核通过", "MGMT_REVIEW", reqPrefix + "-REV");
-        assertTrue(approval.evaluateQualification(relUnitGid).isQualified());
+        approvalUseCase.review(relUnitGid, "PASS", "管理复核通过", "MGMT_REVIEW", reqPrefix + "-REV");
+        assertTrue(approvalFacade.evaluateQualification(relUnitGid).qualified());
         login("admin");
     }
 
     @SuppressWarnings("unchecked")
     private Map<String, Long> createAndBind(String code, List<Map<String, Object>> blocks, List<String> compIds) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "汇总边界测试_" + code, "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"), "blocks", blocks
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "汇总资料_" + code, "", verGid, compIds, false);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "汇总资料_" + code, "", verGid, compIds, false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, compIds);
         Map<String, Long> relByComp = new LinkedHashMap<>();

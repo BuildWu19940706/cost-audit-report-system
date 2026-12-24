@@ -1,12 +1,16 @@
 package com.pipeline.report.module.query.application;
 
-import com.pipeline.report.adapter.ExternalFetchAdapter;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.CurrentUser;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.common.WriteGuardService;
+import com.pipeline.report.adapter.port.FetchPageResponse;
+import com.pipeline.report.adapter.port.OrgNode;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
+
+import com.pipeline.report.adapter.port.ExternalFetchPort;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.CurrentUser;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.module.query.facade.QueryFacade;
 import com.pipeline.report.module.query.infra.WorkspaceQueryProjection;
 import com.pipeline.report.module.template.facade.TemplateFacade;
@@ -36,10 +40,10 @@ import java.util.function.Consumer;
 @RequiredArgsConstructor
 public class QueryReportService implements QueryFacade {
 
-    private final ExternalFetchAdapter fetchAdapter;
-    private final MenuAuthAdapter authAdapter;
+    private final ExternalFetchPort fetchAdapter;
+    private final MenuAuthPort authAdapter;
     private final TemplateFacade templateFacade;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final WriteGuardService writeGuard;
     private final WorkspaceQueryProjection projection;
 
@@ -65,8 +69,8 @@ public class QueryReportService implements QueryFacade {
         List<Map<String, Object>> perOrgParams = new ArrayList<>();
 
         for (String cid : qc.targetComps) {
-            OrgAdapter.OrgNode org = qc.manageableMap.get(cid);
-            Map<String, Object> resolvedParams = buildResolvedParams(org, qc.ctx.getTaskGid(), qc.ctx.getDataVersionGid(),
+            OrgNode org = qc.manageableMap.get(cid);
+            Map<String, Object> resolvedParams = buildResolvedParams(org, qc.ctx.taskGid(), qc.ctx.dataVersionGid(),
                     qc.queryConfig, qc.queryInterface, qc.safeFilters);
             lastResolvedParams = resolvedParams;
             perOrgParams.add(resolvedParams);
@@ -83,11 +87,11 @@ public class QueryReportService implements QueryFacade {
             });
         }
 
-        String materialName = projection.findMaterialName(qc.ctx.getSourceIndexGid());
+        String materialName = projection.findMaterialName(qc.ctx.sourceIndexGid());
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("relUnitGid", relUnitGid);
-        out.put("tmplVersionGid", qc.ctx.getTmplVersionGid());
+        out.put("tmplVersionGid", qc.ctx.tmplVersionGid());
         out.put("tmplName", qc.tmplName);
         out.put("materialName", materialName);
         out.put("blockKey", qc.block.get("blockKey"));
@@ -108,12 +112,12 @@ public class QueryReportService implements QueryFacade {
      */
     @SuppressWarnings("unchecked")
     private QueryContext resolveQueryContext(Long relUnitGid, String blockKey, List<String> compIds, Map<String, Object> filters) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
-        if (!ctx.isQueryOnly()) {
+        InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
+        if (!ctx.queryOnly()) {
             throw new BizException("VALIDATION_ERROR", "该资料为填报类资料，不能按只读查询接口执行");
         }
 
-        Map<String, Object> tmpl = templateFacade.getVersionDefinition(ctx.getTmplVersionGid()).toLegacyMap();
+        Map<String, Object> tmpl = templateFacade.getVersionDefinition(ctx.tmplVersionGid()).toLegacyMap();
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmpl.getOrDefault("blocks", List.of());
         Map<String, Object> block = resolveQueryBlock(blocks, blockKey);
         Map<String, Object> queryInterface = (Map<String, Object>) block.getOrDefault("queryInterface", Map.of());
@@ -125,15 +129,15 @@ public class QueryReportService implements QueryFacade {
 
         // 校验可管辖单位范围与多选开关
         CurrentUser curUser = UserContext.require();
-        Map<String, OrgAdapter.OrgNode> manageableMap = new LinkedHashMap<>();
-        for (OrgAdapter.OrgNode n : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
+        Map<String, OrgNode> manageableMap = new LinkedHashMap<>();
+        for (OrgNode n : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
             manageableMap.put(n.getCompId(), n);
         }
         List<String> targetComps = (compIds == null || compIds.isEmpty())
-                ? List.of(ctx.getSourceCompId())
+                ? List.of(ctx.sourceCompId())
                 : compIds.stream().filter(Objects::nonNull).filter(s -> !s.isBlank()).distinct().toList();
         if (targetComps.isEmpty()) {
-            targetComps = List.of(ctx.getSourceCompId());
+            targetComps = List.of(ctx.sourceCompId());
         }
         for (String cid : targetComps) {
             if (!manageableMap.containsKey(cid)) {
@@ -151,22 +155,22 @@ public class QueryReportService implements QueryFacade {
     }
 
     private static final class QueryContext {
-        final WriteGuardService.InstanceContext ctx;
+        final InstanceSnapshot ctx;
         final Map<String, Object> block;
         final Map<String, Object> queryInterface;
         final Map<String, Object> queryConfig;
         final List<Map<String, Object>> fields;
         final String resourceCode;
         final List<String> targetComps;
-        final Map<String, OrgAdapter.OrgNode> manageableMap;
+        final Map<String, OrgNode> manageableMap;
         final boolean multiOrgMode;
         final Map<String, Object> safeFilters;
         final String tmplName;
 
-        QueryContext(WriteGuardService.InstanceContext ctx, Map<String, Object> block,
+        QueryContext(InstanceSnapshot ctx, Map<String, Object> block,
                      Map<String, Object> queryInterface, Map<String, Object> queryConfig,
                      List<Map<String, Object>> fields, String resourceCode, List<String> targetComps,
-                     Map<String, OrgAdapter.OrgNode> manageableMap, boolean multiOrgMode,
+                     Map<String, OrgNode> manageableMap, boolean multiOrgMode,
                      Map<String, Object> safeFilters, String tmplName) {
             this.ctx = ctx;
             this.block = block;
@@ -205,7 +209,7 @@ public class QueryReportService implements QueryFacade {
         String resourceCode = String.valueOf(queryInterface.getOrDefault("resourceCode", "IF_MID_TRUST_REVENUE"));
         if (resourceCode.isBlank()) resourceCode = "IF_MID_TRUST_REVENUE";
 
-        OrgAdapter.OrgNode org = orgAdapter.getOrg(UserContext.require().getCompId());
+        OrgNode org = orgAdapter.getOrg(UserContext.require().getCompId());
         Map<String, Object> safeFilters = filters != null ? filters : Map.of();
         Map<String, Object> resolvedParams = buildResolvedParams(org, taskGid, dataVersionGid, queryConfig, queryInterface, safeFilters);
         QueryRows matches = new QueryRows(queryConfig, pageNo, pageSize, includeAllRows);
@@ -243,8 +247,8 @@ public class QueryReportService implements QueryFacade {
             writeCsvRow(writer, csvHeader(qc.multiOrgMode, exportFields));
             AtomicInteger count = new AtomicInteger();
             for (String cid : qc.targetComps) {
-                OrgAdapter.OrgNode org = qc.manageableMap.get(cid);
-                Map<String, Object> resolvedParams = buildResolvedParams(org, qc.ctx.getTaskGid(), qc.ctx.getDataVersionGid(),
+                OrgNode org = qc.manageableMap.get(cid);
+                Map<String, Object> resolvedParams = buildResolvedParams(org, qc.ctx.taskGid(), qc.ctx.dataVersionGid(),
                         qc.queryConfig, qc.queryInterface, qc.safeFilters);
                 forEachMappedRow(qc.resourceCode, resolvedParams, qc.queryInterface, row -> {
                     if (matchesFilters(row, qc.fields, qc.safeFilters)) {
@@ -294,7 +298,7 @@ public class QueryReportService implements QueryFacade {
         return header;
     }
 
-    private static List<String> csvDataLine(boolean multiOrgMode, OrgAdapter.OrgNode org,
+    private static List<String> csvDataLine(boolean multiOrgMode, OrgNode org,
                                             List<Map<String, Object>> exportFields, Map<String, Object> row) {
         List<String> line = new ArrayList<>();
         if (multiOrgMode) {
@@ -335,7 +339,7 @@ public class QueryReportService implements QueryFacade {
                 .orElseThrow(() -> new BizException("VALIDATION_ERROR", "所选模板不包含查询表数据块"));
     }
 
-    private Map<String, Object> buildResolvedParams(OrgAdapter.OrgNode org, Object taskGid, Object dataVersionGid,
+    private Map<String, Object> buildResolvedParams(OrgNode org, Object taskGid, Object dataVersionGid,
                                                     Map<String, Object> queryConfig, Map<String, Object> queryInterface,
                                                     Map<String, Object> filters) {
         Map<String, Object> resolvedParams = new LinkedHashMap<>();
@@ -387,7 +391,7 @@ public class QueryReportService implements QueryFacade {
             if (page > MAX_QUERY_FETCH_PAGES) {
                 throw new BizException("LIMIT_EXCEEDED", "查询接口分页次数超过上限(" + MAX_QUERY_FETCH_PAGES + "页)，已中止拉取");
             }
-            ExternalFetchAdapter.FetchPageResponse resp = fetchAdapter.fetchPage(resourceCode, resolvedParams, page, 500);
+            FetchPageResponse resp = fetchAdapter.fetchPage(resourceCode, resolvedParams, page, 500);
             if (!resp.isSuccess()) {
                 throw new BizException("FETCH_FAILED", "查询接口调用失败：" + resp.getErrorMessage());
             }

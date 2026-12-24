@@ -4,7 +4,6 @@ title: 数据 Excel 导入导出
 files:
   - backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java
   - backend/src/test/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolverTest.java
-  - backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java
   - backend/src/test/java/com/pipeline/report/DynamicHeaderExportTest.java
   - backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java
   - backend/src/main/java/com/pipeline/report/module/excel/application/CommitImportUseCase.java
@@ -22,7 +21,6 @@ files:
   - backend/src/main/java/com/pipeline/report/module/excel/infra/StandardExcelExporter.java
   - backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java
   - backend/src/test/java/com/pipeline/report/ExcelTwoPhaseSeamTest.java
-  - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
   - backend/src/main/java/com/pipeline/report/module/fill/facade/FillDataFacade.java
   - backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java

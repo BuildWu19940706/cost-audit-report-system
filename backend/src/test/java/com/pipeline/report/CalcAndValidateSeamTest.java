@@ -1,14 +1,17 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.calc.facade.CalcFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.common.ValidationIssue;
-import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.api.ValidationIssue;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,12 +29,15 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class CalcAndValidateSeamTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
+    @Autowired private InstanceStateUseCase instanceStateUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private CalcAndValidateService calc;
+    @Autowired private CalcFacade calcFacade;
 
     @BeforeEach
     void loginAdmin() {
@@ -78,15 +84,15 @@ class CalcAndValidateSeamTest {
         long relUnitGid = createAndBind("CALC_AT09", List.of(block));
 
         // 1. 初始填报 qty=5, price=7 -> 计算得 total=35
-        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("qty", "5", "price", "7")))
         ));
-        calc.executeCalculate(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false, null);
         assertEquals("35", loadRowValues(relUnitGid, "BLK_MAIN", "IK_1").get("total"));
 
         // 2. 人工覆盖 total=99
-        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of(
                         "itemKey", "IK_1",
@@ -96,19 +102,19 @@ class CalcAndValidateSeamTest {
         ));
 
         // 3. 修改无关字段 remark 后执行常规计算 -> 必须保留人工覆盖值 99
-        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("remark", "补充说明")))
         ));
-        calc.executeCalculate(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false, null);
         assertEquals("99", loadRowValues(relUnitGid, "BLK_MAIN", "IK_1").get("total"));
 
         // 4. 修改输入字段 qty=6 后执行常规计算 -> 人工覆盖失效，重新计算为 6 * 7 = 42
-        fill.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(relUnitGid, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("qty", "6")))
         ));
-        calc.executeCalculate(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(relUnitGid, "BLK_MAIN", "TASK_PERIOD", null, false, null);
         assertEquals("42", loadRowValues(relUnitGid, "BLK_MAIN", "IK_1").get("total"));
     }
 
@@ -129,11 +135,11 @@ class CalcAndValidateSeamTest {
         Map<String, Object> srcTmpl = createTemplateAndPublish("CALC_SRC_AT06", List.of(srcBlock));
         long srcTmplGid = ((Number) srcTmpl.get("tmplGid")).longValue();
         long srcVerGid = ((Number) srcTmpl.get("tmplVersionGid")).longValue();
-        bindings.registerNewMaterial(1001L, "CALC_SRC_AT06", "来源合同表", "", srcVerGid, List.of("ORG_EAST", "ORG_NORTH"), false);
+        bindingUseCase.registerNewMaterial(1001L, "CALC_SRC_AT06", "来源合同表", "", srcVerGid, List.of("ORG_EAST", "ORG_NORTH"), false);
         long eastSrcRel = findRelUnitGid("CALC_SRC_AT06", "ORG_EAST");
         long northSrcRel = findRelUnitGid("CALC_SRC_AT06", "ORG_NORTH");
 
-        fill.saveBlockData(eastSrcRel, "BLK_SRC", Map.of(
+        saveBlockUseCase.saveBlockData(eastSrcRel, "BLK_SRC", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("values", Map.of("category", "管输", "amount", "100")),
@@ -141,7 +147,7 @@ class CalcAndValidateSeamTest {
                         Map.of("values", Map.of("category", "非管输", "amount", "999"))
                 )
         ));
-        fill.saveBlockData(northSrcRel, "BLK_SRC", Map.of(
+        saveBlockUseCase.saveBlockData(northSrcRel, "BLK_SRC", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("category", "管输", "amount", "888")))
         ));
@@ -205,22 +211,22 @@ class CalcAndValidateSeamTest {
         )));
 
         long eastTgtRel = createAndBind("CALC_TGT_AT06", List.of(extraBlock, mainBlock));
-        fill.saveBlockData(eastTgtRel, "BLK_EXTRA", Map.of(
+        saveBlockUseCase.saveBlockData(eastTgtRel, "BLK_EXTRA", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_ADJ", "values", Map.of("adjAmt", "50")))
         ));
 
         // 华东管输合同 100 + 250 = 350（不计非管输 999，不串读华北 888），加跨块调整 50 = 400
-        calc.executeCalculate(eastTgtRel, null, "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(eastTgtRel, null, "TASK_PERIOD", null, false, null);
         assertEquals("400", loadRowValues(eastTgtRel, "BLK_MAIN", "IK_FINAL").get("finalAmt"));
 
         // 3. 来源表清空并声明 NO_BUSINESS 后重算：外部来源视为空集 0，仅剩跨块调整 50
         Map<String, Object> srcDetail = workspaceQuery.getMaterialDetail(eastSrcRel, "BLK_SRC", "TASK_PERIOD", 1, 50);
         List<String> srcKeys = ((List<Map<String, Object>>) ((Map<String, Object>) srcDetail.get("data")).get("rows"))
                 .stream().map(r -> String.valueOf(r.get("recordKey"))).toList();
-        fill.saveBlockData(eastSrcRel, "BLK_SRC", Map.of("periodKey", "TASK_PERIOD", "deleteRecordKeys", srcKeys));
-        fill.setBusinessState(eastSrcRel, "NO_BUSINESS", null);
-        calc.executeCalculate(eastTgtRel, null, "TASK_PERIOD", null, false);
+        saveBlockUseCase.saveBlockData(eastSrcRel, "BLK_SRC", Map.of("periodKey", "TASK_PERIOD", "deleteRecordKeys", srcKeys));
+        instanceStateUseCase.setBusinessState(eastSrcRel, "NO_BUSINESS", null);
+        calcFacade.executeCalculateInLockedTx(eastTgtRel, null, "TASK_PERIOD", null, false, null);
         assertEquals("50", loadRowValues(eastTgtRel, "BLK_MAIN", "IK_FINAL").get("finalAmt"));
     }
 
@@ -250,12 +256,12 @@ class CalcAndValidateSeamTest {
                         "expression", Map.of("type", "FIELD_REF", "itemKey", "CURRENT", "fieldKey", "FK_A"),
                         "config", Map.of())
         ));
-        Map<String, Object> draft1 = templates.createTemplate(Map.of(
+        Map<String, Object> draft1 = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CALC_IN_CYCLE", "tmplName", "块内循环测试", "scopeType", "COMMON"
         ));
         long ver1 = ((Number) draft1.get("tmplVersionGid")).longValue();
-        templates.saveDraft(ver1, Map.of("expectedDraftRev", draft1.get("draftRev"), "blocks", List.of(inBlockCycle)));
-        List<ValidationIssue> issues1 = templates.checkDraft(ver1);
+        templateDraftService.saveDraft(ver1, Map.of("expectedDraftRev", draft1.get("draftRev"), "blocks", List.of(inBlockCycle)));
+        List<ValidationIssue> issues1 = templateDraftService.checkDraft(ver1);
         assertTrue(issues1.stream().anyMatch(i -> "CYCLE_RULE".equals(i.getCode()) && "BLOCKING".equals(i.getSeverity())));
 
         // 2. 块间循环依赖（BLK_A 引用 BLK_B，BLK_B 反向引用 BLK_A）必须被阻断（不可成功发布或执行）
@@ -299,20 +305,20 @@ class CalcAndValidateSeamTest {
                 "config", Map.of()
         )));
 
-        Map<String, Object> draft2 = templates.createTemplate(Map.of(
+        Map<String, Object> draft2 = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CALC_BLK_CYCLE", "tmplName", "块间循环测试", "scopeType", "COMMON"
         ));
         long ver2 = ((Number) draft2.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved2 = templates.saveDraft(ver2, Map.of("expectedDraftRev", draft2.get("draftRev"), "blocks", List.of(blkA, blkB)));
+        Map<String, Object> saved2 = templateDraftService.saveDraft(ver2, Map.of("expectedDraftRev", draft2.get("draftRev"), "blocks", List.of(blkA, blkB)));
         // 若发布放行则运行时计算必须抛 CIRCULAR_DEPENDENCY；若发布前即拦截则同样满足阻断语义
-        List<ValidationIssue> issues2 = templates.checkDraft(ver2);
+        List<ValidationIssue> issues2 = templateDraftService.checkDraft(ver2);
         if (issues2.stream().anyMatch(i -> "CYCLE_RULE".equals(i.getCode()) && "BLOCKING".equals(i.getSeverity()))) {
-            assertThrows(BizException.class, () -> templates.publishDraft(ver2, ((Number) saved2.get("draftRev")).intValue(), "PUB-BLK-CYC"));
+            assertThrows(BizException.class, () -> templatePublishService.publishDraft(ver2, ((Number) saved2.get("draftRev")).intValue(), "PUB-BLK-CYC"));
         } else {
-            templates.publishDraft(ver2, ((Number) saved2.get("draftRev")).intValue(), "PUB-BLK-CYC");
-            bindings.registerNewMaterial(1001L, "CALC_BLK_CYCLE", "块间循环资料", "", ver2, List.of("ORG_EAST"), false);
+            templatePublishService.publishDraft(ver2, ((Number) saved2.get("draftRev")).intValue(), "PUB-BLK-CYC");
+            bindingUseCase.registerNewMaterial(1001L, "CALC_BLK_CYCLE", "块间循环资料", "", ver2, List.of("ORG_EAST"), false);
             long rel = findRelUnitGid("CALC_BLK_CYCLE", "ORG_EAST");
-            BizException cycEx = assertThrows(BizException.class, () -> calc.executeCalculate(rel, null, "TASK_PERIOD", null, false));
+            BizException cycEx = assertThrows(BizException.class, () -> calcFacade.executeCalculateInLockedTx(rel, null, "TASK_PERIOD", null, false, null));
             assertEquals("CIRCULAR_DEPENDENCY", cycEx.getCode());
         }
     }
@@ -357,30 +363,30 @@ class CalcAndValidateSeamTest {
         long rel = createAndBind("CALC_BLANK", List.of(block));
 
         // 1. 两侧均未填 -> 合计为 0，比例为空（不写旧值）
-        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of()))
         ));
-        calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(rel, "BLK_MAIN", "TASK_PERIOD", null, false, null);
         Map<String, Object> blank = loadRowValues(rel, "BLK_MAIN", "IK_1");
         assertEquals("0", blank.get("total"), "双空加法应按 0 参与");
         assertTrue(blank.get("ratio") == null || String.valueOf(blank.get("ratio")).isBlank(), "比例双空应保持为空");
 
         // 2. 分母为 0 -> 比例为空；分子单空 -> 加减仍按 0 参与
-        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("numA", "10", "numB", "0")))
         ));
-        calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(rel, "BLK_MAIN", "TASK_PERIOD", null, false, null);
         Map<String, Object> zeroDenom = loadRowValues(rel, "BLK_MAIN", "IK_1");
         assertEquals("10", zeroDenom.get("total"));
         assertTrue(zeroDenom.get("ratio") == null || String.valueOf(zeroDenom.get("ratio")).isBlank(), "分母为 0 比例应为空");
 
-        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("numA", "", "numB", "7")))
         ));
-        calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(rel, "BLK_MAIN", "TASK_PERIOD", null, false, null);
         assertEquals("7", loadRowValues(rel, "BLK_MAIN", "IK_1").get("total"), "单侧空按 0 参与");
     }
 
@@ -422,14 +428,14 @@ class CalcAndValidateSeamTest {
         ));
 
         long rel = createAndBind("CALC_TEXT_ERR", List.of(block));
-        fill.saveBlockData(rel, "BLK_MAIN", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_MAIN", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1",
                         "values", Map.of("txt", "管道资产", "numA", "5")))
         ));
 
         BizException ex = assertThrows(BizException.class,
-                () -> calc.executeCalculate(rel, "BLK_MAIN", "TASK_PERIOD", null, false));
+                () -> calcFacade.executeCalculateInLockedTx(rel, "BLK_MAIN", "TASK_PERIOD", null, false, null));
         assertEquals("VALIDATION_ERROR", ex.getCode(), "非数值必须返回业务异常而非系统 500");
         assertTrue(ex.getMessage().contains("管道资产"), "错误信息必须包含原始文本: " + ex.getMessage());
         assertTrue(ex.getMessage().contains("txt") || ex.getMessage().contains("文本列"), "错误信息必须定位字段: " + ex.getMessage());
@@ -445,17 +451,17 @@ class CalcAndValidateSeamTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> createTemplateAndPublish(String code, List<Map<String, Object>> blocks) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "计算边界测试_" + code,
                 "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"),
                 "blocks", blocks
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         return created;
     }
 
@@ -471,18 +477,18 @@ class CalcAndValidateSeamTest {
 
     @SuppressWarnings("unchecked")
     private long createAndBind(String code, List<Map<String, Object>> blocks) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "计算边界测试_" + code,
                 "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"),
                 "blocks", blocks
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "计算资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "计算资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()

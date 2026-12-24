@@ -10,7 +10,7 @@ import com.pipeline.report.module.template.infra.CustomTypeRepository;
 import com.pipeline.report.module.template.infra.TemplateDefinitionRepository;
 import com.pipeline.report.module.template.infra.TemplateRepository;
 import com.pipeline.report.module.template.infra.TemplateVersionRepository;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
 import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.shared.jdbc.JsonCodec;

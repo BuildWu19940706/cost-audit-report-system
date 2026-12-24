@@ -1,8 +1,8 @@
 package com.pipeline.report;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.kernel.period.PeriodCalculator;
 import com.pipeline.report.kernel.period.PeriodResolver;
 import com.pipeline.report.kernel.period.MaterialPeriod;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class Cr010PeriodResolverTest {
 
-    @Autowired private MenuAuthAdapter users;
+    @Autowired private MenuAuthPort users;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PeriodCalculator resolver;
 

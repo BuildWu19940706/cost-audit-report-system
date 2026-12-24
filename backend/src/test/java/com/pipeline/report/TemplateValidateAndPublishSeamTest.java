@@ -1,7 +1,7 @@
 package com.pipeline.report;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.template.application.TemplateCatalogService;
 import com.pipeline.report.module.template.application.TemplateDraftService;
 import com.pipeline.report.module.template.application.TemplatePublishService;
@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class TemplateValidateAndPublishSeamTest {
 
-    @Autowired private MenuAuthAdapter users;
+    @Autowired private MenuAuthPort users;
     @Autowired private TemplateCatalogService catalogService;
     @Autowired private TemplateDraftService draftService;
     @Autowired private TemplatePublishService publishService;

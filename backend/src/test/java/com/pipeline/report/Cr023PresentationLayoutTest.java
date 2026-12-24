@@ -1,11 +1,13 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.PrintSetup;
@@ -34,12 +36,14 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 @Transactional
 class Cr023PresentationLayoutTest {
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
     @Autowired JdbcTemplate jdbc;
-    @Autowired ExcelService excel;
+    @Autowired ExportWorkbookUseCase exportWorkbookUseCase;
 
     private static final String LONG_TEXT = "成本监审项目合同明细与金额说明长文本需要自动换行并按显示宽度设置列宽";
 
@@ -74,7 +78,7 @@ class Cr023PresentationLayoutTest {
 
     @SuppressWarnings("unchecked")
     private long createMaterial(String code, List<Map<String, Object>> fields, boolean rowNo) {
-        var template = templates.createTemplate(Map.of(
+        var template = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", code + "展示版", "scopeType", "COMMON",
                 "blocks", List.of(block("A"))));
         var blocks = (List<Map<String, Object>>) template.get("blocks");
@@ -89,9 +93,9 @@ class Cr023PresentationLayoutTest {
             b.put("reportInfo", info);
         }
         long version = ((Number) template.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(version, Map.of("blocks", blocks));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        var material = bindings.registerNewMaterial(1001L, code + "-MAT", code + "资料", "", version,
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        var material = bindingUseCase.registerNewMaterial(1001L, code + "-MAT", code + "资料", "", version,
                 List.of("ORG_EAST"), false);
         return jdbc.queryForObject("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT "
                 + "WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
@@ -99,7 +103,7 @@ class Cr023PresentationLayoutTest {
     }
 
     private void saveLongRow(long rel) {
-        fill.saveBlockData(rel, "A", Map.of("rows", List.of(Map.of("values", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "A", Map.of("rows", List.of(Map.of("values", Map.of(
                 "f0", LONG_TEXT, "f1", "短", "f2", "中等长度说明文本", "f3", "12", "f4", "补充说明文字", "f5", "末列")))));
     }
 
@@ -128,9 +132,9 @@ class Cr023PresentationLayoutTest {
         long rel = createMaterial("CR023A", sixFields(), false);
         saveLongRow(rel);
         try (Workbook std = new XSSFWorkbook(new ByteArrayInputStream(
-                     excel.exportMaterial(rel, "TASK_PERIOD", "STANDARD")));
+                     exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false)));
              Workbook pres = new XSSFWorkbook(new ByteArrayInputStream(
-                     excel.exportMaterial(rel, "TASK_PERIOD", "PRESENTATION")))) {
+                     exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "PRESENTATION", null, java.util.List.of(), Map.of(), false, false)))) {
             Sheet ps = pres.getSheetAt(0);
             assertLayout(ps, pres, 6);
             Sheet ss = std.getSheetAt(0);
@@ -146,7 +150,7 @@ class Cr023PresentationLayoutTest {
     void mergedPresentationExportUsesBoundedWidthsAndPrintArea() throws Exception {
         long rel = createMaterial("CR023B", sixFields(), false);
         saveLongRow(rel);
-        byte[] bytes = excel.exportMergedPresentation(List.of(rel), "TASK_PERIOD");
+        byte[] bytes = exportWorkbookUseCase.exportMergedPresentation(List.of(rel), "TASK_PERIOD");
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             assertLayout(wb.getSheetAt(0), wb, 6);
         }
@@ -156,7 +160,7 @@ class Cr023PresentationLayoutTest {
     @Test
     void firstBlockSingleColumnShowsRightAlignedUnitAndUnmergedTitle() throws Exception {
         long rel = createMaterial("CR023C", List.of(field("A_f0", "f0", "细项")), false);
-        byte[] bytes = excel.exportMaterial(rel, "TASK_PERIOD", "PRESENTATION");
+        byte[] bytes = exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "PRESENTATION", null, java.util.List.of(), Map.of(), false, false);
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = wb.getSheetAt(0);
             assertTrue(sheet.getMergedRegions().stream().noneMatch(r -> r.getFirstRow() == 0),
@@ -183,7 +187,7 @@ class Cr023PresentationLayoutTest {
     void rowNoColumnStaysCompactAndLongSubtitleDoesNotWidenColumns() throws Exception {
         long rel = createMaterial("CR023D", sixFields(), true);
         saveLongRow(rel);
-        byte[] bytes = excel.exportMaterial(rel, "TASK_PERIOD", "PRESENTATION");
+        byte[] bytes = exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "PRESENTATION", null, java.util.List.of(), Map.of(), false, false);
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = wb.getSheetAt(0);
             assertEquals(10 * 256, sheet.getColumnWidth(0),

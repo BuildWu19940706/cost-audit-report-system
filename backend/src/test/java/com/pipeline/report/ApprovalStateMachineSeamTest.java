@@ -1,8 +1,15 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.task.application.DataVersionUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.module.approval.application.ApprovalUseCase;
 import com.pipeline.report.module.approval.application.ReopenMaterialUseCase;
@@ -10,11 +17,7 @@ import com.pipeline.report.module.approval.domain.ApprovalStateMachine;
 import com.pipeline.report.module.approval.domain.QualificationEvaluator;
 import com.pipeline.report.module.approval.facade.ApprovalFacade;
 import com.pipeline.report.module.approval.web.ApprovalController;
-import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskAndVersionService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,11 +37,14 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class ApprovalStateMachineSeamTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private TaskAndVersionService taskAndVersionService;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private DataVersionUseCase dataVersionUseCase;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private ApprovalUseCase approvalUseCase;
     @Autowired private ReopenMaterialUseCase reopenMaterialUseCase;
@@ -243,12 +249,12 @@ class ApprovalStateMachineSeamTest {
 
         // 1. 填报并直提法人口径办结
         login("east_filler");
-        fill.saveBlockData(rel, "D", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "D", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("recordKey", "R1", "values", Map.of("name", "初始明细")))
         ));
-        approvalController.submit(rel, Map.of("reportBasis", "LEGAL", "requestId", "SM-REOPEN-SUB"));
-        approvalController.review(rel, Map.of("actionType", "PASS", "reason", "法人初审通过", "expectedNode", "LEGAL_AUDIT"));
+        approvalController.submit(rel, new ApprovalController.SubmitRequest("LEGAL", null, "SM-REOPEN-SUB"));
+        approvalController.review(rel, new ApprovalController.ReviewRequest("PASS", "法人初审通过", "LEGAL_AUDIT", null));
 
         // 非 COMPLETED 节点拒绝重开
         login("admin");
@@ -257,41 +263,41 @@ class ApprovalStateMachineSeamTest {
         assertEquals("VALIDATION_ERROR", notCompleted.getCode());
 
         login("east_reviewer");
-        approvalController.review(rel, Map.of("actionType", "PASS", "reason", "法人复核办结", "expectedNode", "LEGAL_REVIEW"));
+        approvalController.review(rel, new ApprovalController.ReviewRequest("PASS", "法人复核办结", "LEGAL_REVIEW", null));
         assertTrue(approvalFacade.evaluateQualification(rel).qualified());
 
         // 2. 整版本冻结下执行已办结重开：自动附带 FREEZE_OVERRIDE=true、退回 DRAFT、原资格失效、可立即改数
         login("admin");
-        taskAndVersionService.setVersionFreeze(2001L, true);
+        dataVersionUseCase.setVersionFreeze(2001L, true);
         try {
-            Map<String, Object> reopened = approvalController.reopen(rel, Map.of("reason", "T13重开核减")).getData();
-            assertEquals("DRAFT", reopened.get("processNode"));
-            assertEquals(true, reopened.get("freezeOverride"));
-            assertEquals(false, reopened.get("effectiveFrozen"));
+            var reopened = approvalController.reopen(rel, new ApprovalController.ReopenRequest("T13重开核减")).getData();
+            assertEquals("DRAFT", reopened.processNode());
+            assertEquals(true, reopened.freezeOverride());
+            assertEquals(false, reopened.effectiveFrozen());
             assertFalse(approvalFacade.evaluateQualification(rel).qualified());
 
             List<Map<String, Object>> history = approvalController.approvalHistory(rel).getData();
             assertTrue(history.stream().anyMatch(h -> "REOPEN_RESET".equals(h.get("actionType"))));
 
             // 整版本仍冻结时，本表因 freezeOverride=true 可继续修改保存
-            Map<String, Object> saved = fill.saveBlockData(rel, "D", Map.of(
+            Map<String, Object> saved = saveBlockUseCase.saveBlockData(rel, "D", Map.of(
                     "periodKey", "TASK_PERIOD",
                     "rows", List.of(Map.of("recordKey", "R1", "values", Map.of("name", "重开后修订")))
             ));
             assertTrue(Boolean.TRUE.equals(saved.get("changed")));
         } finally {
-            taskAndVersionService.setVersionFreeze(2001L, false);
+            dataVersionUseCase.setVersionFreeze(2001L, false);
         }
     }
 
     @Test
     void submitReverifiesHasAnyBusinessDataUnderInstanceLockAgainstConcurrentDelete() throws Exception {
         long rel = createDetailMaterial("SM_CONCURRENT_DATA");
-        fill.saveBlockData(rel, "D", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "D", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("recordKey", "ONLY_ROW", "values", Map.of("name", "唯一记录")))
         ));
-        assertTrue(fill.hasAnyBusinessData(rel));
+        assertTrue(fillDataFacade.hasAnyBusinessData(rel));
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CyclicBarrier barrier = new CyclicBarrier(2);
@@ -300,9 +306,9 @@ class ApprovalStateMachineSeamTest {
                 login("admin");
                 try {
                     barrier.await(10, TimeUnit.SECONDS);
-                    fill.saveBlockData(rel, "D", Map.of(
+                    saveBlockUseCase.saveBlockData(rel, "D", Map.of(
                             "periodKey", "TASK_PERIOD",
-                            "deletedRecordKeys", List.of("ONLY_ROW")
+                            "deleteRecordKeys", List.of("ONLY_ROW")
                     ));
                     return "DELETED";
                 } catch (BizException ex) {
@@ -327,7 +333,7 @@ class ApprovalStateMachineSeamTest {
             String delRes = deleteOutcome.get(15, TimeUnit.SECONDS);
             String subRes = submitOutcome.get(15, TimeUnit.SECONDS);
             var finalSnap = writeGuard.loadFreshSnapshot(rel);
-            boolean finalHasData = fill.hasAnyBusinessData(rel);
+            boolean finalHasData = fillDataFacade.hasAnyBusinessData(rel);
 
             // 合法串行等价不变式：绝不允许“空表且未声明无业务却进入 MGMT_AUDIT”
             if ("SUBMITTED".equals(subRes)) {
@@ -353,13 +359,13 @@ class ApprovalStateMachineSeamTest {
                 "fields", List.of(Map.of("fieldKey", "F1", "fieldCode", "name", "fieldName", "名称",
                         "dataType", "TEXT", "visible", true, "editable", true))
         );
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "状态机接缝测试_" + code, "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"), "blocks", List.of(block)));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "状态机测试_" + code, "", verGid, List.of("ORG_EAST"), false);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "状态机测试_" + code, "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()

@@ -1,8 +1,8 @@
 package com.pipeline.report.adapter.mock;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.adapter.port.OrgPort;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,21 +17,20 @@ import java.util.Map;
 
 /**
  * 演示/本地机构适配器：仅 {@code local} / {@code demo} Profile 加载（ARCH-06）。
- * 同时实现防腐端口 {@link OrgPort} 与过渡兼容接口 {@link OrgAdapter}。
  */
 @Component
 @Profile({"local", "demo"})
 @RequiredArgsConstructor
-public class MockOrgAdapter implements OrgPort, OrgAdapter {
+public class MockOrgAdapter implements OrgPort {
 
     private final JdbcTemplate jdbcTemplate;
 
     @Override
-    public List<OrgAdapter.OrgNode> listAllActiveOrgs() {
+    public List<OrgNode> listAllActiveOrgs() {
         return jdbcTemplate.query(
                 "SELECT COMP_ID, COMP_CODE, COMP_NAME, PARENT_COMP_ID, ORG_LEVEL, ORG_PATH, FINANCE_ORG_CODE " +
                 "FROM SYS_MOCK_ORG WHERE IS_ENABLED = 1 ORDER BY SORT_NO, COMP_ID",
-                (rs, rowNum) -> OrgAdapter.OrgNode.builder()
+                (rs, rowNum) -> OrgNode.builder()
                         .compId(rs.getString("COMP_ID"))
                         .compCode(rs.getString("COMP_CODE"))
                         .compName(rs.getString("COMP_NAME"))
@@ -44,11 +43,11 @@ public class MockOrgAdapter implements OrgPort, OrgAdapter {
     }
 
     @Override
-    public OrgAdapter.OrgNode getOrg(String compId) {
-        List<OrgAdapter.OrgNode> list = jdbcTemplate.query(
+    public OrgNode getOrg(String compId) {
+        List<OrgNode> list = jdbcTemplate.query(
                 "SELECT COMP_ID, COMP_CODE, COMP_NAME, PARENT_COMP_ID, ORG_LEVEL, ORG_PATH, FINANCE_ORG_CODE " +
                 "FROM SYS_MOCK_ORG WHERE COMP_ID = ? AND IS_ENABLED = 1",
-                (rs, rowNum) -> OrgAdapter.OrgNode.builder()
+                (rs, rowNum) -> OrgNode.builder()
                         .compId(rs.getString("COMP_ID"))
                         .compCode(rs.getString("COMP_CODE"))
                         .compName(rs.getString("COMP_NAME"))
@@ -66,8 +65,8 @@ public class MockOrgAdapter implements OrgPort, OrgAdapter {
     }
 
     @Override
-    public List<OrgAdapter.OrgNode> listSelfAndDescendants(String compId) {
-        OrgAdapter.OrgNode self = getOrg(compId);
+    public List<OrgNode> listSelfAndDescendants(String compId) {
+        OrgNode self = getOrg(compId);
         String prefix = self.getOrgPath() + "/";
         return listAllActiveOrgs().stream()
                 .filter(o -> o.getCompId().equals(compId) || o.getOrgPath().startsWith(prefix))
@@ -78,13 +77,13 @@ public class MockOrgAdapter implements OrgPort, OrgAdapter {
     public boolean isSelfOrDescendant(String operatorCompId, String targetCompId) {
         if (operatorCompId == null || targetCompId == null) return false;
         if (operatorCompId.equals(targetCompId)) return true;
-        OrgAdapter.OrgNode op = getOrg(operatorCompId);
-        OrgAdapter.OrgNode target = getOrg(targetCompId);
+        OrgNode op = getOrg(operatorCompId);
+        OrgNode target = getOrg(targetCompId);
         return target.getOrgPath().startsWith(op.getOrgPath() + "/");
     }
 
     @Override
-    public List<OrgAdapter.OrgNode> listDirectChildren(String parentCompId) {
+    public List<OrgNode> listDirectChildren(String parentCompId) {
         return listAllActiveOrgs().stream()
                 .filter(o -> parentCompId.equals(o.getParentCompId()))
                 .toList();
@@ -93,19 +92,19 @@ public class MockOrgAdapter implements OrgPort, OrgAdapter {
     @Override
     public List<String> detectAncestorDescendantConflicts(List<String> compIds) {
         if (compIds == null || compIds.size() < 2) return List.of();
-        Map<String, OrgAdapter.OrgNode> active = new HashMap<>();
-        for (OrgAdapter.OrgNode org : listAllActiveOrgs()) active.put(org.getCompId(), org);
-        List<OrgAdapter.OrgNode> nodes = new ArrayList<>();
+        Map<String, OrgNode> active = new HashMap<>();
+        for (OrgNode org : listAllActiveOrgs()) active.put(org.getCompId(), org);
+        List<OrgNode> nodes = new ArrayList<>();
         for (String id : new LinkedHashSet<>(compIds)) {
-            OrgAdapter.OrgNode org = active.get(id);
+            OrgNode org = active.get(id);
             if (org == null) throw new BizException("NOT_FOUND", "组织单位不存在或已停用: " + id);
             nodes.add(org);
         }
         List<String> conflicts = new ArrayList<>();
         for (int i = 0; i < nodes.size(); i++) {
             for (int j = i + 1; j < nodes.size(); j++) {
-                OrgAdapter.OrgNode a = nodes.get(i);
-                OrgAdapter.OrgNode b = nodes.get(j);
+                OrgNode a = nodes.get(i);
+                OrgNode b = nodes.get(j);
                 if (b.getOrgPath().startsWith(a.getOrgPath() + "/")) {
                     conflicts.add(a.getCompName() + "(" + a.getCompId() + ") 与其下级 " + b.getCompName() + "(" + b.getCompId() + ") 不能同次混选");
                 } else if (a.getOrgPath().startsWith(b.getOrgPath() + "/")) {

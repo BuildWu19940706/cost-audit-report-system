@@ -1,8 +1,8 @@
 package com.pipeline.report.module.approval.application;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.audit.AuditLogService;
-import com.pipeline.report.kernel.guard.ApprovalInstancePort;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.module.approval.domain.ApprovalStateMachine;
@@ -24,14 +24,14 @@ import java.util.UUID;
 /**
  * 已办结单表重开用例（A12 模式 A）：
  * 持锁短事务内按序锁实例 → 校验任务/绑定/状态与原因 → CAS 失效旧轮次并追加 REOPEN_RESET 动作 →
- * 新建下一序号 DRAFT 轮次 → 调 {@link ApprovalInstancePort#applyReopenFreezeOverride} 豁免冻结。
+ * 新建下一序号 DRAFT 轮次 → 调 {@link FillInstanceFacade#applyReopenFreezeOverride} 豁免冻结。
  */
 // @feature approval @rule A12
 @Service
 @RequiredArgsConstructor
 public class ReopenMaterialUseCase {
 
-    private final ApprovalInstancePort instances;
+    private final FillInstanceFacade instances;
     private final WriteGuardService writeGuard;
     private final ApprovalRoundRepository roundRepository;
     private final ApprovalActionRepository actionRepository;

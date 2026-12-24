@@ -1,15 +1,17 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.fill.facade.FillDataFacade;
 import com.pipeline.report.module.task.application.BindingUseCase;
 import com.pipeline.report.module.task.application.DataVersionUseCase;
 import com.pipeline.report.module.task.facade.TaskFacade;
-import com.pipeline.report.module.template.TemplateService;
 import com.pipeline.report.shared.jdbc.JsonCodec;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,12 +44,14 @@ class TaskRebindAndCopySeamTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired JdbcTemplate jdbc;
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
     @Autowired TaskFacade metadata;
     @Autowired BindingUseCase bindings;
     @Autowired DataVersionUseCase versions;
-    @Autowired MaterialFillService fill;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
     @SpyBean FillDataFacade data;
 
     @BeforeEach
@@ -73,13 +77,13 @@ class TaskRebindAndCopySeamTest {
         var blocks = (List<Map<String, Object>>) draft.get("blocks");
         blocks.get(0).put("fields", List.of(Map.of("fieldKey", "AMOUNT", "fieldCode", code, "fieldName", "金额",
                 "dataType", "NUMBER", "visible", true, "editable", true)));
-        var saved = templates.saveDraft(id, Map.of("blocks", blocks));
-        templates.publishDraft(id, ((Number) saved.get("draftRev")).intValue(), "T19-" + id);
+        var saved = templateDraftService.saveDraft(id, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(id, ((Number) saved.get("draftRev")).intValue(), "T19-" + id);
         return id;
     }
 
     private Map<String, Object> draft(String code) {
-        return templates.createTemplate(Map.of("tmplCode", code, "tmplName", code, "scopeType", "COMMON",
+        return templateCatalogService.createTemplate(Map.of("tmplCode", code, "tmplName", code, "scopeType", "COMMON",
                 "blocks", List.of(Map.of("blockKey", "B", "blockName", "明细", "tableType", "DETAIL", "storageMode", "DTL_JSON"))));
     }
 
@@ -125,13 +129,13 @@ class TaskRebindAndCopySeamTest {
         assertEquals(1, metadata.binding(binding).orElseThrow().bindingRev());
         long id = instance(created.get("sourceIndexGid").asLong(), 2001);
         login();
-        fill.saveBlockData(id, "B", Map.of("periodKey", "TASK_PERIOD",
+        saveBlockUseCase.saveBlockData(id, "B", Map.of("periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("beforeAmt", "1")))));
         // 旧版 DATA_JSON 中的裸数必须经真实改码路径重写。
         String exact = "123456789012345678.123456789";
         jdbc.update("UPDATE OOS_PC_RPT_DTL_DATA SET DATA_JSON = ? WHERE REL_UNIT_GID = ?",
                 "{\"beforeAmt\":" + exact + "}", id);
-        long v2 = publish(templates.createDraftFromPublished(((Number) draft.get("tmplGid")).longValue(), v1), "afterAmt");
+        long v2 = publish(templateDraftService.createDraftFromPublished(((Number) draft.get("tmplGid")).longValue(), v1), "afterAmt");
         versions.setVersionFreeze(2001L, true);
         String path = "/bindings/" + binding;
         var request = Map.of("targetVersionGid", String.valueOf(v2));
@@ -160,7 +164,7 @@ class TaskRebindAndCopySeamTest {
         var created = bindings.registerNewMaterial(1001L, "T19-B", "复制", "", template, List.of("ORG_EAST"), false);
         long index = (Long) created.get("sourceIndexGid");
         long source = instance(index, 2001);
-        fill.saveBlockData(source, "B", Map.of("periodKey", "TASK_PERIOD",
+        saveBlockUseCase.saveBlockData(source, "B", Map.of("periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("amt", "123.45")))));
         var counts = counts();
         FillDataFacade spy = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(data);

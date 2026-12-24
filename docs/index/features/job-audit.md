@@ -12,14 +12,11 @@ files:
   - frontend/src/domains/job/composables/useJobPoller.ts
   - frontend/src/domains/job/composables/useJobPoller.test.ts
   - backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java
-  - backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java
-  - backend/src/main/java/com/pipeline/report/module/job/AuditLogService.java
-  - backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java
-  - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
   - backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncTaskDispatcher.java
+  - backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogService.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java
   - backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncJobRecoveryRunner.java
   - backend/src/main/java/com/pipeline/report/kernel/asyncjob/ThrottledJobProgressReporter.java
-  - backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogService.java
   - backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogRepository.java
   - backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java
   - backend/src/test/java/com/pipeline/report/KernelAsyncAndRecoverySeamTest.java
@@ -47,9 +44,9 @@ T14 同步说明　明细取数的异步入口已迁入 `FetchExecutionControlle
 - 版本复制通过 `ExecutionLedgerService#findRequest` 校验请求哈希并回放结果。任务配置通过 `AuditTrailService` 追加审计，与业务写入共享事务。
 
 - `FetchExecutionController#previewFetch` 仅在明细 `directCommit=true` 且来源行数大于 5000 时创建 `FETCH_COMMIT` 作业，返回 `ASYNC` 和 `asyncJobGid`。5000 行仍同步提交。该判断直接使用常量。
-- `AsyncJobService#runAsync` 传入调用人快照，执行后清理用户上下文。`OOS_PC_RPT_ASYNC_JOB` 由 PENDING 经 RUNNING 进入 COMPLETED 或 FAILED。查看最终结果后再判定业务成功。
+- `AsyncTaskDispatcher#dispatch` 传入调用人快照，执行后清理用户上下文。`OOS_PC_RPT_ASYNC_JOB` 由 PENDING 经 RUNNING 进入 COMPLETED 或 FAILED。查看最终结果后再判定业务成功。
 - `AuditLogService#record` 写 `OOS_PC_RPT_CHANGE_LOG`，`queryLogs` 按任务、实例、对象类型等检索。执行记录、作业进度、业务变更是三类不同证据；`OOS_PC_RPT_CHANGE_LOG` 与 `OOS_PC_RPT_APPROVAL_ACTION` 受表归属门禁的 Append-Only 红线约束（见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)）。
-- 取数与换版审计：`FetchExecutionService#commitFetch` 在提交前核验 `OOS_PC_RPT_EXEC_STAGE.PAYLOAD_HASH` 完整性，`FETCH_COMMIT` 仍记录取数提交；`CLEAR_FIELDS_WRITE` 空集按保留执行时不产生删除审计；换版删除整块与实体列迁移分别写 `MIGRATE_BLOCK_DELETE`、`MIGRATE_ENTITY_ROW`（CR-018）。
+- 取数与换版审计：`FetchCommitUseCase#commitFetch` 在提交前核验 `OOS_PC_RPT_EXEC_STAGE.PAYLOAD_HASH` 完整性，`FETCH_COMMIT` 仍记录取数提交；`CLEAR_FIELDS_WRITE` 空集按保留执行时不产生删除审计；换版删除整块与实体列迁移分别写 `MIGRATE_BLOCK_DELETE`、`MIGRATE_ENTITY_ROW`（CR-018）。
 
 ## 测试与关联卡片
 

@@ -1,6 +1,6 @@
 package com.pipeline.report.module.fetch.application;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.asyncjob.AsyncTaskDispatcher;
 import com.pipeline.report.kernel.asyncjob.AsyncTaskHandler;
 import com.pipeline.report.kernel.asyncjob.ProgressReporter;
@@ -128,13 +128,7 @@ public class FetchCommitUseCase implements AsyncTaskHandler<FetchCommitUseCase.C
                     Map.of(relUnitGid, expDataRev), Map.of(relUnitGid, expBindingRev)).get(relUnitGid);
 
             // 经 ExecutionLedgerService 读取并逐行校验 PAYLOAD_HASH
-            List<StageRow> stages;
-            try {
-                stages = executionLedgerService.readStages(execGid);
-            } catch (com.pipeline.report.shared.error.BizException ex) {
-                if (ex instanceof BizException be) throw be;
-                throw new BizException(ex.getCode(), ex.getMessage(), null, ex.isRetryable());
-            }
+            List<StageRow> stages = executionLedgerService.readStages(execGid);
             int totalRows = stages.size();
             List<Map<String, Object>> upsertRows = new ArrayList<>();
             List<String> deleteKeys = new ArrayList<>();

@@ -1,14 +1,18 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.calc.facade.CalcFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.kernel.period.PeriodCalculator;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,12 +37,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class Cr010PeriodSplitTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
+    @Autowired private InstanceStateUseCase instanceStateUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private CalcAndValidateService calc;
+    @Autowired private CalcFacade calcFacade;
     @Autowired private PeriodCalculator periodResolver;
     @Autowired private JdbcTemplate jdbc;
 
@@ -68,11 +76,11 @@ class Cr010PeriodSplitTest {
         long rel = createMaterial("CR010_SPLIT_DTL", List.of(block), true);
 
         for (String period : List.of("YEAR:2023", "YEAR:2024", "YEAR:2025")) {
-            fill.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", period, "rows", List.of(
+            saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("periodKey", period, "rows", List.of(
                     Map.of("recordKey", "SAME", "values", Map.of("contractNo", "C-" + period, "amount", "1")))));
         }
         for (String period : List.of("YEAR:2023", "YEAR:2024", "YEAR:2025")) {
-            Map<String, Object> loaded = fill.loadBlockRows(rel, block, period, 1, 20);
+            Map<String, Object> loaded = fillDataFacade.loadBlockRows(rel, block, period, 1, 20);
             assertEquals(1, loaded.get("total"), "各期间应各自保留一条同记录键明细");
             List<Map<String, Object>> rows = (List<Map<String, Object>>) loaded.get("rows");
             assertEquals("C-" + period, ((Map<String, Object>) rows.get(0).get("values")).get("contractNo"));
@@ -97,15 +105,15 @@ class Cr010PeriodSplitTest {
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "amount", "fieldName", "金额", "dataType", "NUMBER")
         ), List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "收入")));
         long srcVer = publish("CR010_SRC", List.of(srcBlock));
-        Map<String, Object> registered = bindings.registerNewMaterial(1001L, "CR010_SPLIT_SRC", "分份来源", "", srcVer, List.of("ORG_EAST"), false);
+        Map<String, Object> registered = bindingUseCase.registerNewMaterial(1001L, "CR010_SPLIT_SRC", "分份来源", "", srcVer, List.of("ORG_EAST"), false);
         jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE SOURCE_INDEX_GID = ?", registered.get("sourceIndexGid"));
         long srcRel = findRel(registered.get("sourceIndexGid"), "ORG_EAST");
-        fill.saveBlockData(srcRel, "BLK_SRC", Map.of("periodKey", "YEAR:2023",
+        saveBlockUseCase.saveBlockData(srcRel, "BLK_SRC", Map.of("periodKey", "YEAR:2023",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amount", "100")))));
-        fill.saveBlockData(srcRel, "BLK_SRC", Map.of("periodKey", "YEAR:2025",
+        saveBlockUseCase.saveBlockData(srcRel, "BLK_SRC", Map.of("periodKey", "YEAR:2025",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amount", "300")))));
 
-        long srcTmplGid = ((Number) templates.getVersionDetail(srcVer).get("tmplGid")).longValue();
+        long srcTmplGid = ((Number) templateDraftService.getVersionDetail(srcVer).get("tmplGid")).longValue();
         Map<String, Object> target = dimensionBlock("BLK_MAIN", List.of(
                 Map.of("fieldKey", "FK_MC", "fieldCode", "itemCode", "fieldName", "编码", "dataType", "TEXT", "role", "ITEM_CODE"),
                 Map.of("fieldKey", "FK_MN", "fieldCode", "itemName", "fieldName", "名称", "dataType", "TEXT", "role", "ITEM_NAME"),
@@ -127,9 +135,9 @@ class Cr010PeriodSplitTest {
         ));
         long targetRel = createMaterial("CR010_WHOLE_TGT", List.of(target), false);
 
-        calc.executeCalculate(targetRel, null, "YEAR:2025", null, false);
+        calcFacade.executeCalculateInLockedTx(targetRel, null, "YEAR:2025", null, false, null);
 
-        Map<String, Object> rows = fill.loadBlockRows(targetRel, target, "YEAR:2025", 1, 20);
+        Map<String, Object> rows = fillDataFacade.loadBlockRows(targetRel, target, "YEAR:2025", 1, 20);
         Map<String, Map<String, Object>> byItem = new LinkedHashMap<>();
         for (Map<String, Object> r : (List<Map<String, Object>>) rows.get("rows")) {
             byItem.put(String.valueOf(r.get("itemKey")), (Map<String, Object>) r.get("values"));
@@ -139,12 +147,12 @@ class Cr010PeriodSplitTest {
         assertEquals(false, periodResolver.resolve(targetRel).split());
 
         // K20：来源期间修订变化后，校验给出“来源已变更”提示而非自动跨期重算
-        fill.saveBlockData(srcRel, "BLK_SRC", Map.of("periodKey", "YEAR:2025",
+        saveBlockUseCase.saveBlockData(srcRel, "BLK_SRC", Map.of("periodKey", "YEAR:2025",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amount", "350")))));
-        Map<String, Object> validation = calc.validateMaterial(targetRel, null);
-        assertTrue(((List<com.pipeline.report.common.ValidationIssue>) validation.get("issues")).stream()
+        Map<String, Object> validation = calcFacade.executeValidate(targetRel, null);
+        assertTrue(((List<com.pipeline.report.shared.api.ValidationIssue>) validation.get("issues")).stream()
                 .anyMatch(i -> "LINEAGE_STALE".equals(i.getCode())), "应提示来源已变更");
-        Map<String, Object> after = fill.loadBlockRows(targetRel, target, "YEAR:2025", 1, 20);
+        Map<String, Object> after = fillDataFacade.loadBlockRows(targetRel, target, "YEAR:2025", 1, 20);
         assertEquals("400", ((Map<String, Object>) ((Map<String, Object>) ((List<Map<String, Object>>) after.get("rows")).stream()
                 .filter(r -> "IK_A".equals(r.get("itemKey"))).findFirst().orElseThrow()).get("values")).get("relAmt"),
                 "校验不得自动跨期重算已保存值");
@@ -171,7 +179,7 @@ class Cr010PeriodSplitTest {
 
         long rel = createMaterial("CR010_CYCLE", List.of(b1, b2), true);
         BizException ex = assertThrows(BizException.class,
-                () -> calc.executeCalculate(rel, null, "YEAR:2025", null, false));
+                () -> calcFacade.executeCalculateInLockedTx(rel, null, "YEAR:2025", null, false, null));
         assertEquals("CIRCULAR_DEPENDENCY", ex.getCode());
         assertTrue(ex.getMessage().contains("跨期循环依赖") && ex.getMessage().contains("BLK_B1@YEAR:"),
                 ex.getMessage());
@@ -190,7 +198,7 @@ class Cr010PeriodSplitTest {
         states.put("BLK_DIM@YEAR:2025", Map.of("completeness", "COMPLETE", "dependencyStale", false));
         states.put("BLK_DIM", Map.of("completeness", "COMPLETE"));
         jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
-                com.pipeline.report.common.JsonUtils.toJson(states), rel);
+                com.pipeline.report.shared.jdbc.JsonCodec.toJson(states), rel);
 
         Map<String, Object> d2025 = workspaceQuery.getMaterialDetail(rel, "BLK_DIM", "YEAR:2025", 1, 20);
         assertEquals("COMPLETE", ((Map<String, Object>) ((Map<String, Object>) d2025.get("blockStates")).get("BLK_DIM")).get("completeness"));
@@ -212,9 +220,9 @@ class Cr010PeriodSplitTest {
                 Map.of("fieldKey", "FK_V", "fieldCode", "val", "fieldName", "值", "dataType", "NUMBER")
         ), List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "项1")));
         long rel = createMaterial("CR010_NOBIZ", List.of(block), true);
-        fill.saveBlockData(rel, "BLK_DIM", Map.of("periodKey", "YEAR:2024",
+        saveBlockUseCase.saveBlockData(rel, "BLK_DIM", Map.of("periodKey", "YEAR:2024",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("val", "9")))));
-        BizException ex = assertThrows(BizException.class, () -> fill.setBusinessState(rel, "NO_BUSINESS", null));
+        BizException ex = assertThrows(BizException.class, () -> instanceStateUseCase.setBusinessState(rel, "NO_BUSINESS", null));
         assertEquals("VALIDATION_ERROR", ex.getCode());
     }
 
@@ -226,7 +234,7 @@ class Cr010PeriodSplitTest {
                 Map.of("fieldKey", "FK_V", "fieldCode", "val", "fieldName", "值", "dataType", "NUMBER")
         ), List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "项1")));
         long rel = createMaterial("CR010_WHOLE_LAST", List.of(block), false);
-        BizException writeEx = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_DIM",
+        BizException writeEx = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_DIM",
                 Map.of("periodKey", "YEAR:2024", "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("val", "1"))))));
         assertEquals("PERIOD_NOT_ALLOWED", writeEx.getCode());
         BizException readEx = assertThrows(BizException.class, () -> workspaceQuery.getMaterialDetail(rel, "BLK_DIM", "YEAR:2024", 1, 20));
@@ -235,7 +243,7 @@ class Cr010PeriodSplitTest {
 
     private long createMaterial(String code, List<Map<String, Object>> blocks, boolean split) {
         long ver = publish(code, blocks);
-        Map<String, Object> registered = bindings.registerNewMaterial(1001L, code, "CR010测试_" + code, "", ver, List.of("ORG_EAST"), false);
+        Map<String, Object> registered = bindingUseCase.registerNewMaterial(1001L, code, "CR010测试_" + code, "", ver, List.of("ORG_EAST"), false);
         if (split) {
             jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE SOURCE_INDEX_GID = ?", registered.get("sourceIndexGid"));
         }
@@ -250,11 +258,11 @@ class Cr010PeriodSplitTest {
 
     @SuppressWarnings("unchecked")
     private long publish(String code, List<Map<String, Object>> blocks) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "CR010测试_" + code, "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         return verGid;
     }
 

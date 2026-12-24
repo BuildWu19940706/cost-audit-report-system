@@ -1,15 +1,17 @@
 package com.pipeline.report;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.fill.application.*;
 import com.pipeline.report.module.fill.facade.FillDataFacade;
 import com.pipeline.report.module.fill.facade.FillInstanceFacade;
 import com.pipeline.report.module.fill.facade.InstanceLockPolicy;
 import com.pipeline.report.module.fill.infra.EntityDataRepository;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class FillFacadeSeamTest {
     @Autowired EntityDataRepository entities;
-    @Autowired MenuAuthAdapter users;
+    @Autowired MenuAuthPort users;
 
     @BeforeEach
     void login() {
@@ -47,8 +49,10 @@ class FillFacadeSeamTest {
 
     @Autowired SaveBlockUseCase save;
     @Autowired FillDataFacade data;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired BindingUseCase bindingUseCase;
     @Autowired JdbcTemplate jdbc;
 
     @Test
@@ -74,15 +78,15 @@ class FillFacadeSeamTest {
     }
 
     private List<Long> material(String code) {
-        var draft = templates.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
+        var draft = templateCatalogService.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
         long version = ((Number) draft.get("tmplVersionGid")).longValue();
         var block = Map.of("blockKey", "D", "blockName", "合同", "tableType", "DETAIL", "storageMode", "DTL_JSON",
                 "queryConfig", Map.of("allowMultiOrgSelect", true),
                 "fields", List.of(Map.of("fieldKey", "F", "fieldCode", "name", "fieldName", "名称",
                         "dataType", "TEXT", "editable", true)));
-        var saved = templates.saveDraft(version, Map.of("blocks", List.of(block)));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
-        var material = bindings.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_EAST_A"), false);
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
+        var material = bindingUseCase.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_EAST_A"), false);
         return jdbc.queryForList("""
                 SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT
                  WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? ORDER BY SOURCE_COMP_ID
@@ -136,7 +140,7 @@ class FillFacadeSeamTest {
         assertEquals(Map.of("name", "已生成"), row(id).get("values"));
     }
 
-    @Autowired com.pipeline.report.module.task.TaskAndVersionService versions;
+    @Autowired com.pipeline.report.module.task.application.DataVersionUseCase versions;
 
     @Test
     void copyUsesTargetVersionAndRespectsFreeze() {
@@ -160,12 +164,12 @@ class FillFacadeSeamTest {
         long id = material("FILL_MIG").get(0);
         save.saveBlockData(id, "D", payload("保留"));
         long version = jdbc.queryForObject("SELECT TMPL_VERSION_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?", Long.class, id);
-        var draft = templates.createDraftFromPublished(((Number) templates.getVersionDetail(version).get("tmplGid")).longValue(), version);
+        var draft = templateDraftService.createDraftFromPublished(((Number) templateDraftService.getVersionDetail(version).get("tmplGid")).longValue(), version);
         long next = ((Number) draft.get("tmplVersionGid")).longValue();
-        var blocks = (List<Map<String, Object>>) templates.getVersionDetail(next).get("blocks");
+        var blocks = (List<Map<String, Object>>) templateDraftService.getVersionDetail(next).get("blocks");
         ((List<Map<String, Object>>) blocks.get(0).get("fields")).get(0).put("fieldCode", "renamed");
-        var saved = templates.saveDraft(next, Map.of("blocks", blocks));
-        templates.publishDraft(next, ((Number) saved.get("draftRev")).intValue(), "fill-migrate");
+        var saved = templateDraftService.saveDraft(next, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(next, ((Number) saved.get("draftRev")).intValue(), "fill-migrate");
         transactions.executeWithoutResult(tx -> {
             assertEquals(1, data.migrateBlockData(id, "D", version, next));
             assertEquals(Map.of("renamed", "保留"), row(id).get("values"));
@@ -198,12 +202,12 @@ class FillFacadeSeamTest {
     @Test
     @SuppressWarnings("unchecked")
     void entityCopyRetainsExactAmountsAndCreatesIndependentRows() {
-        var draft = templates.createTemplate(Map.of("tmplCode", "FILL_ENT", "tmplName", "调整凭证",
+        var draft = templateCatalogService.createTemplate(Map.of("tmplCode", "FILL_ENT", "tmplName", "调整凭证",
                 "scopeType", "COMMON", "blocks", List.of(Map.of("blockKey", "E", "blockName", "调整凭证",
                         "tableType", "DETAIL", "storageMode", "ENTITY", "businessType", "ENT_ADJ_VOUCHER", "resourceGid", 8004L))));
         long version = ((Number) draft.get("tmplVersionGid")).longValue();
-        templates.publishDraft(version, ((Number) draft.get("draftRev")).intValue(), "FILL_ENT");
-        var reg = bindings.registerNewMaterial(1001L, "FILL_ENT", "调整凭证", "", version, List.of("ORG_EAST"), false);
+        templatePublishService.publishDraft(version, ((Number) draft.get("draftRev")).intValue(), "FILL_ENT");
+        var reg = bindingUseCase.registerNewMaterial(1001L, "FILL_ENT", "调整凭证", "", version, List.of("ORG_EAST"), false);
         long source = jdbc.queryForObject("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT " +
                 "WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ?", Long.class, reg.get("sourceIndexGid"));
         var copied = versions.copyDataVersion(1001L, 2001L, "FENT", "复制实体", "", "fill-ent");
@@ -213,7 +217,7 @@ class FillFacadeSeamTest {
                 "values", Map.of("DOCUMENT_NO", "记-01", "ADJ_AMT", "12345.67")))));
         assertEquals(1, data.copyBlockData(source, target, "E"));
         save.saveBlockData(source, "E", Map.of("deleteRecordKeys", List.of("R")));
-        var block = ((List<Map<String, Object>>) templates.getVersionDetail(version).get("blocks")).get(0);
+        var block = ((List<Map<String, Object>>) templateDraftService.getVersionDetail(version).get("blocks")).get(0);
         var rows = (List<Map<String, Object>>) data.loadBlockRows(target, block, null, 1, 10).get("rows");
         var values = (Map<String, Object>) rows.get(0).get("values");
         assertEquals("记-01", values.get("DOCUMENT_NO"));

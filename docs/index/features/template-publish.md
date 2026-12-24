@@ -10,8 +10,6 @@ files:
   - frontend/src/domains/template/views/PublishCenterView.vue
   - frontend/src/domains/template/views/TemplateCenterView.vue
   - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java

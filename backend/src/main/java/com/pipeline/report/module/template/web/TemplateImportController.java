@@ -1,5 +1,7 @@
 package com.pipeline.report.module.template.web;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 import com.pipeline.report.module.template.application.TemplateBundleService;
 import com.pipeline.report.module.template.application.TemplateExcelImportService;
 import com.pipeline.report.module.template.web.dto.ConfigBundleImportRequest;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -31,38 +34,38 @@ public class TemplateImportController {
     private final TemplateExcelImportService excelImportService;
 
     @PostMapping("/import-t1")
-    public ApiResponse<Map<String, Object>> importT1(@RequestParam(defaultValue = "false") boolean autoPublish) {
-        return ApiResponse.ok(excelImportService.importT1Templates(autoPublish));
+    public ApiResponse<T1ImportResult> importT1(@RequestParam(defaultValue = "false") boolean autoPublish) {
+        return ApiResponse.ok(T1ImportResult.from(excelImportService.importT1Templates(autoPublish)));
     }
 
     /** 一键导出单个或多个模板配置包（用于跨环境测试->生产迁移）。 */
     @PostMapping("/config-bundle/export")
-    public ApiResponse<Map<String, Object>> exportConfigBundle(@RequestBody(required = false) ExportConfigBundleRequest req) {
+    public ApiResponse<ConfigBundle> exportConfigBundle(@RequestBody(required = false) ExportConfigBundleRequest req) {
         ExportConfigBundleRequest body = req != null ? req : new ExportConfigBundleRequest(null, null, "PREFER_PUBLISHED");
-        return ApiResponse.ok(bundleService.exportConfigBundle(
-                body.tmplGids(), body.tmplVersionGids(), body.effectiveSourceMode()));
+        return ApiResponse.ok(new ConfigBundle(bundleService.exportConfigBundle(
+                body.tmplGids(), body.tmplVersionGids(), body.effectiveSourceMode())));
     }
 
     /** 下载标准模板配置导入契约样例 JSON（用于后续补充新表参考）。 */
     @GetMapping("/config-bundle/sample")
-    public ApiResponse<Map<String, Object>> getSampleConfigBundle() {
-        return ApiResponse.ok(bundleService.getSampleConfigBundle());
+    public ApiResponse<ConfigBundle> getSampleConfigBundle() {
+        return ApiResponse.ok(new ConfigBundle(bundleService.getSampleConfigBundle()));
     }
 
     /** 跨环境模板配置包导入预检（纯只读零写入，逐模板展示无变动跳过 / 新增草稿 / 派生或更新草稿）。 */
     @PostMapping("/config-bundle/preview")
-    public ApiResponse<Map<String, Object>> previewConfigBundle(
+    public ApiResponse<BundlePreview> previewConfigBundle(
             @RequestBody ConfigBundleImportRequest bundle,
             @RequestParam(required = false) Long ownerTaskGid) {
-        return ApiResponse.ok(bundleService.previewBundle(bundle != null ? bundle.toMap() : Map.of(), ownerTaskGid));
+        return ApiResponse.ok(new BundlePreview(bundleService.previewBundle(bundle != null ? bundle.toMap() : Map.of(), ownerTaskGid)));
     }
 
     /** 跨环境模板配置包一键导入并应用到草稿（无变动不生成草稿，绝不自动发布）。 */
     @PostMapping("/config-bundle/import")
-    public ApiResponse<Map<String, Object>> importConfigBundle(
+    public ApiResponse<BundleImportResult> importConfigBundle(
             @RequestBody ConfigBundleImportRequest bundle,
             @RequestParam(required = false) Long ownerTaskGid) {
-        return ApiResponse.ok(bundleService.applyBundle(bundle != null ? bundle.toMap() : Map.of(), ownerTaskGid));
+        return ApiResponse.ok(new BundleImportResult(bundleService.applyBundle(bundle != null ? bundle.toMap() : Map.of(), ownerTaskGid)));
     }
 
     /** 下载标准 Excel 建表导入模板（仅支持维度表、公共明细表、查询表；实体明细表直接新建引用内部字段）。 */
@@ -79,13 +82,36 @@ public class TemplateImportController {
 
     /** 标准 Excel 建表模板强校验预检（事务外解析，错误精准定位至 Sheet + 行号 + 列名）。 */
     @PostMapping(value = "/import-excel/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<Map<String, Object>> previewImportExcel(@RequestPart("file") MultipartFile file) throws Exception {
-        return ApiResponse.ok(excelImportService.previewExcel(file.getOriginalFilename(), file.getBytes()));
+    public ApiResponse<ExcelPreview> previewImportExcel(@RequestPart("file") MultipartFile file) throws Exception {
+        return ApiResponse.ok(new ExcelPreview(excelImportService.previewExcel(file.getOriginalFilename(), file.getBytes())));
     }
 
     /** 根据标准 Excel 预检结果一键生成模板草稿（支持单模板多块及多模板批量导入）。 */
     @PostMapping("/import-excel/create")
-    public ApiResponse<Map<String, Object>> createFromExcelPreview(@RequestBody CreateFromExcelPreviewRequest req) {
-        return ApiResponse.ok(excelImportService.createTemplatesFromPreview(req != null ? req.toMap() : Map.of()));
+    public ApiResponse<ExcelCreationResult> createFromExcelPreview(@RequestBody CreateFromExcelPreviewRequest req) {
+        return ApiResponse.ok(ExcelCreationResult.from(excelImportService.createTemplatesFromPreview(req != null ? req.toMap() : Map.of())));
+    }
+
+    public record T1ImportResult(int imported, int skipped, int total) {
+        static T1ImportResult from(Map<String, Object> data) {
+            return new T1ImportResult(
+                    (int) data.get("imported"), (int) data.get("skipped"),
+                    (int) data.get("total"));
+        }
+    }
+
+    public record ConfigBundle(@JsonValue Map<String, Object> fields) {}
+
+    public record BundlePreview(@JsonValue Map<String, Object> fields) {}
+
+    public record BundleImportResult(@JsonValue Map<String, Object> fields) {}
+
+    public record ExcelPreview(@JsonValue Map<String, Object> fields) {}
+
+    public record ExcelCreationResult(int createdCount, List<?> created) {
+        static ExcelCreationResult from(Map<String, Object> data) {
+            return new ExcelCreationResult(
+                    (int) data.get("createdCount"), (List<?>) data.get("created"));
+        }
     }
 }

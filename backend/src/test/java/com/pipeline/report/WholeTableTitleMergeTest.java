@@ -1,11 +1,13 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -39,11 +41,13 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class WholeTableTitleMergeTest {
 
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
-    @Autowired ExcelService excel;
-    @Autowired MenuAuthAdapter users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
+    @Autowired ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired MenuAuthPort users;
     @Autowired JdbcTemplate jdbc;
 
     private Long relGid;
@@ -52,9 +56,9 @@ class WholeTableTitleMergeTest {
     void setUp() {
         UserContext.set(users.loadUserByUsername("admin"));
         relGid = registerMaterial("CR021_TITLE", "CR021 标题合并", "CR021-TITLE", "标题合并资料", twoBlockFields());
-        fill.saveBlockData(relGid, "A", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
+        saveBlockUseCase.saveBlockData(relGid, "A", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
                 Map.of("values", Map.of("a1", "甲", "a2", "乙")))));
-        fill.saveBlockData(relGid, "B", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
+        saveBlockUseCase.saveBlockData(relGid, "B", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
                 Map.of("values", Map.of("b1", "1", "b2", "2", "b3", "3", "b4", "4", "b5", "5", "b6", "6")))));
     }
 
@@ -66,7 +70,7 @@ class WholeTableTitleMergeTest {
     // @feature excel-io @rule AT19
     @Test
     void standardWholeTableTitleMergesToFirstBlockWidth() throws Exception {
-        try (Workbook wb = workbook(excel.exportOriginalLayout(relGid, "TASK_PERIOD"))) {
+        try (Workbook wb = workbook(exportWorkbookUseCase.exportMaterial(relGid, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false))) {
             Sheet sheet = wb.getSheetAt(0);
             assertEquals(HorizontalAlignment.CENTER,
                     sheet.getRow(0).getCell(0).getCellStyle().getAlignment(), "总标题应居中");
@@ -86,7 +90,7 @@ class WholeTableTitleMergeTest {
     // @feature excel-io @rule AT19
     @Test
     void presentationWholeTableTitleMergesToFirstBlockWidth() throws Exception {
-        try (Workbook wb = workbook(excel.exportMaterial(relGid, "TASK_PERIOD", "PRESENTATION",
+        try (Workbook wb = workbook(exportWorkbookUseCase.exportMaterial(relGid, "TASK_PERIOD", "PRESENTATION",
                 null, List.of(), Map.of(), false, false))) {
             Sheet sheet = wb.getSheetAt(0);
             assertTrue(hasMerge(sheet, 0, 0, 1), "替换表头整表导出同样按首块列数合并");
@@ -97,7 +101,7 @@ class WholeTableTitleMergeTest {
     // @feature excel-io @rule AT19
     @Test
     void mergedExportTitleMergesToFirstBlockWidthPerSheet() throws Exception {
-        try (Workbook wb = workbook(excel.exportMergedPresentation(List.of(relGid), "TASK_PERIOD"))) {
+        try (Workbook wb = workbook(exportWorkbookUseCase.exportMergedPresentation(List.of(relGid), "TASK_PERIOD"))) {
             Sheet sheet = wb.getSheetAt(0);
             assertTrue(hasMerge(sheet, 0, 0, 1), "合并导出每个 Sheet 按本表首块列数合并");
             assertFalse(hasMergeOnRow(sheet, 0, 2), "合并导出不应扩展到次块列");
@@ -111,7 +115,7 @@ class WholeTableTitleMergeTest {
         fields.put("A", List.of("a1"));
         fields.put("B", List.of("b1", "b2", "b3"));
         Long single = registerMaterial("CR021_ONE_COL", "CR021 单列首块", "CR021-ONE", "单列首块资料", fields);
-        try (Workbook wb = workbook(excel.exportOriginalLayout(single, "TASK_PERIOD"))) {
+        try (Workbook wb = workbook(exportWorkbookUseCase.exportMaterial(single, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false))) {
             Sheet sheet = wb.getSheetAt(0);
             assertTrue(rowMerges(sheet, 0).isEmpty(), "首块单列时总标题不合并: " + sheet.getMergedRegions());
             assertEquals("CR021 单列首块", text(sheet.getRow(0).getCell(0)));
@@ -138,7 +142,7 @@ class WholeTableTitleMergeTest {
                     "tableType", "DETAIL",
                     "storageMode", "DTL_JSON"));
         }
-        Map<String, Object> tmpl = templates.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", tmplCode, "tmplName", tmplName,
                 "scopeType", "COMMON", "blocks", blockDefs));
         Long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
@@ -163,9 +167,9 @@ class WholeTableTitleMergeTest {
                     "unitInfo", "单位：万元",
                     "instructions", ("A".equals(key) ? "首块" : "次块") + "说明"));
         }
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + tmplCode);
-        Map<String, Object> reg = bindings.registerNewMaterial(1001L, materialCode, materialName, "", verGid,
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + tmplCode);
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(1001L, materialCode, materialName, "", verGid,
                 List.of("ORG_EAST"), false);
         return jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'",

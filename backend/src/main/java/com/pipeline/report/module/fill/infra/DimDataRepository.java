@@ -1,6 +1,10 @@
 package com.pipeline.report.module.fill.infra;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.value.SnowflakeIdGenerator;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 
-import com.pipeline.report.common.*;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.fill.domain.BlockMigration;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +31,7 @@ public class DimDataRepository {
         Boolean hasDimensionValue = jdbcTemplate.query(
                 "SELECT DATA_JSON FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ?", rs -> {
                     while (rs.next()) {
-                        for (Object value : JsonUtils.parseMap(rs.getString(1)).values()) {
+                        for (Object value : JsonCodec.parseMap(rs.getString(1)).values()) {
                             if (value != null && !value.toString().isBlank()) return true;
                         }
                     }
@@ -68,7 +72,7 @@ public class DimDataRepository {
             row.put("rowRev", sr != null ? sr.get("ROW_REV") : 0);
             // 显式区分"已落库行"与"模板合成行"，供取数清理动作与保存兜底判定（CR-006 4.15）
             row.put("saved", sr != null);
-            Map<String, Object> values = sr != null ? new LinkedHashMap<>(JsonUtils.parseMap(sr.get("DATA_JSON"))) : new LinkedHashMap<>();
+            Map<String, Object> values = sr != null ? new LinkedHashMap<>(JsonCodec.parseMap(sr.get("DATA_JSON"))) : new LinkedHashMap<>();
             // 若未填值且单元格配置存在非空默认值（如表 4-16 105 行预置文字），回填默认展示值
             if (it.get("cellConfig") instanceof Map<?, ?> ccMap) {
                 for (Map.Entry<?, ?> entry : ccMap.entrySet()) {
@@ -83,8 +87,8 @@ public class DimDataRepository {
                 }
             }
             row.put("values", values);
-            row.put("valueStates", sr != null ? JsonUtils.parseMap(sr.get("VALUE_STATE_JSON")) : new LinkedHashMap<>());
-            row.put("lineage", sr != null ? JsonUtils.parseMap(sr.get("LINEAGE_JSON")) : new LinkedHashMap<>());
+            row.put("valueStates", sr != null ? JsonCodec.parseMap(sr.get("VALUE_STATE_JSON")) : new LinkedHashMap<>());
+            row.put("lineage", sr != null ? JsonCodec.parseMap(sr.get("LINEAGE_JSON")) : new LinkedHashMap<>());
             merged.add(row);
         }
         return Map.of("rows", merged, "total", merged.size(), "pageNum", 1, "page", 1, "pageSize", merged.size());
@@ -92,11 +96,11 @@ public class DimDataRepository {
 
     // @feature fill-workspace @rule AT09
     @SuppressWarnings("unchecked")
-    public int[] save(WriteGuardService.InstanceContext ctx, Map<String, Object> block, String periodKey,
+    public int[] save(InstanceSnapshot ctx, Map<String, Object> block, String periodKey,
                       List<Map<String, Object>> rows, String user, Timestamp now,
                       Map<String, Map<String, Object>> fieldByCode, Set<String> formulaTargets, boolean manualSave) {
         String blockKey = String.valueOf(block.get("blockKey"));
-        long relUnitGid = ctx.getRelUnitGid();
+        long relUnitGid = ctx.relUnitGid();
         int upsertedCount = 0;
         var itemsByKey = itemsByKey(block);
         Map<String, Set<String>> changedFieldsByItem = new LinkedHashMap<>();
@@ -121,8 +125,8 @@ public class DimDataRepository {
                     "SELECT DIM_DATA_GID, RECORD_KEY, DATA_JSON, VALUE_STATE_JSON, ROW_REV FROM OOS_PC_RPT_DIM_DATA " +
                     "WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND ITEM_KEY = ? AND PERIOD_KEY = ? AND DIM_KEY = ?",
                     relUnitGid, blockKey, itemKey, periodKey, dimKey);
-            Map<String, Object> oldDataForGuard = existed.isEmpty() ? Map.of() : JsonUtils.parseMap(existed.get(0).get("DATA_JSON"));
-            Map<String, Object> oldStatesForGuard = existed.isEmpty() ? Map.of() : JsonUtils.parseMap(existed.get(0).get("VALUE_STATE_JSON"));
+            Map<String, Object> oldDataForGuard = existed.isEmpty() ? Map.of() : JsonCodec.parseMap(existed.get(0).get("DATA_JSON"));
+            Map<String, Object> oldStatesForGuard = existed.isEmpty() ? Map.of() : JsonCodec.parseMap(existed.get(0).get("VALUE_STATE_JSON"));
 
             // 检查公式人工覆盖权限（C11）：仅当本次确实新产生或改写人工覆盖值时才校验菜单权限，
             // 原样回传历史 MANUAL_OVERRIDE 的回显状态不应要求普通填报人具备 OVERRIDE_FORMULA。
@@ -142,10 +146,10 @@ public class DimDataRepository {
                         "DIM_KEY, DIMENSION_JSON, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
                         "VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, '{}', 1, ?, ?, ?, ?)",
                         idGenerator.nextId(), relUnitGid, blockKey, recKey, itemKey, periodKey, dimKey,
-                        JsonUtils.toJson(cleanInsertData), JsonUtils.toJson(insertStates), now, user, now, user);
+                        JsonCodec.toJson(cleanInsertData), JsonCodec.toJson(insertStates), now, user, now, user);
                 changedFieldsByItem.computeIfAbsent(itemKey, k -> new LinkedHashSet<>()).addAll(cleanInsertData.keySet());
                 upsertedCount++;
-                auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, cleanInsertData, "维度填报新增", periodKey);
+                auditLogService.record(ctx.taskGid(), relUnitGid, null, "DIM_SAVE", recKey, blockKey, null, null, cleanInsertData, "维度填报新增", periodKey);
             } else {
                 Map<String, Object> ex = existed.get(0);
                 var oldData = oldDataForGuard;
@@ -168,20 +172,20 @@ public class DimDataRepository {
                     updated = jdbcTemplate.update(
                             "UPDATE OOS_PC_RPT_DIM_DATA SET DATA_JSON = ?, VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, " +
                             "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DIM_DATA_GID = ? AND ROW_REV = ?",
-                            JsonUtils.toJson(mergedData), JsonUtils.toJson(mergedStates), now, user,
+                            JsonCodec.toJson(mergedData), JsonCodec.toJson(mergedStates), now, user,
                             ((Number) ex.get("DIM_DATA_GID")).longValue(), expRowRev);
                 } else {
                     updated = jdbcTemplate.update(
                             "UPDATE OOS_PC_RPT_DIM_DATA SET DATA_JSON = ?, VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, " +
                             "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DIM_DATA_GID = ?",
-                            JsonUtils.toJson(mergedData), JsonUtils.toJson(mergedStates), now, user,
+                            JsonCodec.toJson(mergedData), JsonCodec.toJson(mergedStates), now, user,
                             ((Number) ex.get("DIM_DATA_GID")).longValue());
                 }
                 if (updated == 0) {
                     throw new BizException("REV_CONFLICT", "行 [" + itemKey + "] 已被其他用户并发修改，请刷新后重试", null, true);
                 }
                 upsertedCount++;
-                auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DIM_SAVE",
+                auditLogService.record(ctx.taskGid(), relUnitGid, null, "DIM_SAVE",
                         String.valueOf(ex.get("RECORD_KEY")), blockKey, null, oldData, mergedData, "维度填报修改", periodKey);
             }
         }
@@ -216,7 +220,7 @@ public class DimDataRepository {
                     "WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND ITEM_KEY = ? AND PERIOD_KEY = ?",
                     relUnitGid, currentBlockKey, tgtItem, periodKey);
             for (Map<String, Object> row : rows) {
-                Map<String, Object> states = new LinkedHashMap<>(JsonUtils.parseMap(row.get("VALUE_STATE_JSON")));
+                Map<String, Object> states = new LinkedHashMap<>(JsonCodec.parseMap(row.get("VALUE_STATE_JSON")));
                 boolean modified = false;
                 for (String fc : entry.getValue()) {
                     if ("MANUAL_OVERRIDE".equals(states.get(fc))) {
@@ -228,7 +232,7 @@ public class DimDataRepository {
                     jdbcTemplate.update(
                             "UPDATE OOS_PC_RPT_DIM_DATA SET VALUE_STATE_JSON = ?, ROW_REV = ROW_REV + 1, " +
                             "LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE DIM_DATA_GID = ?",
-                            JsonUtils.toJson(states), now, user, ((Number) row.get("DIM_DATA_GID")).longValue());
+                            JsonCodec.toJson(states), now, user, ((Number) row.get("DIM_DATA_GID")).longValue());
                 }
             }
         }
@@ -278,9 +282,9 @@ public class DimDataRepository {
         String actor = UserContext.require().getUsername();
         List<Object[]> batch = new ArrayList<>();
         for (var row : rows) {
-            var values = JsonUtils.parseMapExact(row.get("DATA_JSON"));
-            var states = JsonUtils.parseMapExact(row.get("VALUE_STATE_JSON"));
-            var lineage = JsonUtils.parseMapExact(row.get("LINEAGE_JSON"));
+            var values = JsonCodec.parseMapExact(row.get("DATA_JSON"));
+            var states = JsonCodec.parseMapExact(row.get("VALUE_STATE_JSON"));
+            var lineage = JsonCodec.parseMapExact(row.get("LINEAGE_JSON"));
             var data = migration.remap(values, true);
             var flags = migration.remap(states, false);
             var sources = migration.remap(lineage, false);
@@ -288,7 +292,7 @@ public class DimDataRepository {
             changed.add(Objects.toString(row.get("PERIOD_KEY"), ""));
             if (task != null) auditLogService.record(task, id, null, "MIGRATE_ROW", String.valueOf(row.get("RECORD_KEY")),
                     key, null, values, data, "模板换版兼容迁移");
-            batch.add(new Object[]{JsonUtils.toJson(data), JsonUtils.toJson(flags), JsonUtils.toJson(sources),
+            batch.add(new Object[]{JsonCodec.toJson(data), JsonCodec.toJson(flags), JsonCodec.toJson(sources),
                     now, actor, row.get("DIM_DATA_GID")});
         }
         jdbcTemplate.batchUpdate("""

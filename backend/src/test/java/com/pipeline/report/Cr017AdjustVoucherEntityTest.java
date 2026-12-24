@@ -1,12 +1,14 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,11 +35,13 @@ class Cr017AdjustVoucherEntityTest {
     private static final String TABLE = "OOS_PC_AUDIT_ADJ_CERTS";
     private static final String BLOCK_KEY = "BLK_ADJ";
 
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired MenuAuthAdapter users;
+    @Autowired MenuAuthPort users;
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
@@ -54,7 +58,7 @@ class Cr017AdjustVoucherEntityTest {
     @SuppressWarnings("unchecked")
     void catalogAndReportTypeAreAppliedByStartupSync() {
         // @rule AT90
-        Map<String, Object> contract = JsonUtils.parseMap(jdbc.queryForObject(
+        Map<String, Object> contract = JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = 8004 AND RESOURCE_KIND = 'ENTITY_CATALOG'",
                 String.class));
         assertEquals(TABLE, contract.get("table"));
@@ -80,7 +84,7 @@ class Cr017AdjustVoucherEntityTest {
     @SuppressWarnings("unchecked")
     void templateCanSaveAndReadAdjustVoucherRows() {
         // @rule AT90
-        Map<String, Object> tmpl = templates.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR017_ADJ_VOUCHER",
                 "tmplName", "CR017 调整凭证表",
                 "scopeType", "COMMON",
@@ -94,20 +98,20 @@ class Cr017AdjustVoucherEntityTest {
                 ))
         ));
         long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
-        Map<String, Object> detail = templates.getVersionDetail(verGid);
+        Map<String, Object> detail = templateDraftService.getVersionDetail(verGid);
         List<Map<String, Object>> fields = (List<Map<String, Object>>)
                 ((List<Map<String, Object>>) detail.get("blocks")).get(0).get("fields");
         assertEquals(81, fields.size(), "模板实体字段应与目录 81 列一致");
 
-        templates.publishDraft(verGid, ((Number) tmpl.get("draftRev")).intValue(), "PUB-CR017");
-        Map<String, Object> reg = bindings.registerNewMaterial(1001L, "CR17-M1", "调整凭证表资料", "",
+        templatePublishService.publishDraft(verGid, ((Number) tmpl.get("draftRev")).intValue(), "PUB-CR017");
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(1001L, "CR17-M1", "调整凭证表资料", "",
                 verGid, List.of("ORG_EAST"), false);
         Long relUnit = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 " +
                         "AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'",
                 Long.class, reg.get("sourceIndexGid"));
 
-        Map<String, Object> saved = fill.saveBlockData(relUnit, BLOCK_KEY, Map.of(
+        Map<String, Object> saved = saveBlockUseCase.saveBlockData(relUnit, BLOCK_KEY, Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of(
                         "DOCUMENT_NO", "记-2025-001",
@@ -143,7 +147,7 @@ class Cr017AdjustVoucherEntityTest {
     @Test
     @SuppressWarnings("unchecked")
     void adjustVoucher81ColumnsHaveRealChineseNamesAndDdlComments() {
-        Map<String, Object> contract = JsonUtils.parseMap(jdbc.queryForObject(
+        Map<String, Object> contract = JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = 8004 AND RESOURCE_KIND = 'ENTITY_CATALOG'",
                 String.class));
         List<Map<String, Object>> columns = (List<Map<String, Object>>) contract.get("columns");

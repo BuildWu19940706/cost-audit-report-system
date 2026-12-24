@@ -1,12 +1,18 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fetch.application.FetchPreviewUseCase;
+import com.pipeline.report.module.fetch.application.FetchCommitUseCase;
+import com.pipeline.report.module.excel.application.StageImportUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.excel.application.CommitImportUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fetch.FetchExecutionService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,12 +38,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("local")
 class IdempotencyAuthG3Test {
     @Autowired MockMvc mvc;
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
-    @Autowired FetchExecutionService fetch;
-    @Autowired ExcelService excel;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
+    @Autowired InstanceStateUseCase instanceStateUseCase;
+    @Autowired FetchCommitUseCase fetchCommitUseCase;
+    @Autowired FetchPreviewUseCase fetchPreviewUseCase;
+    @Autowired CommitImportUseCase commitImportUseCase;
+    @Autowired ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired StageImportUseCase stageImportUseCase;
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
@@ -59,9 +71,9 @@ class IdempotencyAuthG3Test {
                 "keyFields", List.of("contractNo"),
                 "mappings", List.of(Map.of("sourceField", "contractNo", "targetField", "contractNo")))));
         long id = material("G3_FETCH", List.of(block));
-        long exec = ((Number) fetch.previewFetch(id, "D", "FP", "TASK_PERIOD", Map.of()).get("execGid")).longValue();
-        assertEquals("COMMITTED", fetch.commitFetch(exec, null).get("status"));
-        fill.setSingleFreeze(id, true);
+        long exec = ((Number) fetchPreviewUseCase.previewFetch(id, "D", "FP", "TASK_PERIOD", Map.of(), null).get("execGid")).longValue();
+        assertEquals("COMMITTED", fetchCommitUseCase.commitFetch(exec, null).get("status"));
+        instanceStateUseCase.setSingleFreeze(id, true);
         String path = "/api/v1/executions/" + exec + "/commit";
         forbidden(path, "north_filler");
         forbidden(path, "east_reviewer");
@@ -73,17 +85,17 @@ class IdempotencyAuthG3Test {
     void standardImportAdvancesRevisionPerBlockAndGuardsReplay() throws Exception {
         long id = material("G3_IMPORT", List.of(detail("A"), detail("B")));
         for (String block : List.of("A", "B")) {
-            fill.saveBlockData(id, block, Map.of("rows", List.of(Map.of("values", Map.of("contractNo", block)))));
+            saveBlockUseCase.saveBlockData(id, block, Map.of("rows", List.of(Map.of("values", Map.of("contractNo", block)))));
         }
-        byte[] file = excel.exportOriginalLayout(id, "TASK_PERIOD");
-        long exec = ((Number) excel.previewImport(id, file, "REPLACE_PERIOD", List.of()).get("execGid")).longValue();
+        byte[] file = exportWorkbookUseCase.exportMaterial(id, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        long exec = ((Number) stageImportUseCase.previewImport(id, file, "REPLACE_PERIOD", List.of(), null, null).get("execGid")).longValue();
         int rev = jdbc.queryForObject("SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?",
                 Integer.class, id);
-        var result = excel.commitImport(exec);
+        var result = commitImportUseCase.commitImport(exec);
         assertEquals("COMMITTED", result.get("status"));
         assertEquals(2, result.get("totalUpserted"));
         assertEquals(rev + 2, result.get("dataRev"));
-        fill.setSingleFreeze(id, true);
+        instanceStateUseCase.setSingleFreeze(id, true);
         String path = "/api/v1/import-executions/" + exec + "/commit";
         forbidden(path, "north_filler");
         replay(path);
@@ -100,8 +112,8 @@ class IdempotencyAuthG3Test {
                     ON n.SOURCE_INDEX_GID = e.SOURCE_INDEX_GID AND n.DATA_VERSION_GID = e.DATA_VERSION_GID
                  WHERE e.REL_UNIT_GID = ? AND n.SOURCE_COMP_ID = 'ORG_NORTH'
                 """, Long.class, east);
-        fill.saveBlockData(north, "D", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "原编号")))));
-        byte[] file = excel.exportMaterial(east, "TASK_PERIOD", "STANDARD", "D",
+        saveBlockUseCase.saveBlockData(north, "D", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "原编号")))));
+        byte[] file = exportWorkbookUseCase.exportMaterial(east, "TASK_PERIOD", "STANDARD", "D",
                 List.of("ORG_EAST", "ORG_NORTH"), Map.of(), true);
         var bytes = new ByteArrayOutputStream();
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(file))) {
@@ -110,9 +122,9 @@ class IdempotencyAuthG3Test {
             cell.setCellValue("华北新编号");
             workbook.write(bytes);
         }
-        var preview = excel.previewImport(east, bytes.toByteArray(), "UPDATE_ONLY", List.of(), "D");
+        var preview = stageImportUseCase.previewImport(east, bytes.toByteArray(), "UPDATE_ONLY", List.of(), "D", null);
         long exec = ((Number) preview.get("execGid")).longValue();
-        assertEquals(1, excel.commitImport(exec).get("totalUpserted"));
+        assertEquals(1, commitImportUseCase.commitImport(exec).get("totalUpserted"));
         String path = "/api/v1/import-executions/" + exec + "/commit";
         forbidden(path, "east_filler");
         replay(path);
@@ -139,11 +151,11 @@ class IdempotencyAuthG3Test {
     }
 
     private long material(String code, List<Map<String, Object>> blocks) {
-        var draft = templates.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
+        var draft = templateCatalogService.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
         long version = ((Number) draft.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(version, Map.of("blocks", blocks));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
-        var material = bindings.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_NORTH"), false);
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
+        var material = bindingUseCase.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_NORTH"), false);
         return jdbc.queryForObject("""
                 SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT
                  WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'

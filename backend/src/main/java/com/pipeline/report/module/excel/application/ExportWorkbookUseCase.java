@@ -1,7 +1,8 @@
 package com.pipeline.report.module.excel.application;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.kernel.period.PeriodResolver;
@@ -29,7 +30,7 @@ public class ExportWorkbookUseCase {
     private final FillDataFacade fillService;
     private final ExcelReadProjection projection;
     private static final int MAX_MERGED_SHEETS = 50;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final PeriodResolver periodResolver;
     private final QueryFacade queryReportService;
     private final StandardExcelExporter standard;
@@ -179,7 +180,7 @@ public class ExportWorkbookUseCase {
             String effPeriod, List<String> targetComps, Map<String, Object> filters) {
         CurrentUser curUser = UserContext.require();
         Map<String, String> allowedNames = new LinkedHashMap<>();
-        for (OrgAdapter.OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
+        for (OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
             allowedNames.put(o.getCompId(), o.getCompName());
         }
         for (String c : targetComps) {

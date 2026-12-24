@@ -1,11 +1,12 @@
 package com.pipeline.report;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,10 +34,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WriteGuardHttpSeamTest {
 
     @Autowired private MockMvc mvc;
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+
     @Autowired private WorkspaceQueryService workspaceQuery;
 
     private long eastRel;
@@ -70,15 +73,15 @@ class WriteGuardHttpSeamTest {
                 "mappings", List.of(Map.of("sourceField", "revenueAmt", "targetField", "amt"))
         )));
 
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "WG_HTTP_MATRIX", "tmplName", "写入守卫矩阵测试表", "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"), "blocks", List.of(block)
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-WG-HTTP");
-        bindings.registerNewMaterial(1001L, "WG-HTTP-01", "守卫矩阵资料", "", verGid, List.of("ORG_EAST"), false);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-WG-HTTP");
+        bindingUseCase.registerNewMaterial(1001L, "WG-HTTP-01", "守卫矩阵资料", "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         eastRel = ((List<Map<String, Object>>) listed.get("items")).stream()
@@ -146,7 +149,7 @@ class WriteGuardHttpSeamTest {
     @Test
     void allowProxyFillSwitchOnlyGuardsDataFillEntries() throws Exception {
         UserContext.set(users.loadUserByUsername("admin"));
-        Long bindingGid = bindings.listTaskBindings(1001L).stream()
+        Long bindingGid = bindingUseCase.listTaskBindings(1001L).stream()
                 .filter(b -> "WG-HTTP-01".equals(b.get("costMonitorId")))
                 .map(b -> ((Number) b.get("bindingGid")).longValue())
                 .findFirst().orElseThrow();
@@ -160,7 +163,7 @@ class WriteGuardHttpSeamTest {
 
         // 关闭“允许上级代填下级”开关
         UserContext.set(users.loadUserByUsername("admin"));
-        bindings.updateBindingConfig(bindingGid, null, null, false);
+        bindingUseCase.updateBindingConfig(bindingGid, null, null, false);
         UserContext.clear();
 
         // 禁代填后：上级手工保存下级 -> 403 PROXY_FILL_FORBIDDEN

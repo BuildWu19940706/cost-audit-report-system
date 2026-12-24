@@ -1,20 +1,19 @@
 package com.pipeline.report;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.adapter.port.MenuAuthPort;
 import com.pipeline.report.adapter.mock.MockExternalFetchAdapter;
 import com.pipeline.report.adapter.mock.MockMenuAuthAdapter;
 import com.pipeline.report.adapter.mock.MockOrgAdapter;
 import com.pipeline.report.adapter.port.ExternalFetchPort;
-import com.pipeline.report.adapter.port.MenuAuthPort;
 import com.pipeline.report.adapter.port.OrgPort;
 import com.pipeline.report.bootstrap.JacksonAndAsyncConfig;
 import com.pipeline.report.bootstrap.WebMvcAndSecurityConfig;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.ops.application.OfflineTemplateRebuildService;
 import com.pipeline.report.module.ops.web.OpsTemplateRebuildController;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -126,8 +125,8 @@ class ProfileAndOpsIsolationG8Test {
                             new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/tasks");
                     org.springframework.mock.web.MockHttpServletResponse resp =
                             new org.springframework.mock.web.MockHttpServletResponse();
-                    com.pipeline.report.common.BizException ex1 = assertThrows(
-                            com.pipeline.report.common.BizException.class,
+                    com.pipeline.report.shared.error.BizException ex1 = assertThrows(
+                            com.pipeline.report.shared.error.BizException.class,
                             () -> interceptor.preHandle(anonReq, resp, new Object()));
                     assertEquals("UNAUTHORIZED", ex1.getCode());
 
@@ -135,8 +134,8 @@ class ProfileAndOpsIsolationG8Test {
                     org.springframework.mock.web.MockHttpServletRequest forgedReq =
                             new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/tasks");
                     forgedReq.addHeader("X-User", "admin");
-                    com.pipeline.report.common.BizException ex2 = assertThrows(
-                            com.pipeline.report.common.BizException.class,
+                    com.pipeline.report.shared.error.BizException ex2 = assertThrows(
+                            com.pipeline.report.shared.error.BizException.class,
                             () -> interceptor.preHandle(forgedReq, resp, new Object()));
                     assertEquals("FORBIDDEN", ex2.getCode());
                 });
@@ -195,10 +194,10 @@ class ProfileAndOpsIsolationG8Test {
         private static final List<String> CODES = List.of(
                 "S04", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S26", "S27");
 
-        @Autowired TemplateService templates;
+        @Autowired TemplateExcelImportService templateExcelImportService;
         @Autowired OfflineTemplateRebuildService rebuild;
-        @Autowired TaskBindingService bindings;
-        @Autowired MenuAuthAdapter users;
+        @Autowired BindingUseCase bindingUseCase;
+        @Autowired MenuAuthPort users;
         @Autowired JdbcTemplate jdbc;
 
         @BeforeEach
@@ -213,7 +212,7 @@ class ProfileAndOpsIsolationG8Test {
 
         @Test
         void failureDuringRebuildRollsBackAllDeletions() {
-            templates.importT1Templates(true);
+            templateExcelImportService.importT1Templates(true);
             bindEleven();
             int changeLogsBefore = count("SELECT COUNT(1) FROM OOS_PC_RPT_CHANGE_LOG");
             int actionsBefore = count("SELECT COUNT(1) FROM OOS_PC_RPT_APPROVAL_ACTION");
@@ -234,7 +233,7 @@ class ProfileAndOpsIsolationG8Test {
                         "SELECT v.TMPL_VERSION_GID FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t " +
                                 "ON t.TMPL_GID = v.TMPL_GID WHERE t.TMPL_CODE = ? AND v.VERSION_STATE = 'PUBLISHED' " +
                                 "ORDER BY v.VERSION_NO DESC LIMIT 1", Long.class, PREFIX + suffix);
-                bindings.registerNewMaterial(1001L, "G8-RB-" + suffix, "重建资料" + suffix, "",
+                bindingUseCase.registerNewMaterial(1001L, "G8-RB-" + suffix, "重建资料" + suffix, "",
                         verGid, List.of("ORG_EAST"), false);
             }
         }
@@ -258,10 +257,10 @@ class ProfileAndOpsIsolationG8Test {
         private static final List<String> CODES = List.of(
                 "S04", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S26", "S27");
 
-        @Autowired TemplateService templates;
+        @Autowired TemplateExcelImportService templateExcelImportService;
         @Autowired OfflineTemplateRebuildService rebuild;
-        @Autowired TaskBindingService bindings;
-        @Autowired MenuAuthAdapter users;
+        @Autowired BindingUseCase bindingUseCase;
+        @Autowired MenuAuthPort users;
         @Autowired JdbcTemplate jdbc;
 
         @BeforeEach
@@ -276,7 +275,7 @@ class ProfileAndOpsIsolationG8Test {
 
         @Test
         void successfulRebuildDoesNotPhysicallyDeleteChangeLogAndApprovalAction() {
-            templates.importT1Templates(true);
+            templateExcelImportService.importT1Templates(true);
             bindEleven();
             Long relUnitGid = jdbc.queryForObject(
                     "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT i " +
@@ -310,7 +309,7 @@ class ProfileAndOpsIsolationG8Test {
                         "SELECT v.TMPL_VERSION_GID FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t " +
                                 "ON t.TMPL_GID = v.TMPL_GID WHERE t.TMPL_CODE = ? AND v.VERSION_STATE = 'PUBLISHED' " +
                                 "ORDER BY v.VERSION_NO DESC LIMIT 1", Long.class, PREFIX + suffix);
-                bindings.registerNewMaterial(1001L, "G8-RB-" + suffix, "重建资料" + suffix, "",
+                bindingUseCase.registerNewMaterial(1001L, "G8-RB-" + suffix, "重建资料" + suffix, "",
                         verGid, List.of("ORG_EAST"), false);
             }
         }

@@ -1,16 +1,18 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fetch.application.FetchPreviewUseCase;
+import com.pipeline.report.module.task.application.DataVersionUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.task.application.RebindMigrationUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fetch.FetchExecutionService;
-import com.pipeline.report.module.fetch.FetchProfileService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.module.fetch.application.FetchProfileUseCase;
 import com.pipeline.report.module.fetch.web.FetchExecutionController;
-import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskAndVersionService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,13 +34,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class FetchProfileRoutingTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private FetchProfileService fetchProfileService;
-    @Autowired private TaskAndVersionService taskAndVersionService;
-    @Autowired private FetchExecutionService fetchExecutionService;
-    @Autowired private TemplateService templateService;
-    @Autowired private TaskBindingService bindingService;
-    @Autowired private MaterialFillService fillService;
+    @Autowired private MenuAuthPort users;
+    @Autowired private FetchProfileUseCase fetchProfileService;
+    @Autowired private DataVersionUseCase dataVersionUseCase;
+    @Autowired private FetchPreviewUseCase fetchPreviewUseCase;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private RebindMigrationUseCase rebindMigrationUseCase;
+    @Autowired private BindingUseCase bindingUseCase;
+
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private FetchExecutionController materialController;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -83,12 +88,12 @@ class FetchProfileRoutingTest {
     }
 
     private Map<String, Object> createTemplate(String tmplCode, List<Map<String, Object>> rules) {
-        Map<String, Object> created = templateService.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", tmplCode, "tmplName", tmplCode + " 模板", "scopeType", "COMMON"
         ));
         long tmplGid = ((Number) created.get("tmplGid")).longValue();
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templateService.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"), "blocks", List.of(blockWithRules(rules))
         ));
         Map<String, Object> out = new LinkedHashMap<>();
@@ -99,7 +104,7 @@ class FetchProfileRoutingTest {
     }
 
     private void publish(Map<String, Object> tpl, String requestId) {
-        templateService.publishDraft(((Number) tpl.get("verGid")).longValue(),
+        templatePublishService.publishDraft(((Number) tpl.get("verGid")).longValue(),
                 ((Number) tpl.get("draftRev")).intValue(), requestId);
     }
 
@@ -120,7 +125,7 @@ class FetchProfileRoutingTest {
         publish(tpl, "PUB-AT79");
         long tmplGid = ((Number) tpl.get("tmplGid")).longValue();
         long verGid = ((Number) tpl.get("verGid")).longValue();
-        bindingService.registerNewMaterial(1001L, "AT79_MAT", "取数路由测试资料", "", verGid, List.of("ORG_EAST"), false);
+        bindingUseCase.registerNewMaterial(1001L, "AT79_MAT", "取数路由测试资料", "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         long relUnitGid = ((List<Map<String, Object>>) listed.get("items")).stream()
@@ -157,7 +162,7 @@ class FetchProfileRoutingTest {
         assertEquals("FP_MAIN", item.get("planKey"));
         assertEquals(Boolean.TRUE, item.get("ruleFound"));
         assertEquals("IF_MID_BASIC_INDICATORS", item.get("resourceCode"));
-        taskAndVersionService.bindFetchProfile(2001L, profileGid);
+        dataVersionUseCase.bindFetchProfile(2001L, profileGid);
 
         // 已绑定数据版本的方案禁止停用或删除
         assertEquals("IN_USE", assertThrows(BizException.class, () -> fetchProfileService.updateProfile(profileGid, Map.of(
@@ -167,22 +172,22 @@ class FetchProfileRoutingTest {
 
         // 锁定的是规则：手动切换到同块其他规则必须被拒绝
         assertEquals("FORBIDDEN", assertThrows(BizException.class, () ->
-                fetchExecutionService.previewFetch(relUnitGid, "BLK_FP", "FP_ALT", "TASK_PERIOD", Map.of())).getCode());
+                fetchPreviewUseCase.previewFetch(relUnitGid, "BLK_FP", "FP_ALT", "TASK_PERIOD", Map.of(), null)).getCode());
 
         // 未传规则时按方案锁定规则执行
-        Map<String, Object> lockedPreview = fetchExecutionService.previewFetch(
-                relUnitGid, "BLK_FP", null, "TASK_PERIOD", Map.of("mockScenario", "EMPTY_RESULT"));
+        Map<String, Object> lockedPreview = fetchPreviewUseCase.previewFetch(
+                relUnitGid, "BLK_FP", null, "TASK_PERIOD", Map.of("mockScenario", "EMPTY_RESULT"), null);
         assertEquals("FP_MAIN", lockedPreview.get("planKey"));
         assertEquals(Boolean.TRUE, lockedPreview.get("lockedByProfile"));
 
         // 未绑定方案时显式传入的非默认规则生效；缺省则回退默认规则
-        taskAndVersionService.bindFetchProfile(2001L, null);
-        Map<String, Object> explicitPreview = fetchExecutionService.previewFetch(
-                relUnitGid, "BLK_FP", "FP_ALT", "TASK_PERIOD", Map.of("mockScenario", "EMPTY_RESULT"));
+        dataVersionUseCase.bindFetchProfile(2001L, null);
+        Map<String, Object> explicitPreview = fetchPreviewUseCase.previewFetch(
+                relUnitGid, "BLK_FP", "FP_ALT", "TASK_PERIOD", Map.of("mockScenario", "EMPTY_RESULT"), null);
         assertEquals("FP_ALT", explicitPreview.get("planKey"));
         assertEquals(Boolean.FALSE, explicitPreview.get("lockedByProfile"));
-        Map<String, Object> defaultPreview = fetchExecutionService.previewFetch(
-                relUnitGid, "BLK_FP", null, "TASK_PERIOD", Map.of("mockScenario", "EMPTY_RESULT"));
+        Map<String, Object> defaultPreview = fetchPreviewUseCase.previewFetch(
+                relUnitGid, "BLK_FP", null, "TASK_PERIOD", Map.of("mockScenario", "EMPTY_RESULT"), null);
         assertEquals("FP_MAIN", defaultPreview.get("planKey"));
 
         assertEquals(Boolean.TRUE, fetchProfileService.deleteProfile(profileGid).get("deleted"));
@@ -204,11 +209,11 @@ class FetchProfileRoutingTest {
                 "items", List.of(Map.of("tmplGid", tmplGid, "blockKey", "BLK_FP", "planKey", "FP_ALT"))
         ));
 
-        Map<String, Object> draft = templateService.createDraftFromPublished(tmplGid, ((Number) tpl.get("verGid")).longValue());
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, ((Number) tpl.get("verGid")).longValue());
         long draftGid = ((Number) draft.get("tmplVersionGid")).longValue();
         int draftRev = ((Number) draft.get("draftRev")).intValue();
 
-        BizException renameEx = assertThrows(BizException.class, () -> templateService.saveDraft(draftGid, Map.of(
+        BizException renameEx = assertThrows(BizException.class, () -> templateDraftService.saveDraft(draftGid, Map.of(
                 "expectedDraftRev", draftRev,
                 "blocks", List.of(blockWithRules(List.of(
                         rule("FP_MAIN", "默认取数", 8201L, true),
@@ -217,8 +222,8 @@ class FetchProfileRoutingTest {
         )));
         assertEquals("FETCH_PLAN_REFERENCED", renameEx.getCode());
 
-        int revAfterRename = ((Number) templateService.getVersionDetail(draftGid).get("draftRev")).intValue();
-        BizException deleteEx = assertThrows(BizException.class, () -> templateService.saveDraft(draftGid, Map.of(
+        int revAfterRename = ((Number) templateDraftService.getVersionDetail(draftGid).get("draftRev")).intValue();
+        BizException deleteEx = assertThrows(BizException.class, () -> templateDraftService.saveDraft(draftGid, Map.of(
                 "expectedDraftRev", revAfterRename,
                 "blocks", List.of(blockWithRules(List.of(rule("FP_MAIN", "默认取数", 8201L, true))))
         )));
@@ -235,11 +240,11 @@ class FetchProfileRoutingTest {
         publish(tpl, "PUB-PUB-V1");
         long tmplGid = ((Number) tpl.get("tmplGid")).longValue();
 
-        Map<String, Object> draft = templateService.createDraftFromPublished(tmplGid, ((Number) tpl.get("verGid")).longValue());
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, ((Number) tpl.get("verGid")).longValue());
         long draftGid = ((Number) draft.get("tmplVersionGid")).longValue();
         int draftRev = ((Number) draft.get("draftRev")).intValue();
         // 先删规则再建方案：保存阶段无引用，允许移除
-        templateService.saveDraft(draftGid, Map.of(
+        templateDraftService.saveDraft(draftGid, Map.of(
                 "expectedDraftRev", draftRev,
                 "blocks", List.of(blockWithRules(List.of(rule("FP_MAIN", "默认取数", 8201L, true))))
         ));
@@ -251,7 +256,7 @@ class FetchProfileRoutingTest {
         ));
 
         BizException ex = assertThrows(BizException.class,
-                () -> templateService.publishDraft(draftGid, draftRev + 1, "PUB-PUB-V2"));
+                () -> templatePublishService.publishDraft(draftGid, draftRev + 1, "PUB-PUB-V2"));
         assertEquals("FETCH_PLAN_MISSING", ex.getCode());
     }
 
@@ -262,19 +267,19 @@ class FetchProfileRoutingTest {
         publish(tpl, "PUB-BIND-V1");
         long tmplGid = ((Number) tpl.get("tmplGid")).longValue();
         long verGid = ((Number) tpl.get("verGid")).longValue();
-        bindingService.registerNewMaterial(1001L, "BIND_MAT", "绑定预检资料", "", verGid, List.of("ORG_EAST"), false);
+        bindingUseCase.registerNewMaterial(1001L, "BIND_MAT", "绑定预检资料", "", verGid, List.of("ORG_EAST"), false);
 
-        Map<String, Object> draft = templateService.createDraftFromPublished(tmplGid, verGid);
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, verGid);
         long draftGid = ((Number) draft.get("tmplVersionGid")).longValue();
         int draftRev = ((Number) draft.get("draftRev")).intValue();
-        templateService.saveDraft(draftGid, Map.of(
+        templateDraftService.saveDraft(draftGid, Map.of(
                 "expectedDraftRev", draftRev,
                 "blocks", List.of(blockWithRules(List.of(
                         rule("FP_MAIN", "默认取数", 8201L, true),
                         rule("FP_NEW", "新增规则", 8201L, false)
                 )))
         ));
-        templateService.publishDraft(draftGid, draftRev + 1, "PUB-BIND-V2");
+        templatePublishService.publishDraft(draftGid, draftRev + 1, "PUB-BIND-V2");
 
         Map<String, Object> profile = fetchProfileService.createProfile(Map.of(
                 "profileCode", "PROF_BIND",
@@ -284,7 +289,7 @@ class FetchProfileRoutingTest {
 
         // 资料仍绑定 V1（无 FP_NEW），绑定方案必须当场阻断并指出受影响资料
         BizException ex = assertThrows(BizException.class,
-                () -> taskAndVersionService.bindFetchProfile(2001L, ((Number) profile.get("profileGid")).longValue()));
+                () -> dataVersionUseCase.bindFetchProfile(2001L, ((Number) profile.get("profileGid")).longValue()));
         assertEquals("FETCH_PROFILE_INCOMPATIBLE", ex.getCode());
         assertTrue(ex.getMessage().contains("绑定预检资料"), "错误信息应指出采用旧版本的资料名");
     }
@@ -300,7 +305,7 @@ class FetchProfileRoutingTest {
 
         Map<String, Object> multiTpl = createTemplate("TMPL_MULTI", List.of(rule("FP_MAIN", "规则一", 8201L, true)));
         long multiVer = ((Number) multiTpl.get("verGid")).longValue();
-        BizException ex = assertThrows(BizException.class, () -> templateService.saveDraft(multiVer, Map.of(
+        BizException ex = assertThrows(BizException.class, () -> templateDraftService.saveDraft(multiVer, Map.of(
                 "expectedDraftRev", multiTpl.get("draftRev"),
                 "blocks", List.of(blockWithRules(List.of(
                         rule("FP_A", "规则一", 8201L, true),
@@ -324,7 +329,7 @@ class FetchProfileRoutingTest {
         Map<String, Object> tpl = createTemplate("TMPL_HTTP", List.of(rule("FP_MAIN", "默认取数", 8201L, true)));
         publish(tpl, "PUB-HTTP-V1");
         long verGid = ((Number) tpl.get("verGid")).longValue();
-        bindingService.registerNewMaterial(1001L, "HTTP_MAT", "工作台取数资料", "", verGid, List.of("ORG_EAST"), false);
+        bindingUseCase.registerNewMaterial(1001L, "HTTP_MAT", "工作台取数资料", "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         long relUnitGid = ((List<Map<String, Object>>) listed.get("items")).stream()
@@ -336,7 +341,8 @@ class FetchProfileRoutingTest {
         body.put("blockKey", "BLK_FP");
         body.put("periodKey", "TASK_PERIOD");
         body.put("params", Map.of("mockScenario", "EMPTY_RESULT"));
-        Map<String, Object> preview = materialController.previewFetch(relUnitGid, body).getData();
+        Map<String, Object> preview = materialController.previewFetch(relUnitGid,
+                com.pipeline.report.shared.jdbc.JsonCodec.storageMapper().convertValue(body, FetchExecutionController.PreviewFetchRequest.class)).getData().fields();
         assertEquals("FP_MAIN", preview.get("planKey"));
         assertEquals(Boolean.FALSE, preview.get("lockedByProfile"));
     }
@@ -357,11 +363,11 @@ class FetchProfileRoutingTest {
                         "(PROFILE_ITEM_GID, PROFILE_GID, TMPL_GID, BLOCK_KEY, PLAN_KEY) VALUES (?, ?, ?, ?, ?)",
                 770012L, 770011L, tmplGid, "BLK_FP", null);
 
-        Map<String, Object> draft = templateService.createDraftFromPublished(tmplGid, verGid);
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, verGid);
         long draftGid = ((Number) draft.get("tmplVersionGid")).longValue();
         int draftRev = ((Number) draft.get("draftRev")).intValue();
 
-        assertDoesNotThrow(() -> templateService.publishDraft(draftGid, draftRev, "PUB-LEGACY-V2"),
+        assertDoesNotThrow(() -> templatePublishService.publishDraft(draftGid, draftRev, "PUB-LEGACY-V2"),
                 "空规则编码的历史路由项不应阻断发布");
     }
 
@@ -380,17 +386,17 @@ class FetchProfileRoutingTest {
         publish(tpl, "PUB-REBIND-V1");
         long tmplGid = ((Number) tpl.get("tmplGid")).longValue();
         long v1 = ((Number) tpl.get("verGid")).longValue();
-        bindingService.registerNewMaterial(1001L, "REBIND_MAT", "换版阻断资料", "", v1, List.of("ORG_EAST"), false);
+        bindingUseCase.registerNewMaterial(1001L, "REBIND_MAT", "换版阻断资料", "", v1, List.of("ORG_EAST"), false);
 
         Map<String, Object> profile = fetchProfileService.createProfile(Map.of(
                 "profileCode", "PROF_REBIND",
                 "profileName", "换版规则阻断方案",
                 "items", List.of(Map.of("tmplGid", tmplGid, "blockKey", "BLK_FP", "planKey", "FP_ALT"))
         ));
-        taskAndVersionService.bindFetchProfile(2001L, ((Number) profile.get("profileGid")).longValue());
+        dataVersionUseCase.bindFetchProfile(2001L, ((Number) profile.get("profileGid")).longValue());
 
         // 模拟历史/外部灌入的已发布 V2：复制 V1 后移除 FP_ALT 并直接置为已发布，绕过草稿保存与发布预检
-        Map<String, Object> draft = templateService.createDraftFromPublished(tmplGid, v1);
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, v1);
         long v2 = ((Number) draft.get("tmplVersionGid")).longValue();
         jdbcTemplate.update("DELETE FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ? AND PLAN_KEY = ?", v2, "FP_ALT");
         jdbcTemplate.update("UPDATE OOS_PC_RPT_TMPL_VERSION SET VERSION_STATE = 'PUBLISHED' WHERE TMPL_VERSION_GID = ?", v2);
@@ -400,13 +406,13 @@ class FetchProfileRoutingTest {
                 "SELECT b.BINDING_GID FROM OOS_PC_RPT_TASK_BINDING b " +
                         "JOIN OOS_PC_SOURCE_INDEX idx ON idx.SOURCE_INDEX_GID = b.SOURCE_INDEX_GID " +
                         "WHERE b.TASK_GID = 1001 AND idx.COST_MONITOR_ID = 'REBIND_MAT'", Long.class);
-        Map<String, Object> preview = bindingService.previewRebind(bindingGid, v2);
+        Map<String, Object> preview = rebindMigrationUseCase.previewRebind(bindingGid, v2);
         assertEquals(Boolean.FALSE, preview.get("canAdopt"));
         assertEquals(1, ((List<String>) preview.get("ruleRefBlockers")).size());
         assertTrue(String.valueOf(preview.get("riskSummary")).contains("取数规则"));
 
         BizException adoptEx = assertThrows(BizException.class,
-                () -> bindingService.adoptMigration(bindingGid, ((Number) preview.get("migrationGid")).longValue(), "REQ-REBIND"));
+                () -> rebindMigrationUseCase.adoptMigration(bindingGid, ((Number) preview.get("migrationGid")).longValue(), "REQ-REBIND"));
         assertEquals("FETCH_PLAN_MISSING", adoptEx.getCode());
     }
 }

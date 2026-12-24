@@ -1,7 +1,7 @@
 package com.pipeline.report;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.module.template.application.EntityCatalogSyncService;
 import com.pipeline.report.module.template.application.TemplateBundleService;
 import com.pipeline.report.module.template.application.TemplateExcelImportService;
@@ -10,7 +10,7 @@ import com.pipeline.report.module.template.facade.TemplateFacade;
 import com.pipeline.report.module.template.infra.TemplateWorkbookReader;
 import com.pipeline.report.module.template.web.EntityCatalogController;
 import com.pipeline.report.shared.api.ApiResponse;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class TemplateBundleAndCatalogSeamTest {
 
-    @Autowired private MenuAuthAdapter authPort;
+    @Autowired private MenuAuthPort authPort;
     @Autowired private TemplateBundleService bundleService;
     @Autowired private TemplateExcelImportService excelImportService;
     @Autowired private TemplateWorkbookReader workbookReader;
@@ -146,10 +146,10 @@ class TemplateBundleAndCatalogSeamTest {
         assertEquals(4, ((Number) syncRes.get("applied")).intValue());
         assertEquals(0, ((Number) syncRes.get("skipped")).intValue());
 
-        ApiResponse<Map<String, Object>> statusResp = entityCatalogController.syncStatus();
+        var statusResp = entityCatalogController.syncStatus();
         assertEquals("OK", statusResp.getCode());
-        assertEquals("SYNCED", statusResp.getData().get("status"));
-        assertEquals(4, ((Number) statusResp.getData().get("applied")).intValue());
+        assertEquals("SYNCED", statusResp.getData().fields().get("status"));
+        assertEquals(4, ((Number) statusResp.getData().fields().get("applied")).intValue());
 
         List<Map<String, Object>> entityResources = templateFacade.listEnabledResources("ENTITY_CATALOG");
         assertEquals(4, entityResources.size(), "TemplateFacade 应返回 4 项已启用实体目录资源");

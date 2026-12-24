@@ -1,10 +1,12 @@
 package com.pipeline.report.module.query.infra;
 
-import com.pipeline.report.adapter.OrgAdapter;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import com.pipeline.report.adapter.port.OrgNode;
+
 import com.pipeline.report.adapter.port.OrgPort;
-import com.pipeline.report.common.BatchQuery;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
+import com.pipeline.report.shared.jdbc.BatchQuery;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.kernel.period.PeriodResolver;
 import com.pipeline.report.module.approval.facade.QualificationSnapshot;
 import com.pipeline.report.module.template.facade.EntityCatalogMeta;
@@ -29,7 +31,7 @@ public class WorkspaceQueryProjection {
     private static final Pattern ENTITY_TABLE_RE = Pattern.compile("^OOS_PC_[A-Z0-9_]+$");
 
     private final JdbcTemplate jdbcTemplate;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final OrgPort orgPort;
     private final TemplateFacade templateFacade;
     private final PeriodResolver periodResolver;
@@ -46,10 +48,10 @@ public class WorkspaceQueryProjection {
 
     /** 解析当前用户可管辖单位集合（含自身及全部下级）。 */
     public ManageableScope resolveManageableScope(String operatorCompId) {
-        List<OrgAdapter.OrgNode> manageable = orgAdapter.listSelfAndDescendants(operatorCompId);
+        List<OrgNode> manageable = orgAdapter.listSelfAndDescendants(operatorCompId);
         Set<String> allowedIds = new LinkedHashSet<>();
         Map<String, String> compNameMap = new LinkedHashMap<>();
-        for (OrgAdapter.OrgNode n : manageable) {
+        for (OrgNode n : manageable) {
             allowedIds.add(n.getCompId());
             compNameMap.put(n.getCompId(), n.getCompName());
         }
@@ -178,7 +180,7 @@ public class WorkspaceQueryProjection {
         if (versionIds == null || versionIds.isEmpty()) return Map.of();
         record BlockId(long version, String key) {}
         Map<BlockId, List<Map<String, Object>>> plans = new HashMap<>();
-        BatchQuery.forEach(jdbcTemplate, """
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), """
                 SELECT TMPL_VERSION_GID, BLOCK_KEY, PLAN_KEY, PLAN_NAME FROM OOS_PC_RPT_FETCH_PLAN
                 WHERE TMPL_VERSION_GID IN (:ids) ORDER BY FETCH_PLAN_GID
                 """, versionIds, Map.of(), rs -> {
@@ -187,7 +189,7 @@ public class WorkspaceQueryProjection {
                     .add(Map.of("planKey", rs.getString("PLAN_KEY"), "planName", rs.getString("PLAN_NAME")));
         });
         Map<Long, List<Map<String, Object>>> byVersion = new HashMap<>();
-        BatchQuery.forEach(jdbcTemplate, """
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), """
                 SELECT TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, TABLE_TYPE, AGG_CONFIG_JSON, BLOCK_CONFIG_JSON
                 FROM OOS_PC_RPT_TMPL_BLOCK
                 WHERE TMPL_VERSION_GID IN (:ids) ORDER BY TMPL_VERSION_GID, SORT_NO
@@ -237,7 +239,7 @@ public class WorkspaceQueryProjection {
         String policyJson = jdbcTemplate.queryForObject(
                 "SELECT SOURCE_POLICY_JSON FROM OOS_PC_RPT_TASK_BINDING WHERE BINDING_GID = ?",
                 String.class, bindingGid);
-        return JsonUtils.parseMap(policyJson);
+        return JsonCodec.parseMap(policyJson);
     }
 
     /** 读取资料目录名称 PRJ_NAME。 */
@@ -269,7 +271,7 @@ public class WorkspaceQueryProjection {
             route.put("tmplGid", ((Number) r.get("TMPL_GID")).longValue());
             route.put("blockKey", blockKey);
             route.put("planKey", r.get("PLAN_KEY") != null ? r.get("PLAN_KEY").toString() : null);
-            Map<String, Object> extra = JsonUtils.parseMap(r.get("EXTRA_PARAMS_JSON"));
+            Map<String, Object> extra = JsonCodec.parseMap(r.get("EXTRA_PARAMS_JSON"));
             route.put("extraParams", extra != null ? extra : Map.of());
             out.put(blockKey, route);
         }
@@ -383,7 +385,7 @@ public class WorkspaceQueryProjection {
             };
             if (table != null) keysByTable.computeIfAbsent(table, k -> new ArrayList<>()).add(key);
         }
-        keysByTable.forEach((table, keys) -> BatchQuery.forEach(jdbcTemplate,
+        keysByTable.forEach((table, keys) -> BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate),
                 "SELECT BLOCK_KEY, COUNT(1) AS ROW_COUNT FROM " + table +
                 " WHERE REL_UNIT_GID = :rel AND PERIOD_KEY = :period AND BLOCK_KEY IN (:ids) GROUP BY BLOCK_KEY",
                 keys, Map.of("rel", relUnitGid, "period", periodKey),
@@ -422,7 +424,7 @@ public class WorkspaceQueryProjection {
             row.put("recordKey", sr != null ? sr.get("RECORD_KEY") : ("DIM_" + ik + "_" + periodKey + "_DEFAULT"));
             row.put("rowRev", sr != null ? sr.get("ROW_REV") : 0);
             row.put("saved", sr != null);
-            Map<String, Object> values = sr != null ? new LinkedHashMap<>(JsonUtils.parseMap(sr.get("DATA_JSON"))) : new LinkedHashMap<>();
+            Map<String, Object> values = sr != null ? new LinkedHashMap<>(JsonCodec.parseMap(sr.get("DATA_JSON"))) : new LinkedHashMap<>();
             if (it.get("cellConfig") instanceof Map<?, ?> ccMap) {
                 for (Map.Entry<?, ?> entry : ccMap.entrySet()) {
                     if (entry.getValue() instanceof Map<?, ?> cfg && cfg.get("defaultValue") != null
@@ -436,8 +438,8 @@ public class WorkspaceQueryProjection {
                 }
             }
             row.put("values", values);
-            row.put("valueStates", sr != null ? JsonUtils.parseMap(sr.get("VALUE_STATE_JSON")) : new LinkedHashMap<>());
-            row.put("lineage", sr != null ? JsonUtils.parseMap(sr.get("LINEAGE_JSON")) : new LinkedHashMap<>());
+            row.put("valueStates", sr != null ? JsonCodec.parseMap(sr.get("VALUE_STATE_JSON")) : new LinkedHashMap<>());
+            row.put("lineage", sr != null ? JsonCodec.parseMap(sr.get("LINEAGE_JSON")) : new LinkedHashMap<>());
             merged.add(row);
         }
         return Map.of("rows", merged, "total", merged.size(), "pageNum", 1, "page", 1, "pageSize", merged.size());
@@ -460,9 +462,9 @@ public class WorkspaceQueryProjection {
                     m.put("sortNo", rs.getInt("SORT_NO"));
                     m.put("rowRev", rs.getInt("ROW_REV"));
                     m.put("saved", true);
-                    m.put("values", JsonUtils.parseMap(rs.getString("DATA_JSON")));
-                    m.put("valueStates", JsonUtils.parseMap(rs.getString("VALUE_STATE_JSON")));
-                    m.put("lineage", JsonUtils.parseMap(rs.getString("LINEAGE_JSON")));
+                    m.put("values", JsonCodec.parseMap(rs.getString("DATA_JSON")));
+                    m.put("valueStates", JsonCodec.parseMap(rs.getString("VALUE_STATE_JSON")));
+                    m.put("lineage", JsonCodec.parseMap(rs.getString("LINEAGE_JSON")));
                     return m;
                 },
                 relUnitGid, bk, periodKey, pageSize, offset);
@@ -499,8 +501,8 @@ public class WorkspaceQueryProjection {
             m.put("rowRev", r.get("ROW_REV"));
             m.put("saved", true);
             m.put("values", values);
-            m.put("valueStates", JsonUtils.parseMap(r.get("VALUE_STATE_JSON")));
-            m.put("lineage", JsonUtils.parseMap(r.get("LINEAGE_JSON")));
+            m.put("valueStates", JsonCodec.parseMap(r.get("VALUE_STATE_JSON")));
+            m.put("lineage", JsonCodec.parseMap(r.get("LINEAGE_JSON")));
             rows.add(m);
         }
         return Map.of("rows", rows, "total", total == null ? 0 : total, "pageNum", page, "page", page, "pageSize", pageSize);
@@ -586,8 +588,8 @@ public class WorkspaceQueryProjection {
 
     private static boolean rawAggregationEnabled(String tableType, String aggJson, String blockJson) {
         if (!"DIMENSION".equals(tableType)) return false;
-        if (!Boolean.TRUE.equals(JsonUtils.parseMap(aggJson).get("enabled"))) return false;
-        Object reportInfo = JsonUtils.parseMap(blockJson).get("reportInfo");
+        if (!Boolean.TRUE.equals(JsonCodec.parseMap(aggJson).get("enabled"))) return false;
+        Object reportInfo = JsonCodec.parseMap(blockJson).get("reportInfo");
         return !(reportInfo instanceof Map<?, ?> info && Boolean.TRUE.equals(info.get("presetTable")));
     }
 }

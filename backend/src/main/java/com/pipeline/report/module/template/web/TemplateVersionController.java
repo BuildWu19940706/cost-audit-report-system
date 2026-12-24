@@ -1,6 +1,8 @@
 package com.pipeline.report.module.template.web;
 
-import com.pipeline.report.common.ValidationIssue;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import com.pipeline.report.shared.api.ValidationIssue;
 import com.pipeline.report.module.template.application.TemplateDraftService;
 import com.pipeline.report.module.template.application.TemplatePublishService;
 import com.pipeline.report.module.template.web.dto.PublishTemplateRequest;
@@ -30,23 +32,23 @@ public class TemplateVersionController {
     }
 
     @PostMapping("/{tmplGid}/new-draft")
-    public ApiResponse<Map<String, Object>> newDraft(
+    public ApiResponse<VersionDetail> newDraft(
             @PathVariable Long tmplGid,
             @RequestParam(required = false) Long fromVersionGid) {
-        return ApiResponse.ok(draftService.createDraftFromPublished(tmplGid, fromVersionGid));
+        return ApiResponse.ok(new VersionDetail(draftService.createDraftFromPublished(tmplGid, fromVersionGid)));
     }
 
     @GetMapping("/versions/{tmplVersionGid}")
-    public ApiResponse<Map<String, Object>> versionDetail(@PathVariable Long tmplVersionGid) {
-        return ApiResponse.ok(draftService.getVersionDetail(tmplVersionGid));
+    public ApiResponse<VersionDetail> versionDetail(@PathVariable Long tmplVersionGid) {
+        return ApiResponse.ok(new VersionDetail(draftService.getVersionDetail(tmplVersionGid)));
     }
 
     // @feature template-designer @rule AT88
     @PutMapping("/versions/{tmplVersionGid}/draft")
-    public ApiResponse<Map<String, Object>> saveDraft(
+    public ApiResponse<VersionDetail> saveDraft(
             @PathVariable Long tmplVersionGid,
             @RequestBody SaveDraftRequest req) {
-        return ApiResponse.ok(draftService.saveDraft(tmplVersionGid, req != null ? req.toMap() : Map.of()));
+        return ApiResponse.ok(new VersionDetail(draftService.saveDraft(tmplVersionGid, req != null ? req.toMap() : Map.of())));
     }
 
     // @feature template-designer @rule M19
@@ -57,11 +59,13 @@ public class TemplateVersionController {
 
     // @feature template-publish @rule AT02
     @PostMapping("/versions/{tmplVersionGid}/publish")
-    public ApiResponse<Map<String, Object>> publish(
+    public ApiResponse<VersionDetail> publish(
             @PathVariable Long tmplVersionGid,
             @RequestBody(required = false) PublishTemplateRequest req) {
         Integer draftRev = req != null ? req.expectedDraftRev() : null;
         String requestId = req != null ? req.requestId() : null;
-        return ApiResponse.ok(publishService.publishDraft(tmplVersionGid, draftRev, requestId));
+        return ApiResponse.ok(new VersionDetail(publishService.publishDraft(tmplVersionGid, draftRev, requestId)));
     }
+
+    public record VersionDetail(@JsonValue Map<String, Object> fields) {}
 }

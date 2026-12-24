@@ -1,6 +1,6 @@
 package com.pipeline.report.module.excel.infra;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.engine.grid.CellPolicyEvaluator;
 import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.shared.value.DecimalUtils;

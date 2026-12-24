@@ -1,10 +1,10 @@
 package com.pipeline.report.module.template.infra;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.pipeline.report.module.template.HeaderAssembler;
+import com.pipeline.report.engine.grid.HeaderAssembler;
 import com.pipeline.report.module.template.domain.TemplateCheckContext;
 import com.pipeline.report.module.template.facade.EntityCatalogMeta;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.jdbc.BatchQuery;
 import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.shared.value.GidCodec;

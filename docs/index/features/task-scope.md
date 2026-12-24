@@ -15,10 +15,9 @@ files:
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodCalculator.java
   - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
-  - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
-  - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
-  - backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java
+  - backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java
+  - backend/src/main/java/com/pipeline/report/adapter/port/OrgPort.java
   - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
   - backend/src/test/java/com/pipeline/report/Cr010PeriodResolverTest.java
 rules: [S01, S03, S09, G01, AT63, AT84]

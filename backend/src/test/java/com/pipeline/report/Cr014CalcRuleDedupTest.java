@@ -1,10 +1,12 @@
 package com.pipeline.report;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.common.ValidationIssue;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.api.ValidationIssue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +30,10 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class Cr014CalcRuleDedupTest {
 
-    @Autowired TemplateService templates;
-    @Autowired MenuAuthAdapter users;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired MenuAuthPort users;
 
     @BeforeEach
     void setUp() {
@@ -48,7 +52,7 @@ class Cr014CalcRuleDedupTest {
                 calcRule("RK_A", "*", "FK_A"),
                 calcRule("RK_B", "*", "FK_A")));
 
-        List<ValidationIssue> issues = templates.checkDraft(verGid);
+        List<ValidationIssue> issues = templateDraftService.checkDraft(verGid);
         List<ValidationIssue> dup = issues.stream()
                 .filter(i -> "DUP_CALC_TARGET".equals(i.getCode())).toList();
         assertEquals(1, dup.size(), "同项目同字段的两条 CALC 必须报重复目标");
@@ -67,7 +71,7 @@ class Cr014CalcRuleDedupTest {
             Long verGid = saveDraftWithRules("CR014_ITEMKEY_" + (itemKey.isEmpty() ? "BLANK" : itemKey), List.of(
                     calcRule("RK_STAR", "*", "FK_A"),
                     calcRule("RK_NORM", itemKey, "FK_A")));
-            assertTrue(templates.checkDraft(verGid).stream().anyMatch(i -> "DUP_CALC_TARGET".equals(i.getCode())),
+            assertTrue(templateDraftService.checkDraft(verGid).stream().anyMatch(i -> "DUP_CALC_TARGET".equals(i.getCode())),
                     "itemKey=[" + itemKey + "] 应归一为通配并命中重复目标");
         }
     }
@@ -79,7 +83,7 @@ class Cr014CalcRuleDedupTest {
                 calcRule("RK_WILD", "*", "FK_A"),
                 calcRule("RK_ITEM", "ROW_1", "FK_A")));
 
-        List<ValidationIssue> issues = templates.checkDraft(verGid);
+        List<ValidationIssue> issues = templateDraftService.checkDraft(verGid);
         List<ValidationIssue> overlap = issues.stream()
                 .filter(i -> "CALC_SCOPE_OVERLAP".equals(i.getCode())).toList();
         assertEquals(1, overlap.size(), "通配范围与指定项目同字段应报一条范围重叠");
@@ -88,7 +92,7 @@ class Cr014CalcRuleDedupTest {
         assertTrue(issues.stream().noneMatch(i -> "DUP_CALC_TARGET".equals(i.getCode())));
 
         publish(verGid);
-        assertEquals("PUBLISHED", templates.getVersionDetail(verGid).get("versionState"),
+        assertEquals("PUBLISHED", templateDraftService.getVersionDetail(verGid).get("versionState"),
                 "WARNING 不应阻断发布");
     }
 
@@ -99,7 +103,7 @@ class Cr014CalcRuleDedupTest {
                 calcRule("RK_WILD", "*", "FK_A", "RECALCULATE"),
                 calcRule("RK_ITEM", "ROW_1", "FK_A", "SOURCE_SUM")));
 
-        List<ValidationIssue> issues = templates.checkDraft(verGid);
+        List<ValidationIssue> issues = templateDraftService.checkDraft(verGid);
         assertTrue(issues.stream().anyMatch(i -> "CALC_SCOPE_OVERLAP".equals(i.getCode())),
                 "aggPhase 不同也必须提示范围重叠");
     }
@@ -113,7 +117,7 @@ class Cr014CalcRuleDedupTest {
                 validateRule("RK_V2", "*", "FK_B"),
                 validateRule("RK_V3", "*", "FK_B")));
 
-        List<ValidationIssue> issues = templates.checkDraft(verGid);
+        List<ValidationIssue> issues = templateDraftService.checkDraft(verGid);
         assertTrue(issues.stream().noneMatch(i -> "DUP_CALC_TARGET".equals(i.getCode())));
         assertTrue(issues.stream().noneMatch(i -> "CALC_SCOPE_OVERLAP".equals(i.getCode())));
     }
@@ -123,34 +127,34 @@ class Cr014CalcRuleDedupTest {
         // @rule AT88
         Long verGid = saveDraftWithRules("CR014_RULEKEY", List.of(calcRule("RK_SAME", "*", "FK_A")));
         List<Map<String, Object>> blocks = new ArrayList<>((List<Map<String, Object>>)
-                templates.getVersionDetail(verGid).get("blocks"));
+                templateDraftService.getVersionDetail(verGid).get("blocks"));
         blocks.get(0).put("rules", List.of(calcRule("RK_SAME", "*", "FK_A"), calcRule("RK_SAME", "ROW_1", "FK_B")));
 
-        BizException ex = assertThrows(BizException.class, () -> templates.saveDraft(verGid, Map.of("blocks", blocks)));
+        BizException ex = assertThrows(BizException.class, () -> templateDraftService.saveDraft(verGid, Map.of("blocks", blocks)));
         assertEquals("DUPLICATE_KEY", ex.getCode());
         assertTrue(ex.getMessage().contains("RK_SAME"));
     }
 
     private Long saveDraftWithRules(String tmplCode, List<Map<String, Object>> rules) {
-        Map<String, Object> tmpl = templates.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", tmplCode, "tmplName", tmplCode, "scopeType", "COMMON",
                 "blocks", List.of(Map.of("blockKey", "A", "blockName", "明细A", "tableType", "DETAIL",
                         "storageMode", "DTL_JSON"))
         ));
         Long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
         List<Map<String, Object>> blocks = new ArrayList<>((List<Map<String, Object>>)
-                templates.getVersionDetail(verGid).get("blocks"));
+                templateDraftService.getVersionDetail(verGid).get("blocks"));
         blocks.get(0).put("fields", List.of(
                 Map.of("fieldKey", "FK_A", "fieldCode", "A", "fieldName", "甲", "dataType", "NUMBER"),
                 Map.of("fieldKey", "FK_B", "fieldCode", "B", "fieldName", "乙", "dataType", "NUMBER")));
         blocks.get(0).put("rules", rules);
-        templates.saveDraft(verGid, Map.of("blocks", blocks));
+        templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
         return verGid;
     }
 
     private void publish(Long verGid) {
-        Map<String, Object> detail = templates.getVersionDetail(verGid);
-        templates.publishDraft(verGid, ((Number) detail.get("draftRev")).intValue(), "PUB-" + verGid);
+        Map<String, Object> detail = templateDraftService.getVersionDetail(verGid);
+        templatePublishService.publishDraft(verGid, ((Number) detail.get("draftRev")).intValue(), "PUB-" + verGid);
     }
 
     private static Map<String, Object> calcRule(String ruleKey, String itemKey, String fieldKey) {

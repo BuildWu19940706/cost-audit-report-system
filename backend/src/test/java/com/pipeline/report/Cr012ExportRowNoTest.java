@@ -1,11 +1,13 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -35,11 +37,13 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class Cr012ExportRowNoTest {
 
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
-    @Autowired ExcelService excel;
-    @Autowired MenuAuthAdapter users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
+    @Autowired ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired MenuAuthPort users;
     @Autowired JdbcTemplate jdbc;
 
     private Long rel1;
@@ -49,7 +53,7 @@ class Cr012ExportRowNoTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         UserContext.set(users.loadUserByUsername("admin"));
-        Map<String, Object> tmpl = templates.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR012_ROWNO", "tmplName", "序号列导出", "scopeType", "COMMON",
                 "blocks", List.of(block("A"), block("B"))
         ));
@@ -65,17 +69,17 @@ class Cr012ExportRowNoTest {
             ));
             b.put("reportInfo", Map.of("title", "块" + key, "exportOptions", Map.of("showRowNo", true)));
         }
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-ROWNO");
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-ROWNO");
         rel1 = register("CR012-RN-1", "序号资料一", verGid);
         rel2 = register("CR012-RN-2", "序号资料二", verGid);
-        fill.saveBlockData(rel1, "A", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
+        saveBlockUseCase.saveBlockData(rel1, "A", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
                 Map.of("values", Map.of("name", "合同一", "amt", "100")),
                 Map.of("values", Map.of("name", "合同二", "amt", "200")))));
-        fill.saveBlockData(rel1, "B", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
+        saveBlockUseCase.saveBlockData(rel1, "B", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
                 Map.of("values", Map.of("name", "合同三", "amt", "300")),
                 Map.of("values", Map.of("name", "合同四", "amt", "400")))));
-        fill.saveBlockData(rel2, "A", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
+        saveBlockUseCase.saveBlockData(rel2, "A", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
                 Map.of("values", Map.of("name", "合同五", "amt", "500")))));
     }
 
@@ -87,7 +91,7 @@ class Cr012ExportRowNoTest {
     @Test
     void presentationExportAddsContinuousRowNoColumnAcrossBlocks() throws Exception {
         // @rule AT86
-        Workbook wb = workbook(excel.exportMaterial(rel1, null, "PRESENTATION", null, List.of(), Map.of(), false, false));
+        Workbook wb = workbook(exportWorkbookUseCase.exportMaterial(rel1, null, "PRESENTATION", null, List.of(), Map.of(), false, false));
         Sheet sheet = wb.getSheetAt(0);
         Cell noCell = headerCell(sheet);
         assertEquals("序号", String.valueOf(noCell.getStringCellValue()), "首列表头应为序号");
@@ -103,7 +107,7 @@ class Cr012ExportRowNoTest {
     @Test
     void standardExportAndDimensionBlockDoNotAddRowNo() throws Exception {
         // @rule AT86
-        Workbook standard = workbook(excel.exportMaterial(rel1, null, "STANDARD", null, List.of(), Map.of(), false, false));
+        Workbook standard = workbook(exportWorkbookUseCase.exportMaterial(rel1, null, "STANDARD", null, List.of(), Map.of(), false, false));
         assertFalse(containsText(standard.getSheetAt(0), "序号"), "标准 Excel（可回导）不应出现序号列");
         assertTrue(containsText(standard.getSheetAt(0), "名称"));
     }
@@ -111,7 +115,7 @@ class Cr012ExportRowNoTest {
     @Test
     void mergedExportContinuesRowNoAcrossSheets() throws Exception {
         // @rule AT86
-        Workbook wb = workbook(excel.exportMergedPresentation(List.of(rel1, rel2), null));
+        Workbook wb = workbook(exportWorkbookUseCase.exportMergedPresentation(List.of(rel1, rel2), null));
         assertEquals(3, wb.getNumberOfSheets(), "两张资料 + 隐藏元数据表");
         assertEquals(List.of(1, 2, 3, 4), rowNoSequence(wb.getSheetAt(0)));
         assertEquals(List.of(5), rowNoSequence(wb.getSheetAt(1)), "合并导出序号应跨 sheet 连续");
@@ -124,7 +128,7 @@ class Cr012ExportRowNoTest {
     }
 
     private Long register(String costMonitorId, String name, Long verGid) {
-        Map<String, Object> reg = bindings.registerNewMaterial(1001L, costMonitorId, name, "", verGid,
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(1001L, costMonitorId, name, "", verGid,
                 List.of("ORG_EAST"), false);
         return jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'",

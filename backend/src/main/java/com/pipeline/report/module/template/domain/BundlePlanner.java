@@ -1,6 +1,7 @@
 package com.pipeline.report.module.template.domain;
+import com.pipeline.report.shared.identity.UserContext;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.jdbc.JsonCodec;
 
 import java.time.Instant;

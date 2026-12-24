@@ -1,5 +1,5 @@
 {
-  "$schemaNote": "蓝图第 3.1 节全部 37+2 张表唯一单写 Owner 归属清单（严格按完整 FQCN 授权）与按 (FQCN, method, table, op, maxCount) 精确冻结的存量例外清单。SYS_MOCK_* 三表严禁任何 Java 类执行 DML 写。",
+  "$schemaNote": "37+2 张表按完整类名登记唯一业务写入方。ADR 0004 离线重建仅在 ops Profile 下清理指定表及实体目录，审计及审批动作仍严格只追加。",
   "version": 2,
   "dynamicEntityCatalog": {
     "description": "根据 ADR 0001，实体物理明细表由 backend/src/main/resources/entity-catalogs.json 声明并由 DBA 独立交付建表；check_table_ownership 自动读取该目录中全部 catalogs[].table 并联动归属至 module.fill / EntityDataRepository。",
@@ -7,7 +7,8 @@
     "ownerModule": "module.fill",
     "ownerRepository": "com.pipeline.report.module.fill.infra.EntityDataRepository",
     "allowedWriteClasses": [
-      "com.pipeline.report.module.fill.infra.EntityDataRepository"
+      "com.pipeline.report.module.fill.infra.EntityDataRepository",
+      "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
     ]
   },
   "tables": {
@@ -57,7 +58,8 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.MaterialCatalogRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.MaterialCatalogRepository"
+        "com.pipeline.report.module.task.infra.MaterialCatalogRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "TaskFacade / kernel.period / module.query"
     },
@@ -67,7 +69,8 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.TaskBindingRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.TaskBindingRepository"
+        "com.pipeline.report.module.task.infra.TaskBindingRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "TaskFacade / kernel.guard / module.query"
     },
@@ -77,7 +80,8 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.MaterialScopeRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.MaterialScopeRepository"
+        "com.pipeline.report.module.task.infra.MaterialScopeRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "TaskFacade / kernel.guard / module.query"
     },
@@ -87,7 +91,8 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.MigrationRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.MigrationRepository"
+        "com.pipeline.report.module.task.infra.MigrationRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "module.task 内部"
     },
@@ -97,7 +102,8 @@
       "ownerModule": "module.fill",
       "ownerRepository": "com.pipeline.report.module.fill.infra.MaterialInstanceRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.fill.infra.MaterialInstanceRepository"
+        "com.pipeline.report.module.fill.infra.MaterialInstanceRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "FillInstanceFacade / kernel.guard / module.query"
     },
@@ -287,7 +293,8 @@
       "ownerModule": "module.approval",
       "ownerRepository": "com.pipeline.report.module.approval.infra.ApprovalRoundRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.approval.infra.ApprovalRoundRepository"
+        "com.pipeline.report.module.approval.infra.ApprovalRoundRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "ApprovalFacade / kernel.guard / module.query"
     },
@@ -308,7 +315,8 @@
       "ownerModule": "kernel.execution",
       "ownerRepository": "com.pipeline.report.kernel.execution.ExecutionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.kernel.execution.ExecutionRepository"
+        "com.pipeline.report.kernel.execution.ExecutionRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "ExecutionLedgerService / module.query"
     },
@@ -318,7 +326,8 @@
       "ownerModule": "kernel.execution",
       "ownerRepository": "com.pipeline.report.kernel.execution.ExecutionStageRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.kernel.execution.ExecutionStageRepository"
+        "com.pipeline.report.kernel.execution.ExecutionStageRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "ExecutionLedgerService"
     },
@@ -328,7 +337,8 @@
       "ownerModule": "kernel.execution",
       "ownerRepository": "com.pipeline.report.kernel.execution.ExecutionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.kernel.execution.ExecutionRepository"
+        "com.pipeline.report.kernel.execution.ExecutionRepository",
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "ExecutionLedgerService"
     },
@@ -339,7 +349,7 @@
       "ownerRepository": "com.pipeline.report.kernel.asyncjob.AsyncJobRepository",
       "allowedWriteClasses": [
         "com.pipeline.report.kernel.asyncjob.AsyncJobRepository",
-        "com.pipeline.report.module.job.AsyncJobService"
+        "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
       ],
       "readAccess": "AsyncTaskDispatcher / AsyncJobQueryService"
     },
@@ -349,8 +359,7 @@
       "ownerModule": "kernel.audit",
       "ownerRepository": "com.pipeline.report.kernel.audit.AuditLogRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.kernel.audit.AuditLogRepository",
-        "com.pipeline.report.module.job.AuditLogService"
+        "com.pipeline.report.kernel.audit.AuditLogRepository"
       ],
       "appendOnly": true,
       "readAccess": "AuditLogService（严格 Append-Only，严禁 UPDATE/DELETE）"
@@ -400,135 +409,8 @@
       "readAccess": "仅 bootstrap.GaussDbSchemaMigrator 读写，业务代码零访问"
     }
   },
-  "frozenWriteExceptions": [
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_SOURCE_INDEX",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "restoreBindings",
-      "table": "OOS_PC_SOURCE_INDEX",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_TASK_BINDING",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "restoreBindings",
-      "table": "OOS_PC_RPT_TASK_BINDING",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_MATERIAL_SCOPE",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "restoreBindings",
-      "table": "OOS_PC_RPT_MATERIAL_SCOPE",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_MIGRATION",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_APPROVAL_ROUND",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_EXECUTION",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_EXEC_STAGE",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_EXEC_SOURCE",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_ASYNC_JOB",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    }
-  ],
+  "frozenWriteExceptions": [],
   "frozenAppendOnlyExceptions": [],
   "frozenSysMockRefExceptions": [],
-  "frozenDynamicDmlExceptions": [
-    {
-      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后离线维护动态实体表"
-    }
-  ]
+  "frozenDynamicDmlExceptions": []
 }

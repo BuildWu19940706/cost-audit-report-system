@@ -92,4 +92,61 @@ public class FetchPageResponse {
     public void setRows(List<Map<String, Object>> rows) {
         this.rows = rows;
     }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public static class Builder {
+        private final FetchPageResponse resp = new FetchPageResponse();
+
+        public Builder success(boolean v) {
+            resp.setSuccess(v);
+            return this;
+        }
+
+        public Builder sourceBatch(String v) {
+            resp.setSourceBatch(v);
+            return this;
+        }
+
+        public Builder errorMessage(String v) {
+            resp.setErrorMessage(v);
+            return this;
+        }
+
+        public Builder pageNo(int v) {
+            resp.setPageNo(v);
+            return this;
+        }
+
+        public Builder totalPages(int v) {
+            resp.setTotalPages(v);
+            return this;
+        }
+
+        public Builder totalCount(int v) {
+            resp.setTotalCount(v);
+            return this;
+        }
+
+        public Builder hasMore(boolean v) {
+            resp.setHasMore(v);
+            return this;
+        }
+
+        public Builder expectedFields(List<String> v) {
+            resp.setExpectedFields(v);
+            return this;
+        }
+
+        public Builder rows(List<Map<String, Object>> v) {
+            resp.setRows(v);
+            return this;
+        }
+
+        public FetchPageResponse build() {
+            return resp;
+        }
+    }
 }

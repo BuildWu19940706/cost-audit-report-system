@@ -1,6 +1,10 @@
 package com.pipeline.report.module.fill.application;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.api.ValidationIssue;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 
-import com.pipeline.report.common.*;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.kernel.period.PeriodResolver;
 import com.pipeline.report.module.fill.facade.*;
@@ -94,8 +98,8 @@ public class SaveBlockUseCase {
         // 收集本块 CALC 公式目标格集合（itemKey:fieldCode 或 *:fieldCode），用于服务端防护人工绕过公式覆盖权限
         Set<String> formulaTargets = collectCalcTargets(block, fieldByCode);
         return instances.withLockedInstances(List.of(relUnitGid), policy, locked -> {
-            var ctx = new WriteGuardService.InstanceContext(locked.snapshot(relUnitGid));
-            if (ctx.getTmplVersionGid() != initial.tmplVersionGid()) {
+            var ctx = locked.snapshot(relUnitGid);
+            if (ctx.tmplVersionGid() != initial.tmplVersionGid()) {
                 throw new BizException("BINDING_CHANGED", "模板已变更，请刷新页面", null, true);
             }
             String user = UserContext.require().getUsername();
@@ -103,7 +107,7 @@ public class SaveBlockUseCase {
             List<String> deleteRecordKeys = (List<String>) req.getOrDefault("deleteRecordKeys", List.of());
 
             // 无相关业务资料恒不得有数据，所有写入路径（人工保存/取数/计算/汇总/回导）统一在落库收口拦截；零变更请求放行（CR-006 4.4）
-            if ("NO_BUSINESS".equals(ctx.getBusinessState())
+            if ("NO_BUSINESS".equals(ctx.businessState())
                     && (hasIncomingDataValues(rows) || ("DETAIL".equals(tableType) && !rows.isEmpty()))) {
                 throw new BizException("FORBIDDEN", "当前资料已声明无相关业务，禁止写入数据；如需填报请先撤销声明");
             }
@@ -126,7 +130,7 @@ public class SaveBlockUseCase {
                 throw new BizException("CONTEXT_MISMATCH", "未知存储模式: " + storageMode);
             }
             boolean changed = counts[0] + counts[1] > 0;
-            int rev = changed ? instances.bumpRevisionAndMergeBlockState(relUnitGid, blockKey, periodKey) : ctx.getDataRev();
+            int rev = changed ? instances.bumpRevisionAndMergeBlockState(relUnitGid, blockKey, periodKey) : ctx.dataRev();
             return Map.of("relUnitGid", relUnitGid, "blockKey", blockKey, "changed", changed,
                     "upsertedCount", counts[0], "deletedCount", counts[1], "dataRev", rev);
         });
@@ -164,7 +168,7 @@ public class SaveBlockUseCase {
         Set<String> allowed = new HashSet<>();
         for (Map<String, Object> r : rows) {
             String code = String.valueOf(r.get("RESOURCE_CODE"));
-            Map<String, Object> contract = JsonUtils.parseMap(r.get("CONTRACT_JSON"));
+            Map<String, Object> contract = JsonCodec.parseMap(r.get("CONTRACT_JSON"));
             boolean matched = code.equals(enumCode);
             if (!matched && contract.get("aliases") instanceof List<?> aliases) {
                 matched = aliases.stream().anyMatch(a -> enumCode.equals(String.valueOf(a)));

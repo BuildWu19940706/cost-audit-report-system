@@ -1,7 +1,10 @@
 package com.pipeline.report.module.calc.infra;
+import com.pipeline.report.module.approval.facade.QualificationSnapshot;
+import com.pipeline.report.module.approval.facade.ApprovalQualification;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.kernel.period.*;
 import com.pipeline.report.module.approval.facade.*;
@@ -27,7 +30,7 @@ public class CalcSnapshotLoader {
     private final ScopedDetailReader detailReader;
     private final TemplateFacade templateService;
     private final FillDataFacade fillService;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final ApprovalFacade approvalService;
     private final PeriodResolver periodResolver;
 
@@ -51,7 +54,7 @@ public class CalcSnapshotLoader {
         private final Map<Long, Long> sourceInstances = new HashMap<>();
         private final Map<String, String> unverifiedChildren = new LinkedHashMap<>();
         private final Map<String, Map<String, Object>> lineage = new LinkedHashMap<>();
-        private List<OrgAdapter.OrgNode> subtreeCache;
+        private List<OrgNode> subtreeCache;
 
         private final Map<Long, Integer> revisions = new HashMap<>();
         private final Map<Long, MaterialPeriod> periods = new HashMap<>();
@@ -104,7 +107,7 @@ public class CalcSnapshotLoader {
             return list;
         }
 
-        List<OrgAdapter.OrgNode> subtree() {
+        List<OrgNode> subtree() {
             if (subtreeCache == null) {
                 subtreeCache = orgAdapter.listSelfAndDescendants(ctx.sourceCompId());
             }
@@ -117,25 +120,25 @@ public class CalcSnapshotLoader {
             if ("SELF".equals(scope)) {
                 return List.of(ctx.sourceCompId());
             }
-            List<OrgAdapter.OrgNode> nodes = subtree();
+            List<OrgNode> nodes = subtree();
             if ("SELF_AND_DESCENDANTS".equals(scope)) {
-                return nodes.stream().map(OrgAdapter.OrgNode::getCompId).toList();
+                return nodes.stream().map(OrgNode::getCompId).toList();
             }
             if ("DIRECT_CHILDREN".equals(scope)) {
                 // 严格按组织树物理直属下一级，不跳级穿透
                 return nodes.stream()
                         .filter(n -> ctx.sourceCompId().equals(n.getParentCompId()))
-                        .map(OrgAdapter.OrgNode::getCompId)
+                        .map(OrgNode::getCompId)
                         .toList();
             }
             if ("LEAF_DESCENDANTS".equals(scope)) {
                 Set<String> parentIds = new HashSet<>();
-                for (OrgAdapter.OrgNode n : nodes) {
+                for (OrgNode n : nodes) {
                     if (n.getParentCompId() != null) parentIds.add(n.getParentCompId());
                 }
                 List<String> leaves = nodes.stream()
                         .filter(n -> !parentIds.contains(n.getCompId()))
-                        .map(OrgAdapter.OrgNode::getCompId)
+                        .map(OrgNode::getCompId)
                         .toList();
                 return leaves.isEmpty() ? List.of(ctx.sourceCompId()) : leaves;
             }
@@ -173,7 +176,7 @@ public class CalcSnapshotLoader {
             List<String> targetComps = resolveTargetCompIds(orgScope);
             if (targetComps.isEmpty()) return List.of();
             Map<String, String> nameMap = new HashMap<>();
-            for (OrgAdapter.OrgNode n : subtree()) {
+            for (OrgNode n : subtree()) {
                 nameMap.put(n.getCompId(), n.getCompName());
             }
             String inPh = String.join(",", Collections.nCopies(targetComps.size(), "?"));

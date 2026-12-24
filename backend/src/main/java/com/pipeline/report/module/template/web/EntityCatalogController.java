@@ -1,5 +1,7 @@
 package com.pipeline.report.module.template.web;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 import com.pipeline.report.module.template.application.EntityCatalogSyncService;
 import com.pipeline.report.shared.api.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +23,9 @@ public class EntityCatalogController {
     private final EntityCatalogSyncService syncService;
 
     @GetMapping("/sync-status")
-    public ApiResponse<Map<String, Object>> syncStatus() {
-        return ApiResponse.ok(syncService.lastSyncResult());
+    public ApiResponse<SyncStatus> syncStatus() {
+        return ApiResponse.ok(new SyncStatus(syncService.lastSyncResult()));
     }
+
+    public record SyncStatus(@JsonValue Map<String, Object> fields) {}
 }

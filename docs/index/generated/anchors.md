@@ -42,7 +42,6 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` | `submit` | AT65 |
 | `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `ApprovalUseCase` | A01 |
 | `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `batchReview` | A13 |
 | `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `batchSubmit` | A13 |
@@ -108,7 +107,6 @@
 | `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `PeriodRuleCalculator` | AT84 |
 | `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `normalize` | AT84 |
 | `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `resolveRelativePeriods` | AT84 |
-| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `FormulaExpressionEngine` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/calc/application/CalculateUseCase.java` | `executeCalculate` | AT04 |
 | `backend/src/main/java/com/pipeline/report/module/calc/application/CalculateUseCase.java` | `plan` | AT04 |
 | `backend/src/main/java/com/pipeline/report/module/calc/application/EvaluationBoundary.java` | `evaluate` | C08 |
@@ -143,9 +141,6 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java` | `DynamicHeaderExportResolver` | E01 |
 | `backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java` | `resolve` | E01 |
-| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT69 |
-| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT71 |
-| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `exportMaterial` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/CommitImportUseCase.java` | `commitImport` | AT20 |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `exportMaterial` | AT69 |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `exportMaterial` | AT71 |
@@ -255,13 +250,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` | `requireWritable` | AT80 |
 | `backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java` | `PeriodResolver` | AT84 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `hasAnyBusinessData` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveBlockData` | AT70 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` | `ApplyGeneratedBlockChanges` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` | `copyBlockData` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` | `migrateBlockData` | AT09 |
@@ -350,7 +339,6 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` | `QueryReportService` | M11 |
 | `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `QueryReportService` | M11 |
 | `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `exportQueryCsvToTempFile` | M11, G01, G03 |
 | `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `WorkspaceQueryService` | AT68 |
@@ -398,11 +386,6 @@
 | `backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java` | `assemble` | AT25 |
 | `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `dryRun` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `execute` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `deleteTemplate` | M33 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByGid` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByTable` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `listEntityDataCatalogs` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `resolveExcelImportPolicy` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java` | `EntityCatalogSyncService` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java` | `sync` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/EntityCatalogSyncService.java` | `syncFromPath` | AT89 |

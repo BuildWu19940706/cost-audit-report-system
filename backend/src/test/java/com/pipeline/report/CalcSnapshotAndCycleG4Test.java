@@ -1,16 +1,18 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.calc.application.CalculateUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.engine.formula.AstEvaluator;
-import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.calc.facade.CalcFacade;
 import org.springframework.transaction.support.TransactionTemplate;
-import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,12 +37,15 @@ class CalcSnapshotAndCycleG4Test {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TransactionTemplate transactions;
     @Autowired private CalcFacade facade;
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private CalcAndValidateService calc;
+    @Autowired private CalculateUseCase calculateUseCase;
+    @Autowired private CalcFacade calcFacade;
 
     @BeforeEach
     void loginAdmin() {
@@ -63,10 +68,10 @@ class CalcSnapshotAndCycleG4Test {
             }
             return invocation.callRealMethod();
         })) {
-            calc.executeCalculate(id, "BLK_MAIN", "TASK_PERIOD", null, false);
+            calculateUseCase.executeCalculate(id, "BLK_MAIN", "TASK_PERIOD", null, false, null);
             assertTrue(evaluated.get());
             evaluated.set(false);
-            assertEquals(true, calc.validateMaterial(id, "TASK_PERIOD").get("persisted"));
+            assertEquals(true, calcFacade.executeValidate(id, "TASK_PERIOD").get("persisted"));
             assertTrue(evaluated.get());
         }
     }
@@ -95,7 +100,7 @@ class CalcSnapshotAndCycleG4Test {
             var ex = assertThrows(com.pipeline.report.shared.error.BizException.class,
                     () -> {
                         if (validate) facade.executeValidate(id, "TASK_PERIOD");
-                        else calc.executeCalculate(id, "BLK_MAIN", "TASK_PERIOD", null, false);
+                        else calculateUseCase.executeCalculate(id, "BLK_MAIN", "TASK_PERIOD", null, false, null);
                     });
             assertEquals("REV_CONFLICT", ex.getCode());
         }
@@ -145,7 +150,7 @@ class CalcSnapshotAndCycleG4Test {
         jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN=1 WHERE SOURCE_INDEX_GID = " +
                 "(SELECT SOURCE_INDEX_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID=?)", id);
         BizException failure = assertThrows(BizException.class,
-                () -> calc.executeCalculate(id, null, "YEAR:2025", null, false));
+                () -> calculateUseCase.executeCalculate(id, null, "YEAR:2025", null, false, null));
         assertEquals("CIRCULAR_DEPENDENCY", failure.getCode());
         assertTrue(failure.getMessage().endsWith("A@YEAR:2024 → B@YEAR:2023 → A@YEAR:2024"), failure.getMessage());
     }
@@ -168,21 +173,21 @@ class CalcSnapshotAndCycleG4Test {
     void blankAndZeroRemainDistinctAndOnlyExplicitForceRestoresCalculatedState() {
         long id = fixture("G4_ZERO");
         save(id, Map.of("qty", ""));
-        calc.executeCalculate(id, null, "TASK_PERIOD", null, false);
+        calculateUseCase.executeCalculate(id, null, "TASK_PERIOD", null, false, null);
         assertNull(loadRowValues(id, "BLK_MAIN", "IK_1").get("total"));
         save(id, Map.of("qty", "0"));
-        calc.executeCalculate(id, null, "TASK_PERIOD", null, false);
+        calculateUseCase.executeCalculate(id, null, "TASK_PERIOD", null, false, null);
         assertEquals("0", loadRowValues(id, "BLK_MAIN", "IK_1").get("total"));
-        fill.saveBlockData(id, "BLK_MAIN", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
+        saveBlockUseCase.saveBlockData(id, "BLK_MAIN", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(
                 Map.of("itemKey", "IK_1", "values", Map.of("total", "99"), "valueStates", Map.of("total", "MANUAL_OVERRIDE")))));
-        calc.executeCalculate(id, null, "TASK_PERIOD", null, false);
+        calculateUseCase.executeCalculate(id, null, "TASK_PERIOD", null, false, null);
         assertEquals("99", loadRowValues(id, "BLK_MAIN", "IK_1").get("total"));
         assertEquals("MANUAL_OVERRIDE", totalState(id));
-        calc.executeCalculate(id, null, "TASK_PERIOD", null, true);
+        calculateUseCase.executeCalculate(id, null, "TASK_PERIOD", null, true, null);
         assertEquals("0", loadRowValues(id, "BLK_MAIN", "IK_1").get("total"));
         assertEquals("CALCULATED", totalState(id));
         save(id, Map.of("price", "0"));
-        calc.executeCalculate(id, null, "TASK_PERIOD", null, false);
+        calculateUseCase.executeCalculate(id, null, "TASK_PERIOD", null, false, null);
         assertTrue(Objects.toString(loadRowValues(id, "BLK_MAIN", "IK_1").get("total"), "").isEmpty());
     }
 
@@ -231,24 +236,24 @@ class CalcSnapshotAndCycleG4Test {
     }
 
     private void save(long id, Map<String, String> values) {
-        fill.saveBlockData(id, "BLK_MAIN", Map.of("periodKey", "TASK_PERIOD",
+        saveBlockUseCase.saveBlockData(id, "BLK_MAIN", Map.of("periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", values))));
     }
 
     @SuppressWarnings("unchecked")
     private long createAndBind(String code, List<Map<String, Object>> blocks) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "计算边界测试_" + code,
                 "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"),
                 "blocks", blocks
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "计算资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "计算资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()

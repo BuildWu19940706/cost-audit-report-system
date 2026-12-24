@@ -1,6 +1,6 @@
 package com.pipeline.report.module.fill;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.module.fill.domain.RowChangePlanner;
 import org.junit.jupiter.api.Test;
 

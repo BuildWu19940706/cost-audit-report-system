@@ -1,7 +1,8 @@
 package com.pipeline.report.kernel.asyncjob;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
 import com.pipeline.report.shared.identity.UserContext;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class AsyncJobQueryService {
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final AsyncJobRepository jobs;
 
     public Map<String, Object> getJob(long jobGid) {
@@ -44,7 +45,7 @@ public class AsyncJobQueryService {
 
     private Set<String> manageableCompIds(CurrentUser user) {
         Set<String> set = new HashSet<>();
-        for (OrgAdapter.OrgNode n : orgAdapter.listSelfAndDescendants(user.getCompId())) {
+        for (OrgNode n : orgAdapter.listSelfAndDescendants(user.getCompId())) {
             if (n.getCompId() != null) set.add(n.getCompId());
         }
         return set;

@@ -3,10 +3,8 @@ id: aggregate
 title: 跨单位维度汇总
 files:
   - backend/src/test/java/com/pipeline/report/UnitAggregationSeamTest.java
-  - backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java
   - backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregateCandidateUseCase.java
   - backend/src/main/java/com/pipeline/report/module/aggregate/application/AggregatePreviewUseCase.java
@@ -48,7 +46,7 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 - `ExecuteAggregateUseCase#executeAggregate` 经 `FillInstanceLockCoordinator#withLockedInstances` 将目标、已有来源（含未合格单位）及依赖上级按实例号升序加锁。目标复核可写性，来源按有效范围重读并比对实例、模板和修订，再由 `ApprovalFacade` 依最新审批动作评估资格。详见 [ADR-0003](../../adr/0003-mvcc-lock-ordering-and-two-phase-tx.md)。
 - `FillDataFacade` 写维度补丁，`ExecutionLedgerService` 记录合格与缺失来源，`FillInstanceLockCoordinator#recordAggregationBlockState` 合并完整性并清除待更新标志。写入、联动重算和审计共用同一事务。旧 `UnitAggregationService` 仅兼容 Java 调用。
 - `DimensionAggregator#aggregate` 按 `fieldKey -> fieldCode` 映射参与字段、单元格级 `(itemKey, fieldCode)` 排除 `RECALCULATE` 目标；汇总后仅对本块与其依赖块触发 `RECALCULATE` 联动重算，默认不强制覆盖人工值。
-- `TemplateService#saveDraft`（经 `writeVersionBlocks` 落库）：持久化维度块 `unitAggregation` 配置并保留 `fieldKey` 语义；跨单位汇总执行、台账与实例写归属详见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)。
+- `TemplateDraftService#saveDraft`（经 `writeVersionBlocks` 落库）：持久化维度块 `unitAggregation` 配置并保留 `fieldKey` 语义；跨单位汇总执行、台账与实例写归属详见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)。
 
 ## 业务规则与不变量
 - **AT74**：`unitAggregation.fields` 统一存 `fieldKey` 并兼容历史 `fieldCode`；取消空列表兜底全量数值列求和；`DETAIL` 块强制返回 `FORBIDDEN`。

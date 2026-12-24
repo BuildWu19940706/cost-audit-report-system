@@ -1,6 +1,6 @@
 package com.pipeline.report.kernel.guard;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
 import org.springframework.stereotype.Component;
 

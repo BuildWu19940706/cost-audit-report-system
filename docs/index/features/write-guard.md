@@ -4,12 +4,12 @@ title: 写入守卫与权限
 files:
   - backend/src/main/java/com/pipeline/report/bootstrap/WebMvcAndSecurityConfig.java
   - backend/src/main/java/com/pipeline/report/bootstrap/JacksonAndAsyncConfig.java
-  - backend/src/main/java/com/pipeline/report/common/UserContext.java
-  - backend/src/main/java/com/pipeline/report/common/CurrentUser.java
-  - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
+  - backend/src/main/java/com/pipeline/report/shared/identity/UserContext.java
+  - backend/src/main/java/com/pipeline/report/shared/identity/CurrentUser.java
+  - backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java
   - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
-  - backend/src/main/java/com/pipeline/report/adapter/MenuAuthAdapter.java
-  - backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java
+  - backend/src/main/java/com/pipeline/report/adapter/port/MenuAuthPort.java
+  - backend/src/main/java/com/pipeline/report/adapter/port/OrgPort.java
   - frontend/src/shared/http/http.ts
   - frontend/src/shared/api/bootstrapApi.ts
   - frontend/src/main.ts
@@ -21,10 +21,6 @@ files:
   - backend/src/test/java/com/pipeline/report/WriteGuardHttpSeamTest.java
   - backend/src/main/java/com/pipeline/report/shared/error/ErrorCode.java
   - backend/src/main/java/com/pipeline/report/shared/error/GlobalExceptionHandler.java
-  - backend/src/main/java/com/pipeline/report/shared/identity/UserContext.java
-  - backend/src/main/java/com/pipeline/report/adapter/port/MenuAuthPort.java
-  - backend/src/main/java/com/pipeline/report/adapter/port/OrgPort.java
-  - backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java
   - backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java
   - backend/src/main/java/com/pipeline/report/kernel/guard/ChangeOrigin.java
   - backend/src/test/java/com/pipeline/report/ProfileAndOpsIsolationG8Test.java
@@ -49,7 +45,7 @@ rules: [F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80]
 ## 规则、落点与易错点
 - 用户、所辖单位和组织树由 `useAuthStore` 提供，任务与数据版本来自 `useContextStore`，枚举及设计器元数据由 `useMetaStore` 缓存。三个 Store 均通过 `shared/api/bootstrapApi.ts` 读取基础数据。服务端仍独立复核管辖范围。
 
-- `WriteGuardService#loadContext` 联查 `OOS_PC_SOURCE_IND_REL_UNIT`、绑定与数据版本扩展。`requireReadable` 检查管辖，不能替代写入判断。
+- `WriteGuardService#loadFreshSnapshot` 联查 `OOS_PC_SOURCE_IND_REL_UNIT`、绑定与数据版本扩展。`requireReadable` 检查管辖，不能替代写入判断。
 - `requireWritable` 检查菜单、查询类型、单位与任务范围，按操作选择是否校验代填，再检查冻结和可写节点（`DRAFT`、`MGMT_FILL`、`LEGAL_FILL`）。审核流转另核对其允许节点。
 - 传入的 `expectedBindingRev` 或 `expectedDataRev` 过期分别报 `BINDING_CHANGED`、`REV_CONFLICT`。行级修订在数据保存路径复核。遇冲突重新取数核对差异，避免覆盖他人修改。
 

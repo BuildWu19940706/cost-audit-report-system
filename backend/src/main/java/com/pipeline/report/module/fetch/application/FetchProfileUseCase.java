@@ -1,7 +1,7 @@
 package com.pipeline.report.module.fetch.application;
 
 import com.pipeline.report.adapter.port.MenuAuthPort;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.fetch.facade.FetchProfileFacade;
 import com.pipeline.report.module.fetch.infra.FetchProfileRepository;

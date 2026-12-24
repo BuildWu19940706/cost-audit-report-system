@@ -1,6 +1,7 @@
 package com.pipeline.report.module.fill.facade;
 
-import com.pipeline.report.kernel.guard.ApprovalInstancePort;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
 
 import java.sql.Timestamp;
 import java.util.Collection;
@@ -8,7 +9,30 @@ import java.util.List;
 import java.util.Map;
 
 /** withLockedInstances 可新建或加入事务，其余方法须在写事务中调用。首次加锁时一次传齐目标。 */
-public interface FillInstanceFacade extends ApprovalInstancePort {
+public interface FillInstanceFacade {
+    /** 参与调用方事务，先鉴权再按序锁定，返回锁后可读快照。办理或写入仍须复核对应策略。 */
+    Map<Long, InstanceSnapshot> lockReadable(Collection<Long> targetIds, boolean includeDependentParents, String menuCode);
+
+    /** 按执行预检留存的目标与修订锁后复核。 */
+    Map<Long, InstanceSnapshot> lockWritable(String menuCode, ChangeOrigin origin,
+                                              Map<Long, Integer> dataRevs, Map<Long, Integer> bindingRevs);
+
+
+    void applyReopenFreezeOverride(long id, long previousRound, long newRound);
+
+    sealed interface ApprovalChange permits Submitted, Passed, Returned, Withdrawn {}
+
+    record Submitted() implements ApprovalChange {}
+
+    record Passed(boolean audited) implements ApprovalChange {}
+
+    record Returned(long newRound, String reason) implements ApprovalChange {}
+
+    record Withdrawn() implements ApprovalChange {}
+
+    /** 审批方先在同事务处理轮次与动作，再按原指针更新实例摘要。 */
+    void updateApprovalPointer(long id, long expectedRound, ApprovalChange change);
+
     LockedInstanceContext lockInstances(Collection<Long> targetRelUnitGids, boolean includeDependentParents,
                                          InstanceLockPolicy policy);
 

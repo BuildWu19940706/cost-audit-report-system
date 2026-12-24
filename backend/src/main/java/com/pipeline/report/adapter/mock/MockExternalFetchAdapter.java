@@ -1,6 +1,8 @@
 package com.pipeline.report.adapter.mock;
 
-import com.pipeline.report.adapter.ExternalFetchAdapter;
+import com.pipeline.report.adapter.port.FetchPageResponse;
+
+import com.pipeline.report.adapter.port.ExternalFetchPort;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +15,7 @@ import java.util.*;
  */
 @Component
 @Profile({"local", "demo"})
-public class MockExternalFetchAdapter implements ExternalFetchAdapter {
+public class MockExternalFetchAdapter implements ExternalFetchPort {
 
     @Override
     public FetchPageResponse fetchPage(String resourceCode, Map<String, Object> params, int pageNo, int pageSize) {

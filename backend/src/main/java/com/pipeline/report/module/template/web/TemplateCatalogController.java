@@ -7,6 +7,7 @@ import com.pipeline.report.shared.api.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import com.pipeline.report.module.template.web.TemplateVersionController.VersionDetail;
 import java.util.List;
 import java.util.Map;
 
@@ -31,14 +32,14 @@ public class TemplateCatalogController {
     }
 
     @GetMapping("/count")
-    public ApiResponse<Map<String, Object>> count() {
-        return ApiResponse.ok(Map.of("count", catalogService.countTemplates()));
+    public ApiResponse<TemplateCount> count() {
+        return ApiResponse.ok(new TemplateCount(catalogService.countTemplates()));
     }
 
     // @feature template-publish @rule M17
     @GetMapping("/publish-overview")
-    public ApiResponse<Map<String, Object>> publishOverview() {
-        return ApiResponse.ok(catalogService.getPublishOverview());
+    public ApiResponse<PublishOverview> publishOverview() {
+        return ApiResponse.ok(PublishOverview.from(catalogService.getPublishOverview()));
     }
 
     @GetMapping("/types")
@@ -47,19 +48,19 @@ public class TemplateCatalogController {
     }
 
     @PostMapping("/types")
-    public ApiResponse<Map<String, Object>> createType(@RequestBody CreateCustomTypeRequest req) {
-        return ApiResponse.ok(catalogService.createCustomType(req != null ? req.toMap() : Map.of()));
+    public ApiResponse<CustomType> createType(@RequestBody CreateCustomTypeRequest req) {
+        return ApiResponse.ok(CustomType.from(catalogService.createCustomType(req != null ? req.toMap() : Map.of())));
     }
 
     @DeleteMapping("/types/{typeGid}")
-    public ApiResponse<Map<String, Object>> deleteType(@PathVariable Long typeGid) {
+    public ApiResponse<TypeDeletion> deleteType(@PathVariable Long typeGid) {
         catalogService.deleteCustomType(typeGid);
-        return ApiResponse.ok(Map.of("deleted", true));
+        return ApiResponse.ok(new TypeDeletion(true));
     }
 
     @PostMapping
-    public ApiResponse<Map<String, Object>> create(@RequestBody CreateTemplateRequest req) {
-        return ApiResponse.ok(catalogService.createTemplate(req != null ? req.toMap() : Map.of()));
+    public ApiResponse<VersionDetail> create(@RequestBody CreateTemplateRequest req) {
+        return ApiResponse.ok(new VersionDetail(catalogService.createTemplate(req != null ? req.toMap() : Map.of())));
     }
 
     /**
@@ -67,7 +68,38 @@ public class TemplateCatalogController {
      */
     // @feature template-designer @rule M33
     @DeleteMapping("/{tmplGid:\\d+}")
-    public ApiResponse<Map<String, Object>> deleteTemplate(@PathVariable Long tmplGid) {
-        return ApiResponse.ok(catalogService.deleteTemplate(tmplGid));
+    public ApiResponse<TemplateDeletion> deleteTemplate(@PathVariable Long tmplGid) {
+        return ApiResponse.ok(TemplateDeletion.from(catalogService.deleteTemplate(tmplGid)));
+    }
+
+    public record TemplateCount(long count) {}
+
+    public record PublishOverview(List<?> drafts, List<?> published) {
+        static PublishOverview from(Map<String, Object> data) {
+            return new PublishOverview(
+                    (List<?>) data.get("drafts"), (List<?>) data.get("published"));
+        }
+    }
+
+    public record CustomType(Long typeGid, String typeCode, String typeName, String tableType,
+                             String storageMode) {
+        static CustomType from(Map<String, Object> data) {
+            return new CustomType(
+                    (Long) data.get("typeGid"), (String) data.get("typeCode"),
+                    (String) data.get("typeName"),
+                    (String) data.get("tableType"),
+                    (String) data.get("storageMode"));
+        }
+    }
+
+    public record TypeDeletion(boolean deleted) {}
+
+    public record TemplateDeletion(boolean deleted, Long tmplGid, String tmplCode, int versionCount) {
+        static TemplateDeletion from(Map<String, Object> data) {
+            return new TemplateDeletion(
+                    (boolean) data.get("deleted"), (Long) data.get("tmplGid"),
+                    (String) data.get("tmplCode"),
+                    (int) data.get("versionCount"));
+        }
     }
 }

@@ -25,9 +25,7 @@ files:
   - backend/src/test/java/com/pipeline/report/engine/formula/RuleDependencyGraphTest.java
   - backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java
   - backend/src/test/java/com/pipeline/report/engine/period/PeriodRuleCalculatorTest.java
-  - backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java
-  - backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java
-  - backend/src/main/java/com/pipeline/report/common/ValidationIssue.java
+  - backend/src/main/java/com/pipeline/report/shared/api/ValidationIssue.java
   - backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
@@ -67,7 +65,7 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 
 ## 未声明标识符检查（CR-006）
 - `collectIdentifiers` 在语法模式下采集变量名，排除函数名与 `true/false/null`，字符串字面量内容不参与（不用正则）。
-- `TemplateService#checkDraft` 新增 `UNDECLARED_IDENTIFIER`（BLOCKING）：公式引用的名字必须来自规则 `sources[].alias` 或本块 `fieldCode`（运行时默认注入当前行字段），否则阻断发布并列出未声明变量与已声明清单。
+- `TemplateDraftService#checkDraft` 新增 `UNDECLARED_IDENTIFIER`（BLOCKING）：公式引用的名字必须来自规则 `sources[].alias` 或本块 `fieldCode`（运行时默认注入当前行字段），否则阻断发布并列出未声明变量与已声明清单。
 - **运行时不改**：未知标识符仍按空值策略处理，避免存量模板批量计算失败。
 
 ## 纵向合计口径（CR-006）
@@ -76,7 +74,7 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 - 易错点：不要"一律排除本行"，历史上这样改会让 AT77/78 得到 `-50`；`OTHER_BLOCK` 自指属配置错误，由发布检查阻断，不在求值期兜。
 
 ## 表1-1 利润链口径（CR-007）
-- 表 1-1（`COST_0e182f78_S03`）配置 30 条表达式规则（原 18 条 + 12 条），规则来源是 `docs/requirements/03_模板与样例/成本调查表_T1模板配置_20261115.json` 的 `expressionRules`，经 `TemplateService#importT1Templates` → `#convertT1ExpressionRules` 转成块 `rules`。
+- 表 1-1（`COST_0e182f78_S03`）配置 30 条表达式规则（原 18 条 + 12 条），规则来源是 `docs/requirements/03_模板与样例/成本调查表_T1模板配置_20261115.json` 的 `expressionRules`，经 `TemplateExcelImportService#importT1Templates` → `#convertT1ExpressionRules` 转成块 `rules`。
 - 利润链四行 × 三个年度列（`FIELD:B/C/D`）：`ROW_19` 营业总成本、`ROW_37` 利润总额为 `CALC`（下级合计自动算）；`ROW_34` 营业利润（13 个分项）、`ROW_39` 净利润（利润总额−所得税）为 `VALIDATE`（只比对不改写）。
 - 口径分界：目标行能否完全由直接下级项推出且不引入企业独立估计；`ROW_39` 的减项所得税属企业估计值，重算会覆盖填报判断，故只校验。
 - 导入判重：`importT1Templates` 见同 `TMPL_CODE` 的 `SCOPE_TYPE='COMMON'` 模板即整张跳过，新增规则只在首次导入/删表重建后生效，不会增量更新既有版本。

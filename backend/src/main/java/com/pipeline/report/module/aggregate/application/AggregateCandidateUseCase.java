@@ -1,8 +1,8 @@
 package com.pipeline.report.module.aggregate.application;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.adapter.port.OrgPort;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.module.aggregate.application.AggregateResults.*;
@@ -22,7 +22,7 @@ import java.util.*;
 public class AggregateCandidateUseCase {
     private final WriteGuardService guard;
     private final TemplateFacade templates;
-    private final OrgAdapter organizations;
+    private final OrgPort organizations;
     private final OrgPort orgPort;
     private final AggregateReadProjection projection;
     private final ApprovalFacade approvals;
@@ -75,8 +75,8 @@ public class AggregateCandidateUseCase {
     }
 
     // OrgPort 尚无全子树枚举，候选必须包含未纳入任务范围的下级。
-    private Map<String, OrgAdapter.OrgNode> descendants(InstanceSnapshot target) {
-        Map<String, OrgAdapter.OrgNode> result = new LinkedHashMap<>();
+    private Map<String, OrgNode> descendants(InstanceSnapshot target) {
+        Map<String, OrgNode> result = new LinkedHashMap<>();
         for (var org : organizations.listSelfAndDescendants(target.sourceCompId())) {
             if (!org.getCompId().equals(target.sourceCompId())) result.put(org.getCompId(), org);
         }

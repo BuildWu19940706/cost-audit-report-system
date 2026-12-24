@@ -24,13 +24,10 @@ files:
   - frontend/src/domains/template/index.ts
   - frontend/src/domains/template/types.ts
   - frontend/src/domains/template/views/TemplateCenterView.vue
-  - backend/src/main/java/com/pipeline/report/module/template/HeaderAssembler.java
   - backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java
   - backend/src/test/java/com/pipeline/report/engine/grid/HeaderAssemblerTest.java
   - backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java
   - backend/src/test/java/com/pipeline/report/engine/grid/CellPolicyEvaluatorTest.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
-  - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
   - backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java
   - backend/src/main/java/com/pipeline/report/module/template/facade/TemplateDefinition.java
   - backend/src/main/java/com/pipeline/report/module/template/facade/EntityCatalogMeta.java
@@ -63,7 +60,6 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr008TemplateDeleteTest.java
   - backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java
   - backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java
-  - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
   - backend/src/test/java/com/pipeline/report/TemplateBundleAndCatalogSeamTest.java
   - backend/src/main/resources/entity-catalogs.json
   - backend/src/test/java/com/pipeline/report/Cr012EntityCatalogTest.java
@@ -112,13 +108,13 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 - 任务模块通过 `TemplateFacade` 获取最新发布版本和不可变定义。绑定列表由 `TemplateRepository#bindingSummaries` 批量读取模板、版本和块摘要。
 
-- `TemplateService#createTemplate` 复制分支前置校验来源作用域（公共只能从公共复制，任务专用可从公共或同任务复制），并扫描来源版本的 `EXTERNAL_TEMPLATE` 引用，缺失/未发布抛 `MISSING_EXT_TMPL`，不等发布时才报。
-- `TemplateService#publishDraft` 撞并发时先按 `TMPL_GID + reqId` 重查已发布记录：请求哈希一致返回同一版本，未命中才抛 `REV_CONFLICT`。该幂等依赖 `V11__align_unique_indexes.sql` 在 h2 上把 `(TMPL_GID, PUBLISH_REQUEST_ID)`、`(OWNER_TASK_GID, TMPL_CODE)` 升级为唯一索引。
+- `TemplateCatalogService#createTemplate` 复制分支前置校验来源作用域（公共只能从公共复制，任务专用可从公共或同任务复制），并扫描来源版本的 `EXTERNAL_TEMPLATE` 引用，缺失/未发布抛 `MISSING_EXT_TMPL`，不等发布时才报。
+- `TemplatePublishService#publishDraft` 撞并发时先按 `TMPL_GID + reqId` 重查已发布记录：请求哈希一致返回同一版本，未命中才抛 `REV_CONFLICT`。该幂等依赖 `V11__align_unique_indexes.sql` 在 h2 上把 `(TMPL_GID, PUBLISH_REQUEST_ID)`、`(OWNER_TASK_GID, TMPL_CODE)` 升级为唯一索引。
 
 ## 模板删除与报表类型兜底（CR-008）
 
-- 模板库列表的「删除」仅对未被引用的模板可用：`TemplateService#listTemplates` 返回 `boundTaskCount`、`fetchProfileRefCount`、`externalRefCount` 与 `deletable`，任一引用计数大于 0 时 `deletable=false`，前端按钮置灰并以 title 提示原因。
-- `TemplateService#deleteTemplate`（`DELETE /api/v1/templates/{tmplGid}`）在删除前重新校验三类引用：任务资料绑定（`TASK_BINDING` → 版本）、取数方案路由（`FETCH_PROFILE_ITEM.TMPL_GID`）、其他模板规则的 `EXTERNAL_TEMPLATE` 外部来源；命中抛 `TMPL_REFERENCED` 并提示具体引用方（资料名、方案名（块键）、引用模板/规则），最多列 3 项后以数量概括。
+- 模板库列表的「删除」仅对未被引用的模板可用：`TemplateCatalogService#listTemplates` 返回 `boundTaskCount`、`fetchProfileRefCount`、`externalRefCount` 与 `deletable`，任一引用计数大于 0 时 `deletable=false`，前端按钮置灰并以 title 提示原因。
+- `TemplateCatalogService#deleteTemplate`（`DELETE /api/v1/templates/{tmplGid}`）在删除前重新校验三类引用：任务资料绑定（`TASK_BINDING` → 版本）、取数方案路由（`FETCH_PROFILE_ITEM.TMPL_GID`）、其他模板规则的 `EXTERNAL_TEMPLATE` 外部来源；命中抛 `TMPL_REFERENCED` 并提示具体引用方（资料名、方案名（块键）、引用模板/规则），最多列 3 项后以数量概括。
 - 未被引用时按版本级联删除 `FETCH_PLAN`、`RULE`、`DIM_ITEM`、`DIM_FIELD`、`DTL_FIELD`、`BOUND_FIELD`、`TMPL_BLOCK`（`TemplateDefinitionRepository#deleteVersionContent`，与草稿重写共用），再删版本与模板主档，并清理 `publishedBlocks` 版本缓存，写审计日志 `TEMPLATE_DELETE`。
 - 易错点：`EXTERNAL_TEMPLATE` 引用可能只在草稿版本中（未发布），引用扫描不能只查 `LATEST_VERSION_GID`；`sourceTmplGid` 需按数值比较，禁止用字符串 `contains` 匹配（`123` 会误命中 `1234`）；`TemplateDefinitionRepository#findExternalTemplateRefs` 按「模板 + 规则键」去重，草稿与已发布版本的同一规则副本只计一条。
 - `CustomTypeRepository#ensureBuiltinTypes` 在 `listCustomTypes` 前按 `TYPE_CODE` 幂等补录 6 个内置报表类型（逐码判缺失，内置总数相同但缺某码时同样补齐），修复历史库未执行 V5 种子导致「报表类型」下拉「无数据」；前端 `TemplateCenterView.vue#loadReportTypes` 在空数组或接口异常时回退内置类型列表（含实体类型 `resourceGid` 8001～8003，与 V5 种子一致），并在打开新建弹窗时刷新。
@@ -155,11 +151,11 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 ## 计算规则查重与执行顺序（CR-014 / AT88）
 
-- `TemplateService#checkDraft` 对同一数据块内的 `CALC` 规则按 `blockKey:itemKey:fieldKey` 判重，`itemKey` 空白或 `CURRENT` 归一为 `*`；命中报 `DUP_CALC_TARGET`（BLOCKING），问题项带 `ruleKey`/`ruleName` 供前端定位。
+- `TemplateDraftService#checkDraft` 对同一数据块内的 `CALC` 规则按 `blockKey:itemKey:fieldKey` 判重，`itemKey` 空白或 `CURRENT` 归一为 `*`；命中报 `DUP_CALC_TARGET`（BLOCKING），问题项带 `ruleKey`/`ruleName` 供前端定位。
 - 同块同字段同时存在 `itemKey='*'` 的 `CALC` 与指定项目 `CALC` 时，另报 `CALC_SCOPE_OVERLAP`（WARNING），不区分 `aggPhase`，不阻断发布：汇总阶段会把整列 `RECALCULATE` 目标排除求和，阶段差异不能隔离两者。该告警只对非 `QUERY` 块生效，`QUERY` 规则不参与计算。
 - `VALIDATE` 不做重复校验，`CALC` 与 `VALIDATE` 同格也不报；重复的校验规则只会让整表校验结果出现重复问题。
 - 规则列表顺序即执行顺序（`SORT_NO`），同目标后置规则覆盖前置规则。规则表提供执行序号与「上移/下移」（只读版本按钮禁用），规则目录上方提示覆盖方向；`FormulaRulePane.vue#saveRuleForm` 写入前本地提示同目标、范围重叠与 `ruleKey` 重复（比较前去首尾空格），但不阻断编辑。
-- `TemplateService#saveDraft` 落库前按块检查非空 `ruleKey` 重复，命中抛 `DUPLICATE_KEY`，避免唯一索引冲突落成 `INTERNAL_ERROR`。
+- `TemplateDraftService#saveDraft` 落库前按块检查非空 `ruleKey` 重复，命中抛 `DUPLICATE_KEY`，避免唯一索引冲突落成 `INTERNAL_ERROR`。
 - 易错点：判重只看目标，不看公式是否相同；重叠告警不得按 `aggPhase` 分组；`CALC_SCOPE_OVERLAP` 必须登记进 `checkCodesByTab.rules` 并填 `ruleKey`，否则弹窗分组与定位会落空。
 
 ## 报表信息配置：导出序号列（CR-012 / AT86）
@@ -171,7 +167,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 - 权威来源为 `backend/src/main/resources/entity-catalogs.json`（`report.entity-catalog-path` 可覆盖外部文件）。`EntityCatalogSyncService#run` 在容器启动完成后执行 `#sync`，按 `RESOURCE_CODE` 原地 upsert `OOS_PC_RPT_RESOURCE`（`RESOURCE_VERSION` 固定 `1.0`）与 `OOS_PC_RPT_CUSTOM_TYPE`；`CONTENT_HASH` 为规范化 JSON 的 SHA-256，`LS_MODIFIER='catalog-sync'`，内容未变化不写库。
 - 文件即全集：未被文件声明且无模板/报表类型引用的目录置 `IS_ENABLED=0`；仍被引用则保留启用并在状态接口列入 `retained`。结构错误与物理表/列/主键缺失整条跳过，目录行与类型行一起不落库；类型族、长度、精度、`dictCode` 不一致只告警。
 - `GET /api/v1/entity-catalogs/sync-status`（`EntityCatalogController#syncStatus`）返回最近同步时间、filePath、每条目录 `APPLIED/SKIPPED` 与 reason/warnings、`retained`（含引用方 `TMPL_CODE@V版本`）、`disabled` 与 `missingInFile/extraInFile`；结果仅在内存，另写 `ENTITY_CATALOG_SYNC` 审计日志。
-- `TemplateService#findEntityCatalogByGid` 是启用判定唯一入口：`loadEntityCatalogFields` 与 `MaterialFillService#resolveEntityTable` 都经它判断 `IS_ENABLED`，禁用目录新建/保存直接报 `ENTITY_CATALOG_DISABLED`。
+- `TemplateCatalogService#findEntityCatalogByGid` 是启用判定唯一入口：`loadEntityCatalogFields` 与 `EntityDataRepository#resolveEntityTable` 都经它判断 `IS_ENABLED`，禁用目录新建/保存直接报 `ENTITY_CATALOG_DISABLED`。
 - 易错点：`columns[].deprecated=true` 的列保留但强制 `defaultVisible=false`；文件删列若仍被 `OOS_PC_RPT_BOUND_FIELD` 引用只告警并保留，引用清零后才真正删除；同一 `resourceCode` 的 `resourceGid` 被改动时该条永久 `SKIPPED`，不得静默改主键。
 
 ## 调整凭证实体明细接入（CR-017 / AT90）

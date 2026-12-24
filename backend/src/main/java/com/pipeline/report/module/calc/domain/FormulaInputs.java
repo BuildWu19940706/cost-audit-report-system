@@ -1,6 +1,6 @@
 package com.pipeline.report.module.calc.domain;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.engine.formula.AstEvaluator;
 import com.pipeline.report.shared.value.DecimalUtils;
 

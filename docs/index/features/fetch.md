@@ -18,8 +18,6 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fetch/application/FetchPreviewUseCase.java
   - backend/src/main/java/com/pipeline/report/module/fetch/application/FetchCommitUseCase.java
   - backend/src/main/java/com/pipeline/report/module/fetch/application/BatchFetchUseCase.java
-  - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
-  - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java
   - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
@@ -65,11 +63,11 @@ T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 
 
 - `FetchProfileUseCase#rebindBlockers` 返回换版目标缺失的块或取数规则，供预检与采用复核共用。版本绑定和复制在写入前核验取数方案。
 - `FetchPreviewUseCase` 在分页拉取外部数据前挂起调用方事务，并断言没有活动事务。暂存写入仍使用短事务。
-- `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定的取数规则编码与附加参数（接口由规则联查，不再随路由保存）。
-- `FetchProfileService#listTemplateBlockCandidates`：返回模板生效版本（已发布优先、无发布取最新草稿）下**全部数据块**及该块 `rules`（`planKey`/名称/接口/策略/`isDefault`）；未配置规则的块以 `routable=false`、`planCount=0` 返回，若规则只在草稿版本则带 `draftPlanCount`/`draftVersionNo`，前端置灰并提示"需先发布"。禁止静默过滤，否则新建取数方案下拉只剩"无数据"且无原因提示。
+- `FetchProfileUseCase#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定的取数规则编码与附加参数（接口由规则联查，不再随路由保存）。
+- `FetchProfileUseCase#listTemplateBlockCandidates`：返回模板生效版本（已发布优先、无发布取最新草稿）下**全部数据块**及该块 `rules`（`planKey`/名称/接口/策略/`isDefault`）；未配置规则的块以 `routable=false`、`planCount=0` 返回，若规则只在草稿版本则带 `draftPlanCount`/`draftVersionNo`，前端置灰并提示"需先发布"。禁止静默过滤，否则新建取数方案下拉只剩"无数据"且无原因提示。
 - `FetchProfileUseCase#replaceProfileItems`：路由项只接收 `planKey` 并校验其在生效版本存在；保存后校验已绑定该方案的数据版本下资料采用版本均含对应规则（`FETCH_PROFILE_INCOMPATIBLE`）。
-- `FetchExecutionService#previewFetch`：规则解析优先级为"方案锁定规则 > 调用方显式规则 > 块默认规则"；锁定态传其他规则抛 `FORBIDDEN`，锁定规则不在当前版本抛 `NOT_FOUND` 且不回退；接口只取规则 `RESOURCE_GID`，`resourceCode` 入参仅记录到预检上下文。
-- `FetchExecutionService#previewFetch` 的 `periodMode=ROW_PERIOD` 必须由调用方显式传入期间，缺失直接 `VALIDATION_ERROR`，禁止回退到硬编码期间写错分区。
+- `FetchPreviewUseCase#previewFetch`：规则解析优先级为"方案锁定规则 > 调用方显式规则 > 块默认规则"；锁定态传其他规则抛 `FORBIDDEN`，锁定规则不在当前版本抛 `NOT_FOUND` 且不回退；接口只取规则 `RESOURCE_GID`，`resourceCode` 入参仅记录到预检上下文。
+- `FetchPreviewUseCase#previewFetch` 的 `periodMode=ROW_PERIOD` 必须由调用方显式传入期间，缺失直接 `VALIDATION_ERROR`，禁止回退到硬编码期间写错分区。
 - 取数提交写入的 `valueStates=FETCHED` 仅在值实际变化时生效：同值取数保留原 `MANUAL`/`MANUAL_OVERRIDE` 状态且不递增 `DATA_REV`，避免误动作废取数资格（A10 / T07）。
 - 字段映射的来源键取自规则 `MAPPINGS_JSON.sourceField`，按 `Map.get` 精确匹配（大小写敏感）；取不到即写 `null`，后端不做缺失告警。配置界面以 `OOS_PC_RPT_RESOURCE.CONTRACT_JSON.returnFields` 为唯一候选来源，契约未登记时退回手填并提示无法校验。
 
@@ -86,7 +84,7 @@ T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 
 
 - `FetchPreviewUseCase#normalizeKeyPart` 为两侧主键共用：`Number`/`BigDecimal` 转 canonical 字符串（`1001.0` → `1001`），字符串只做 `trim` 不解析数值（保护 `01001` 前导零编码），因此 `01001` 与 `1001` 仍视为不同主键。
 - `applyMappings` 与 `DELETE` 的 `before` 快照对全部数值来源及 `NUMBER` 目标列统一经 `DecimalUtils.toCanonicalString` 规范化输出，消除 `BigDecimal` 尾随零（`100.00`）与浮点精度漂移。
-- 取数暂存校验和改为逐行确定串哈希聚合：预览时存每行 `PAYLOAD_JSON` 原串与 `PAYLOAD_HASH = sha256(rawJson)`，整体 `STAGE_HASH = sha256({periodKey, payloadHashes})`；`commitFetch` 先逐行验 `PAYLOAD_HASH` 再验整体 `STAGE_HASH`，随后用 `JsonUtils#parseMapExact`（`USE_BIG_DECIMAL_FOR_FLOATS`）精确反序列化并直接从已校验载荷读取 `op`/`recordKey`，兼顾防篡改与 >15 位金额零精度损失。
+- 取数暂存校验和改为逐行确定串哈希聚合：预览时存每行 `PAYLOAD_JSON` 原串与 `PAYLOAD_HASH = sha256(rawJson)`，整体 `STAGE_HASH = sha256({periodKey, payloadHashes})`；`commitFetch` 先逐行验 `PAYLOAD_HASH` 再验整体 `STAGE_HASH`，随后用 `JsonCodec#parseMapExact`（`USE_BIG_DECIMAL_FOR_FLOATS`）精确反序列化并直接从已校验载荷读取 `op`/`recordKey`，兼顾防篡改与 >15 位金额零精度损失。
 - `CLEAR_FIELDS_WRITE` 只对 `loadBlockRows` 标记 `saved=true` 的已落库行产生 `CLEAR_FIELDS`；模板合成行（未落库）不参与清理计数，避免造出空记录。
 - **成功空集与写入策略联合判定（CR-018 / T09 / R63）**：`CLEAR_FIELDS_WRITE` 遇成功空集一律保留原数据（规格 §8.1），即使方案同时选择了 `CLEAR_SCOPE` 也归一为 KEEP，不产生 `DELETE`/`CLEAR_FIELDS`，预检上下文 `emptyPolicyApplied` 返回实际策略；其余写入策略的 `CLEAR_SCOPE` 才删除目标期间明细。维度块继续拒绝 `CLEAR_DATA_WRITE`、`SYNC_KEYS` 与 `CLEAR_SCOPE`，空集不得删除维度项目。
 - 易错点：空集分支必须同时看 `writeStrategy`，只判断 `emptyPolicy` 会把“清空结果字段后写入”的保留语义误实现为删除；前端设计器在两者同时选择时会给出规格提示，但保存不拦截。

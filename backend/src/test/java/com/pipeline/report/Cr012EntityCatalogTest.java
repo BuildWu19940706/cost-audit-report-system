@@ -1,13 +1,14 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,11 +41,12 @@ class Cr012EntityCatalogTest {
     private static final List<String> ENTITY_SUFFIXES = List.of(
             "S04", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S26", "S27");
 
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired TemplateExcelImportService templateExcelImportService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired MenuAuthAdapter users;
+    @Autowired MenuAuthPort users;
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
@@ -61,7 +63,7 @@ class Cr012EntityCatalogTest {
     @SuppressWarnings("unchecked")
     void t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber() {
         // @rule AT85
-        Map<String, Object> imported = templates.importT1Templates(true);
+        Map<String, Object> imported = templateExcelImportService.importT1Templates(true);
         assertEquals(35, ((Number) imported.get("imported")).intValue(), "T1 应导入 35 张模板");
 
         Integer s29 = jdbc.queryForObject(
@@ -70,7 +72,7 @@ class Cr012EntityCatalogTest {
 
         for (String suffix : ENTITY_SUFFIXES) {
             Long verGid = latestVersion("COST_0e182f78_" + suffix);
-            Map<String, Object> detail = templates.getVersionDetail(verGid);
+            Map<String, Object> detail = templateDraftService.getVersionDetail(verGid);
             List<Map<String, Object>> blocks = (List<Map<String, Object>>) detail.get("blocks");
             assertFalse(blocks.isEmpty(), suffix + " 应有数据块");
             for (Map<String, Object> block : blocks) {
@@ -92,7 +94,7 @@ class Cr012EntityCatalogTest {
         }
         // S11 删除重复组：COL_BT~COL_CC 共 10 列不再出现
         Long s11Ver = latestVersion("COST_0e182f78_S11");
-        Map<String, Object> s11 = templates.getVersionDetail(s11Ver);
+        Map<String, Object> s11 = templateDraftService.getVersionDetail(s11Ver);
         List<Map<String, Object>> s11Fields = (List<Map<String, Object>>)
                 ((List<Map<String, Object>>) s11.get("blocks")).get(0).get("fields");
         Set<String> s11Codes = s11Fields.stream().map(f -> String.valueOf(f.get("fieldCode"))).collect(Collectors.toSet());
@@ -105,7 +107,7 @@ class Cr012EntityCatalogTest {
 
         // 目录契约：编码大写、可见核心列 7 个、可导出默认全开
         for (long gid : List.of(8001L, 8002L, 8003L)) {
-            Map<String, Object> contract = JsonUtils.parseMap(jdbc.queryForObject(
+            Map<String, Object> contract = JsonCodec.parseMap(jdbc.queryForObject(
                     "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ?", String.class, gid));
             List<Map<String, Object>> cols = (List<Map<String, Object>>) contract.get("columns");
             assertFalse(cols.isEmpty());
@@ -116,7 +118,7 @@ class Cr012EntityCatalogTest {
                 assertEquals(Boolean.TRUE, c.get("defaultExportable"));
             }
         }
-        Map<String, Object> account = JsonUtils.parseMap(jdbc.queryForObject(
+        Map<String, Object> account = JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = 8001", String.class));
         List<Map<String, Object>> accountCols = (List<Map<String, Object>>) account.get("columns");
         assertTrue(accountCols.stream().anyMatch(c -> "COST_RELA".equals(c.get("code"))
@@ -128,10 +130,10 @@ class Cr012EntityCatalogTest {
     @SuppressWarnings("unchecked")
     void entityTablesRoundTripTextNumberDateAndBoolean() {
         // @rule AT85
-        templates.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
         // 8001：文本 + 数值 + 日期 + 布尔（1 是 / 0 否）
         Long relAccount = register("COST_0e182f78_S04", "CR012-ACC", "会计主体");
-        Map<String, Object> saved = fill.saveBlockData(relAccount, firstDetailBlockKey(relAccount), Map.of(
+        Map<String, Object> saved = saveBlockUseCase.saveBlockData(relAccount, firstDetailBlockKey(relAccount), Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of(
                         "ACC_BOOK_NAME", "西部管道会计主体",
@@ -152,7 +154,7 @@ class Cr012EntityCatalogTest {
 
         // 8002：文本 + 数值 + 日期 + 布尔
         Long relAsset = register("COST_0e182f78_S09", "CR012-AST", "特殊资产");
-        fill.saveBlockData(relAsset, firstDetailBlockKey(relAsset), Map.of(
+        saveBlockUseCase.saveBlockData(relAsset, firstDetailBlockKey(relAsset), Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of(
                         "ASSET_CODE", "AST-CR012-01",
@@ -171,7 +173,7 @@ class Cr012EntityCatalogTest {
 
         // 8003：文本 + 数值 + 日期（目录无布尔列）
         Long relVoucher = register("COST_0e182f78_S26", "CR012-VOU", "特殊凭证");
-        fill.saveBlockData(relVoucher, firstDetailBlockKey(relVoucher), Map.of(
+        saveBlockUseCase.saveBlockData(relVoucher, firstDetailBlockKey(relVoucher), Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of(
                         "DOCUMENT_NO", "记-2024-001",
@@ -190,13 +192,13 @@ class Cr012EntityCatalogTest {
     @SuppressWarnings("unchecked")
     void saveDraftAlignsToCatalogAndPublishRejectsMissingColumns() {
         // @rule AT85
-        templates.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
         Long published = latestVersion("COST_0e182f78_S26");
         Long tmplGid = jdbc.queryForObject(
                 "SELECT TMPL_GID FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?", Long.class, published);
-        Map<String, Object> draft = templates.createDraftFromPublished(tmplGid, published);
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, published);
         Long verGid = ((Number) draft.get("tmplVersionGid")).longValue();
-        Map<String, Object> detail = templates.getVersionDetail(verGid);
+        Map<String, Object> detail = templateDraftService.getVersionDetail(verGid);
         List<Map<String, Object>> blocks = new ArrayList<>((List<Map<String, Object>>) detail.get("blocks"));
         List<Map<String, Object>> fields = new ArrayList<>((List<Map<String, Object>>) blocks.get(0).get("fields"));
         // 删除一个目录列、改一个显示名、并把类型/存储路径改成错误值
@@ -207,9 +209,9 @@ class Cr012EntityCatalogTest {
         renamed.put("storagePath", "NOT_A_COLUMN");
         fields.set(0, renamed);
         blocks.get(0).put("fields", fields);
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
         assertNotNull(saved);
-        Map<String, Object> reloaded = templates.getVersionDetail(verGid);
+        Map<String, Object> reloaded = templateDraftService.getVersionDetail(verGid);
         List<Map<String, Object>> after = (List<Map<String, Object>>)
                 ((List<Map<String, Object>>) reloaded.get("blocks")).get(0).get("fields");
         Map<String, Object> cert = after.stream().filter(f -> "CERT_DATE".equals(f.get("fieldCode"))).findFirst().orElseThrow();
@@ -224,18 +226,18 @@ class Cr012EntityCatalogTest {
         Long s27Published = latestVersion("COST_0e182f78_S27");
         Long s27TmplGid = jdbc.queryForObject(
                 "SELECT TMPL_GID FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?", Long.class, s27Published);
-        Long s27Ver = ((Number) templates.createDraftFromPublished(s27TmplGid, s27Published).get("tmplVersionGid")).longValue();
+        Long s27Ver = ((Number) templateDraftService.createDraftFromPublished(s27TmplGid, s27Published).get("tmplVersionGid")).longValue();
         List<Map<String, Object>> s27Blocks = new ArrayList<>((List<Map<String, Object>>)
-                templates.getVersionDetail(s27Ver).get("blocks"));
+                templateDraftService.getVersionDetail(s27Ver).get("blocks"));
         List<Map<String, Object>> s27Fields = new ArrayList<>((List<Map<String, Object>>) s27Blocks.get(0).get("fields"));
         s27Fields.add(Map.of("fieldKey", "FK_BAD", "fieldCode", "GHOST_COL", "fieldName", "幽灵"));
         s27Blocks.get(0).put("fields", s27Fields);
-        BizException ex = assertThrows(BizException.class, () -> templates.saveDraft(s27Ver, Map.of("blocks", s27Blocks)));
+        BizException ex = assertThrows(BizException.class, () -> templateDraftService.saveDraft(s27Ver, Map.of("blocks", s27Blocks)));
         assertEquals("ENTITY_FIELD_UNKNOWN", ex.getCode());
 
         // 直接删库模拟手工改坏：发布预检必须阻断缺列
         jdbc.update("DELETE FROM OOS_PC_RPT_BOUND_FIELD WHERE TMPL_VERSION_GID = ? AND FIELD_CODE = 'CERT_DATE'", verGid);
-        List<com.pipeline.report.common.ValidationIssue> issues = templates.checkDraft(verGid);
+        List<com.pipeline.report.shared.api.ValidationIssue> issues = templateDraftService.checkDraft(verGid);
         assertTrue(issues.stream().anyMatch(i -> "ENTITY_COLUMNS_MISSING".equals(i.getCode())),
                 "发布前缺列应阻断: " + issues);
     }
@@ -254,7 +256,7 @@ class Cr012EntityCatalogTest {
     @SuppressWarnings("unchecked")
     private Set<String> catalogCodes(Map<String, Object> block) {
         Long resourceGid = ((Number) block.get("resourceGid")).longValue();
-        Map<String, Object> contract = JsonUtils.parseMap(jdbc.queryForObject(
+        Map<String, Object> contract = JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_GID = ?", String.class, resourceGid));
         List<Map<String, Object>> cols = (List<Map<String, Object>>) contract.get("columns");
         return cols.stream().map(c -> String.valueOf(c.get("code"))).collect(Collectors.toSet());
@@ -263,7 +265,7 @@ class Cr012EntityCatalogTest {
     @SuppressWarnings("unchecked")
     private Long register(String code, String costMonitorId, String name) {
         Long verGid = latestVersion(code);
-        Map<String, Object> reg = bindings.registerNewMaterial(1001L, costMonitorId, name, "", verGid,
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(1001L, costMonitorId, name, "", verGid,
                 List.of("ORG_EAST"), false);
         return jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'",

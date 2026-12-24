@@ -1,9 +1,9 @@
 package com.pipeline.report.module.task.application;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.adapter.port.MenuAuthPort;
 import com.pipeline.report.adapter.port.OrgNode;
 import com.pipeline.report.adapter.port.OrgPort;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.task.infra.*;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,7 @@ public class TaskScopeUseCase {
     private final TaskRepository tasks;
     private final TaskScopeRepository taskScopes;
     private final OrgPort orgPort;
-    private final MenuAuthAdapter authAdapter;
+    private final MenuAuthPort authAdapter;
 
     public List<Map<String, Object>> listTasks() {
         return tasks.listTasks();

@@ -1,13 +1,17 @@
 package com.pipeline.report;
 
-import com.pipeline.report.adapter.ExternalFetchAdapter;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.FetchPageResponse;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+
+import com.pipeline.report.adapter.port.ExternalFetchPort;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.kernel.asyncjob.AsyncJobRecoveryRunner;
 import com.pipeline.report.kernel.asyncjob.AsyncJobRepository;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,7 +64,7 @@ class FetchBatchAndThresholdG3Test {
         }
     }
 
-    static class RecordingFetchAdapter implements ExternalFetchAdapter {
+    static class RecordingFetchAdapter implements ExternalFetchPort {
         private final List<Boolean> txActiveFlags = new CopyOnWriteArrayList<>();
         private BiFunction<Integer, Integer, FetchPageResponse> handler = (pageNo, pageSize) ->
                 FetchPageResponse.builder()
@@ -111,9 +115,11 @@ class FetchBatchAndThresholdG3Test {
     }
 
     @Autowired private MockMvc mvc;
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RecordingFetchAdapter fetchAdapter;
     @Autowired private AsyncJobRepository asyncJobRepository;
@@ -141,7 +147,7 @@ class FetchBatchAndThresholdG3Test {
         ));
 
         // 1. 漏传 periodKey：必须清晰返回 PERIOD_REQUIRED
-        String missingPeriodBody = JsonUtils.toJson(Map.of(
+        String missingPeriodBody = JsonCodec.toJson(Map.of(
                 "items", List.of(Map.of(
                         "relUnitGid", split.relUnitGid(),
                         "blockKey", "BLK_DTL",
@@ -162,7 +168,7 @@ class FetchBatchAndThresholdG3Test {
                 .andExpect(jsonPath("$.data.results[0].errorCode").value("PERIOD_REQUIRED"));
 
         // 2. 透传 periodKey = YEAR:2024：批量取数成功，且精准写入 YEAR:2024 分区
-        String withPeriodBody = JsonUtils.toJson(Map.of(
+        String withPeriodBody = JsonCodec.toJson(Map.of(
                 "items", List.of(Map.of(
                         "relUnitGid", split.relUnitGid(),
                         "blockKey", "BLK_DTL",
@@ -214,7 +220,7 @@ class FetchBatchAndThresholdG3Test {
         MvcResult syncRes = mvc.perform(post("/api/v1/materials/" + syncMat.relUnitGid() + "/fetch/preview")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonUtils.toJson(Map.of(
+                        .content(JsonCodec.toJson(Map.of(
                                 "blockKey", "BLK_DTL",
                                 "planKey", "FP_DTL",
                                 "periodKey", "YEAR:2025",
@@ -225,7 +231,7 @@ class FetchBatchAndThresholdG3Test {
                 .andExpect(jsonPath("$.data.sourceRowCount").value(5000))
                 .andExpect(jsonPath("$.data.asyncJobGid").doesNotExist())
                 .andReturn();
-        Map<String, Object> syncData = (Map<String, Object>) JsonUtils.parseMap(syncRes.getResponse().getContentAsString()).get("data");
+        Map<String, Object> syncData = (Map<String, Object>) JsonCodec.parseMap(syncRes.getResponse().getContentAsString()).get("data");
         assertNotNull(syncData.get("execGid"));
         assertNotNull(syncData.get("saveResult"));
 
@@ -234,7 +240,7 @@ class FetchBatchAndThresholdG3Test {
         MvcResult asyncRes = mvc.perform(post("/api/v1/materials/" + asyncMat.relUnitGid() + "/fetch/preview")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonUtils.toJson(Map.of(
+                        .content(JsonCodec.toJson(Map.of(
                                 "blockKey", "BLK_DTL",
                                 "planKey", "FP_DTL",
                                 "periodKey", "YEAR:2025",
@@ -245,7 +251,7 @@ class FetchBatchAndThresholdG3Test {
                 .andExpect(jsonPath("$.data.sourceRowCount").value(5001))
                 .andExpect(jsonPath("$.data.asyncJobGid").isNotEmpty())
                 .andReturn();
-        Map<String, Object> asyncData = (Map<String, Object>) JsonUtils.parseMap(asyncRes.getResponse().getContentAsString()).get("data");
+        Map<String, Object> asyncData = (Map<String, Object>) JsonCodec.parseMap(asyncRes.getResponse().getContentAsString()).get("data");
         String jobGid = String.valueOf(asyncData.get("asyncJobGid"));
 
         // 轮询异步作业进度，确认单调递增并最终 COMPLETED
@@ -257,7 +263,7 @@ class FetchBatchAndThresholdG3Test {
             MvcResult poll = mvc.perform(get("/api/v1/jobs/" + jobGid).header("X-User", "admin"))
                     .andExpect(status().isOk())
                     .andReturn();
-            Map<String, Object> jobData = (Map<String, Object>) JsonUtils.parseMap(poll.getResponse().getContentAsString()).get("data");
+            Map<String, Object> jobData = (Map<String, Object>) JsonCodec.parseMap(poll.getResponse().getContentAsString()).get("data");
             int pct = ((Number) jobData.get("progressPct")).intValue();
             assertTrue(pct >= lastPct, "异步作业进度必须单调非递减: " + lastPct + " -> " + pct);
             lastPct = pct;
@@ -294,14 +300,14 @@ class FetchBatchAndThresholdG3Test {
         MvcResult previewRes = mvc.perform(post("/api/v1/materials/" + mat.relUnitGid() + "/fetch/preview")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonUtils.toJson(Map.of(
+                        .content(JsonCodec.toJson(Map.of(
                                 "blockKey", "BLK_DTL",
                                 "planKey", "FP_DTL",
                                 "periodKey", "YEAR:2025"
                         ))))
                 .andExpect(status().isOk())
                 .andReturn();
-        Map<String, Object> previewData = (Map<String, Object>) JsonUtils.parseMap(previewRes.getResponse().getContentAsString()).get("data");
+        Map<String, Object> previewData = (Map<String, Object>) JsonCodec.parseMap(previewRes.getResponse().getContentAsString()).get("data");
         String execGid = String.valueOf(previewData.get("execGid"));
 
         // 模拟预览后发生换版（递增任务绑定的 BINDING_REV 与实例的 BINDING_REV）
@@ -325,7 +331,7 @@ class FetchBatchAndThresholdG3Test {
         mvc.perform(post("/api/v1/materials/" + mat.relUnitGid() + "/fetch/preview")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonUtils.toJson(Map.of(
+                        .content(JsonCodec.toJson(Map.of(
                                 "blockKey", "BLK_DTL",
                                 "planKey", "FP_DTL",
                                 "periodKey", "YEAR:2025"
@@ -336,7 +342,7 @@ class FetchBatchAndThresholdG3Test {
         mvc.perform(post("/api/v1/materials/batch-fetch")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonUtils.toJson(Map.of(
+                        .content(JsonCodec.toJson(Map.of(
                                 "items", List.of(Map.of(
                                         "relUnitGid", mat.relUnitGid(),
                                         "blockKey", "BLK_DTL",
@@ -365,18 +371,18 @@ class FetchBatchAndThresholdG3Test {
         MvcResult p1 = mvc.perform(post("/api/v1/materials/" + mat.relUnitGid() + "/fetch/preview")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonUtils.toJson(Map.of("blockKey", "BLK_DTL", "planKey", "FP_DTL", "periodKey", "YEAR:2025", "directCommit", true))))
+                        .content(JsonCodec.toJson(Map.of("blockKey", "BLK_DTL", "planKey", "FP_DTL", "periodKey", "YEAR:2025", "directCommit", true))))
                 .andExpect(status().isOk())
                 .andReturn();
-        long committedExecGid = Long.parseLong(String.valueOf(((Map<String, Object>) JsonUtils.parseMap(p1.getResponse().getContentAsString()).get("data")).get("execGid")));
+        long committedExecGid = Long.parseLong(String.valueOf(((Map<String, Object>) JsonCodec.parseMap(p1.getResponse().getContentAsString()).get("data")).get("execGid")));
 
         MvcResult p2 = mvc.perform(post("/api/v1/materials/" + mat.relUnitGid() + "/fetch/preview")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JsonUtils.toJson(Map.of("blockKey", "BLK_DTL", "planKey", "FP_DTL", "periodKey", "YEAR:2025"))))
+                        .content(JsonCodec.toJson(Map.of("blockKey", "BLK_DTL", "planKey", "FP_DTL", "periodKey", "YEAR:2025"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        long previewedExecGid = Long.parseLong(String.valueOf(((Map<String, Object>) JsonUtils.parseMap(p2.getResponse().getContentAsString()).get("data")).get("execGid")));
+        long previewedExecGid = Long.parseLong(String.valueOf(((Map<String, Object>) JsonCodec.parseMap(p2.getResponse().getContentAsString()).get("data")).get("execGid")));
 
         UserContext.set(users.loadUserByUsername("admin"));
         var actor = com.pipeline.report.shared.identity.UserContext.require();
@@ -399,7 +405,7 @@ class FetchBatchAndThresholdG3Test {
                 String.class, relUnitGid);
         Map<String, String> result = new LinkedHashMap<>();
         for (String json : jsons) {
-            Map<String, Object> m = JsonUtils.parseMapExact(json);
+            Map<String, Object> m = JsonCodec.parseMapExact(json);
             result.put(String.valueOf(m.get("contractNo")), String.valueOf(m.get("revenueAmt")));
         }
         return result;
@@ -408,7 +414,7 @@ class FetchBatchAndThresholdG3Test {
     private record MaterialFixture(long relUnitGid, long tmplGid, long tmplVersionGid) {}
 
     private MaterialFixture createDetailMaterial(String code, boolean isComAnn) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", code,
                 "tableType", "DETAIL"
@@ -437,9 +443,9 @@ class FetchBatchAndThresholdG3Test {
                         Map.of("sourceField", "revenueAmt", "targetField", "revenueAmt")
                 )
         )));
-        Map<String, Object> saved = templates.saveDraft(versionGid, Map.of("blocks", List.of(block)));
-        templates.publishDraft(versionGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        Map<String, Object> mat = bindings.registerNewMaterial(1001L, code, code, "", versionGid, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(versionGid, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(versionGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> mat = bindingUseCase.registerNewMaterial(1001L, code, code, "", versionGid, List.of("ORG_EAST"), false);
         if (isComAnn) {
             jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE SOURCE_INDEX_GID = ?", mat.get("sourceIndexGid"));
         }

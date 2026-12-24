@@ -22,9 +22,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java
   - backend/src/main/java/com/pipeline/report/module/approval/facade/ApprovalFacade.java
   - backend/src/main/java/com/pipeline/report/module/fetch/facade/FetchProfileFacade.java
-  - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
-  - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
   - backend/src/test/java/com/pipeline/report/BindingAndVersionSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
   - backend/src/test/java/com/pipeline/report/GidAndDecimalRoundTripG5Test.java
@@ -93,7 +91,7 @@ T25 前端迁移。换版预检只采用最近一次请求返回的结果，模�
 ## 易错点 / 改动注意
 
 - 分份 → 整期切换前用 `FillDataFacade` 扫描非末年数据；漏掉目录新增的实体表会放过“数据失去期间归属”的风险。
-- 实体目录禁用后，已绑定实例仍在列表中；填报/保存由 `MaterialFillService#resolveEntityTable` 明确报 `ENTITY_CATALOG_DISABLED`，不要在绑定侧另行判断启用状态，避免出现第二套口径。
+- 实体目录禁用后，已绑定实例仍在列表中；填报/保存由 `EntityDataRepository#resolveEntityTable` 明确报 `ENTITY_CATALOG_DISABLED`，不要在绑定侧另行判断启用状态，避免出现第二套口径。
 - 移除编报单位是软归档（`IS_ACTIVE=0`），不得删除实例与业务数据；重新加入恢复 `IS_ACTIVE=1` 并递增 `SCOPE_REV`。
 - 换版预检与迁移必须使用同一份数据表清单，否则预检数量与实际迁移行数会不一致。
 

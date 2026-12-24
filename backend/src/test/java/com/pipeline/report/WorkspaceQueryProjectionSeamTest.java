@@ -1,17 +1,19 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.approval.application.ApprovalUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.approval.ApprovalService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.approval.facade.ApprovalFacade;
 import com.pipeline.report.module.approval.facade.ApprovalQualification;
-import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.query.web.MetaQueryController;
 import com.pipeline.report.module.query.web.QueryReportController;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import com.pipeline.report.module.template.facade.TemplateFacade;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,13 +53,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WorkspaceQueryProjectionSeamTest {
 
     @Autowired private MockMvc mvc;
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
     @Autowired private TemplateFacade templateFacade;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private ApprovalService approvalService;
+    @Autowired private ApprovalUseCase approvalUseCase;
     @Autowired private ApprovalFacade approvalFacade;
     @Autowired private MetaQueryController metaQueryController;
     @Autowired private QueryReportController queryReportController;
@@ -82,15 +86,15 @@ class WorkspaceQueryProjectionSeamTest {
         block.put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "管输成本")));
         block.put("queryConfig", Map.of("allowMultiOrgSelect", true));
 
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "QUERY_SEAM_TMPL", "tmplName", "只读投影接缝测试表", "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"), "blocks", List.of(block)
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-Q-SEAM");
-        bindings.registerNewMaterial(1001L, "Q-SEAM-1", "只读投影接缝资料", "", verGid,
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-Q-SEAM");
+        bindingUseCase.registerNewMaterial(1001L, "Q-SEAM-1", "只读投影接缝资料", "", verGid,
                 List.of("ORG_HQ", "ORG_EAST", "ORG_NORTH"), false);
 
         List<Map<String, Object>> eastItems = (List<Map<String, Object>>)
@@ -129,10 +133,8 @@ class WorkspaceQueryProjectionSeamTest {
         // 切换到具有 QUERY_REPORT 权限的华东审核/管理账号或先校验管辖边界
         UserContext.set(users.loadUserByUsername("east_filler"));
         BizException qrEx = assertThrows(BizException.class,
-                () -> queryReportController.searchQueryReport(Map.of(
-                        "resourceCode", "IF_MID_TRUST_REVENUE",
-                        "params", Map.of("compId", "ORG_NORTH")
-                )));
+                () -> queryReportController.searchQueryReport(
+                new QueryReportController.SearchRequest("IF_MID_TRUST_REVENUE", Map.of("compId", "ORG_NORTH"), null, null, null, null)));
         assertEquals("FORBIDDEN", qrEx.getCode());
     }
 
@@ -167,17 +169,17 @@ class WorkspaceQueryProjectionSeamTest {
 
         // 填报数据并完成管理提报 -> 初审 -> 复核通过（三岗分离：east_filler -> east_auditor -> east_reviewer）
         UserContext.set(users.loadUserByUsername("east_filler"));
-        fill.saveBlockData(eastRel, "BLK_Q", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_Q", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amt", "128.50")))
         ));
-        approvalService.submit(eastRel, "MANAGEMENT", null, true, null);
+        approvalUseCase.submit(eastRel, "MANAGEMENT", null, null);
 
         UserContext.set(users.loadUserByUsername("east_filler"));
-        approvalService.review(eastRel, "PASS", "初审通过", null, null);
+        approvalUseCase.review(eastRel, "PASS", "初审通过", null, null);
 
         UserContext.set(users.loadUserByUsername("east_reviewer"));
-        approvalService.review(eastRel, "PASS", "复核通过", null, null);
+        approvalUseCase.review(eastRel, "PASS", "复核通过", null, null);
 
         ApprovalQualification after = approvalFacade.evaluateQualification(eastRel);
         assertTrue(after.qualified());
