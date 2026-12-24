@@ -1502,18 +1502,11 @@
 
 ### TemplateController
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 22 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 9 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `list` | public | — | `templateService.listTemplates` |
 | `count` | public | — | `templateService.countTemplates` |
-| `publishOverview` | public | — | `templateService.getPublishOverview` |
-| `listTypes` | public | — | `templateService.listCustomTypes` |
-| `createType` | public | — | `templateService.createCustomType` |
-| `deleteType` | public | — | `templateService.deleteCustomType` |
-| `create` | public | — | `templateService.createTemplate` |
-| `deleteTemplate` | public | — | `templateService.deleteTemplate` |
 | `importT1` | public | — | `templateService.importT1Templates` |
 | `exportConfigBundle` | public | — | `templateService.exportConfigBundle` |
 | `getSampleConfigBundle` | public | — | `templateService.getSampleConfigBundle` |
@@ -1522,12 +1515,6 @@
 | `previewImportExcel` | public | — | `excelImportService.previewExcel` |
 | `createFromExcelPreview` | public | — | `excelImportService.createTemplatesFromPreview` |
 | `importConfigBundle` | public | — | `templateService.importConfigBundleToDraft` |
-| `versions` | public | — | `templateService.listVersions` |
-| `newDraft` | public | — | `templateService.createDraftFromPublished` |
-| `versionDetail` | public | — | `templateService.getVersionDetail` |
-| `saveDraft` | public | — | `templateService.saveDraft` |
-| `check` | public | — | `templateService.checkDraft` |
-| `publish` | public | — | `templateService.publishDraft` |
 
 ### TemplateExcelImportService
 
@@ -1558,26 +1545,35 @@
 
 ### TemplateService
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 103 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` · class · @Service · 58 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `BuiltinType` | private | — | — |
-| `countTemplates` | public | OOS_PC_RPT_TEMPLATE | — |
-| `listTemplates` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `activeVersion` | private | — | — |
-| `externalTemplateRefs` | private | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
-| `describeRuleIdentity` | private | — | — |
-| `describeConsumer` | private | — | — |
-| `listTemplates (重载2)` | public | — | — |
-| `getPublishOverview` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `ensureBuiltinCustomTypes` | private | OOS_PC_RPT_CUSTOM_TYPE | — |
-| `listCustomTypes` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
-| `createCustomType` | public | OOS_PC_RPT_CUSTOM_TYPE | `authAdapter.requireMenu` |
-| `deleteCustomType` | public | OOS_PC_RPT_CUSTOM_TYPE | `authAdapter.requireMenu` |
-| `isQueryOnlyVersion` | public | OOS_PC_RPT_TMPL_BLOCK | — |
-| `ensureTable49PresetStructure` | public | — | — |
-| `ensureDynamicHeaderPreset` | private | OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `countTemplates` | public | — | `catalogService.countTemplates` |
+| `listTemplates` | public | — | `catalogService.listTemplates` |
+| `listTemplates (重载2)` | public | — | `catalogService.listTemplates` |
+| `getPublishOverview` | public | — | `catalogService.getPublishOverview` |
+| `listCustomTypes` | public | — | `catalogService.listCustomTypes` |
+| `createCustomType` | public | — | `catalogService.createCustomType` |
+| `deleteCustomType` | public | — | `catalogService.deleteCustomType` |
+| `isQueryOnlyVersion` | public | — | `catalogService.isQueryOnlyVersion` |
+| `ensureTable49PresetStructure` | public | — | `catalogService.ensureTable49PresetStructure` |
+| `ensureDefaultQueryTemplate` | public | — | `catalogService.ensureDefaultQueryTemplate` |
+| `listVersions` | public | — | `draftService.listVersions` |
+| `createTemplate` | public | — | `catalogService.createTemplate` |
+| `deleteTemplate` | public | — | `catalogService.deleteTemplate` |
+| `fetchProfileReferrersForRebuild` | public | — | `catalogService.fetchProfileReferrers` |
+| `createDraftFromPublished` | public | — | `draftService.createDraftFromPublished` |
+| `getVersionDetail` | public | — | `draftService.getVersionDetail` |
+| `saveDraft` | public | — | `draftService.saveDraft` |
+| `checkDraft` | public | — | `draftService.checkDraft` |
+| `publishDraft` | public | — | `publishService.publishDraft` |
+| `resolveExcelImportPolicy` | public | — | — |
+| `listEntityDataCatalogs` | public | — | `catalogService.listEntityDataCatalogs` |
+| `findEntityCatalogByGid` | public | — | `catalogService.findEntityCatalogByGid` |
+| `findEntityCatalogByTable` | public | — | `catalogService.findEntityCatalogByTable` |
+| `loadEntityCatalogFields` | private | — | — |
+| `normalizeQueryMode` | private | — | — |
 | `defaultTable43DynamicHeaderExport` | private | — | — |
 | `defaultTable49DynamicHeaderExport` | private | — | — |
 | `defaultDynamicHeaderExport` | private | — | — |
@@ -1585,66 +1581,14 @@
 | `buildTable49PlaceNameItem` | private | — | — |
 | `normalizeHeaderPathString` | private | — | — |
 | `buildCellCfg` | private | — | — |
-| `ensureDefaultQueryTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `listVersions` | public | OOS_PC_RPT_TMPL_VERSION | — |
-| `createTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
-| `deleteTemplate` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
-| `boundMaterialNames` | private | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
-| `fetchProfileReferrers` | private | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
-| `fetchProfileReferrersForRebuild` | public | — | — |
-| `normalizeItemKey` | private | — | — |
-| `checkCalcScopeOverlap` | private | — | — |
-| `ensureRuleKeysUniquePerBlock` | private | — | — |
-| `ensureReferencedRuleKeysKept` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
-| `ensurePublishedVersionKeepsRoutedRules` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TMPL_BLOCK | — |
-| `summarizeRefs` | private | — | — |
-| `deleteVersionContent` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RULE, OOS_PC_RPT_TMPL_BLOCK | — |
-| `validateCopySource` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
-| `createDraftFromPublished` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `authAdapter.requireMenu` |
-| `getVersionDetail` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
-| `saveDraft` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
-| `writeVersionBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
-| `checkDraft` | public | OOS_PC_RPT_RESOURCE, OOS_PC_RPT_TEMPLATE | — |
-| `checkDynamicHeaderExport` | private | — | — |
-| `hasExternalTemplateCycle` | private | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE | — |
-| `publishDraft` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | `auditLogService.record`, `authAdapter.requireMenu` |
 | `importT1Templates` | public | OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
 | `buildBlocksFromT1` | private | — | — |
 | `convertSingleT1Block` | private | — | — |
 | `convertT1ExpressionRules` | private | — | — |
-| `defaultQueryConfig` | private | — | — |
-| `resolveExcelImportPolicy` | public | — | — |
-| `normalizeDetailQueryConfig` | private | — | — |
-| `initBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
-| `listEntityDataCatalogs` | public | OOS_PC_RPT_RESOURCE | — |
-| `findEntityCatalogByGid` | public | OOS_PC_RPT_RESOURCE | — |
-| `findEntityCatalogByTable` | public | OOS_PC_RPT_RESOURCE | — |
-| `toEntityCatalog` | private | — | — |
-| `loadEntityCatalogFields` | private | — | — |
-| `loadEntityCatalogFields (重载2)` | private | — | — |
-| `resolveEntityCatalogGid` | private | — | — |
 | `buildEntityFieldsFromT1` | private | — | — |
 | `entityCatalogByCode` | private | — | — |
 | `appendMissingCatalogFields` | private | — | — |
 | `appendMissingCatalogFields (重载2)` | private | — | — |
-| `normalizeEntityFields` | private | — | — |
-| `checkEntityBlockFields` | private | — | — |
-| `normalizeQueryMode` | private | — | — |
-| `saveBlockFields` | private | — | — |
-| `saveBlockFields (重载2)` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
-| `saveDimItems` | private | OOS_PC_RPT_DIM_ITEM | — |
-| `saveRules` | private | OOS_PC_RPT_RULE | — |
-| `saveFetchPlans` | private | OOS_PC_RPT_FETCH_PLAN | — |
-| `loadBlockFields` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
-| `loadDimItems` | private | OOS_PC_RPT_DIM_ITEM | — |
-| `loadRules` | private | OOS_PC_RPT_RULE | — |
-| `loadFetchPlans` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
-| `copyVersionContent` | private | OOS_PC_RPT_TMPL_VERSION | — |
-| `checkTemplateCodeUnique` | private | OOS_PC_RPT_TEMPLATE | — |
-| `requireTemplateViewMenu` | private | — | — |
-| `extractRuleDeps` | private | — | — |
-| `hasCycle` | private | — | — |
-| `dfsCycle` | private | — | — |
 | `exportConfigBundle` | public | OOS_PC_RPT_TEMPLATE | `authAdapter.requireMenu` |
 | `getSampleConfigBundle` | public | — | — |
 | `previewConfigBundleImport` | public | — | `authAdapter.requireMenu` |
@@ -1662,9 +1606,370 @@
 | `canonicalizeForHash` | private | — | — |
 | `extractPortableTemplates` | private | — | — |
 | `buildImportManifest` | private | — | — |
-| `copyDefinition` | private | — | — |
 | `deepCopyMap` | private | — | — |
+
+## com.pipeline.report.module.template.application
+
+### TemplateCatalogService
+
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` · class · @Service · 27 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `countTemplates` | public | — | — |
+| `listTemplates` | public | — | — |
+| `getPublishOverview` | public | — | — |
+| `listCustomTypes` | public | — | — |
+| `createCustomType` | public | — | — |
+| `deleteCustomType` | public | — | — |
+| `createTemplate` | public | — | `auditLogService.record`, `draftService.copyVersionContent`, `draftService.getVersionDetail` |
+| `deleteTemplate` | public | — | `auditLogService.record`, `draftService.evictPublishedCache` |
+| `ensureDefaultQueryTemplate` | public | — | — |
+| `ensureTable49PresetStructure` | public | — | — |
+| `getVersionDefinition` | public | — | `draftService.getVersionDefinition` |
+| `isQueryOnlyVersion` | public | — | — |
+| `listEntityDataCatalogs` | public | — | — |
+| `findEntityCatalogByGid` | public | — | — |
+| `findEntityCatalogByTable` | public | — | — |
+| `fetchProfileReferrers` | public | — | — |
+| `activeVersion` | private | — | — |
+| `requireTemplateViewMenu` | private | — | — |
+| `validateCopySource` | private | — | `draftService.getVersionDetail` |
+| `initBlocks` | private | — | — |
+| `ensureDynamicHeaderPreset` | private | — | — |
+| `defaultDynamicHeaderExport` | private | — | — |
+| `buildTable49PlaceNameItem` | private | — | — |
+| `isFixedItemField` | private | — | — |
+| `normalizeHeaderPathString` | private | — | — |
+| `buildCellCfg` | private | — | — |
 | `reqString` | private | — | — |
+
+### TemplateDraftService
+
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` · class · @Service · 17 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `evictPublishedCache` | public | — | — |
+| `listVersions` | public | — | — |
+| `createDraftFromPublished` | public | — | — |
+| `getVersionDetail` | public | — | — |
+| `getVersionDefinition` | public | — | — |
+| `saveDraft` | public | — | `auditLogService.record` |
+| `checkDraftDomain` | public | — | — |
+| `checkDraft` | public | — | — |
+| `buildCheckContext` | public | — | — |
+| `copyVersionContent` | public | — | — |
+| `toCommonIssue` | public | — | — |
+| `requireTemplateViewMenu` | private | — | — |
+| `ensureRuleKeysUniquePerBlock` | private | — | — |
+| `ensureReferencedRuleKeysKept` | private | — | — |
+| `collectDirectExternalTemplateGids` | private | — | — |
+| `copyDefinition` | private | — | — |
+| `summarizeRefs` | package | — | — |
+
+### TemplatePublishService
+
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java` · class · @Service · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `publishDraft` | public | — | `auditLogService.record`, `draftService.buildCheckContext`, `draftService.getVersionDetail` |
+| `computeDefinitionHash` | public | — | — |
+| `assertCheckPassed` | private | — | — |
+| `assertRoutedFetchPlansPresent` | private | — | — |
+| `verifyAndReplayIdempotent` | private | — | `draftService.getVersionDetail` |
+| `verifyIdempotentGid` | private | — | — |
+
+## com.pipeline.report.module.template.domain
+
+### BlockStructureValidator
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/BlockStructureValidator.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `validate` | public | — | — |
+| `resolveAggFieldKeys` | package | — | — |
+| `validateQueryConfig` | private | — | — |
+| `checkDynamicHeaderExport` | private | — | — |
+| `isFixedItemField` | private | — | — |
+
+### DefinitionCanonicalizer
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/DefinitionCanonicalizer.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `DefinitionCanonicalizer` | private | — | — |
+| `canonicalize` | public | — | — |
+
+### EntityBindingValidator
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/EntityBindingValidator.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `validate` | public | — | — |
+
+### FetchPlanValidator
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/FetchPlanValidator.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `validate` | public | — | — |
+| `validateRoutedPlans` | public | — | — |
+
+### RuleAstAndDagValidator
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/RuleAstAndDagValidator.java` · class · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `validate` | public | — | — |
+| `validateExpressionSyntaxAndIdentifiers` | private | — | — |
+| `validateSources` | private | — | — |
+| `checkCalcScopeOverlap` | private | — | — |
+| `normalizeItemKey` | private | — | — |
+| `extractRuleDeps` | private | — | — |
+| `hasExternalTemplateCycle` | private | — | — |
+
+### TemplateCheckContext
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckContext.java` · record · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ExternalTemplateSnapshot` | public | — | — |
+| `EntityCatalogSnapshot` | public | — | — |
+| `RoutedFetchPlanRef` | public | — | — |
+
+### TemplateCheckEngine
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckEngine.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `check` | public | — | — |
+
+### ValidationIssue
+
+`backend/src/main/java/com/pipeline/report/module/template/domain/ValidationIssue.java` · record · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `isBlocking` | public | — | — |
+| `blocking` | public | — | — |
+| `blocking (重载2)` | public | — | — |
+| `blockingField` | public | — | — |
+| `blockingItem` | public | — | — |
+| `blockingRule` | public | — | — |
+| `warningRule` | public | — | — |
+
+## com.pipeline.report.module.template.facade
+
+### EntityCatalogMeta
+
+`backend/src/main/java/com/pipeline/report/module/template/facade/EntityCatalogMeta.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toLegacyMap` | public | — | — |
+
+### TemplateDefinition
+
+`backend/src/main/java/com/pipeline/report/module/template/facade/TemplateDefinition.java` · record · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `isPublished` | public | — | — |
+| `isQueryOnly` | public | — | — |
+| `toLegacyMap` | public | — | — |
+
+### TemplateFacade
+
+`backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java` · interface · 0 个方法
+
+## com.pipeline.report.module.template.infra
+
+### CustomTypeRepository
+
+`backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java` · class · @Repository · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BuiltinType` | private | — | — |
+| `ensureBuiltinTypes` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
+| `listAll` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
+| `existsByCode` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
+| `isBuiltin` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
+| `insertCustom` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
+| `deleteByGid` | public | OOS_PC_RPT_CUSTOM_TYPE | — |
+
+### TemplateDefinitionRepository
+
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` · class · @Repository · 48 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BlockMeta` | public | — | — |
+| `PresetBlockRow` | public | — | — |
+| `EnabledResourceCatalog` | public | — | — |
+| `listBlockMetaByVersions` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+| `countFieldsByVersions` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
+| `countBindingsByTemplates` | public | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION | — |
+| `countProfileRefsByTemplates` | public | OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `findBlockTableTypes` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+| `findBoundMaterialNames` | public | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | — |
+| `findFetchProfileReferrers` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `findFetchProfileReferrersForPlan` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `findRoutedFetchPlansByTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
+| `listFetchPlanKeys` | public | OOS_PC_RPT_FETCH_PLAN | — |
+| `existsBlock` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+| `existsFetchPlan` | public | OOS_PC_RPT_FETCH_PLAN | — |
+| `findExternalTemplateRefs` | public | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `findPublishedExternalTargets` | public | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE | — |
+| `loadEnabledResources` | public | OOS_PC_RPT_RESOURCE | — |
+| `listEntityDataCatalogs` | public | OOS_PC_RPT_RESOURCE | — |
+| `findEntityCatalogByGid` | public | OOS_PC_RPT_RESOURCE | — |
+| `findEntityCatalogByTable` | public | OOS_PC_RPT_RESOURCE | — |
+| `loadEntityCatalogFields` | public | — | — |
+| `loadBlocks` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+| `loadBlockFields` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
+| `loadDimItems` | public | OOS_PC_RPT_DIM_ITEM | — |
+| `loadRules` | public | OOS_PC_RPT_RULE | — |
+| `loadFetchPlans` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
+| `deleteVersionContent` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RULE, OOS_PC_RPT_TMPL_BLOCK | — |
+| `writeVersionBlocks` | public | — | — |
+| `insertBlock` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+| `saveBlockFields` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
+| `saveDimItems` | public | OOS_PC_RPT_DIM_ITEM | — |
+| `saveRules` | public | OOS_PC_RPT_RULE | — |
+| `saveFetchPlans` | public | OOS_PC_RPT_FETCH_PLAN | — |
+| `lockDraftPresetBlocks` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `findDimItemsByCode` | public | OOS_PC_RPT_DIM_ITEM | — |
+| `prependDimItem` | public | OOS_PC_RPT_DIM_ITEM | — |
+| `updateBlockConfigs` | public | OOS_PC_RPT_TMPL_BLOCK | — |
+| `normalizeEntityFields` | public | — | — |
+| `defaultQueryConfig` | public | — | — |
+| `resolveExcelImportPolicy` | public | — | — |
+| `normalizeDetailQueryConfig` | public | — | — |
+| `normalizeQueryMode` | public | — | — |
+| `resolveEntityCatalogGid` | private | — | — |
+| `toEntityCatalogMeta` | private | — | — |
+| `describeRuleIdentity` | private | — | — |
+| `describeConsumer` | private | — | — |
+| `reqString` | private | — | — |
+
+### TemplateRepository
+
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` · class · @Repository · 13 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `count` | public | OOS_PC_RPT_TEMPLATE | — |
+| `listTemplates` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `findBasicByGid` | public | OOS_PC_RPT_TEMPLATE | — |
+| `findLatestVersionGidByCode` | public | OOS_PC_RPT_TEMPLATE | — |
+| `findLatestVersionGid` | public | OOS_PC_RPT_TEMPLATE | — |
+| `findTemplateMetaByVersionGid` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `existsCodeInScope` | public | OOS_PC_RPT_TEMPLATE | — |
+| `insert` | public | OOS_PC_RPT_TEMPLATE | — |
+| `updateName` | public | OOS_PC_RPT_TEMPLATE | — |
+| `updateLatestVersion` | public | OOS_PC_RPT_TEMPLATE | — |
+| `updateLatestVersionDirect` | public | OOS_PC_RPT_TEMPLATE | — |
+| `deleteByGid` | public | OOS_PC_RPT_TEMPLATE | — |
+| `findLatestVersionGids` | public | OOS_PC_RPT_TEMPLATE | — |
+
+### TemplateVersionRepository
+
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateVersionRepository.java` · class · @Repository · 22 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `VersionLockRow` | public | — | — |
+| `PublishedRequestRecord` | public | — | — |
+| `listByTemplate` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `listPublishOverviewDrafts` | public | OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
+| `listPublishOverviewPublished` | public | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `findVersionDetailHeader` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `findVersionStateRow` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `lockVersionForUpdate` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `findPublishedByRequestId` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `findVersionState` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `findLatestDraftGid` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `findMaxVersionNo` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `findManifestJson` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `listVersionGidsByTemplate` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `insertDraft` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `insertPublishedDirect` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `updateDraftManifestAndBumpRev` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `bumpDraftRev` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `updateManifestOnly` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `casPublish` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `deleteByTemplate` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `findTmplAndState` | public | OOS_PC_RPT_TMPL_VERSION | — |
+
+## com.pipeline.report.module.template.web
+
+### TemplateCatalogController
+
+`backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` · class · @RestController · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `list` | public | — | `catalogService.listTemplates` |
+| `count` | public | — | `catalogService.countTemplates` |
+| `publishOverview` | public | — | `catalogService.getPublishOverview` |
+| `listTypes` | public | — | `catalogService.listCustomTypes` |
+| `createType` | public | — | `catalogService.createCustomType` |
+| `deleteType` | public | — | `catalogService.deleteCustomType` |
+| `create` | public | — | `catalogService.createTemplate` |
+| `deleteTemplate` | public | — | `catalogService.deleteTemplate` |
+
+### TemplateVersionController
+
+`backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` · class · @RestController · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `versions` | public | — | `draftService.listVersions` |
+| `newDraft` | public | — | `draftService.createDraftFromPublished` |
+| `versionDetail` | public | — | `draftService.getVersionDetail` |
+| `saveDraft` | public | — | `draftService.saveDraft` |
+| `check` | public | — | `draftService.checkDraft` |
+| `publish` | public | — | `publishService.publishDraft` |
+
+## com.pipeline.report.module.template.web.dto
+
+### CreateCustomTypeRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateCustomTypeRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
+
+### CreateTemplateRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateTemplateRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
+
+### PublishTemplateRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/PublishTemplateRequest.java` · record · 0 个方法
+
+### SaveDraftRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/SaveDraftRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
 
 ## com.pipeline.report.shared.api
 
