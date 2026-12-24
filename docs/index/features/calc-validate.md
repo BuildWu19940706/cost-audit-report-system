@@ -63,7 +63,7 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 - 口径分界：目标行能否完全由直接下级项推出且不引入企业独立估计；`ROW_39` 的减项所得税属企业估计值，重算会覆盖填报判断，故只校验。
 - 导入判重：`importT1Templates` 见同 `TMPL_CODE` 的 `SCOPE_TYPE='COMMON'` 模板即整张跳过，新增规则只在首次导入/删表重建后生效，不会增量更新既有版本。
 - 易错点：`CALC` 规则的 `expression` 不能写 `total = (...)`，公式引擎会把 `=` 当比较符求值成 1/0；左侧 `total =` 只用于 `VALIDATE`，导入时会被剥离成 `skipAlias`。
-- 写保护：CALC 目标格由 `MaterialFillService#enforceCellWriteProtection` 按 `formulaTargets` 判为公式格，人工保存抛 `FORBIDDEN`；仅当单元格 `allowManualOverride` 或字段 `formulaOverridable` 为真才放行并标记 `MANUAL_OVERRIDE`。
+- 写保护：CALC 目标格由 `RowChangePlanner#protect` 按 `formulaTargets` 判为公式格，人工保存抛 `FORBIDDEN`；仅当单元格 `allowManualOverride` 或字段 `formulaOverridable` 为真才放行并标记 `MANUAL_OVERRIDE`。
 
 ## 空值与非法值口径（CR-018 / C10）
 

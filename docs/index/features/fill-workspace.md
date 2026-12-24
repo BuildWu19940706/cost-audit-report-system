@@ -2,6 +2,20 @@
 id: fill-workspace
 title: 填报工作台
 files:
+  - backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java
+  - backend/src/main/java/com/pipeline/report/module/fill/application/BlockDataReader.java
+  - backend/src/main/java/com/pipeline/report/module/fill/application/InstanceStateUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/fill/application/SaveBlockUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/fill/application/SaveMultiOrgUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/fill/domain/BlockMigration.java
+  - backend/src/main/java/com/pipeline/report/module/fill/domain/CellConstraintValidator.java
+  - backend/src/main/java/com/pipeline/report/module/fill/domain/RowChangePlanner.java
+  - backend/src/main/java/com/pipeline/report/module/fill/infra/DimDataRepository.java
+  - backend/src/main/java/com/pipeline/report/module/fill/infra/DtlDataRepository.java
+  - backend/src/main/java/com/pipeline/report/module/fill/infra/EntityDataRepository.java
+  - backend/src/main/java/com/pipeline/report/module/fill/web/MaterialFillController.java
+  - backend/src/test/java/com/pipeline/report/FillFacadeSeamTest.java
+  - backend/src/test/java/com/pipeline/report/module/fill/RowChangePlannerUnitTest.java
   - backend/src/test/java/com/pipeline/report/Cr017AdjustVoucherEntityTest.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - frontend/src/views/fill/DataCompileView.vue
@@ -42,7 +56,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 # 填报工作台
 
-`MaterialController#listMaterials` 提供编制列表，`MaterialController#getAllBlocks` 提供整表预览，`MaterialController#saveBlock` 保存单块，`MaterialController#saveMultiOrgBlock` 按涉改单位复核并保存，`MaterialController#setBusinessState` 变更整表业务声明。
+`MaterialController#listMaterials` 提供编制列表，`MaterialController#getAllBlocks` 提供整表预览，`MaterialFillController#saveBlock` 保存单块，`MaterialFillController#saveMultiOrgBlock` 按涉改单位复核并保存，`MaterialFillController#setBusinessState` 变更整表业务声明。
 
 ## 入口与规则
 
@@ -56,6 +70,14 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - 虚拟行按 `costMonitorId` 并入普通实例行排序：`insertByCostMonitorId` 将其插入首个表号更大的行之前；表号数字前缀按数值比较，无数字前缀按字典序比较。普通行相对顺序不变；多单位视图不生成虚拟行。
 - `DataCompileView.vue` 按后端返回顺序渲染，不做二次排序；虚拟行不可勾选、不参与提报/冻结，操作仅“穿透查看”。
 
+## 写用例与事务边界（T12）
+
+- `MaterialFillController` 承接原路径的单块、多单位、业务声明、冻结、解冻与复制汇总审阅。旧服务写方法转调对应的应用用例，查询和重开编排暂留原处。
+- `SaveBlockUseCase` 读取 `TemplateFacade` 快照，`CellConstraintValidator` 校验补丁的类型、精度和范围。暂存允许不完整数据，完整行才检查必填。`RowChangePlannerUnitTest` 覆盖空值与零、覆盖权限、同值回写和行修订。
+- `SaveMultiOrgUseCase` 一次传齐涉改单位。`FillInstanceLockCoordinator#withLockedInstances` 合并目标和直接依赖上级，按实例号升序加锁再复核，子表改数、上级待更新和审计同事务提交。`InstanceStateUseCase` 管理整表声明、冻结和复制审阅。
+- `FillDataFacade` 由 `ApplyGeneratedBlockChanges` 实现，生成数据来源由服务端指定。复制按同任务、同单位、同资料及同模板校验，兼容换版须加入调用方的绑定事务，按稳定字段键迁移值、状态和溯源。实体动态表、主键和业务列由目录核准。既有任务模块调用方留待后续迁移。
+- `FillFacadeSeamTest` 验证读写、整批冲突回滚、冻结、复制、迁移回滚及越权拒止。`ConcurrencyLockOrderG2Test` 验证并发审批、冻结和父子联锁。
+
 ## API 与测试
 
 - `MaterialController#getMaterial` 返回主单位、同资料可选实例和模板定义。
@@ -68,9 +90,9 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## 人工覆写失效联动与并发安全（C11 / AT09）
 
-- 维度表保存时，`MaterialFillService#invalidateStaleManualOverrides` 与 `invalidateCrossRowManualOverrides` 监测规范值发生变化的输入字段，按同行链式传递依赖与跨行合计依赖自动清除受影响公式目标格过期的 `MANUAL_OVERRIDE` 状态（兼容 `FIELD_REF`/`BIN_OP`/`FUNC`/`EXPR_TEXT` 与 `AGG_RANGE`），使后续重算覆盖过期人工值；改无关字段保持覆盖值不变。
+- 维度表保存时，`RowChangePlanner#invalidateStaleManualOverrides` 与 `RowChangePlanner#crossRowInvalidations` 监测规范值发生变化的输入字段，按同行链式传递依赖与跨行合计依赖自动清除受影响公式目标格过期的 `MANUAL_OVERRIDE` 状态（兼容 `FIELD_REF`/`BIN_OP`/`FUNC`/`EXPR_TEXT` 与 `AGG_RANGE`），使后续重算覆盖过期人工值；改无关字段保持覆盖值不变。
 - `MaterialController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`；工作台单单位分份明细全量 CSV 导出经 `csvExportIntegrity.ts#collectAllDetailRows` 固定透传 `periodKey` 并逐页锁定 `relUnitGid`/`blockKey`/`periodKey`/`dataRev`，中途变更立即中止（P0-01 / G1）。
-- `BLOCK_STATE_JSON` 更新（含下级改数标记 `dependencyStale`）前统一使用 `SELECT ... FOR UPDATE` 行锁防并发覆盖；`MaterialFillService#bumpInstanceRevisionAndNotifyParents` 升级修订前先加锁重读，避免请求开始时的快照覆盖汇总写入的 `completeness`。
+- `BLOCK_STATE_JSON` 更新（含下级改数标记 `dependencyStale`）前统一使用 `SELECT ... FOR UPDATE` 行锁防并发覆盖；`FillInstanceLockCoordinator#bumpRevisionAndMergeBlockState` 升级修订前先加锁重读，避免请求开始时的快照覆盖汇总写入的 `completeness`。
 - “待更新”只对仍启用跨单位汇总的块展示（CR-015）：详情 `effectiveBlockStates` 与编制列表 `hasDependencyStale` 按块 `unitAggregation.enabled` / 预置表标记过滤，未启用汇总块的历史标记不下发；库内标记不清理，页面刷新即不再显示，重新启用并汇总后由汇总动作清除。
 - 明细/实体行（`DTL_JSON`、`ENTITY`）的删除与存在性判定统一按 `REL_UNIT_GID + BLOCK_KEY + PERIOD_KEY + RECORD_KEY` 限定本期（F04），跨期间主键不得删除或覆盖本期数据。
 - 公式人工覆盖权限（C11）仅在本次确实新产生或改写 `MANUAL_OVERRIDE` 值时校验 `OVERRIDE_FORMULA`；原样回传历史覆盖状态不再要求普通填报人具备该菜单。
@@ -86,18 +108,18 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## 无相关业务与写入互斥（CR-006 4.4）
 
-- `setBusinessState` 只拦"已有数据却声明无业务"；反方向由 `MaterialFillService#saveBlockData` 在落库收口统一拦截：`NO_BUSINESS` 且本次含非空值或明细块提交任意非空 `rows`（含 `[{"values": {}}]`）时抛 `FORBIDDEN`，覆盖人工保存、取数、计算、汇总与 Excel 回导；非空状态下亦拒绝插入全部业务字段为空的纯空明细行（`VALIDATION_ERROR`）。
+- `setBusinessState` 只拦"已有数据却声明无业务"；反方向由 `SaveBlockUseCase#saveBlockData` 在落库收口统一拦截：`NO_BUSINESS` 且本次含非空值或明细块提交任意非空 `rows`（含 `[{"values": {}}]`）时抛 `FORBIDDEN`，覆盖人工保存、取数、计算、汇总与 Excel 回导；非空状态下亦拒绝插入全部业务字段为空的纯空明细行（`VALIDATION_ERROR`）。
 - 零行保存、计算结果无变化（计算仅在确有变更时才调用保存）与只读查询放行；前端 `MaterialWorkspaceView.vue` 用 `noBusinessDeclared` 置灰输入区、保存、取数、计算、汇总与导入入口，仅作 UX。
 - 易错点：拦截不能只放在人工保存入口，否则其余四条写入路径仍会造出"状态无业务、实际有数"的矛盾数据。
 
 ## 单元格写保护与空行兜底（CR-006 4.5 / 4.15）
 
-- `MaterialFillService#enforceCellWriteProtection` 增加 `manualSave` 参数：`DIMENSION`、`DTL_JSON`、`ENTITY` 三分支统一调用；人工保存时忽略客户端回传的 `CALCULATED`/`CALC`/`FETCHED`/`AGGREGATED` 状态，只读或固定文本格被改非空且偏离默认值抛 `READONLY_CELL`，命中 `collectCalcTargets`（`*:fieldCode` 或具体记录）且未配置 `allowManualOverride`/`formulaOverridable` 时抛 `FORBIDDEN`，`ITEM_CODE`/`ITEM_NAME` 角色列豁免。
+- `RowChangePlanner#protect` 增加 `manualSave` 参数：`DIMENSION`、`DTL_JSON`、`ENTITY` 三分支统一调用；人工保存时忽略客户端回传的 `CALCULATED`/`CALC`/`FETCHED`/`AGGREGATED` 状态，只读或固定文本格被改非空且偏离默认值抛 `READONLY_CELL`，命中 `collectCalcTargets`（`*:fieldCode` 或具体记录）且未配置 `allowManualOverride`/`formulaOverridable` 时抛 `FORBIDDEN`，`ITEM_CODE`/`ITEM_NAME` 角色列豁免。
 - 公式目标格是否允许人工覆盖以模板单元格配置为准，客户端回传 `MANUAL_OVERRIDE` 不能绕过 `allowManualOverride`；放行时仍需 `OVERRIDE_FORMULA` 菜单并强制写入 `MANUAL_OVERRIDE` 状态。
 - 值是否变化按规范文本比较（数值统一 canonical 字符串）：实体块旧值取自物理列（`BigDecimal` 等），与前端回传的 JSON 数值/字符串类型不同也不得误判为篡改。
 - 取数、计算、汇总、Excel 回导走 `saveGeneratedBlockData`（`manualSave=false`），继续按系统状态放行，不受该保护影响。
 - `loadBlockRows` 为每行加显式 `saved` 标记，区分模板合成行与已落库行；`saveBlockData` 维度分支在既有行不存在且值全空时跳过写入，不递增 `DATA_REV`、不写审计。
-- `MaterialFillService#mergeValueStates` 统一 `DIMENSION`、`DTL_JSON`、`ENTITY` 三分支状态合并，并将 `VALUE_STATE_JSON` 持久化到 `OOS_PC_RPT_DTL_DATA` 与实体物理表（新增与更新均写库）：仅在值语义变化或显式 `forceState` 时覆写系统状态；仅旧值非空且被清空时写 `CLEARED`，原无该键提交空串不写 `CLEARED` 也不往 `DATA_JSON` 写 `null` 键。
+- `RowChangePlanner#mergeValueStates` 统一 `DIMENSION`、`DTL_JSON`、`ENTITY` 三分支状态合并，并将 `VALUE_STATE_JSON` 持久化到 `OOS_PC_RPT_DTL_DATA` 与实体物理表（新增与更新均写库）：仅在值语义变化或显式 `forceState` 时覆写系统状态；仅旧值非空且被清空时写 `CLEARED`，原无该键提交空串不写 `CLEARED` 也不往 `DATA_JSON` 写 `null` 键。
 - `normalizeRowValues` 与 `validateRowConstraints` 的 `BOOLEAN` 列统一按 `tryParseBooleanFlag`（兼容 `Boolean`、`1`/`0`、`true`/`false`、`是`/`否`）严格解析，非法文本保留原串并统一收集返回 400 `VALIDATION_ERROR`，禁止静默转 `false`（见 `DetailBlockControlAndSingleExportTest`）。
 
 ## 移除编报单位（CR-006 4.7）
@@ -111,12 +133,12 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - 工作台顶部新增期间下拉：整期资料一项「整期（末年）」，分份资料列任务各年、默认末个周期；切换沿用未保存确认。
 - 保存/读取/取数/计算/校验/汇总/导出/回导一律带当前期间；期间由 `PeriodResolver` 按任务周期类型 + 起止年 + `IS_COM_ANN` 解析（整期=末个周期，分份=各年）。非 `YEAR` 周期类型、非法期间直接报错；旧 `TASK_PERIOD` 入参仅按末年别名兼容读取，不再写入新数据。
 - 无业务声明维持整表单值：任一块、任一期有数据即有业务。
-- 块状态 `completeness`/`fillStatus`/`dependencyStale`/`validatedDataRev` 按 `块@期间` 存，末年同时镜像旧扁平键供兼容读取；`bumpInstanceRevisionAndNotifyParents` 与 `markDependentParentsStale` 均按块×期间写入，避免 2023 保存覆盖末年状态。
+- 块状态 `completeness`/`fillStatus`/`dependencyStale`/`validatedDataRev` 按 `块@期间` 存，末年同时镜像旧扁平键供兼容读取；`bumpRevisionAndMergeBlockState` 与 `markDependentParentsStale` 均按块×期间写入，避免 2023 保存覆盖末年状态。
 
 ## 实体明细字段物理化（CR-012 / AT85）
 
 - 实体块字段编码即实体表物理列名，`storagePath` 与编码一致；不再出现 `COL_*` 与“序号”字段。T1 未出现的目录列由模板导入追加到末尾并默认隐藏。
-- `MaterialFillService#convertEntityColumnValue` 布尔按“1 是 / 0 否”落库：字符型物理列写 `'1'/'0'`，数值型写 `1/0`，入参兼容 `true/false`、`1/0`、`是/否`；读取按物理值原样返回，前端 `formatCellDisplay` 统一显示为“是/否”。
+- `EntityDataRepository#convertEntityColumnValue` 布尔按“1 是 / 0 否”落库：字符型物理列写 `'1'/'0'`，数值型写 `1/0`，入参兼容 `true/false`、`1/0`、`是/否`；读取按物理值原样返回，前端 `formatCellDisplay` 统一显示为“是/否”。
 - 保存时仍以 `OOS_PC_RPT_BOUND_FIELD.STORAGE_PATH` 对应物理列；目录外列由发布前校验拦截，运行期保留 `SCHEMA_MISMATCH` 兜底。
 
 ## 查询筛选语义（CR-013 / AT87）
@@ -127,7 +149,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## 实体表数据驱动与目录禁用（CR-016 / AT89）
 
-- `MaterialFillService#resolveEntityTable` 不再使用 `ALLOWED_ENTITY_TABLES`：按 `resourceGid` 读目录 `IMPLEMENTATION_REF`，校验表名格式、`INFORMATION_SCHEMA` 存在性与 `IS_ENABLED=1`；目录行缺失时保留 8001～8003 与 `businessType` 兜底。`#resolveEntityPk` 从目录 `CONTRACT_JSON.pk` 读取。
+- `EntityDataRepository#resolveEntityTable` 不再使用 `ALLOWED_ENTITY_TABLES`：按 `resourceGid` 读目录 `IMPLEMENTATION_REF`，校验表名格式、`INFORMATION_SCHEMA` 存在性与 `IS_ENABLED=1`；历史 8001～8003 与 `businessType` 回退得到的表仍须有启用的目录。`#resolveEntityPk` 从目录 `CONTRACT_JSON.pk` 读取。
 - 换版删除整块或实体列变更由 `TaskBindingService` 在采用时清值/迁移并留审计；填报页不保留无模板块的孤儿数据，新增块按空行展示（CR-018）。
 - `#hasAnyBusinessData` 遍历全部 `ENTITY_CATALOG`（忽略 `IS_ENABLED`）统计实体行，新增目录表无需改代码；`TaskBindingService#businessDataTables` 与 `TaskAndVersionService#copyDataVersion` 共用同一声明来源。
 - 目录被禁用后保存/填报直接报 `ENTITY_CATALOG_DISABLED`，不会静默回退到旧表；目录声明的列不在物理表时仍由保存期 `SCHEMA_MISMATCH` 兜底。

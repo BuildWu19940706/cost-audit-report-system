@@ -135,8 +135,8 @@
 |---|---|---|---|
 | `loadMaterials` | GET | `/materials?${params.toString()}` | `MaterialController#listMaterials` |
 | `exportMerged` | POST | `/materials/export-merged` | `ExcelController#exportMerged` |
-| `freezeSingle` | POST | `/materials/${row.relUnitGid}/freeze` | `MaterialController#freeze` |
-| `unfreezeSingle` | POST | `/materials/${row.relUnitGid}/unfreeze` | `MaterialController#unfreeze` |
+| `freezeSingle` | POST | `/materials/${row.relUnitGid}/freeze` | `MaterialFillController#freeze` |
+| `unfreezeSingle` | POST | `/materials/${row.relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` |
 | `reopenCompletedSingle` | POST | `/materials/${row.relUnitGid}/reopen` | `MaterialController#reopen` |
 | `confirmBatchSubmit` | POST | `/materials/batch-submit` | `MaterialController#batchSubmit` |
 | `confirmBatchFetch` | POST | `/materials/batch-fetch` | `MaterialController#batchFetch` |
@@ -153,17 +153,17 @@
 | `fetchDetail` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
 | `fetchDetail` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
 | `fetchMergedPage` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `MaterialController#getMultiOrgData` |
-| `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}/multi-org-save` | `MaterialController#saveMultiOrgBlock` |
-| `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}` | `MaterialController#saveBlock` |
+| `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}/multi-org-save` | `MaterialFillController#saveMultiOrgBlock` |
+| `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}` | `MaterialFillController#saveBlock` |
 | `runCalc` | POST | `/materials/${relUnitGid.value}/calculate` | `MaterialController#calculate` |
 | `runValidate` | POST | `/materials/${relUnitGid.value}/validate` | `MaterialController#validate` |
 | `loadSourcePreviewPage` | POST | `/materials/${relUnitGid.value}/validate/source-preview` | `MaterialController#previewValidationSource` |
 | `matchesRow` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
-| `toggleNoBusiness` | POST | `/materials/${relUnitGid.value}/business-state` | `MaterialController#setBusinessState` |
-| `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialController#freeze` |
-| `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialController#unfreeze` |
+| `toggleNoBusiness` | POST | `/materials/${relUnitGid.value}/business-state` | `MaterialFillController#setBusinessState` |
+| `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#freeze` |
+| `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#unfreeze` |
 | `reopenCompletedMaterial` | POST | `/materials/${relUnitGid.value}/reopen` | `MaterialController#reopen` |
-| `reviewCopiedAgg` | POST | `/materials/${relUnitGid.value}/review-copied-aggregation` | `MaterialController#reviewCopiedAggregation` |
+| `reviewCopiedAgg` | POST | `/materials/${relUnitGid.value}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` |
 | `doSubmit` | POST | `/materials/${relUnitGid.value}/submit` | `MaterialController#submit` |
 | `doWithdraw` | POST | `/materials/${relUnitGid.value}/withdraw` | `MaterialController#withdraw` |
 | `runFetchPreview` | POST | `/materials/${relUnitGid.value}/fetch/preview` | `MaterialController#previewFetch` |

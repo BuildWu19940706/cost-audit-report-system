@@ -138,52 +138,11 @@ public class MaterialController {
                 JsonUtils.parseFilters(filtersJson), pageNum, safePageSize));
     }
 
-    @PostMapping("/materials/{relUnitGid}/review-copied-aggregation")
-    public ApiResponse<Map<String, Object>> reviewCopiedAggregation(@PathVariable Long relUnitGid) {
-        return ApiResponse.ok(fillService.reviewCopiedAggregation(relUnitGid));
-    }
-
     @GetMapping("/materials/{relUnitGid}/aggregate/candidates")
     public ApiResponse<Map<String, Object>> listAggregateCandidates(
             @PathVariable Long relUnitGid,
             @RequestParam(required = false) String blockKey) {
         return ApiResponse.ok(aggregationService.listAggregationCandidates(relUnitGid, blockKey));
-    }
-
-    @PatchMapping("/materials/{relUnitGid}/blocks/{blockKey}")
-    public ApiResponse<Map<String, Object>> saveBlock(
-            @PathVariable Long relUnitGid,
-            @PathVariable String blockKey,
-            @RequestBody Map<String, Object> req) {
-        return ApiResponse.ok(fillService.saveBlockData(relUnitGid, blockKey, req));
-    }
-
-    // @feature fill-workspace @rule AT73
-    @PatchMapping("/materials/{relUnitGid}/blocks/{blockKey}/multi-org-save")
-    public ApiResponse<Map<String, Object>> saveMultiOrgBlock(
-            @PathVariable Long relUnitGid,
-            @PathVariable String blockKey,
-            @RequestBody Map<String, Object> req) {
-        return ApiResponse.ok(fillService.saveMultiOrgBlockData(relUnitGid, blockKey, req));
-    }
-
-    @PostMapping("/materials/{relUnitGid}/business-state")
-    public ApiResponse<Map<String, Object>> setBusinessState(
-            @PathVariable Long relUnitGid,
-            @RequestBody Map<String, Object> req) {
-        String state = req.get("businessState").toString();
-        Integer expRev = req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
-        return ApiResponse.ok(fillService.setBusinessState(relUnitGid, state, expRev));
-    }
-
-    @PostMapping("/materials/{relUnitGid}/freeze")
-    public ApiResponse<Map<String, Object>> freeze(@PathVariable Long relUnitGid) {
-        return ApiResponse.ok(fillService.setSingleFreeze(relUnitGid, true));
-    }
-
-    @PostMapping("/materials/{relUnitGid}/unfreeze")
-    public ApiResponse<Map<String, Object>> unfreeze(@PathVariable Long relUnitGid) {
-        return ApiResponse.ok(fillService.setSingleFreeze(relUnitGid, false));
     }
 
     @PostMapping("/materials/{relUnitGid}/reopen")

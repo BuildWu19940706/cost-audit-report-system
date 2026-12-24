@@ -26,12 +26,12 @@ rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, A
 | POST | `/api/v1/materials/batch-review` | `MaterialController#batchReview` |
 | POST | `/api/v1/materials/batch-submit` | `MaterialController#batchSubmit` |
 | GET | `/api/v1/materials/{relUnitGid}/approval-history` | `MaterialController#approvalHistory` |
-| POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialController#freeze` |
+| POST | `/api/v1/materials/{relUnitGid}/freeze` | `MaterialFillController#freeze` |
 | POST | `/api/v1/materials/{relUnitGid}/reopen` | `MaterialController#reopen` |
 | POST | `/api/v1/materials/{relUnitGid}/review` | `MaterialController#review` |
-| POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialController#reviewCopiedAggregation` |
+| POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` |
 | POST | `/api/v1/materials/{relUnitGid}/submit` | `MaterialController#submit` |
-| POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialController#unfreeze` |
+| POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` |
 | POST | `/api/v1/materials/{relUnitGid}/withdraw` | `MaterialController#withdraw` |
 
 ## 规则、落点与易错点
