@@ -19,23 +19,26 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 全工程唯一 JSON 编解码器（单一 {@link ObjectMapper}）。
+ * 全工程 JSON 编解码器：内部持久化与 HTTP 层职责分离、约定清晰。
  *
- * <p>内部持久化 ObjectMapper 统一开启 {@link DeserializationFeature#USE_BIG_DECIMAL_FOR_FLOATS}
- * （浮点一律精确 {@code BigDecimal} 反序列化）与 {@link SerializationFeature#ORDER_MAP_ENTRIES_BY_KEYS}
- * （Map 键序稳定，保证哈希确定性）。HTTP 层的 {@code Long/long -> 字符串} 序列化约定由
- * {@link #configure(Jackson2ObjectMapperBuilder)} 统一下发，供 {@code WebConfig} 共享，
- * 避免在内部持久化 JSON 中改写 19 位 GID 的既有数字表示（破坏存量 {@code (Number) 强转} 契约）。</p>
+ * <p><b>内部持久化 mapper（{@link #storageMapper()}）</b>：开启
+ * {@link DeserializationFeature#USE_BIG_DECIMAL_FOR_FLOATS}（浮点精确 {@code BigDecimal} 反序列化）
+ * 与 {@link SerializationFeature#ORDER_MAP_ENTRIES_BY_KEYS}（键序稳定），但 <b>不</b> 改写
+ * {@code Long} 表示，兼容存量 JSON 列中 GID 的数字形式与既有 {@code (Number) 强转} 契约。</p>
+ *
+ * <p><b>HTTP 层 mapper（{@link #configure(Jackson2ObjectMapperBuilder)}）</b>：在持久化约定基础上
+ * 追加 {@code Long/long -> 字符串}，并开启 {@code USE_BIG_DECIMAL_FOR_FLOATS} 保证请求体高精度
+ * 小数反序列化不退化为 {@code double}，19 位 GID 一律序列化为 JSON 字符串。</p>
  */
 public final class JsonCodec {
-    private static final ObjectMapper MAPPER = buildMapper();
+    private static final ObjectMapper MAPPER = buildStorageMapper();
 
     private static final ObjectReader MAP_READER =
             MAPPER.readerFor(new TypeReference<Map<String, Object>>() {});
 
     private JsonCodec() {}
 
-    private static ObjectMapper buildMapper() {
+    private static ObjectMapper buildStorageMapper() {
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -44,18 +47,21 @@ public final class JsonCodec {
         return mapper;
     }
 
-    public static ObjectMapper mapper() {
+    /** 内部持久化 mapper（JSON 列读写、审计日志、哈希规范化）：保留 Long 数字表示，兼容存量契约。 */
+    public static ObjectMapper storageMapper() {
         return MAPPER;
     }
 
     /**
      * 将 HTTP 层序列化约定应用到 Spring 的 {@code ObjectMapper} 构造器：
-     * 19 位 Long/NUMERIC(19) GID 一律序列化为 JSON 字符串，键序稳定，防止前端 JS Number 精度丢失。
+     * 19 位 Long/NUMERIC(19) GID 一律序列化为 JSON 字符串、请求体高精度小数精确反序列化为
+     * {@code BigDecimal}、键序稳定，防止前端 JS Number 精度丢失。
      */
     public static void configure(Jackson2ObjectMapperBuilder builder) {
         builder.serializerByType(Long.class, ToStringSerializer.instance)
                 .serializerByType(Long.TYPE, ToStringSerializer.instance)
-                .featuresToEnable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+                .featuresToEnable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .featuresToEnable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     }
 
     public static String toJson(Object obj) {

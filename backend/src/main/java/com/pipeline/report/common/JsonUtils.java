@@ -8,13 +8,14 @@ import java.util.Map;
 
 /**
  * 过渡委托：废除内部自建的裸 {@link ObjectMapper}，全部静态门面委托至
- * {@link JsonCodec}（全工程唯一 ObjectMapper，Long/long -> 字符串 + 稳定键序 + BigDecimal 精确反序列化）。
+ * {@link JsonCodec}（内部持久化 mapper 保留 Long 数字表示以兼容存量契约，HTTP 层由
+ * {@code WebConfig -> JsonCodec.configure} 统一下发 Long->字符串 + BigDecimal 精确反序列化）。
  */
 public final class JsonUtils {
     private JsonUtils() {}
 
     public static ObjectMapper mapper() {
-        return JsonCodec.mapper();
+        return JsonCodec.storageMapper();
     }
 
     public static String toJson(Object obj) {
