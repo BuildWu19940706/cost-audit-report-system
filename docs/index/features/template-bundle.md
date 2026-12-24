@@ -50,4 +50,4 @@ rules: [M17, M18, M30]
 
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
-<!-- Wave 2 模板域收官同步（T11）：配置包导出/预检/导入已拆至 domain/BundlePlanner + application/TemplateBundleService + web/TemplateImportController，预检纯内存零写入、正式导入短事务原子提交/回滚。 -->
+<!-- Wave 2 模板域收官同步（T11）：配置包导出/预检/导入已拆至 domain/BundlePlanner + application/TemplateBundleService + web/TemplateImportController，预检纯内存零写入、正式导入透传预检快照 draftRev 乐观锁短事务原子提交/回滚。 -->

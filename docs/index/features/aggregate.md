@@ -81,3 +81,5 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
 <!-- Wave 2 模板核心拆解同步（T10）：关联 TemplateService 瘦身为薄门面，本域业务规则无变更。 -->
+
+<!-- Wave 2 模板域收官同步（T11）：TemplateService / TemplateExcelImportService 瘦身为薄兼容桥接，本域业务规则无变更。 -->

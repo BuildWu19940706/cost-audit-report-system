@@ -195,4 +195,4 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 <!-- Wave 2 模板核心拆解同步（T10）：已完成 TemplateRepository 主表升序加锁与 TemplateDefinitionRepository 路由查询 PROFILE_GID 确定排序收口。 -->
 
-<!-- Wave 2 模板域收官同步（T11）：实体目录同步已迁至 application/EntityCatalogSyncService + infra/CatalogResourceRepository + web/EntityCatalogController，OOS_PC_RPT_CUSTOM_TYPE 统一收口经 CustomTypeRepository，TemplateFacade 暴露 OOS_PC_RPT_RESOURCE 只读查询，module.template 表归属豁免清零。 -->
+<!-- Wave 2 模板域收官同步（T11）：实体目录同步已迁至 application/EntityCatalogSyncService + infra/CatalogResourceRepository + web/EntityCatalogController，更新命中已有行时回读真实 RESOURCE_GID 绑定类型，OOS_PC_RPT_CUSTOM_TYPE 统一收口经 CustomTypeRepository，TemplateFacade 暴露 OOS_PC_RPT_RESOURCE 只读查询，module.template 表归属豁免清零。 -->
