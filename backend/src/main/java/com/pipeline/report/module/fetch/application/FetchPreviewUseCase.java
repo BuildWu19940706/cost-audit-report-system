@@ -21,6 +21,7 @@ import com.pipeline.report.shared.jdbc.JsonCodec;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -100,12 +101,16 @@ public class FetchPreviewUseCase {
 
         Map<String, Object> callParams = buildCallParams(ctx, block, plan, runtimeParams, lockedRoute, rowPeriodKey, periodYear);
 
-        // 1. 事务外完整分页拉取接口数据（严守 ARCH-08：不得由本用例开启事务包裹外部拉取）
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            log.warn("ARCH-08 warning: FetchPreviewUseCase#previewFetch invoked within an outer active transaction (relUnitGid={}, blockKey={})",
-                    relUnitGid, blockKey);
-        }
-        FetchResult fetched = fetchAllPages(resourceCode, callParams);
+        // 1. 事务外完整分页拉取接口数据（严守 ARCH-08：以 PROPAGATION_NOT_SUPPORTED 挂起任意外层事务并硬断言零活动事务）
+        TransactionTemplate noTx = new TransactionTemplate(Objects.requireNonNull(transactionTemplate.getTransactionManager()));
+        noTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+        FetchResult fetched = noTx.execute(status -> {
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw new IllegalStateException(
+                        "ARCH-08 违规：外部接口拉取禁止在活动数据库事务内执行 (relUnitGid=" + relUnitGid + ", blockKey=" + blockKey + ")");
+            }
+            return fetchAllPages(resourceCode, callParams);
+        });
         List<Map<String, Object>> sourceRows = fetched.rows();
         String sourceBatch = fetched.sourceBatch();
 
