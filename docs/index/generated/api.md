@@ -6,6 +6,16 @@
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
+## AggregateController
+
+文件：`backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `AggregateController#listAggregateCandidates` | `aggregationService.listAggregationCandidates` | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `AggregateController#executeAggregate` | `aggregationService.executeAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `AggregateController#previewAggregate` | `aggregationService.previewAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggPreview` |
+
 ## ApprovalController
 
 文件：`backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java`
@@ -19,6 +29,16 @@
 | POST | `/api/v1/materials/{relUnitGid}/review` | `ApprovalController#review` | — | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
 | POST | `/api/v1/materials/{relUnitGid}/submit` | `ApprovalController#submit` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
 | POST | `/api/v1/materials/{relUnitGid}/withdraw` | `ApprovalController#withdraw` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#doWithdraw` |
+
+## CalcController
+
+文件：`backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| POST | `/api/v1/materials/{relUnitGid}/calculate` | `CalcController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
+| POST | `/api/v1/materials/{relUnitGid}/validate` | `CalcController#validate` | `calcService.validateMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
+| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `CalcController#previewValidationSource` | `calcService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
 
 ## EntityCatalogController
 
@@ -39,6 +59,16 @@
 | POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | `excelService.exportMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportExcel` |
 | POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | `excelService.previewImport` | `frontend/src/views/fill/MaterialWorkspaceView.vue#onFileSelect` |
 | POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` | `excelService.exportQueryReport` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportExcel` |
+
+## FetchExecutionController
+
+文件：`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| POST | `/api/v1/executions/{execGid}/commit` | `FetchExecutionController#commitFetch` | `fetchService.commitFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitFetch` |
+| POST | `/api/v1/materials/batch-fetch` | `FetchExecutionController#batchFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
+| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `FetchExecutionController#previewFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
 
 ## FetchProfileController
 
@@ -62,30 +92,6 @@
 | GET | `/api/v1/audit-logs` | `JobAndAuditController#listAuditLogs` | `auditLogService.queryLogs`<br>`authAdapter.requireMenu` | `frontend/src/views/audit/AuditLogView.vue#loadLogs` |
 | GET | `/api/v1/jobs` | `JobAndAuditController#listJobs` | `asyncJobService.listJobs` | `frontend/src/views/audit/AuditLogView.vue#loadJobs` |
 | GET | `/api/v1/jobs/{jobGid}` | `JobAndAuditController#getJob` | `asyncJobService.getJob` | — |
-| POST | `/api/v1/query-reports/execute-template` | `JobAndAuditController#executeQueryTemplate` | `queryReportService.executeTemplateQuery` | — |
-| POST | `/api/v1/query-reports/search` | `JobAndAuditController#searchQueryReport` | `authAdapter.requireMenu`<br>`fetchAdapter.fetchPage` | — |
-
-## MaterialController
-
-文件：`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java`
-
-| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
-|---|---|---|---|---|
-| POST | `/api/v1/executions/{execGid}/commit` | `MaterialController#commitFetch` | `fetchService.commitFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitFetch` |
-| GET | `/api/v1/materials` | `MaterialController#listMaterials` | `fillService.listMaterials` | `frontend/src/views/approval/ApprovalCenterView.vue#loadList`<br>`frontend/src/views/fill/DataCompileView.vue#loadMaterials` |
-| POST | `/api/v1/materials/batch-fetch` | `MaterialController#batchFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
-| GET | `/api/v1/materials/{relUnitGid}` | `MaterialController#getMaterial` | `fillService.getMaterialDetail` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchDetail`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#matchesRow` |
-| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `MaterialController#listAggregateCandidates` | `aggregationService.listAggregationCandidates` | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `MaterialController#executeAggregate` | `aggregationService.executeAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `MaterialController#previewAggregate` | `aggregationService.previewAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggPreview` |
-| GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` | `fillService.getAllBlocksPreview` | `frontend/src/views/approval/ApprovalCenterView.vue#openInlineReview`<br>`frontend/src/views/fill/DataCompileView.vue#openGroupPreview` |
-| POST | `/api/v1/materials/{relUnitGid}/calculate` | `MaterialController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
-| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` | `asyncJobService.createJob`<br>`asyncJobService.runAsync`<br>`fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runFetchPreview` |
-| GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `MaterialController#getMultiOrgData` | `fillService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchMergedPage` |
-| POST | `/api/v1/materials/{relUnitGid}/query` | `MaterialController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
-| POST | `/api/v1/materials/{relUnitGid}/query/export-csv` | `MaterialController#exportQueryCsv` | `queryReportService.exportQueryCsvToTempFile` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportCsv` |
-| POST | `/api/v1/materials/{relUnitGid}/validate` | `MaterialController#validate` | `calcService.validateMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
-| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` | `calcService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
 
 ## MaterialFillController
 
@@ -100,6 +106,19 @@
 | POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#reviewCopiedAgg` |
 | POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` | — | `frontend/src/views/fill/DataCompileView.vue#unfreezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
 
+## MetaQueryController
+
+文件：`backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/auth/me` | `MetaQueryController#me` | `authAdapter.listAllUsers`<br>`orgAdapter.getOrg`<br>`orgAdapter.listSelfAndDescendants` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
+| GET | `/api/v1/meta/enums` | `MetaQueryController#listEnums` | — | `frontend/src/stores/session.ts#loadSession` |
+| GET | `/api/v1/meta/system-fields` | `MetaQueryController#listSystemFields` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+| GET | `/api/v1/orgs/manageable` | `MetaQueryController#manageableOrgs` | `orgAdapter.listSelfAndDescendants` | — |
+| GET | `/api/v1/orgs/tree` | `MetaQueryController#orgTree` | `orgAdapter.listAllActiveOrgs` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
+| GET | `/api/v1/resources` | `MetaQueryController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+
 ## OpsTemplateRebuildController
 
 文件：`backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java`
@@ -108,18 +127,14 @@
 |---|---|---|---|---|
 | POST | `/api/v1/templates/rebuild-entity-templates` | `OpsTemplateRebuildController#rebuildEntityTemplates` | `rebuildService.dryRun`<br>`rebuildService.execute` | — |
 
-## SystemMetaController
+## QueryReportController
 
-文件：`backend/src/main/java/com/pipeline/report/common/SystemMetaController.java`
+文件：`backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java`
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| GET | `/api/v1/auth/me` | `SystemMetaController#me` | `authAdapter.listAllUsers`<br>`orgAdapter.getOrg`<br>`orgAdapter.listSelfAndDescendants` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
-| GET | `/api/v1/meta/enums` | `SystemMetaController#listEnums` | — | `frontend/src/stores/session.ts#loadSession` |
-| GET | `/api/v1/meta/system-fields` | `SystemMetaController#listSystemFields` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
-| GET | `/api/v1/orgs/manageable` | `SystemMetaController#manageableOrgs` | `orgAdapter.listSelfAndDescendants` | — |
-| GET | `/api/v1/orgs/tree` | `SystemMetaController#orgTree` | `orgAdapter.listAllActiveOrgs` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
-| GET | `/api/v1/resources` | `SystemMetaController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+| POST | `/api/v1/query-reports/execute-template` | `QueryReportController#executeQueryTemplate` | `queryReportService.executeTemplateQuery` | — |
+| POST | `/api/v1/query-reports/search` | `QueryReportController#searchQueryReport` | `authAdapter.requireMenu`<br>`fetchAdapter.fetchPage` | — |
 
 ## TaskController
 
@@ -185,4 +200,17 @@
 | POST | `/api/v1/templates/versions/{tmplVersionGid}/publish` | `TemplateVersionController#publish` | `publishService.publishDraft` | `frontend/src/views/template/PublishCenterView.vue#confirmPublish`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
 | POST | `/api/v1/templates/{tmplGid}/new-draft` | `TemplateVersionController#newDraft` | `draftService.createDraftFromPublished` | `frontend/src/views/template/TemplateCenterView.vue#createNewDraft`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#createAdjustmentDraft` |
 | GET | `/api/v1/templates/{tmplGid}/versions` | `TemplateVersionController#versions` | `draftService.listVersions` | `frontend/src/views/template/TemplateCenterView.vue#openVersions`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#loadVersion`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
+
+## WorkspaceQueryController
+
+文件：`backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| GET | `/api/v1/materials` | `WorkspaceQueryController#listMaterials` | `workspaceQueryService.listMaterials` | `frontend/src/views/approval/ApprovalCenterView.vue#loadList`<br>`frontend/src/views/fill/DataCompileView.vue#loadMaterials` |
+| GET | `/api/v1/materials/{relUnitGid}` | `WorkspaceQueryController#getMaterial` | `workspaceQueryService.getMaterialDetail` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchDetail`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#matchesRow` |
+| GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` | `workspaceQueryService.getAllBlocksPreview` | `frontend/src/views/approval/ApprovalCenterView.vue#openInlineReview`<br>`frontend/src/views/fill/DataCompileView.vue#openGroupPreview` |
+| GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` | `workspaceQueryService.getMultiOrgBlockData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchMergedPage` |
+| POST | `/api/v1/materials/{relUnitGid}/query` | `WorkspaceQueryController#queryMaterial` | `queryReportService.executeMaterialQuery` | — |
+| POST | `/api/v1/materials/{relUnitGid}/query/export-csv` | `WorkspaceQueryController#exportQueryCsv` | `queryReportService.exportQueryCsvToTempFile` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportCsv` |
 

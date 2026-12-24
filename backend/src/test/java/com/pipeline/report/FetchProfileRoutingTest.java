@@ -5,8 +5,9 @@ import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fetch.FetchExecutionService;
 import com.pipeline.report.module.fetch.FetchProfileService;
-import com.pipeline.report.module.fill.MaterialController;
+import com.pipeline.report.module.fetch.web.FetchExecutionController;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskAndVersionService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -38,7 +39,8 @@ class FetchProfileRoutingTest {
     @Autowired private TemplateService templateService;
     @Autowired private TaskBindingService bindingService;
     @Autowired private MaterialFillService fillService;
-    @Autowired private MaterialController materialController;
+    @Autowired private WorkspaceQueryService workspaceQuery;
+    @Autowired private FetchExecutionController materialController;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
@@ -120,7 +122,7 @@ class FetchProfileRoutingTest {
         long verGid = ((Number) tpl.get("verGid")).longValue();
         bindingService.registerNewMaterial(1001L, "AT79_MAT", "取数路由测试资料", "", verGid, List.of("ORG_EAST"), false);
 
-        Map<String, Object> listed = fillService.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         long relUnitGid = ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(it -> "AT79_MAT".equals(it.get("costMonitorId")))
                 .mapToLong(it -> ((Number) it.get("relUnitGid")).longValue())
@@ -324,7 +326,7 @@ class FetchProfileRoutingTest {
         long verGid = ((Number) tpl.get("verGid")).longValue();
         bindingService.registerNewMaterial(1001L, "HTTP_MAT", "工作台取数资料", "", verGid, List.of("ORG_EAST"), false);
 
-        Map<String, Object> listed = fillService.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         long relUnitGid = ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(it -> "HTTP_MAT".equals(it.get("costMonitorId")))
                 .mapToLong(it -> ((Number) it.get("relUnitGid")).longValue())

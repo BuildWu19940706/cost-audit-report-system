@@ -13,7 +13,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java
   - backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java
   - backend/src/main/java/com/pipeline/report/common/ValidationIssue.java
-  - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
+  - backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
@@ -34,9 +34,9 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 ## API
 | HTTP | 路径 | 处理方法 |
 |---|---|---|
-| POST | `/api/v1/materials/{relUnitGid}/calculate` | `MaterialController#calculate` |
-| POST | `/api/v1/materials/{relUnitGid}/validate` | `MaterialController#validate` |
-| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` |
+| POST | `/api/v1/materials/{relUnitGid}/calculate` | `CalcController#calculate` |
+| POST | `/api/v1/materials/{relUnitGid}/validate` | `CalcController#validate` |
+| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `CalcController#previewValidationSource` |
 
 ## 后端核心符号
 

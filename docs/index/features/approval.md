@@ -69,3 +69,5 @@ rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, A
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
 <!-- Wave 2 T13 收口：拆分 ApprovalStateMachine / QualificationEvaluator 纯领域层、ApprovalRoundRepository / ApprovalActionRepository 单一归属仓储、ApprovalFacade、ApprovalUseCase / ReopenMaterialUseCase 与 ApprovalController，清零 approval 域表归属豁免。 -->
+
+<!-- Wave 2 T14 同步：只读查询入口迁入 module.query（WorkspaceQueryService / WorkspaceQueryController），关联测试仅切换读入口调用，本域业务规则无变更。 -->

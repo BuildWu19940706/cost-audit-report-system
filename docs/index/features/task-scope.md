@@ -2,7 +2,7 @@
 id: task-scope
 title: 监审任务与单位范围
 files:
-  - backend/src/main/java/com/pipeline/report/common/SystemMetaController.java
+  - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
   - frontend/src/views/task/TaskOrgView.vue
   - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
@@ -24,8 +24,8 @@ rules: [S01, S03, S09, G01, AT63, AT84]
 
 | HTTP | 路径 | 处理方法 |
 |---|---|---|
-| GET | `/api/v1/orgs/manageable` | `SystemMetaController#manageableOrgs` |
-| GET | `/api/v1/orgs/tree` | `SystemMetaController#orgTree` |
+| GET | `/api/v1/orgs/manageable` | `MetaQueryController#manageableOrgs` |
+| GET | `/api/v1/orgs/tree` | `MetaQueryController#orgTree` |
 | GET | `/api/v1/tasks` | `TaskController#listTasks` |
 | GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` |
 | PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` |

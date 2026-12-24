@@ -12,6 +12,7 @@
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `BizException` | AT74 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `resolve` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `toString` | AT74 |
+| `backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java` | `AggregateController` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `afterCommit` | AT64 |
 | `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `markDependentParentsStale` | AT64 |
 | `backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` | `markParentsStale` | AT64 |
@@ -87,7 +88,8 @@
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `validateCrossPeriodCycles` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `FormulaExpressionEngine` | AT76 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewValidationSource` | AT78 |
+| `backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` | `CalcController` | AT78 |
+| `backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` | `previewValidationSource` | AT78 |
 
 ## data-version
 
@@ -166,7 +168,8 @@
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `listTemplateBlockCandidates` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `resolveLockedRoute` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `updateProfile` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewFetch` | AT84 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `FetchExecutionController` | AT84 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `previewFetch` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `previewRebind` | AT83 |
 | `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `fetchReplayRequiresBothMenuAndJurisdictionEvenAfterCommit` | AT66 |
 | `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
@@ -177,13 +180,8 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` | `requireWritable` | AT80 |
 | `backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java` | `PeriodResolver` | AT84 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `blockSupportsAggregation` | — |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `getMultiOrgBlockData` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `hasAnyBusinessData` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `insertByCostMonitorId` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `lockedContext` | AT66 |
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `rawAggregationEnabled` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
@@ -235,6 +233,12 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/web/MaterialFillController.java` | `saveBlock` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/web/MaterialFillController.java` | `saveMultiOrgBlock` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/web/MaterialFillController.java` | `setBusinessState` | AT65 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `getAllBlocksPreview` | — |
+| `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `getMaterialDetail` | AT67 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `getMultiOrgBlockData` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `listMaterials` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `listMaterials` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `loadMultiOrgFilteredRows` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `assertUnitsRemovable` | AT44 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `reverseOrderMultiUnitSaveLocksAllInstancesBeforeAnyDetail` | AT73 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
@@ -266,8 +270,16 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `exportQueryCsv` | — |
-| `backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` | `exportQueryCsvToTempFile` | M11, G01, G03 |
+| `backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` | `QueryReportService` | M11 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `QueryReportService` | M11 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `exportQueryCsvToTempFile` | M11, G01, G03 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `WorkspaceQueryService` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/query/facade/QueryFacade.java` | `QueryFacade` | M11 |
+| `backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` | `WorkspaceQueryProjection` | M11 |
+| `backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java` | `MetaQueryController` | G01 |
+| `backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` | `QueryReportController` | M11 |
+| `backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` | `WorkspaceQueryController` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` | `exportQueryCsv` | — |
 
 ## template-bundle
 

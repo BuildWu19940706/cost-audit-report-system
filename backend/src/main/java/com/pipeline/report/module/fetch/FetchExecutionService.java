@@ -6,10 +6,11 @@ import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.kernel.guard.InstanceLockPort;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.job.AuditLogService;
-import com.pipeline.report.module.task.PeriodResolver;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.kernel.audit.AuditLogService;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.kernel.period.PeriodResolver;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.template.facade.TemplateFacade;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,8 +37,8 @@ public class FetchExecutionService {
     private final SnowflakeIdGenerator idGenerator;
     private final WriteGuardService writeGuard;
     @Autowired private InstanceLockPort instances;
-    private final TemplateService templateService;
-    private final MaterialFillService fillService;
+    private final TemplateFacade templateFacade;
+    private final FillDataFacade fillDataFacade;
     private final ExternalFetchAdapter fetchAdapter;
     private final OrgAdapter orgAdapter;
     private final AuditLogService auditLogService;
@@ -84,7 +85,7 @@ public class FetchExecutionService {
                                             String periodKey, Map<String, Object> runtimeParams,
                                             String requestedResourceCode) {
         WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", null, null, true);
-        Map<String, Object> tmplDef = templateService.getVersionDetail(ctx.getTmplVersionGid());
+        Map<String, Object> tmplDef = templateFacade.getVersionDefinition(ctx.getTmplVersionGid()).toLegacyMap();
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
         Map<String, Object> block = blocks.stream()
                 .filter(b -> blockKey.equals(b.get("blockKey")))
@@ -239,7 +240,7 @@ public class FetchExecutionService {
         }
 
         // 2. 加载目标范围当前已保存记录
-        Map<String, Object> targetLoaded = fillService.loadBlockRows(relUnitGid, block, rowPeriodKey, 1, 100000);
+        Map<String, Object> targetLoaded = fillDataFacade.loadBlockRows(relUnitGid, block, rowPeriodKey, 1, 100000);
         List<Map<String, Object>> targetRows = (List<Map<String, Object>>) targetLoaded.get("rows");
 
         List<String> keyFields = (List<String>) plan.getOrDefault("keyFields", List.of());
@@ -600,7 +601,7 @@ public class FetchExecutionService {
             saveReq.put("expectedBindingRev", expBindingRev);
             saveReq.put("rows", upsertRows);
             saveReq.put("deleteRecordKeys", deleteKeys);
-            saveResult = fillService.saveGeneratedBlockData(relUnitGid, blockKey, saveReq);
+            saveResult = fillDataFacade.saveGeneratedBlockData(relUnitGid, blockKey, saveReq, ChangeOrigin.FORMULA_CALC);
         }
 
         auditLogService.record(ctx.taskGid(), relUnitGid, execGid, "FETCH_COMMIT", String.valueOf(execGid),

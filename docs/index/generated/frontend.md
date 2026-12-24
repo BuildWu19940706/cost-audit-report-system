@@ -50,16 +50,16 @@
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `loadSession` | GET | `/auth/me` | `SystemMetaController#me` |
+| `loadSession` | GET | `/auth/me` | `MetaQueryController#me` |
 | `loadSession` | GET | `/tasks` | `TaskController#listTasks` |
-| `loadSession` | GET | `/orgs/tree` | `SystemMetaController#orgTree` |
-| `loadSession` | GET | `/meta/enums` | `SystemMetaController#listEnums` |
+| `loadSession` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
+| `loadSession` | GET | `/meta/enums` | `MetaQueryController#listEnums` |
 | `loadSession` | GET | `/templates/count` | `TemplateCatalogController#count` |
 | `loadDataVersions` | GET | `/tasks/${this.activeTaskGid}/data-versions` | `TaskController#listDataVersions` |
-| `refreshOrgTree` | GET | `/auth/me` | `SystemMetaController#me` |
-| `refreshOrgTree` | GET | `/orgs/tree` | `SystemMetaController#orgTree` |
-| `ensureDesignerMetaLoaded` | GET | `/meta/system-fields` | `SystemMetaController#listSystemFields` |
-| `ensureDesignerMetaLoaded` | GET | `/resources` | `SystemMetaController#listResources` |
+| `refreshOrgTree` | GET | `/auth/me` | `MetaQueryController#me` |
+| `refreshOrgTree` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
+| `ensureDesignerMetaLoaded` | GET | `/meta/system-fields` | `MetaQueryController#listSystemFields` |
+| `ensureDesignerMetaLoaded` | GET | `/resources` | `MetaQueryController#listResources` |
 | `refreshTemplateCount` | GET | `/templates/count` | `TemplateCatalogController#count` |
 
 ### frontend/src/utils/aggregatePreview.ts
@@ -94,10 +94,10 @@
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `loadList` | GET | `/materials?${params.toString()}` | `MaterialController#listMaterials` |
+| `loadList` | GET | `/materials?${params.toString()}` | `WorkspaceQueryController#listMaterials` |
 | `quickPass` | POST | `/materials/${row.relUnitGid}/review` | `ApprovalController#review` |
 | `batchPass` | POST | `/materials/batch-review` | `ApprovalController#batchReview` |
-| `openInlineReview` | GET | `/materials/${row.relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` |
+| `openInlineReview` | GET | `/materials/${row.relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` |
 | `submitModalReview` | POST | `/materials/${reviewData.value.relUnitGid}/review` | `ApprovalController#review` |
 | `openHistory` | GET | `/materials/${row.relUnitGid}/approval-history` | `ApprovalController#approvalHistory` |
 
@@ -133,14 +133,14 @@
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `loadMaterials` | GET | `/materials?${params.toString()}` | `MaterialController#listMaterials` |
+| `loadMaterials` | GET | `/materials?${params.toString()}` | `WorkspaceQueryController#listMaterials` |
 | `exportMerged` | POST | `/materials/export-merged` | `ExcelController#exportMerged` |
 | `freezeSingle` | POST | `/materials/${row.relUnitGid}/freeze` | `MaterialFillController#freeze` |
 | `unfreezeSingle` | POST | `/materials/${row.relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` |
 | `reopenCompletedSingle` | POST | `/materials/${row.relUnitGid}/reopen` | `ApprovalController#reopen` |
 | `confirmBatchSubmit` | POST | `/materials/batch-submit` | `ApprovalController#batchSubmit` |
-| `confirmBatchFetch` | POST | `/materials/batch-fetch` | `MaterialController#batchFetch` |
-| `openGroupPreview` | GET | `/materials/${target.relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` |
+| `confirmBatchFetch` | POST | `/materials/batch-fetch` | `FetchExecutionController#batchFetch` |
+| `openGroupPreview` | GET | `/materials/${target.relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` |
 
 ### frontend/src/views/fill/MaterialWorkspaceView.vue
 
@@ -150,15 +150,15 @@
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `fetchDetail` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
-| `fetchDetail` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
-| `fetchMergedPage` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `MaterialController#getMultiOrgData` |
+| `fetchDetail` | GET | `/materials/${gid}` | `WorkspaceQueryController#getMaterial` |
+| `fetchDetail` | GET | `/materials/${gid}` | `WorkspaceQueryController#getMaterial` |
+| `fetchMergedPage` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` |
 | `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}/multi-org-save` | `MaterialFillController#saveMultiOrgBlock` |
 | `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}` | `MaterialFillController#saveBlock` |
-| `runCalc` | POST | `/materials/${relUnitGid.value}/calculate` | `MaterialController#calculate` |
-| `runValidate` | POST | `/materials/${relUnitGid.value}/validate` | `MaterialController#validate` |
-| `loadSourcePreviewPage` | POST | `/materials/${relUnitGid.value}/validate/source-preview` | `MaterialController#previewValidationSource` |
-| `matchesRow` | GET | `/materials/${gid}` | `MaterialController#getMaterial` |
+| `runCalc` | POST | `/materials/${relUnitGid.value}/calculate` | `CalcController#calculate` |
+| `runValidate` | POST | `/materials/${relUnitGid.value}/validate` | `CalcController#validate` |
+| `loadSourcePreviewPage` | POST | `/materials/${relUnitGid.value}/validate/source-preview` | `CalcController#previewValidationSource` |
+| `matchesRow` | GET | `/materials/${gid}` | `WorkspaceQueryController#getMaterial` |
 | `toggleNoBusiness` | POST | `/materials/${relUnitGid.value}/business-state` | `MaterialFillController#setBusinessState` |
 | `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#freeze` |
 | `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#unfreeze` |
@@ -166,14 +166,14 @@
 | `reviewCopiedAgg` | POST | `/materials/${relUnitGid.value}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` |
 | `doSubmit` | POST | `/materials/${relUnitGid.value}/submit` | `ApprovalController#submit` |
 | `doWithdraw` | POST | `/materials/${relUnitGid.value}/withdraw` | `ApprovalController#withdraw` |
-| `runFetchPreview` | POST | `/materials/${relUnitGid.value}/fetch/preview` | `MaterialController#previewFetch` |
-| `commitFetch` | POST | `/executions/${fetchPreview.value.execGid}/commit` | `MaterialController#commitFetch` |
-| `openAggDialog` | GET | `/materials/${relUnitGid.value}/aggregate/candidates` | `MaterialController#listAggregateCandidates` |
-| `runAggPreview` | POST | `/materials/${relUnitGid.value}/aggregate/preview` | `MaterialController#previewAggregate` |
-| `runAggExecute` | POST | `/materials/${relUnitGid.value}/aggregate/execute` | `MaterialController#executeAggregate` |
+| `runFetchPreview` | POST | `/materials/${relUnitGid.value}/fetch/preview` | `FetchExecutionController#previewFetch` |
+| `commitFetch` | POST | `/executions/${fetchPreview.value.execGid}/commit` | `FetchExecutionController#commitFetch` |
+| `openAggDialog` | GET | `/materials/${relUnitGid.value}/aggregate/candidates` | `AggregateController#listAggregateCandidates` |
+| `runAggPreview` | POST | `/materials/${relUnitGid.value}/aggregate/preview` | `AggregateController#previewAggregate` |
+| `runAggExecute` | POST | `/materials/${relUnitGid.value}/aggregate/execute` | `AggregateController#executeAggregate` |
 | `exportExcel` | POST | `/materials/${relUnitGid.value}/export` | `ExcelController#exportExcel` |
-| `exportCsv` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `MaterialController#getMultiOrgData` |
-| `exportCsv` | GET | `/materials/${snapshot.relUnitGid}` | `MaterialController#getMaterial` |
+| `exportCsv` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` |
+| `exportCsv` | GET | `/materials/${snapshot.relUnitGid}` | `WorkspaceQueryController#getMaterial` |
 | `onFileSelect` | POST | `/materials/${relUnitGid.value}/import/preview?${qs.toString()}` | `ExcelController#previewImport` |
 | `commitImport` | POST | `/import-executions/${importPreview.value.execGid}/commit` | `ExcelController#commitImport` |
 | `openHistory` | GET | `/materials/${relUnitGid.value}/approval-history` | `ApprovalController#approvalHistory` |
@@ -187,7 +187,7 @@
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
 | `exportExcel` | POST | `/materials/${props.detail.relUnitGid}/query/export` | `ExcelController#exportQueryExcel` |
-| `exportCsv` | POST | `/materials/${props.detail.relUnitGid}/query/export-csv` | `MaterialController#exportQueryCsv` |
+| `exportCsv` | POST | `/materials/${props.detail.relUnitGid}/query/export-csv` | `WorkspaceQueryController#exportQueryCsv` |
 
 ### frontend/src/views/task/BindingSettingView.vue
 

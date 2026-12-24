@@ -51,3 +51,5 @@ rules: [M01, M04, M17, AT01, AT87]
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
 <!-- Wave 2 模板域收官同步（T11）：Excel/T1 导模已拆至 domain/T1BlockMapper + infra/TemplateWorkbookReader + application/TemplateExcelImportService + web/TemplateImportController，严守同批次编码预去重、事务外解析 Excel（ARCH-08）与零浮点读取（ARCH-07）。 -->
+
+<!-- Wave 2 T14 同步：只读查询入口迁入 module.query（WorkspaceQueryService / WorkspaceQueryController），关联测试仅切换读入口调用，本域业务规则无变更。 -->

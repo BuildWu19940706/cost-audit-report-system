@@ -6,6 +6,7 @@ import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.excel.ExcelService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.HeaderAssembler;
 import com.pipeline.report.module.template.TemplateService;
@@ -40,6 +41,7 @@ class DynamicHeaderExportTest {
     @Autowired private MenuAuthAdapter auth;
     @Autowired private TemplateService templates;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private TaskBindingService bindings;
     @Autowired private ExcelService excel;
     private long originalAssets;
@@ -238,6 +240,7 @@ class DynamicHeaderExportTest {
                 assertTrue(hasText(o, String.valueOf(item.get("itemCode"))));
             }
         }
+        bindings.ensureDefaultQueryMaterial(1001L);
         long queryRel = materialRel("Q-01");
         var ex = assertThrows(BizException.class, () -> excel.exportMergedPresentation(List.of(assets.rel(), queryRel), PERIOD));
         assertEquals("VALIDATION_ERROR", ex.getCode());
@@ -348,7 +351,7 @@ class DynamicHeaderExportTest {
     }
 
     private long materialRel(String code) {
-        var materials = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        var materials = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return id(list(materials, "items").stream().filter(m -> code.equals(m.get("costMonitorId"))).findFirst().orElseThrow(), "relUnitGid");
     }
 

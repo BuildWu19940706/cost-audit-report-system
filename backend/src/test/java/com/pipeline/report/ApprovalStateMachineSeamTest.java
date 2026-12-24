@@ -11,6 +11,7 @@ import com.pipeline.report.module.approval.domain.QualificationEvaluator;
 import com.pipeline.report.module.approval.facade.ApprovalFacade;
 import com.pipeline.report.module.approval.web.ApprovalController;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskAndVersionService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -38,6 +39,7 @@ class ApprovalStateMachineSeamTest {
     @Autowired private TaskBindingService bindings;
     @Autowired private TaskAndVersionService taskAndVersionService;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private ApprovalUseCase approvalUseCase;
     @Autowired private ReopenMaterialUseCase reopenMaterialUseCase;
     @Autowired private ApprovalFacade approvalFacade;
@@ -359,7 +361,7 @@ class ApprovalStateMachineSeamTest {
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         bindings.registerNewMaterial(1001L, code, "状态机测试_" + code, "", verGid, List.of("ORG_EAST"), false);
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> code.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())

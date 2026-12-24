@@ -5,6 +5,7 @@ import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -36,6 +37,7 @@ class Cr010PeriodSplitTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private CalcAndValidateService calc;
     @Autowired private PeriodResolver periodResolver;
     @Autowired private JdbcTemplate jdbc;
@@ -190,12 +192,12 @@ class Cr010PeriodSplitTest {
         jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
                 com.pipeline.report.common.JsonUtils.toJson(states), rel);
 
-        Map<String, Object> d2025 = fill.getMaterialDetail(rel, "BLK_DIM", "YEAR:2025", 1, 20);
+        Map<String, Object> d2025 = workspaceQuery.getMaterialDetail(rel, "BLK_DIM", "YEAR:2025", 1, 20);
         assertEquals("COMPLETE", ((Map<String, Object>) ((Map<String, Object>) d2025.get("blockStates")).get("BLK_DIM")).get("completeness"));
-        Map<String, Object> d2023 = fill.getMaterialDetail(rel, "BLK_DIM", "YEAR:2023", 1, 20);
+        Map<String, Object> d2023 = workspaceQuery.getMaterialDetail(rel, "BLK_DIM", "YEAR:2023", 1, 20);
         assertEquals("INCOMPLETE", ((Map<String, Object>) ((Map<String, Object>) d2023.get("blockStates")).get("BLK_DIM")).get("completeness"));
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         Map<String, Object> item = ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(x -> "CR010_STATE".equals(x.get("costMonitorId"))).findFirst().orElseThrow();
         assertEquals(true, item.get("incomplete"), "任一期不完整必须在列表聚合显示");
@@ -227,7 +229,7 @@ class Cr010PeriodSplitTest {
         BizException writeEx = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_DIM",
                 Map.of("periodKey", "YEAR:2024", "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("val", "1"))))));
         assertEquals("PERIOD_NOT_ALLOWED", writeEx.getCode());
-        BizException readEx = assertThrows(BizException.class, () -> fill.getMaterialDetail(rel, "BLK_DIM", "YEAR:2024", 1, 20));
+        BizException readEx = assertThrows(BizException.class, () -> workspaceQuery.getMaterialDetail(rel, "BLK_DIM", "YEAR:2024", 1, 20));
         assertEquals("PERIOD_NOT_ALLOWED", readEx.getCode());
     }
 

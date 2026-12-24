@@ -7,6 +7,7 @@ import com.pipeline.report.common.ValidationIssue;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -33,6 +34,7 @@ class CalcCrossOrgAndValidationSeamTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private ApprovalService approval;
     @Autowired private CalcAndValidateService calc;
 
@@ -347,7 +349,7 @@ class CalcCrossOrgAndValidationSeamTest {
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         bindings.registerNewMaterial(1001L, code, "资料_" + code, "", verGid, compIds, false);
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, compIds);
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, compIds);
         Map<String, Long> relByComp = new LinkedHashMap<>();
         for (Map<String, Object> item : (List<Map<String, Object>>) listed.get("items")) {
             if (code.equals(item.get("costMonitorId")) && !Boolean.TRUE.equals(item.get("virtualDrilldown"))) {
@@ -359,7 +361,7 @@ class CalcCrossOrgAndValidationSeamTest {
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> loadBlockRows(long relUnitGid, String blockKey) {
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, blockKey, "TASK_PERIOD", 1, 100);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, blockKey, "TASK_PERIOD", 1, 100);
         return (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
     }
 }

@@ -29,7 +29,7 @@
 | M08 | 项目身份与编码修改 | template-designer | 0 | ❌ |
 | M09 | 固定匹配字段配置 | template-designer | 0 | ❌ |
 | M10 | 固定期间及年度 | template-designer | 0 | ❌ |
-| M11 | 查询条件 | query-material, template-designer | 1 | ❌ |
+| M11 | 查询条件 | query-material, template-designer | 5 | ❌ |
 | M12 | 报表信息 | template-designer | 0 | ❌ |
 | M13 | 计算规则配置 | template-designer | 0 | ❌ |
 | M14 | 校验规则配置 | template-designer | 1 | ❌ |
@@ -132,7 +132,7 @@
 | E05 | 导出一致性 | excel-io | 0 | ❌ |
 | E06 | 标准回导与输出边界 | excel-io | 0 | ❌ |
 | E07 | 预置结构及名称行导出 | excel-io | 1 | ❌ |
-| G01 | 权限组合 | query-material, task-scope, write-guard | 2 | ❌ |
+| G01 | 权限组合 | query-material, task-scope, write-guard | 3 | ❌ |
 | G02 | 数据独立 | write-guard | 0 | BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions |
 | G03 | 规模及查询 | job-audit, query-material | 1 | ❌ |
 | G04 | 冲突及重复请求 | write-guard | 0 | ❌ |
@@ -220,9 +220,9 @@
 | AT63 | 任务期间单位调动；汇总当天同时选择某分公司及其下属单位 | aggregate, task-scope | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT64 | 上级已有完整汇总并取得资格，随后下级改数 | aggregate | 6 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT65 | 某单位本期整表无业务 | approval, fill-workspace | 8 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards |
-| AT66 | 有对应菜单访问权的人员办理所列操作，随后在冻结版本中单独重开甲表 | approval, fetch, fill-workspace, write-guard | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT67 | 同一绑定版本下仅调整页签顺序，随后在允许编辑的节点修改一个受审块金额 | approval, fill-workspace | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT68 | 填报页按块选择单位及合并查询 | fill-workspace, template-designer | 2 | ❌ |
+| AT66 | 有对应菜单访问权的人员办理所列操作，随后在冻结版本中单独重开甲表 | approval, fetch, write-guard | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT67 | 同一绑定版本下仅调整页签顺序，随后在允许编辑的节点修改一个受审块金额 | approval, fill-workspace | 5 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT68 | 填报页按块选择单位及合并查询 | fill-workspace, query-material, template-designer | 4 | ❌ |
 | AT69 | 填报页合并导出 | excel-io | 1 | ❌ |
 | AT70 | 独立控制明细块的手动新增和标准回导 | excel-io, fill-workspace, template-designer | 5 | ❌ |
 | AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 2 | ❌ |
@@ -233,7 +233,7 @@
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 5 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 8 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
+| AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 9 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 5 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |

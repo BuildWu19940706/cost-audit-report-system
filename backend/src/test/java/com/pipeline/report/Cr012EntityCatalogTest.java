@@ -5,6 +5,7 @@ import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -42,6 +43,7 @@ class Cr012EntityCatalogTest {
     @Autowired TemplateService templates;
     @Autowired TaskBindingService bindings;
     @Autowired MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired MenuAuthAdapter users;
     @Autowired JdbcTemplate jdbc;
 
@@ -279,7 +281,7 @@ class Cr012EntityCatalogTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> firstRow(Long relUnitGid, String blockKey) {
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, blockKey, "TASK_PERIOD", 1, 20);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, blockKey, "TASK_PERIOD", 1, 20);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
         assertEquals(1, rows.size());
         return rows.get(0);

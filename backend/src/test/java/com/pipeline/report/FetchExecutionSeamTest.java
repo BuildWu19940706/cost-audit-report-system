@@ -6,6 +6,7 @@ import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fetch.FetchExecutionService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -81,6 +82,7 @@ class FetchExecutionSeamTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private FetchExecutionService fetch;
     @Autowired private FakeExternalFetchAdapter fakeFetchAdapter;
     @Autowired private JdbcTemplate jdbc;
@@ -436,7 +438,7 @@ class FetchExecutionSeamTest {
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         bindings.registerNewMaterial(1001L, code, "复合主键资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> code.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())
@@ -446,7 +448,7 @@ class FetchExecutionSeamTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, String> loadCompositeAmounts(long relUnitGid) {
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "BLK_DTL", "TASK_PERIOD", 1, 100);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, "BLK_DTL", "TASK_PERIOD", 1, 100);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
         Map<String, String> out = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
@@ -497,7 +499,7 @@ class FetchExecutionSeamTest {
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         bindings.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> code.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())
@@ -551,7 +553,7 @@ class FetchExecutionSeamTest {
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         bindings.registerNewMaterial(1001L, code, "维度取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> code.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())
@@ -561,7 +563,7 @@ class FetchExecutionSeamTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, Map<String, Object>> loadDimensionRows(long relUnitGid) {
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "BLK_DIM", "TASK_PERIOD", 1, 100);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, "BLK_DIM", "TASK_PERIOD", 1, 100);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
         Map<String, Map<String, Object>> result = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
@@ -616,7 +618,7 @@ class FetchExecutionSeamTest {
             jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE TASK_GID = 1001 AND COST_MONITOR_ID = ?", code);
         }
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> code.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())
@@ -626,7 +628,7 @@ class FetchExecutionSeamTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, Map<String, Object>> loadDetailValuesByKey(long relUnitGid, String periodKey, String keyField) {
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "BLK_DTL", periodKey, 1, 100);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, "BLK_DTL", periodKey, 1, 100);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
         Map<String, Map<String, Object>> result = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
@@ -683,7 +685,7 @@ class FetchExecutionSeamTest {
         Map<String, Object> entSaved = templates.saveDraft(entVer, Map.of("blocks", entBlocks));
         templates.publishDraft(entVer, ((Number) entSaved.get("draftRev")).intValue(), "PUB-W1-06-ENT");
         bindings.registerNewMaterial(1001L, "FCH_W1_06_ENT", "实体空集资料", "", entVer, List.of("ORG_EAST"), false);
-        long entRel = ((List<Map<String, Object>>) fill.listMaterials(1001L, 2001L, List.of("ORG_EAST")).get("items")).stream()
+        long entRel = ((List<Map<String, Object>>) workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST")).get("items")).stream()
                 .filter(i -> "FCH_W1_06_ENT".equals(i.get("costMonitorId")))
                 .map(i -> ((Number) i.get("relUnitGid")).longValue()).findFirst().orElseThrow();
 

@@ -6,6 +6,7 @@ import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -46,6 +47,7 @@ class DetailBlockControlAndSingleExportTest {
     @Autowired TemplateService templates;
     @Autowired TaskBindingService bindings;
     @Autowired MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired CalcAndValidateService calc;
     @Autowired JdbcTemplate jdbc;
     private String url;
@@ -266,7 +268,7 @@ class DetailBlockControlAndSingleExportTest {
 
         fill.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50")))));
         calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, false);
-        Map<String, Object> afterCalc = (Map<String, Object>) ((List<?>) ((Map<?, ?>) fill.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
+        Map<String, Object> afterCalc = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals("100", String.valueOf(((Map<?, ?>) afterCalc.get("values")).get("calcAmt")));
         assertEquals("CALCULATED", ((Map<?, ?>) afterCalc.get("valueStates")).get("calcAmt"));
 
@@ -277,13 +279,13 @@ class DetailBlockControlAndSingleExportTest {
 
         // forceOverwriteManual=false 不覆盖人工值
         calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, false);
-        Map<String, Object> keptRow = (Map<String, Object>) ((List<?>) ((Map<?, ?>) fill.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
+        Map<String, Object> keptRow = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals("999", String.valueOf(((Map<?, ?>) keptRow.get("values")).get("calcAmt")));
         assertEquals("MANUAL_OVERRIDE", ((Map<?, ?>) keptRow.get("valueStates")).get("calcAmt"));
 
         // forceOverwriteManual=true 恢复公式值与 CALCULATED 状态
         calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, true);
-        Map<String, Object> restoredRow = (Map<String, Object>) ((List<?>) ((Map<?, ?>) fill.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
+        Map<String, Object> restoredRow = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals("100", String.valueOf(((Map<?, ?>) restoredRow.get("values")).get("calcAmt")));
         assertEquals("CALCULATED", ((Map<?, ?>) restoredRow.get("valueStates")).get("calcAmt"));
 
@@ -357,12 +359,12 @@ class DetailBlockControlAndSingleExportTest {
         assertEquals("MANUAL_OVERRIDE", JsonUtils.parseMap(entStateAfterOverride).get("ACC_NET_VAL"));
 
         calc.executeCalculate(entRel, "BLK_E", "TASK_PERIOD", null, false);
-        Map<String, Object> entKept = (Map<String, Object>) ((List<?>) ((Map<?, ?>) fill.getMaterialDetail(entRel, "BLK_E", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
+        Map<String, Object> entKept = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(entRel, "BLK_E", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals(0, new java.math.BigDecimal("777").compareTo(new java.math.BigDecimal(String.valueOf(((Map<?, ?>) entKept.get("values")).get("ACC_NET_VAL")))));
         assertEquals("MANUAL_OVERRIDE", ((Map<?, ?>) entKept.get("valueStates")).get("ACC_NET_VAL"));
 
         calc.executeCalculate(entRel, "BLK_E", "TASK_PERIOD", null, true);
-        Map<String, Object> entRestored = (Map<String, Object>) ((List<?>) ((Map<?, ?>) fill.getMaterialDetail(entRel, "BLK_E", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
+        Map<String, Object> entRestored = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(entRel, "BLK_E", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals(0, new java.math.BigDecimal("100").compareTo(new java.math.BigDecimal(String.valueOf(((Map<?, ?>) entRestored.get("values")).get("ACC_NET_VAL")))));
         assertEquals("CALCULATED", ((Map<?, ?>) entRestored.get("valueStates")).get("ACC_NET_VAL"));
 
@@ -480,7 +482,7 @@ class DetailBlockControlAndSingleExportTest {
                 Map.of("itemKey", "I2", "values", Map.of("flag", "是")),
                 Map.of("itemKey", "I3", "values", Map.of("flag", 1))
         )));
-        List<Map<String, Object>> dimRows = (List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(relGid, "BLK_DIM", "TASK_PERIOD", 1, 20).get("data")).get("rows");
+        List<Map<String, Object>> dimRows = (List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(relGid, "BLK_DIM", "TASK_PERIOD", 1, 20).get("data")).get("rows");
         for (Map<String, Object> r : dimRows) {
             assertEquals(Boolean.TRUE, ((Map<?, ?>) r.get("values")).get("flag"));
         }
@@ -490,7 +492,7 @@ class DetailBlockControlAndSingleExportTest {
                 Map.of("recordKey", "B2", "values", Map.of("name", "二", "flag", "是")),
                 Map.of("recordKey", "B3", "values", Map.of("name", "三", "flag", 1))
         )));
-        List<Map<String, Object>> dtlRows = (List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(relGid, "BLK_DTL", "TASK_PERIOD", 1, 20).get("data")).get("rows");
+        List<Map<String, Object>> dtlRows = (List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(relGid, "BLK_DTL", "TASK_PERIOD", 1, 20).get("data")).get("rows");
         assertEquals(3, dtlRows.size());
         for (Map<String, Object> r : dtlRows) {
             assertEquals(Boolean.TRUE, ((Map<?, ?>) r.get("values")).get("flag"));

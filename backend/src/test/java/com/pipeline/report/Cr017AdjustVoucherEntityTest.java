@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -35,6 +36,7 @@ class Cr017AdjustVoucherEntityTest {
     @Autowired TemplateService templates;
     @Autowired TaskBindingService bindings;
     @Autowired MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired MenuAuthAdapter users;
     @Autowired JdbcTemplate jdbc;
 
@@ -129,7 +131,7 @@ class Cr017AdjustVoucherEntityTest {
         assertEquals(0, new java.math.BigDecimal("234.56")
                 .compareTo(new java.math.BigDecimal(String.valueOf(row.get("ADJ_AMT")))));
 
-        Map<String, Object> loaded = fill.getMaterialDetail(relUnit, BLOCK_KEY, "TASK_PERIOD", 1, 20);
+        Map<String, Object> loaded = workspaceQuery.getMaterialDetail(relUnit, BLOCK_KEY, "TASK_PERIOD", 1, 20);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) loaded.get("data")).get("rows");
         assertEquals(1, rows.size());
         Map<String, Object> values = (Map<String, Object>) rows.get(0).get("values");

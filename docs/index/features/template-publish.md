@@ -61,3 +61,5 @@ rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 <!-- Wave 2 模板核心拆解同步（T10）：两段式发布按升序联锁模板主表（TemplateRepository#lockTemplatesForUpdateInOrder）与版本行，并按 PROFILE_GID 确定性排序比对取数路由签名快照。 -->
 
 <!-- Wave 2 模板域收官同步（T11）：TemplateService 已清理全部残余 SQL 与大段实现，仅保留极薄向后兼容委托；table_ownership.json 中 module.template 全部历史豁免清零。 -->
+
+<!-- Wave 2 T14 同步：只读查询入口迁入 module.query（WorkspaceQueryService / WorkspaceQueryController），关联测试仅切换读入口调用，本域业务规则无变更。 -->
