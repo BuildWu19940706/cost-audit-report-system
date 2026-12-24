@@ -36,9 +36,9 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| POST | `/api/v1/materials/{relUnitGid}/calculate` | `CalcController#calculate` | `calcService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
-| POST | `/api/v1/materials/{relUnitGid}/validate` | `CalcController#validate` | `calcService.validateMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
-| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `CalcController#previewValidationSource` | `calcService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
+| POST | `/api/v1/materials/{relUnitGid}/calculate` | `CalcController#calculate` | `calculationService.executeCalculate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runCalc` |
+| POST | `/api/v1/materials/{relUnitGid}/validate` | `CalcController#validate` | `validationService.executeValidate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
+| POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `CalcController#previewValidationSource` | `previewService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
 
 ## EntityCatalogController
 

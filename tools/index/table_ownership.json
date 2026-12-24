@@ -526,24 +526,6 @@
       "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.calc.CalcAndValidateService",
-      "method": "persistBlockLineage",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 改调 FillInstanceFacade 更新修订与块状态"
-    },
-    {
-      "class": "com.pipeline.report.module.calc.CalcAndValidateService",
-      "method": "validateMaterial",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 改调 FillInstanceFacade 更新校验状态"
-    },
-    {
       "class": "com.pipeline.report.module.aggregate.UnitAggregationService",
       "method": "executeAggregate",
       "table": "OOS_PC_SOURCE_IND_REL_UNIT",

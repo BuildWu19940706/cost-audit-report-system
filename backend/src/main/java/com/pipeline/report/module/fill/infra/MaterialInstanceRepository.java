@@ -157,4 +157,33 @@ public class MaterialInstanceRepository {
         }
         if (updated != 1) throw new BizException("REV_CONFLICT", "审批轮次已变化", null, true);
     }
+
+    // @feature calc-validate @rule C14
+    public Map<String, Object> mergeBlockMetadata(com.pipeline.report.kernel.guard.InstanceSnapshot snap,
+            Collection<com.pipeline.report.module.fill.facade.FillInstanceFacade.BlockMetadata> updates, String actor) {
+        var states = new LinkedHashMap<>(snap.blockState());
+        if (updates.isEmpty()) return states;
+        String last = periodResolver.defaultPeriod(periodResolver.resolve(snap.relUnitGid()));
+        boolean touchedLineage = false;
+        for (var patch : updates) {
+            var state = new LinkedHashMap<>(PeriodResolver.readBlockState(states, patch.blockKey(), patch.periodKey(), last));
+            if (patch.lineage() != null) {
+                touchedLineage = true;
+                state.put("lineage", patch.lineage());
+            } else {
+                state.put("validationStatus", patch.passed() ? "PASSED" : "FAILED");
+                state.put("validatedDataRev", snap.dataRev());
+                state.put("issueCount", patch.issueCount());
+            }
+            PeriodResolver.writeBlockState(states, patch.blockKey(), patch.periodKey(), state, last);
+        }
+        if (touchedLineage) {
+            jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                    JsonCodec.toJson(states), Timestamp.from(java.time.Instant.now()), actor, snap.relUnitGid());
+        } else {
+            jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
+                    JsonCodec.toJson(states), snap.relUnitGid());
+        }
+        return states;
+    }
 }

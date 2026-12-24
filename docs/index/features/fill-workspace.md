@@ -95,6 +95,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 - 维度表保存时，`RowChangePlanner#invalidateStaleManualOverrides` 与 `RowChangePlanner#crossRowInvalidations` 监测规范值发生变化的输入字段，按同行链式传递依赖与跨行合计依赖自动清除受影响公式目标格过期的 `MANUAL_OVERRIDE` 状态（兼容 `FIELD_REF`/`BIN_OP`/`FUNC`/`EXPR_TEXT` 与 `AGG_RANGE`），使后续重算覆盖过期人工值；改无关字段保持覆盖值不变。
 - `WorkspaceQueryController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`；工作台单单位分份明细全量 CSV 导出经 `csvExportIntegrity.ts#collectAllDetailRows` 固定透传 `periodKey` 并逐页锁定 `relUnitGid`/`blockKey`/`periodKey`/`dataRev`，中途变更立即中止（P0-01 / G1）。
+- `FillInstanceLockCoordinator#mergeBlockStatesWithoutRevBump` 只接受已通过写入复核的持锁实例。计算可合并块血缘，校验可合并校验状态和问题数，`validatedDataRev` 取持锁实例的当前修订。保留最新的完整性、待更新标记及末年兼容键，元数据写入不递增 `DATA_REV`。
 - `BLOCK_STATE_JSON` 更新（含下级改数标记 `dependencyStale`）前统一使用 `SELECT ... FOR UPDATE` 行锁防并发覆盖；`FillInstanceLockCoordinator#bumpRevisionAndMergeBlockState` 升级修订前先加锁重读，避免请求开始时的快照覆盖汇总写入的 `completeness`。
 - “待更新”只对仍启用跨单位汇总的块展示（CR-015）：详情 `effectiveBlockStates` 与编制列表 `hasDependencyStale` 按块 `unitAggregation.enabled` / 预置表标记过滤，未启用汇总块的历史标记不下发；库内标记不清理，页面刷新即不再显示，重新启用并汇总后由汇总动作清除。
 - 明细/实体行（`DTL_JSON`、`ENTITY`）的删除与存在性判定统一按 `REL_UNIT_GID + BLOCK_KEY + PERIOD_KEY + RECORD_KEY` 限定本期（F04），跨期间主键不得删除或覆盖本期数据。

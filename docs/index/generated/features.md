@@ -7,7 +7,7 @@
 | [aggregate](../features/aggregate.md) | 跨单位维度汇总 | 10 | AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, H01, H02, H03, H04, H05, H06, H07, H08, H09, H10, R59, R60 |
 | [approval](../features/approval.md) | 整表审批与取数资格 | 18 | A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, AT15, AT22, AT65, AT66, AT67 |
 | [binding](../features/binding.md) | 报送设置绑定与换版 | 8 | AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, S07, S08, V04 |
-| [calc-validate](../features/calc-validate.md) | 计算与校验引擎及溯源预览 | 18 | AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, AT88, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C12, C13, C14, R64 |
+| [calc-validate](../features/calc-validate.md) | 计算与校验引擎及溯源预览 | 33 | AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, AT88, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C12, C13, C14, R64 |
 | [data-version](../features/data-version.md) | 监审数据版本管理与取数方案绑定 | 3 | V01, V02, V03, AT79, AT16, AT18 |
 | [excel-io](../features/excel-io.md) | 数据 Excel 导入导出 | 34 | AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E02, E03, E04, E05, E06, E07, F07 |
 | [fetch](../features/fetch.md) | 接口取数与多版本取数方案路由 | 22 | AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09 |
