@@ -27,6 +27,8 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 
 `ExcelController#commitImport` 按预检执行号提交。`ExcelController#exportMerged` 合并多份资料的展示文件，区别于一份资料选择多个单位。
 
+T12 同步说明　回导提交仍先按 EXCEL_IMPORT 锁定并复核实例，再通过 `MaterialFillService#saveGeneratedBlockData` 委托填报用例写入，多个块共用外层事务。
+
 ## 入口与规则
 
 旧动态表头入口委托给 `engine.grid.DynamicHeaderExportResolver#resolve`，保留原分组键，隐藏空槽时保留正文实填 0 的列。

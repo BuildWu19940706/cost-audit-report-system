@@ -57,6 +57,11 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
     @Override
     public LockedInstanceContext lockInstances(Collection<Long> targetRelUnitGids, boolean includeDependentParents,
                                                 InstanceLockPolicy policy) {
+        return lockPrepared(targetRelUnitGids, includeDependentParents, policy, Map.of());
+    }
+
+    private LockedInstanceContext lockPrepared(Collection<Long> targetRelUnitGids, boolean includeDependentParents,
+                                                InstanceLockPolicy policy, Map<Long, Set<Long>> parents) {
         auth.requireMenu(policy.menuCode());
         var targets = new TreeSet<>(targetRelUnitGids);
         LockScope scope = currentScope();
@@ -75,7 +80,7 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
                 }
             }
             if (includeDependentParents && scope.prepared.add(id)) {
-                lockIds.addAll(ledger.findDependentParentRelUnitGids(id));
+                lockIds.addAll(parents.containsKey(id) ? parents.get(id) : ledger.findDependentParentRelUnitGids(id));
             }
         }
         for (long id : lockIds) {
@@ -99,6 +104,8 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
                     yield active;
                 }
             };
+            if (policy.guard() == InstanceLockPolicy.Guard.WRITABLE) scope.writable.add(id);
+            scope.targets.add(id);
             snapshots.put(id, snap);
         }
         return new LockedInstanceContext(snapshots);
@@ -127,6 +134,8 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
 
     private final class LockScope implements TransactionSynchronization {
         final Set<Long> locked = new HashSet<>();
+        final Set<Long> targets = new HashSet<>();
+        final Set<Long> writable = new HashSet<>();
         final Set<Long> prepared = new HashSet<>();
         final Map<Long, String> changed = new LinkedHashMap<>();
 
@@ -154,5 +163,71 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
                 log.error("数据已提交，补标新增汇总引用失败，来源实例 {}", changed.keySet(), ex);
             }
         }
+    }
+
+    // @feature fill-workspace @rule AT73
+    @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public <T> T withLockedInstances(Collection<Long> targets, InstanceLockPolicy policy,
+                                     java.util.function.Function<LockedInstanceContext, T> action) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            return action.apply(lockInstances(targets, true, policy));
+        }
+        // 独立提交先预查依赖，缩短持锁事务；外层事务则复用首轮已锁集合。
+        auth.requireMenu(policy.menuCode());
+        var ids = new TreeSet<>(targets);
+        Map<Long, Set<Long>> parents = new HashMap<>();
+        for (long id : ids) {
+            guard.requireReadable(id);
+            parents.put(id, ledger.findDependentParentRelUnitGids(id));
+        }
+        return new TransactionTemplate(transactions).execute(status ->
+                action.apply(lockPrepared(ids, true, policy, parents)));
+    }
+
+    // @feature fill-workspace @rule AT09
+    @Override
+    public int bumpRevisionAndMergeBlockState(long id, String blockKey, String periodKey) {
+        if (!currentScope().writable.contains(id)) throw new IllegalStateException("未完成写入复核");
+        var ctx = guard.requireReadable(id);
+        var now = Timestamp.from(Instant.now());
+        String user = UserContext.require().getUsername();
+        int revision = instances.bump(ctx, blockKey, periodKey, user, now);
+        markDependentParentsStale(id, user, now);
+        return revision;
+    }
+
+    // @feature fill-workspace @rule AT65
+    @Override
+    public void applyReopenFreezeOverride(long id, long previousRound, long newRound) {
+        auth.requireMenu("REOPEN_FROZEN");
+        var snap = requireLockedTarget(id);
+        if (!"COMPLETED".equals(snap.processNode()) || !Objects.equals(previousRound, snap.currentRoundGid())
+                || !instances.isOpenDraft(id, newRound)) {
+            throw new BizException("REV_CONFLICT", "重开轮次与实例不一致", null, true);
+        }
+        instances.reopen(id, previousRound, newRound, snap.versionFrozen(), UserContext.require().getUsername());
+    }
+
+    private InstanceSnapshot requireLockedTarget(long id) {
+        if (!currentScope().targets.contains(id)) throw new IllegalStateException("实例未按锁序完成复核");
+        var snap = guard.requireReadable(id);
+        guard.requireTaskAndBindingActive(snap);
+        if (snap.queryOnly()) throw new BizException("FORBIDDEN", "查询资料不参与审批");
+        return snap;
+    }
+
+    // @feature fill-workspace @rule AT65
+    @Override
+    public void updateApprovalPointer(long id, long expectedRound, ApprovalChange change) {
+        Objects.requireNonNull(change);
+        auth.requireMenu(change instanceof Submitted ? "REPORT_FILL" :
+                change instanceof Withdrawn ? "WITHDRAW" : "APPROVAL_CENTER");
+        var snap = requireLockedTarget(id);
+        if (snap.effectiveFrozen()) throw new BizException("FROZEN", "当前资料已冻结");
+        if (!Objects.equals(snap.currentRoundGid(), expectedRound)) {
+            throw new BizException("REV_CONFLICT", "审批轮次已变化", null, true);
+        }
+        instances.updateApprovalPointer(id, expectedRound, change, UserContext.require(), Timestamp.from(Instant.now()));
     }
 }

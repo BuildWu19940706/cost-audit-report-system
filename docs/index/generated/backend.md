@@ -1034,7 +1034,7 @@
 
 ### MaterialController
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 28 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 22 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1044,13 +1044,7 @@
 | `getMaterial` | public | — | `fillService.getMaterialDetail` |
 | `getAllBlocks` | public | — | `fillService.getAllBlocksPreview` |
 | `getMultiOrgData` | public | — | `fillService.getMultiOrgBlockData` |
-| `reviewCopiedAggregation` | public | — | `fillService.reviewCopiedAggregation` |
 | `listAggregateCandidates` | public | — | `aggregationService.listAggregationCandidates` |
-| `saveBlock` | public | — | `fillService.saveBlockData` |
-| `saveMultiOrgBlock` | public | — | `fillService.saveMultiOrgBlockData` |
-| `setBusinessState` | public | — | `fillService.setBusinessState` |
-| `freeze` | public | — | `fillService.setSingleFreeze` |
-| `unfreeze` | public | — | `fillService.setSingleFreeze` |
 | `reopen` | public | — | `fillService.reopenCompleted` |
 | `calculate` | public | — | `calcService.executeCalculate` |
 | `validate` | public | — | `calcService.validateMaterial` |
@@ -1069,7 +1063,7 @@
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 73 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 39 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1084,82 +1078,77 @@
 | `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `fetchProfileService.listLockedRoutesForTemplate`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `periodResolver.defaultPeriod`, `periodResolver.describe`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `getMultiOrgBlockData` | public | — | — |
 | `getMultiOrgBlockData (重载2)` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `saveMultiOrgBlockData` | public | — | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalizeForWrite`, `templateService.getVersionDetail` |
+| `saveMultiOrgBlockData` | public | — | — |
 | `loadMultiOrgFilteredRows` | public | — | — |
 | `selectedCompanies` | private | — | — |
 | `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `matchesFilters` | private | — | — |
 | `getAllBlocksPreview` | public | — | — |
 | `lockedContext` | private | — | — |
-| `reviewCopiedAggregation` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
+| `reviewCopiedAggregation` | public | — | — |
 | `saveBlockData` | public | — | — |
 | `saveGeneratedBlockData` | public | — | — |
-| `saveBlockData (重载2)` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record`, `authAdapter.requireMenu`, `periodResolver.normalizeForWrite`, `templateService.getVersionDetail` |
-| `validateExistingDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
-| `insertDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
-| `setBusinessState` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
-| `setSingleFreeze` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
-| `reopenCompleted` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
-| `hasAnyBusinessData` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `templateService.listEntityDataCatalogs` |
-| `bumpInstanceRevisionAndNotifyParents` | private | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
-| `loadBlockRows` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
+| `setBusinessState` | public | — | — |
+| `setSingleFreeze` | public | — | — |
+| `reopenCompleted` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND | `auditLogService.record` |
+| `hasAnyBusinessData` | public | — | — |
+| `loadBlockRows` | public | — | — |
 | `countBlockRows` | private | OOS_PC_RPT_DTL_DATA | — |
-| `loadEntityRows` | private | — | — |
-| `readColumnIgnoreCase` | private | — | — |
-| `saveEntityRows` | private | — | `auditLogService.record`, `authAdapter.requireMenu` |
-| `entityValuesEqual` | private | — | — |
-| `resolveEntityTable` | public | — | `templateService.findEntityCatalogByGid` |
-| `requireEntityTable` | private | — | — |
-| `legacyEntityTableByGid` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
-| `legacyEntityTableByBusinessType` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
-| `resolveEntityPk` | public | — | `templateService.findEntityCatalogByTable` |
-| `convertEntityColumnValue` | private | — | — |
-| `tryParseBooleanFlag` | private | — | — |
-| `parseBooleanFlag` | private | — | — |
+| `resolveEntityTable` | public | — | — |
+| `resolveEntityPk` | public | — | — |
 | `itemsByKey` | public | — | — |
 | `cellConfigOf` | public | — | — |
 | `cellDataType` | public | — | — |
-| `normalizeRowValues` | private | — | — |
-| `validateRowConstraints` | private | — | — |
-| `filterNonNullValues` | private | — | — |
-| `mergeRowData` | private | — | — |
-| `mergeValueStates` | private | — | — |
-| `mergeValueStates (重载2)` | private | — | — |
-| `isValueEquivalent` | private | — | — |
-| `invalidateStaleManualOverrides` | private | — | — |
-| `invalidateCrossRowManualOverrides` | private | OOS_PC_RPT_DIM_DATA | — |
-| `isRuleAffectedByCrossRowChanges` | private | — | — |
-| `collectRuleInputFields` | private | — | — |
-| `collectCalcTargets` | private | — | — |
-| `hasIncomingDataValues` | private | — | — |
-| `enforceCellWriteProtection` | private | — | `authAdapter.requireMenu` |
-| `sameCellValue` | private | — | — |
-| `parseQuietly` | private | — | — |
-| `canonicalCellValue` | private | — | — |
-| `isValidDateText` | private | — | — |
-| `cellEnumCode` | private | — | — |
-| `loadAllowedEnumValues` | private | OOS_PC_RPT_RESOURCE | — |
 | `effectiveBlockStates` | private | — | — |
 | `blockSupportsAggregation` | private | — | — |
 | `rawAggregationEnabled` | private | — | — |
 | `aggregatableBlockKeys` | private | — | — |
-| `summarizePeriodCompleteness` | private | — | `periodResolver.allowedPeriods` |
+| `summarizePeriodCompleteness` | private | — | — |
 | `hasDependencyStale` | private | — | — |
 | `hasIncompleteBlock` | private | — | — |
 
 ## com.pipeline.report.module.fill.application
 
+### ApplyGeneratedBlockChanges
+
+`backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` · class · @Service · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `saveGeneratedBlockData` | public | — | — |
+| `hasAnyBusinessData` | public | — | — |
+| `loadBlockRows` | public | — | — |
+| `copyBlockData` | public | — | — |
+| `block` | private | — | — |
+| `recordChanges` | private | — | — |
+| `migrateBlockData` | public | — | — |
+
+### BlockDataReader
+
+`backend/src/main/java/com/pipeline/report/module/fill/application/BlockDataReader.java` · class · @Service · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `hasAnyBusinessData` | public | — | — |
+| `loadBlockRows` | public | — | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
+
 ### FillInstanceLockCoordinator
 
-`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 5 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 11 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `lockReadable` | public | — | — |
 | `lockWritable` | public | — | — |
 | `lockInstances` | public | — | — |
+| `lockPrepared` | private | — | — |
 | `markDependentParentsStale` | public | — | — |
 | `currentScope` | private | — | — |
+| `withLockedInstances` | public | — | — |
+| `bumpRevisionAndMergeBlockState` | public | — | — |
+| `applyReopenFreezeOverride` | public | — | — |
+| `requireLockedTarget` | private | — | — |
+| `updateApprovalPointer` | public | — | — |
 
 ### FillInstanceLockCoordinator.LockScope
 
@@ -1169,15 +1158,129 @@
 |---|---|---|---|
 | `afterCommit` | public | — | — |
 
+### InstanceStateUseCase
+
+`backend/src/main/java/com/pipeline/report/module/fill/application/InstanceStateUseCase.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `lockedContext` | private | — | — |
+| `reviewCopiedAggregation` | public | — | `auditLogService.record` |
+| `setBusinessState` | public | — | `auditLogService.record` |
+| `setSingleFreeze` | public | — | `auditLogService.record` |
+
+### SaveBlockUseCase
+
+`backend/src/main/java/com/pipeline/report/module/fill/application/SaveBlockUseCase.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `saveBlockData` | public | — | — |
+| `save` | package | — | `periodResolver.normalizeForWrite` |
+| `validateExistingDetailRows` | private | — | — |
+| `loadAllowedEnumValues` | private | OOS_PC_RPT_RESOURCE | — |
+
+### SaveMultiOrgUseCase
+
+`backend/src/main/java/com/pipeline/report/module/fill/application/SaveMultiOrgUseCase.java` · class · @Service · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `saveMultiOrgBlockData` | public | — | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalizeForWrite` |
+
+## com.pipeline.report.module.fill.domain
+
+### BlockMigration
+
+`backend/src/main/java/com/pipeline/report/module/fill/domain/BlockMigration.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BlockMigration` | public | — | — |
+| `column` | private | — | — |
+| `columns` | public | — | — |
+| `remap` | public | — | — |
+| `physicalValues` | public | — | — |
+
+### CellConstraintValidator
+
+`backend/src/main/java/com/pipeline/report/module/fill/domain/CellConstraintValidator.java` · class · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `CellConstraintValidator` | private | — | — |
+| `tryParseBooleanFlag` | public | — | — |
+| `parseBooleanFlag` | public | — | — |
+| `itemsByKey` | public | — | — |
+| `cellConfigOf` | public | — | — |
+| `cellDataType` | public | — | — |
+| `normalizeRowValues` | public | — | — |
+| `validateRowConstraints` | public | — | — |
+| `isValidDateText` | public | — | — |
+| `cellEnumCode` | public | — | — |
+
+### RowChangePlanner
+
+`backend/src/main/java/com/pipeline/report/module/fill/domain/RowChangePlanner.java` · class · 18 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `RowChangePlanner` | private | — | — |
+| `Plan` | public | — | — |
+| `plan` | public | — | — |
+| `filterNonNullValues` | private | — | — |
+| `mergeRowData` | private | — | — |
+| `mergeValueStates` | public | — | — |
+| `isValueEquivalent` | public | — | — |
+| `delete` | public | — | — |
+| `protect` | public | — | — |
+| `sameCellValue` | public | — | — |
+| `parseQuietly` | package | — | — |
+| `canonicalCellValue` | private | — | — |
+| `invalidateStaleManualOverrides` | public | — | — |
+| `crossRowInvalidations` | public | — | — |
+| `isRuleAffectedByCrossRowChanges` | private | — | — |
+| `collectRuleInputFields` | private | — | — |
+| `collectCalcTargets` | public | — | — |
+| `hasIncomingDataValues` | public | — | — |
+
+### RowChangePlanner.Operation
+
+`backend/src/main/java/com/pipeline/report/module/fill/domain/RowChangePlanner.java` · enum · 0 个方法
+
 ## com.pipeline.report.module.fill.facade
 
 ### FillDataFacade
 
-`backend/src/main/java/com/pipeline/report/module/fill/facade/FillDataFacade.java` · interface · 0 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillDataFacade.java` · interface · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `saveGeneratedBlockData` | package | — | — |
 
 ### FillInstanceFacade
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
+
+### FillInstanceFacade.ApprovalChange
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
+
+### FillInstanceFacade.Passed
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
+### FillInstanceFacade.Returned
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
+### FillInstanceFacade.Submitted
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
+### FillInstanceFacade.Withdrawn
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
 
 ### InstanceLockPolicy
 
@@ -1203,15 +1306,96 @@
 
 ## com.pipeline.report.module.fill.infra
 
+### DimDataRepository
+
+`backend/src/main/java/com/pipeline/report/module/fill/infra/DimDataRepository.java` · class · @Repository · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `hasData` | public | OOS_PC_RPT_DIM_DATA | — |
+| `load` | public | OOS_PC_RPT_DIM_DATA | — |
+| `save` | public | OOS_PC_RPT_DIM_DATA | `auditLogService.record` |
+| `invalidateCrossRowManualOverrides` | private | OOS_PC_RPT_DIM_DATA | — |
+| `copy` | public | OOS_PC_RPT_DIM_DATA | — |
+| `migrate` | public | OOS_PC_RPT_DIM_DATA | — |
+
+### DtlDataRepository
+
+`backend/src/main/java/com/pipeline/report/module/fill/infra/DtlDataRepository.java` · class · @Repository · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `hasData` | public | OOS_PC_RPT_DTL_DATA | — |
+| `load` | public | OOS_PC_RPT_DTL_DATA | — |
+| `lockRevisions` | public | OOS_PC_RPT_DTL_DATA | — |
+| `save` | public | OOS_PC_RPT_DTL_DATA | `auditLogService.record` |
+| `insertDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
+| `copy` | public | OOS_PC_RPT_DTL_DATA | — |
+| `migrate` | public | OOS_PC_RPT_DTL_DATA | — |
+
+### EntityDataRepository
+
+`backend/src/main/java/com/pipeline/report/module/fill/infra/EntityDataRepository.java` · class · @Repository · 16 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `requireColumns` | public | — | — |
+| `catalog` | private | — | `templateService.findEntityCatalogByTable` |
+| `resolveEntityTable` | public | — | `templateService.findEntityCatalogByGid` |
+| `requireEntityTable` | private | — | — |
+| `legacyEntityTableByGid` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
+| `legacyEntityTableByBusinessType` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
+| `resolveEntityPk` | public | — | — |
+| `hasData` | public | — | `templateService.listEntityDataCatalogs` |
+| `lockRevisions` | public | — | — |
+| `loadEntityRows` | public | — | — |
+| `readColumnIgnoreCase` | private | — | — |
+| `saveEntityRows` | public | — | `auditLogService.record` |
+| `entityValuesEqual` | private | — | — |
+| `convertEntityColumnValue` | private | — | — |
+| `copyEntityRows` | public | — | — |
+| `migrateEntityRows` | public | — | — |
+
 ### MaterialInstanceRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 3 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 10 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `lock` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `markParentsStale` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `markStale` | private | — | — |
+| `bump` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
+| `businessState` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `freeze` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `review` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `isOpenDraft` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
+| `reopen` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `updateApprovalPointer` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
+
+## com.pipeline.report.module.fill.web
+
+### MaterialFillController
+
+`backend/src/main/java/com/pipeline/report/module/fill/web/MaterialFillController.java` · class · @RestController · 15 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BlockRequest` | public | — | — |
+| `MultiRequest` | public | — | — |
+| `BusinessRequest` | public | — | — |
+| `SaveResult` | public | — | — |
+| `MultiResult` | public | — | — |
+| `BusinessResult` | public | — | — |
+| `FreezeResult` | public | — | — |
+| `ReviewResult` | public | — | — |
+| `saveBlock` | public | — | — |
+| `saveMultiOrgBlock` | public | — | — |
+| `setBusinessState` | public | — | — |
+| `freeze` | public | — | — |
+| `unfreeze` | public | — | — |
+| `setFreeze` | private | — | — |
+| `reviewCopiedAggregation` | public | — | — |
 
 ## com.pipeline.report.module.job
 
