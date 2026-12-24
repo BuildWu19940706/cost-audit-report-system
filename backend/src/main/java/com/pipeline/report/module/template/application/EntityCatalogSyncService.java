@@ -379,6 +379,7 @@ public class EntityCatalogSyncService implements ApplicationRunner {
         // 单条目录短事务原子落库：OOS_PC_RPT_RESOURCE + OOS_PC_RPT_CUSTOM_TYPE
         boolean[] flags = transactionTemplate.execute(status -> {
             boolean resChanged;
+            long actualResourceGid = gid;
             if (existingGid != null) {
                 Map<String, Object> row = catalogResourceRepository
                         .findSummaryForSync(existingGid, RESOURCE_KIND).orElse(Map.of());
@@ -388,16 +389,21 @@ public class EntityCatalogSyncService implements ApplicationRunner {
                         && row.get("IS_ENABLED") != null && ((Number) row.get("IS_ENABLED")).intValue() == 1;
                 if (sameContent) {
                     resChanged = false;
+                    actualResourceGid = existingGid;
                 } else {
-                    resChanged = catalogResourceRepository.upsertResource(
+                    CatalogResourceRepository.UpsertResult up = catalogResourceRepository.upsertResource(
                             gid, code, RESOURCE_VERSION, RESOURCE_KIND, name, table, contractJson, hash, now, MODIFIER);
+                    resChanged = up.changed();
+                    actualResourceGid = up.resourceGid();
                 }
             } else {
-                resChanged = catalogResourceRepository.upsertResource(
+                CatalogResourceRepository.UpsertResult up = catalogResourceRepository.upsertResource(
                         gid, code, RESOURCE_VERSION, RESOURCE_KIND, name, table, contractJson, hash, now, MODIFIER);
+                resChanged = up.changed();
+                actualResourceGid = up.resourceGid();
             }
             boolean typeChanged = customTypeRepository.upsertBuiltinEntityType(
-                    typeCode, typeName, description, gid, now, MODIFIER);
+                    typeCode, typeName, description, actualResourceGid, now, MODIFIER);
             return new boolean[]{resChanged, typeChanged};
         });
         boolean changed = flags != null && flags[0];

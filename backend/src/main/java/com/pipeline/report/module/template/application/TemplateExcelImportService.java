@@ -584,10 +584,11 @@ public class TemplateExcelImportService {
             Map<String, Object> root = JsonCodec.fromJson(Files.readString(path), new TypeReference<>() {});
             List<Map<String, Object>> templates = (List<Map<String, Object>>) root.get("templates");
             int preSkipped = 0;
+            Set<String> seenCodes = new HashSet<>();
             List<PreparedT1> prepared = new ArrayList<>();
             for (Map<String, Object> t : templates) {
                 String code = String.valueOf(t.get("id"));
-                if (templateRepository.existsCodeInScope(code, "COMMON", null, null)) {
+                if (!seenCodes.add(code) || templateRepository.existsCodeInScope(code, "COMMON", null, null)) {
                     preSkipped++;
                     continue;
                 }

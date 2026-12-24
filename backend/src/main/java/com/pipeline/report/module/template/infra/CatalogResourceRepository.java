@@ -56,17 +56,30 @@ public class CatalogResourceRepository {
                 resourceKind, resourceCode, resourceVersion);
     }
 
+    public record UpsertResult(long resourceGid, boolean changed) {
+    }
+
+    public Optional<Long> findGidByNaturalKey(String resourceKind, String resourceCode, String resourceVersion) {
+        List<Long> rows = jdbcTemplate.queryForList(
+                "SELECT RESOURCE_GID FROM OOS_PC_RPT_RESOURCE " +
+                        "WHERE RESOURCE_KIND = ? AND RESOURCE_CODE = ? AND RESOURCE_VERSION = ?",
+                Long.class, resourceKind, resourceCode, resourceVersion);
+        return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
+    }
+
     /**
      * 双库安全 upsert（H2 + openGauss）：先按自然键 UPDATE，仅当受影响行数为 0 时再 INSERT，
+     * 命中已有记录时回读库中真实 {@code RESOURCE_GID} 返回调用方绑定类型，
      * 严禁在 PostgreSQL/openGauss 事务内捕获唯一键异常后继续执行 SQL（避免 current transaction is aborted）。
      */
-    public boolean upsertResource(long gid, String resourceCode, String resourceVersion, String resourceKind,
-                                  String resourceName, String implementationRef, String contractJson,
-                                  String contentHash, Timestamp now, String modifier) {
+    public UpsertResult upsertResource(long gid, String resourceCode, String resourceVersion, String resourceKind,
+                                       String resourceName, String implementationRef, String contractJson,
+                                       String contentHash, Timestamp now, String modifier) {
         int updated = updateByNaturalKey(resourceKind, resourceCode, resourceVersion,
                 resourceName, implementationRef, contractJson, contentHash, now, modifier);
         if (updated > 0) {
-            return true;
+            long actualGid = findGidByNaturalKey(resourceKind, resourceCode, resourceVersion).orElse(gid);
+            return new UpsertResult(actualGid, true);
         }
         int inserted = jdbcTemplate.update(
                 "INSERT INTO OOS_PC_RPT_RESOURCE (RESOURCE_GID, RESOURCE_CODE, RESOURCE_VERSION, RESOURCE_KIND, " +
@@ -75,7 +88,7 @@ public class CatalogResourceRepository {
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
                 gid, resourceCode, resourceVersion, resourceKind, resourceName, implementationRef,
                 contractJson, contentHash, now, modifier, now, modifier);
-        return inserted > 0;
+        return new UpsertResult(gid, inserted > 0);
     }
 
     public void setEnabled(long gid, String resourceKind, int enabled, Timestamp now, String modifier) {

@@ -1564,7 +1564,7 @@
 | `previewConfigBundleImport` | public | — | — |
 | `previewBundle` | public | — | — |
 | `importConfigBundleToDraft` | public | — | — |
-| `applyBundle` | public | — | `auditLogService.record`, `catalogService.createTemplate`, `draftService.createDraftFromPublished`, `draftService.getVersionDetail`, `draftService.saveDraft` |
+| `applyBundle` | public | — | `auditLogService.record`, `catalogService.createTemplate`, `draftService.createDraftFromPublished`, `draftService.saveDraft` |
 | `computeCanonicalFingerprint` | public | — | — |
 | `buildBundlePlanOutsideTx` | private | — | — |
 | `patchIntraPackageRefs` | private | — | — |
@@ -1823,7 +1823,7 @@
 
 ### CatalogResourceRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/CatalogResourceRepository.java` · class · @Repository · 19 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/CatalogResourceRepository.java` · class · @Repository · 21 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1833,6 +1833,8 @@
 | `findContractJson` | public | OOS_PC_RPT_RESOURCE | — |
 | `findSummaryForSync` | public | OOS_PC_RPT_RESOURCE | — |
 | `updateByNaturalKey` | public | OOS_PC_RPT_RESOURCE | — |
+| `UpsertResult` | public | — | — |
+| `findGidByNaturalKey` | public | OOS_PC_RPT_RESOURCE | — |
 | `upsertResource` | public | OOS_PC_RPT_RESOURCE | — |
 | `setEnabled` | public | OOS_PC_RPT_RESOURCE | — |
 | `existsEnumDict` | public | OOS_PC_RPT_RESOURCE | — |

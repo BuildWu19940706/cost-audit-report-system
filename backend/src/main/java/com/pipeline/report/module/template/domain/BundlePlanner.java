@@ -21,9 +21,9 @@ public final class BundlePlanner {
 
     private BundlePlanner() {}
 
-    /** 目标环境已有模板的只读快照（用于纯内存差异规划）。 */
+    /** 目标环境已有模板的只读快照（用于纯内存差异规划与乐观锁版本透传）。 */
     public record ExistingTemplateSnapshot(Long tmplGid, String tmplName, Long latestVersionGid,
-                                           Long draftVersionGid, String baselineFingerprint) {
+                                           Long draftVersionGid, Integer draftRev, String baselineFingerprint) {
     }
 
     /** 单张模板的纯内存规划结果。 */
@@ -40,6 +40,7 @@ public final class BundlePlanner {
             Long existingTmplGid,
             Long latestVersionGid,
             Long draftVersionGid,
+            Integer expectedDraftRev,
             Map<String, Object> manifest,
             List<Map<String, Object>> resolvedBlocks) {
     }
@@ -211,7 +212,7 @@ public final class BundlePlanner {
                     onlyDependency ? "BLOCKED_MISSING_DEPENDENCY" : "ERROR",
                     String.join("；", allIssues),
                     allIssues, onlyDependency, !onlyDependency,
-                    null, null, null, Map.of(), resolvedBlocks);
+                    null, null, null, null, Map.of(), resolvedBlocks);
         }
 
         Map<String, Object> rawManifest = rawTmpl.get("manifest") instanceof Map<?, ?> mm
@@ -227,7 +228,7 @@ public final class BundlePlanner {
                     "CREATED_TEMPLATE",
                     "目标环境不存在该模板，将新建模板并生成 V1 草稿（不自动发布）",
                     List.of(), false, false,
-                    null, null, null, manifest, resolvedBlocks);
+                    null, null, null, null, manifest, resolvedBlocks);
         }
 
         boolean sameAsBaseline = existing.baselineFingerprint() != null
@@ -240,7 +241,7 @@ public final class BundlePlanner {
                     tmplCode, tmplName, scopeType, effOwnerTask,
                     "SKIPPED_NO_CHANGE", summary,
                     List.of(), false, false,
-                    existing.tmplGid(), existing.latestVersionGid(), existing.draftVersionGid(),
+                    existing.tmplGid(), existing.latestVersionGid(), existing.draftVersionGid(), existing.draftRev(),
                     manifest, resolvedBlocks);
         }
         if (existing.draftVersionGid() != null) {
@@ -249,7 +250,7 @@ public final class BundlePlanner {
                     "UPDATED_DRAFT",
                     "检测到配置变动，将覆盖更新现有未发布草稿（不影响历史发布版）",
                     List.of(), false, false,
-                    existing.tmplGid(), existing.latestVersionGid(), existing.draftVersionGid(),
+                    existing.tmplGid(), existing.latestVersionGid(), existing.draftVersionGid(), existing.draftRev(),
                     manifest, resolvedBlocks);
         }
         return new PlannedTemplateItem(
@@ -257,7 +258,7 @@ public final class BundlePlanner {
                 "CREATED_DRAFT",
                 "检测到配置变动，将基于最新发布版派生新草稿（待核验后手动发布）",
                 List.of(), false, false,
-                existing.tmplGid(), existing.latestVersionGid(), null,
+                existing.tmplGid(), existing.latestVersionGid(), null, null,
                 manifest, resolvedBlocks);
     }
 

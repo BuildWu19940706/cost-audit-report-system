@@ -184,9 +184,8 @@ public class TemplateBundleService {
                         // 无变动，零写库
                     }
                     case "UPDATED_DRAFT" -> {
-                        Map<String, Object> curDraft = draftService.getVersionDetail(item.draftVersionGid());
                         Map<String, Object> saveReq = new LinkedHashMap<>();
-                        saveReq.put("expectedDraftRev", curDraft.get("draftRev"));
+                        saveReq.put("expectedDraftRev", item.expectedDraftRev());
                         saveReq.put("manifest", item.manifest());
                         saveReq.put("blocks", blocksToPersist);
                         draftService.saveDraft(item.draftVersionGid(), saveReq);
@@ -372,13 +371,18 @@ public class TemplateBundleService {
         Long latestVerGid = GidCodec.toLong(ex.get("LATEST_VERSION_GID"));
         Long baselineVerGid = draftVerGid != null ? draftVerGid : latestVerGid;
         String baseHash = null;
+        Integer draftRev = null;
         if (baselineVerGid != null) {
             Map<String, Object> baseDetail = draftService.getVersionDetail(baselineVerGid);
+            if (draftVerGid != null && baseDetail.get("draftRev") instanceof Number n) {
+                draftRev = n.intValue();
+            }
             Map<String, Object> basePortable = BundlePlanner.toPortableTemplate(
                     baseDetail, resourceCodeByGid, tmplCodeByGid);
             baseHash = BundlePlanner.computeCanonicalFingerprint(basePortable);
         }
-        return new BundlePlanner.ExistingTemplateSnapshot(existingTmplGid, existingName, latestVerGid, draftVerGid, baseHash);
+        return new BundlePlanner.ExistingTemplateSnapshot(
+                existingTmplGid, existingName, latestVerGid, draftVerGid, draftRev, baseHash);
     }
 
     private Long resolveExportVersionGid(Long tmplGid, String sourceMode) {
