@@ -38,7 +38,7 @@ public final class AstEvaluator {
 
     // @feature calc-validate @rule AT76
     public static BigDecimal evaluate(Map<String, Object> node, Snapshot snapshot, Map<String, Object> nullStrategy) {
-        return evalAst(node, snapshot, nullStrategy, 0);
+        return evalAst(node, snapshot, nullStrategy == null ? Map.of() : nullStrategy, 0);
     }
 
     private static BigDecimal evalAst(Map<String, Object> node, Snapshot snapshot,
