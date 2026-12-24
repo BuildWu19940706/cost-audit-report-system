@@ -232,7 +232,7 @@
 | AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 5 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
+| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 6 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 9 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 5 | WriteGuardHttpSeamTest#setupMaterial |
