@@ -6,6 +6,11 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/T1BlockMapper.java
+  - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java
+  - backend/src/test/java/com/pipeline/report/TemplateBundleAndCatalogSeamTest.java
   - backend/src/test/java/com/pipeline/report/ReportSystemAcceptanceTest.java
   - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
 rules: [M01, M04, M17, AT01, AT87]
@@ -21,20 +26,20 @@ rules: [M01, M04, M17, AT01, AT87]
 
 | HTTP | 路径 | 处理方法 |
 |---|---|---|
-| POST | `/api/v1/templates/import-excel/create` | `TemplateController#createFromExcelPreview` |
-| POST | `/api/v1/templates/import-excel/preview` | `TemplateController#previewImportExcel` |
-| GET | `/api/v1/templates/import-excel/standard-template` | `TemplateController#downloadStandardImportTemplate` |
-| POST | `/api/v1/templates/import-t1` | `TemplateController#importT1` |
+| POST | `/api/v1/templates/import-excel/create` | `TemplateImportController#createFromExcelPreview` |
+| POST | `/api/v1/templates/import-excel/preview` | `TemplateImportController#previewImportExcel` |
+| GET | `/api/v1/templates/import-excel/standard-template` | `TemplateImportController#downloadStandardImportTemplate` |
+| POST | `/api/v1/templates/import-t1` | `TemplateImportController#importT1` |
 
 ## 规则、落点与易错点
 
-- `TemplateExcelImportService#previewExcel` 接收 multipart 的 `file`，检查设计权限、扩展名（xls/xlsx）及 20 MB 上限，返回解析结果。使用下载的标准建模表，不能假定任意原始调查表可识别。
-- `createTemplatesFromPreview` 读取选中的 `templates`，任务专用模板还要求 `ownerTaskGid`。创建模板和草稿，落入 `OOS_PC_RPT_TEMPLATE`、`OOS_PC_RPT_TMPL_VERSION` 及块定义。
-- `TemplateCenterView.vue#onImportT1` 调用 `TemplateService#importT1Templates`，由后端读取配置路径。`autoPublish` 接口默认 false，发布动作须明确选择。当前配置移除了 S29。
+- `TemplateWorkbookReader#readWorkbook` 在事务外封装 Apache POI 工作簿解析（内建 ARCH-08 活跃事务守卫，并用 `DataFormatter` 替代浮点读取以遵守 ARCH-07）；`application.TemplateExcelImportService#previewExcel` 接收 multipart 的 `file`，检查设计权限、扩展名（xls/xlsx）及 20 MB 上限，返回解析结果。
+- `application.TemplateExcelImportService#createTemplatesFromPreview` 事务外经 `T1BlockMapper#buildPersistedExcelBlock` 构造块载荷，再通过 `TransactionTemplate` 短事务原子创建模板与首版草稿。
+- `TemplateCenterView.vue#onImportT1` 调用 `TemplateImportController#importT1` → `application.TemplateExcelImportService#importT1Templates`，事务外读取 T1 JSON 并经 `T1BlockMapper`（含表 4-3/4-9 预设映射）转换，再短事务落库。`autoPublish` 默认 false，当前配置移除了 S29。
 
 ## 测试与关联卡片
 
-`ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67` 断言导入 35 张。`Cr013QueryModeTest` 检查查询模式归一。另验空选择、缺所属任务及错误文件。
+`TemplateBundleAndCatalogSeamTest` 覆盖 Excel 事务外解析（ARCH-08）与建草稿；`ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67` 断言导入 35 张；`Cr013QueryModeTest` 检查查询模式归一。另验空选择、缺所属任务及错误文件。
 
 相关流程见 [template-designer](template-designer.md)、[template-publish](template-publish.md)、[excel-io](excel-io.md)。调用方见 [API 索引](../generated/api.md)。
 
@@ -44,4 +49,4 @@ rules: [M01, M04, M17, AT01, AT87]
 
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
-<!-- Wave 2 模板核心拆解同步（T10）：主档/草稿/发布已独立拆分，Excel/T1 导入端点暂留 TemplateController/TemplateService 待 T11 迁出。 -->
+<!-- Wave 2 模板域收官同步（T11）：Excel/T1 导模已拆至 domain/T1BlockMapper + infra/TemplateWorkbookReader + application/TemplateExcelImportService + web/TemplateImportController，严守事务外解析 Excel（ARCH-08）与零浮点读取（ARCH-07）。 -->

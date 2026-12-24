@@ -5,6 +5,7 @@ import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.template.facade.EntityCatalogMeta;
 import com.pipeline.report.module.template.facade.TemplateDefinition;
 import com.pipeline.report.module.template.facade.TemplateFacade;
+import com.pipeline.report.module.template.infra.CatalogResourceRepository;
 import com.pipeline.report.module.template.infra.CustomTypeRepository;
 import com.pipeline.report.module.template.infra.TemplateDefinitionRepository;
 import com.pipeline.report.module.template.infra.TemplateRepository;
@@ -38,6 +39,7 @@ public class TemplateCatalogService implements TemplateFacade {
     private final TemplateVersionRepository versionRepository;
     private final TemplateDefinitionRepository definitionRepository;
     private final CustomTypeRepository customTypeRepository;
+    private final CatalogResourceRepository catalogResourceRepository;
     private final TemplateDraftService draftService;
     private final SnowflakeIdGenerator idGenerator;
     private final MenuAuthPort authPort;
@@ -597,5 +599,15 @@ public class TemplateCatalogService implements TemplateFacade {
             throw new BizException("VALIDATION_ERROR", errMsg);
         }
         return v.toString().trim();
+    }
+
+    @Override
+    public List<Map<String, Object>> listEnabledResources(String kind) {
+        return catalogResourceRepository.listEnabledResources(kind);
+    }
+
+    @Override
+    public List<Map<String, Object>> listEnabledEnumDicts() {
+        return catalogResourceRepository.listEnabledEnumDicts();
     }
 }

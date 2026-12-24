@@ -2,6 +2,8 @@ package com.pipeline.report.module.template.infra;
 
 import com.pipeline.report.shared.value.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +14,7 @@ import java.util.*;
  * 自定义报表类型仓储：唯一负责 {@code OOS_PC_RPT_CUSTOM_TYPE} 的 DML 写入（匹配 table_ownership.json）。
  */
 // @feature template-designer @rule M03
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class CustomTypeRepository {
@@ -93,5 +96,50 @@ public class CustomTypeRepository {
 
     public void deleteByGid(Long typeGid) {
         jdbcTemplate.update("DELETE FROM OOS_PC_RPT_CUSTOM_TYPE WHERE TYPE_GID = ?", typeGid);
+    }
+
+    /**
+     * 实体目录同步幂等 upsert 内置实体报表类型（CR-016），唯一收口 {@code OOS_PC_RPT_CUSTOM_TYPE} 写操作。
+     */
+    // @feature template-designer @rule AT89
+    public boolean upsertBuiltinEntityType(String typeCode, String typeName, String description,
+                                           long resourceGid, Timestamp now, String founder) {
+        List<Map<String, Object>> current = jdbcTemplate.queryForList(
+                "SELECT TYPE_GID, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, RESOURCE_GID, DESCRIPTION " +
+                        "FROM OOS_PC_RPT_CUSTOM_TYPE WHERE TYPE_CODE = ?", typeCode);
+        if (!current.isEmpty()) {
+            Map<String, Object> row = current.get(0);
+            String curName = row.get("TYPE_NAME") == null ? "" : String.valueOf(row.get("TYPE_NAME")).trim();
+            String curTableType = row.get("TABLE_TYPE") == null ? "" : String.valueOf(row.get("TABLE_TYPE")).trim();
+            String curStorage = row.get("STORAGE_MODE") == null ? "" : String.valueOf(row.get("STORAGE_MODE")).trim();
+            String curDesc = row.get("DESCRIPTION") == null ? "" : String.valueOf(row.get("DESCRIPTION")).trim();
+            boolean same = typeName.equals(curName)
+                    && "DETAIL".equals(curTableType)
+                    && "ENTITY".equals(curStorage)
+                    && row.get("RESOURCE_GID") != null
+                    && ((Number) row.get("RESOURCE_GID")).longValue() == resourceGid
+                    && Objects.equals(description, curDesc);
+            if (same) return false;
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_RPT_CUSTOM_TYPE SET TYPE_NAME = ?, TABLE_TYPE = 'DETAIL', STORAGE_MODE = 'ENTITY', " +
+                            "RESOURCE_GID = ?, DESCRIPTION = ?, IS_BUILTIN = 1 WHERE TYPE_CODE = ?",
+                    typeName, resourceGid, description, typeCode);
+            return true;
+        }
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_CUSTOM_TYPE (TYPE_GID, TYPE_CODE, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, " +
+                            "RESOURCE_GID, DESCRIPTION, IS_BUILTIN, CRE_TIME, FOUNDER) " +
+                            "VALUES (?, ?, ?, 'DETAIL', 'ENTITY', ?, ?, 1, ?, ?)",
+                    idGenerator.nextId(), typeCode, typeName, resourceGid, description, now, founder);
+            return true;
+        } catch (DataIntegrityViolationException e) {
+            log.warn("[CR-016] 报表类型 [{}] 并发插入冲突，回退更新: {}", typeCode, e.getMessage());
+            jdbcTemplate.update(
+                    "UPDATE OOS_PC_RPT_CUSTOM_TYPE SET TYPE_NAME = ?, TABLE_TYPE = 'DETAIL', STORAGE_MODE = 'ENTITY', " +
+                            "RESOURCE_GID = ?, DESCRIPTION = ?, IS_BUILTIN = 1 WHERE TYPE_CODE = ?",
+                    typeName, resourceGid, description, typeCode);
+            return true;
+        }
     }
 }

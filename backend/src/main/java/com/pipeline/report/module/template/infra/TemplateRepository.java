@@ -196,4 +196,47 @@ public class TemplateRepository {
         }
         return out;
     }
+
+    public List<Long> listAllTemplateGidsOrdered() {
+        return jdbcTemplate.queryForList(
+                "SELECT TMPL_GID FROM OOS_PC_RPT_TEMPLATE ORDER BY TMPL_CODE, TMPL_GID", Long.class);
+    }
+
+    public Set<String> listAllTemplateCodes() {
+        return new HashSet<>(jdbcTemplate.queryForList("SELECT TMPL_CODE FROM OOS_PC_RPT_TEMPLATE", String.class));
+    }
+
+    public Map<Long, String> loadTemplateCodeByGid() {
+        Map<Long, String> map = new HashMap<>();
+        jdbcTemplate.query("SELECT TMPL_GID, TMPL_CODE FROM OOS_PC_RPT_TEMPLATE", rs -> {
+            map.put(rs.getLong("TMPL_GID"), rs.getString("TMPL_CODE"));
+        });
+        return map;
+    }
+
+    public Optional<Map<String, Object>> findExportVersionMeta(Long tmplGid) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT LATEST_VERSION_GID, " +
+                        "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'DRAFT') AS DRAFT_VER_GID " +
+                        "FROM OOS_PC_RPT_TEMPLATE t WHERE t.TMPL_GID = ?", tmplGid);
+        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    }
+
+    public Optional<Map<String, Object>> findExistingWithDraft(String tmplCode, String scopeType, Long ownerTaskGid) {
+        List<Map<String, Object>> rows;
+        if ("COMMON".equals(scopeType)) {
+            rows = jdbcTemplate.queryForList(
+                    "SELECT TMPL_GID, TMPL_NAME, LATEST_VERSION_GID, " +
+                            "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'DRAFT') AS DRAFT_VER_GID " +
+                            "FROM OOS_PC_RPT_TEMPLATE t WHERE t.TMPL_CODE = ? AND t.SCOPE_TYPE = 'COMMON'",
+                    tmplCode);
+        } else {
+            rows = jdbcTemplate.queryForList(
+                    "SELECT TMPL_GID, TMPL_NAME, LATEST_VERSION_GID, " +
+                            "(SELECT MAX(v.TMPL_VERSION_GID) FROM OOS_PC_RPT_TMPL_VERSION v WHERE v.TMPL_GID = t.TMPL_GID AND v.VERSION_STATE = 'DRAFT') AS DRAFT_VER_GID " +
+                            "FROM OOS_PC_RPT_TEMPLATE t WHERE t.TMPL_CODE = ? AND t.SCOPE_TYPE = 'TASK' AND t.OWNER_TASK_GID = ?",
+                    tmplCode, ownerTaskGid);
+        }
+        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    }
 }

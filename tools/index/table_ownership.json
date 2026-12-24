@@ -171,8 +171,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateRepository"
       ],
       "readAccess": "TemplateFacade / module.query"
     },
@@ -182,8 +181,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateVersionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateVersionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateVersionRepository"
       ],
       "readAccess": "TemplateFacade / module.query"
     },
@@ -193,8 +191,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository"
       ],
       "readAccess": "TemplateFacade / kernel.guard"
     },
@@ -204,8 +201,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository"
       ],
       "readAccess": "TemplateFacade"
     },
@@ -215,8 +211,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository"
       ],
       "readAccess": "TemplateFacade"
     },
@@ -226,8 +221,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository"
       ],
       "readAccess": "TemplateFacade"
     },
@@ -237,8 +231,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository"
       ],
       "readAccess": "TemplateFacade"
     },
@@ -248,8 +241,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository"
       ],
       "readAccess": "TemplateFacade（calc 只读消费快照）"
     },
@@ -259,8 +251,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.TemplateDefinitionRepository"
       ],
       "readAccess": "TemplateFacade（fetch 只读消费快照）"
     },
@@ -270,10 +261,9 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.CustomTypeRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.CustomTypeRepository",
-        "com.pipeline.report.module.template.TemplateService"
+        "com.pipeline.report.module.template.infra.CustomTypeRepository"
       ],
-      "readAccess": "TemplateFacade（EntityCatalogSyncService 同包双写登记于冻结例外，Wave 2 收口至 CustomTypeRepository）"
+      "readAccess": "TemplateFacade"
     },
     "OOS_PC_RPT_RESOURCE": {
       "since": "V3",
@@ -281,8 +271,7 @@
       "ownerModule": "module.template",
       "ownerRepository": "com.pipeline.report.module.template.infra.CatalogResourceRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.template.infra.CatalogResourceRepository",
-        "com.pipeline.report.module.template.EntityCatalogSyncService"
+        "com.pipeline.report.module.template.infra.CatalogResourceRepository"
       ],
       "readAccess": "TemplateFacade"
     },
@@ -431,24 +420,6 @@
     }
   },
   "frozenWriteExceptions": [
-    {
-      "class": "com.pipeline.report.module.template.EntityCatalogSyncService",
-      "method": "upsertCustomType",
-      "table": "OOS_PC_RPT_CUSTOM_TYPE",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 与 TemplateService 同包双写统一收口至 CustomTypeRepository"
-    },
-    {
-      "class": "com.pipeline.report.module.template.EntityCatalogSyncService",
-      "method": "upsertCustomType",
-      "table": "OOS_PC_RPT_CUSTOM_TYPE",
-      "op": "UPDATE",
-      "maxCount": 2,
-      "clearWave": "Wave 2",
-      "reason": "Wave 2 与 TemplateService 同包双写统一收口至 CustomTypeRepository"
-    },
     {
       "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",

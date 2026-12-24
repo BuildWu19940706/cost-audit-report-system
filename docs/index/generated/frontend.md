@@ -248,16 +248,16 @@
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `onExportBundle` | POST | `/templates/config-bundle/export` | `TemplateController#exportConfigBundle` |
-| `downloadStandardExcelTemplate` | GET | `/templates/import-excel/standard-template` | `TemplateController#downloadStandardImportTemplate` |
-| `onExcelFileSelect` | POST | `/templates/import-excel/preview` | `TemplateController#previewImportExcel` |
-| `confirmCreateFromExcel` | POST | `/templates/import-excel/create` | `TemplateController#createFromExcelPreview` |
-| `downloadSampleBundle` | GET | `/templates/config-bundle/sample` | `TemplateController#getSampleConfigBundle` |
-| `onBundleFileSelect` | POST | `/templates/config-bundle/preview` | `TemplateController#previewConfigBundle` |
-| `confirmImportBundle` | POST | `/templates/config-bundle/import` | `TemplateController#importConfigBundle` |
+| `onExportBundle` | POST | `/templates/config-bundle/export` | `TemplateImportController#exportConfigBundle` |
+| `downloadStandardExcelTemplate` | GET | `/templates/import-excel/standard-template` | `TemplateImportController#downloadStandardImportTemplate` |
+| `onExcelFileSelect` | POST | `/templates/import-excel/preview` | `TemplateImportController#previewImportExcel` |
+| `confirmCreateFromExcel` | POST | `/templates/import-excel/create` | `TemplateImportController#createFromExcelPreview` |
+| `downloadSampleBundle` | GET | `/templates/config-bundle/sample` | `TemplateImportController#getSampleConfigBundle` |
+| `onBundleFileSelect` | POST | `/templates/config-bundle/preview` | `TemplateImportController#previewConfigBundle` |
+| `confirmImportBundle` | POST | `/templates/config-bundle/import` | `TemplateImportController#importConfigBundle` |
 | `loadTemplates` | GET | `/templates` | `TemplateCatalogController#list` |
 | `loadReportTypes` | GET | `/templates/types` | `TemplateCatalogController#listTypes` |
-| `onImportT1` | POST | `/templates/import-t1?autoPublish=${autoPublish}` | `TemplateController#importT1` |
+| `onImportT1` | POST | `/templates/import-t1?autoPublish=${autoPublish}` | `TemplateImportController#importT1` |
 | `submitCreate` | POST | `/templates` | `TemplateCatalogController#create` |
 | `addReportType` | POST | `/templates/types` | `TemplateCatalogController#createType` |
 | `delReportType` | DELETE | `/templates/types/${row.typeGid}` | `TemplateCatalogController#deleteType` |
