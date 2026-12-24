@@ -7,7 +7,16 @@ files:
   - frontend/src/views/template/TemplateCenterView.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/DefinitionCanonicalizer.java
+  - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateVersionRepository.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/dto/PublishTemplateRequest.java
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
+  - backend/src/test/java/com/pipeline/report/TemplateValidateAndPublishSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
 rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 ---
@@ -22,24 +31,24 @@ rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 
 | HTTP | 路径 | 处理方法 |
 |---|---|---|
-| GET | `/api/v1/templates/publish-overview` | `TemplateController#publishOverview` |
-| GET | `/api/v1/templates/versions/{tmplVersionGid}` | `TemplateController#versionDetail` |
-| POST | `/api/v1/templates/versions/{tmplVersionGid}/check` | `TemplateController#check` |
-| PUT | `/api/v1/templates/versions/{tmplVersionGid}/draft` | `TemplateController#saveDraft` |
-| POST | `/api/v1/templates/versions/{tmplVersionGid}/publish` | `TemplateController#publish` |
-| POST | `/api/v1/templates/{tmplGid}/new-draft` | `TemplateController#newDraft` |
-| GET | `/api/v1/templates/{tmplGid}/versions` | `TemplateController#versions` |
+| GET | `/api/v1/templates/publish-overview` | `TemplateCatalogController#publishOverview` |
+| GET | `/api/v1/templates/versions/{tmplVersionGid}` | `TemplateVersionController#versionDetail` |
+| POST | `/api/v1/templates/versions/{tmplVersionGid}/check` | `TemplateVersionController#check` |
+| PUT | `/api/v1/templates/versions/{tmplVersionGid}/draft` | `TemplateVersionController#saveDraft` |
+| POST | `/api/v1/templates/versions/{tmplVersionGid}/publish` | `TemplateVersionController#publish` |
+| POST | `/api/v1/templates/{tmplGid}/new-draft` | `TemplateVersionController#newDraft` |
+| GET | `/api/v1/templates/{tmplGid}/versions` | `TemplateVersionController#versions` |
 
 ## 规则、落点与易错点
 
-- `TemplateService#createDraftFromPublished` 校验起点版本已发布且归属本模板。区分模板主键 `tmplGid` 和版本主键 `tmplVersionGid`。
-- `checkDraft` 供设计或发布角色预检，重复计算目标、循环依赖需定位到规则。`publishDraft` 校验发布菜单，发布中心提交 `expectedDraftRev`，接口另接收可选 `requestId`，冲突时重新加载。
-- `TemplateService#copyVersionContent` 直接写入块/字段/固定项目/规则/取数方案，不递增 `DRAFT_REV`、不额外写 `TEMPLATE_SAVE` 审计；跨模板复制（`createTemplate`）传入新 `overrideManifest` 保留新模板 `tmplCode`/`tmplName`/`reportTitle`，未传 `unitInfo`/`instructions` 时继承源模板值，显式传入空串则按输入生效；同模板派生草稿（`createDraftFromPublished`）沿用源 manifest。
+- `TemplateDraftService#createDraftFromPublished` 校验起点版本已发布且归属本模板。区分模板主键 `tmplGid` 和版本主键 `tmplVersionGid`。
+- `TemplateDraftService#checkDraft` 供设计或发布角色预检，经纯内存 `TemplateCheckEngine` 检查重复计算目标与跨块循环依赖；`TemplatePublishService#publishDraft` 采用两段式防竞态发布：事务外执行全量校验、外部传递依赖与取数方案路由签名快照采集及幂等快路径，短事务内按 `TMPL_VERSION_GID` 升序 `SELECT ... FOR UPDATE` 锁定本版本与全部外部依赖版本行（`TemplateVersionRepository#lockVersionsForUpdateInOrder`）并重验 `DRAFT_REV`、外部依赖版本/传递边与路由签名快照，同 `requestId` 幂等回放、异参拒绝，通过 `DefinitionCanonicalizer` + `JsonCodec` 计算基于 `BigDecimal` 的确定性定义哈希并 CAS 更新为 `PUBLISHED`。
+- `TemplateDraftService#copyVersionContent` 直接写入块/字段/固定项目/规则/取数方案，不递增 `DRAFT_REV`、不额外写 `TEMPLATE_SAVE` 审计；跨模板复制（`TemplateCatalogService#createTemplate`）传入新 `overrideManifest` 保留新模板 `tmplCode`/`tmplName`/`reportTitle`，未传 `unitInfo`/`instructions` 时继承源模板值，显式传入空串则按输入生效；同模板派生草稿（`createDraftFromPublished`）沿用源 manifest。
 - `OOS_PC_RPT_TMPL_VERSION` 保存历史，`OOS_PC_RPT_TEMPLATE.LATEST_VERSION_GID` 指向最新版。旧绑定保持原版本。
 
 ## 测试与关联卡片
 
-`TemplateValidateSeamTest` 核对复制（含 `#copyFromPublishedPreservesNewTemplateNameAndCode`）与实体约束，`Cr006TemplateGovernanceTest` 核对发布治理，`Cr014CalcRuleDedupTest` 核对重复目标。
+`TemplateValidateSeamTest` 核对复制（含 `#copyFromPublishedPreservesNewTemplateNameAndCode`）与实体约束，`TemplateValidateAndPublishSeamTest` 核对 4 分项纯内存校验、并发改草稿 `REV_CONFLICT` 拒止、`BigDecimal` 确定性哈希与同 `requestId` 幂等回放，`Cr006TemplateGovernanceTest` 核对发布治理，`Cr014CalcRuleDedupTest` 核对重复目标。
 
 相关流程见 [template-designer](template-designer.md)、[binding](binding.md)。调用方见 [API 索引](../generated/api.md)。
 

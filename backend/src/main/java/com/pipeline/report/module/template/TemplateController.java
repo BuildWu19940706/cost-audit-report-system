@@ -1,7 +1,6 @@
 package com.pipeline.report.module.template;
 
 import com.pipeline.report.common.ApiResponse;
-import com.pipeline.report.common.ValidationIssue;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +13,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 过渡控制器：仅暂留 T1 导入、配置包导入导出与标准 Excel 导模端点，待 T11 迁入独立导入控制器后移除。
+ * 主档/类型与版本/草稿/校验/发布端点已迁至 {@code web.TemplateCatalogController} 与 {@code web.TemplateVersionController}。
+ */
 @RestController
 @RequestMapping("/api/v1/templates")
 @RequiredArgsConstructor
@@ -22,53 +25,9 @@ public class TemplateController {
     private final TemplateService templateService;
     private final TemplateExcelImportService excelImportService;
 
-    @GetMapping
-    public ApiResponse<List<Map<String, Object>>> list(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String scopeType,
-            @RequestParam(required = false) String tableType,
-            @RequestParam(required = false) Long ownerTaskGid) {
-        return ApiResponse.ok(templateService.listTemplates(keyword, scopeType, tableType, ownerTaskGid));
-    }
-
-    @GetMapping("/count")
+    /** 兼容既有测试对旧控制器的直接 Java 调用（不注册 HTTP 映射，HTTP 路由归属 TemplateCatalogController）。 */
     public ApiResponse<Map<String, Object>> count() {
         return ApiResponse.ok(Map.of("count", templateService.countTemplates()));
-    }
-
-    @GetMapping("/publish-overview")
-    public ApiResponse<Map<String, Object>> publishOverview() {
-        return ApiResponse.ok(templateService.getPublishOverview());
-    }
-
-    @GetMapping("/types")
-    public ApiResponse<List<Map<String, Object>>> listTypes() {
-        return ApiResponse.ok(templateService.listCustomTypes());
-    }
-
-    @PostMapping("/types")
-    public ApiResponse<Map<String, Object>> createType(@RequestBody Map<String, Object> req) {
-        return ApiResponse.ok(templateService.createCustomType(req));
-    }
-
-    @DeleteMapping("/types/{typeGid}")
-    public ApiResponse<Map<String, Object>> deleteType(@PathVariable Long typeGid) {
-        templateService.deleteCustomType(typeGid);
-        return ApiResponse.ok(Map.of("deleted", true));
-    }
-
-    @PostMapping
-    public ApiResponse<Map<String, Object>> create(@RequestBody Map<String, Object> req) {
-        return ApiResponse.ok(templateService.createTemplate(req));
-    }
-
-    /**
-     * 删除未被引用的模板（CR-008 / M33）：被任务绑定、取数方案路由或外部模板规则引用时拒绝。
-     */
-    // @feature template-designer @rule M33
-    @DeleteMapping("/{tmplGid:\\d+}")
-    public ApiResponse<Map<String, Object>> deleteTemplate(@PathVariable Long tmplGid) {
-        return ApiResponse.ok(templateService.deleteTemplate(tmplGid));
     }
 
     @PostMapping("/import-t1")
@@ -147,45 +106,5 @@ public class TemplateController {
             @RequestBody Map<String, Object> bundle,
             @RequestParam(required = false) Long ownerTaskGid) {
         return ApiResponse.ok(templateService.importConfigBundleToDraft(bundle, ownerTaskGid));
-    }
-
-    @GetMapping("/{tmplGid}/versions")
-    public ApiResponse<List<Map<String, Object>>> versions(@PathVariable Long tmplGid) {
-        return ApiResponse.ok(templateService.listVersions(tmplGid));
-    }
-
-    @PostMapping("/{tmplGid}/new-draft")
-    public ApiResponse<Map<String, Object>> newDraft(
-            @PathVariable Long tmplGid,
-            @RequestParam(required = false) Long fromVersionGid) {
-        return ApiResponse.ok(templateService.createDraftFromPublished(tmplGid, fromVersionGid));
-    }
-
-    @GetMapping("/versions/{tmplVersionGid}")
-    public ApiResponse<Map<String, Object>> versionDetail(@PathVariable Long tmplVersionGid) {
-        return ApiResponse.ok(templateService.getVersionDetail(tmplVersionGid));
-    }
-
-    @PutMapping("/versions/{tmplVersionGid}/draft")
-    public ApiResponse<Map<String, Object>> saveDraft(
-            @PathVariable Long tmplVersionGid,
-            @RequestBody Map<String, Object> req) {
-        return ApiResponse.ok(templateService.saveDraft(tmplVersionGid, req));
-    }
-
-    @PostMapping("/versions/{tmplVersionGid}/check")
-    public ApiResponse<List<ValidationIssue>> check(@PathVariable Long tmplVersionGid) {
-        return ApiResponse.ok(templateService.checkDraft(tmplVersionGid));
-    }
-
-    @PostMapping("/versions/{tmplVersionGid}/publish")
-    public ApiResponse<Map<String, Object>> publish(
-            @PathVariable Long tmplVersionGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        Integer draftRev = req != null && req.get("expectedDraftRev") != null
-                ? Integer.parseInt(req.get("expectedDraftRev").toString()) : null;
-        String requestId = req != null && req.get("requestId") != null
-                ? req.get("requestId").toString() : null;
-        return ApiResponse.ok(templateService.publishDraft(tmplVersionGid, draftRev, requestId));
     }
 }

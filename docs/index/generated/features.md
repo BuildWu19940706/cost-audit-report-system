@@ -16,7 +16,7 @@
 | [query-material](../features/query-material.md) | 查询资料与只读导出 | 12 | M11, G01, G03, AT87 |
 | [task-scope](../features/task-scope.md) | 监审任务与单位范围 | 9 | S01, S03, S09, G01, AT63, AT84 |
 | [template-bundle](../features/template-bundle.md) | 模板配置包迁移 | 6 | M17, M18, M30 |
-| [template-designer](../features/template-designer.md) | 模板设计器 | 28 | AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, AT60, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M20, M21, M22, M23, M24, M25, M26, M27, M28, M29, M31, M32, M33, M34, M35, R54, R55, R56, R57, R58, R65 |
+| [template-designer](../features/template-designer.md) | 模板设计器 | 51 | AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, AT60, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M20, M21, M22, M23, M24, M25, M26, M27, M28, M29, M31, M32, M33, M34, M35, R54, R55, R56, R57, R58, R65 |
 | [template-excel-import](../features/template-excel-import.md) | 模板 Excel 与 T1 导入 | 6 | M01, M04, M17, AT01, AT87 |
-| [template-publish](../features/template-publish.md) | 模板发布与版本历史 | 7 | M02, M17, M18, M19, AT02, AT24, AT88 |
+| [template-publish](../features/template-publish.md) | 模板发布与版本历史 | 16 | M02, M17, M18, M19, AT02, AT24, AT88 |
 | [write-guard](../features/write-guard.md) | 写入守卫与权限 | 20 | F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80 |

@@ -138,8 +138,6 @@
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java` | `updateProfile` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewFetch` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `previewRebind` | AT83 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensurePublishedVersionKeepsRoutedRules` | AT83 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureReferencedRuleKeysKept` | AT83 |
 | `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `fetchReplayRequiresBothMenuAndJurisdictionEvenAfterCommit` | AT66 |
 | `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 
@@ -216,25 +214,45 @@
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `applyEntry` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `sync` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `validateStructure` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `deleteTemplate` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `buildEntityFieldsFromT1` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `checkCalcScopeOverlap` | AT88 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `checkEntityBlockFields` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `collectPackageDependencies` | — |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `defaultQueryConfig` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `deleteTemplate` | M33 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureBuiltinCustomTypes` | M03 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureRuleKeysUniquePerBlock` | AT88 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `externalTemplateRefs` | M33 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByGid` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `findEntityCatalogByTable` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `listEntityDataCatalogs` | AT89 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `loadEntityCatalogFields` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `normalizeEntityFields` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `normalizeQueryMode` | AT87 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `resolveExcelImportPolicy` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `sortTemplatesByDependency` | — |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `validateCopySource` | — |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `TemplateCatalogService` | M01 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `createTemplate` | M01 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `deleteTemplate` | M33 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `ensureTable49PresetStructure` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `listCustomTypes` | M03 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `TemplateDraftService` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `checkDraft` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `checkDraftDomain` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `getVersionDefinition` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `getVersionDetail` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `saveDraft` | AT88 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/BlockStructureValidator.java` | `BlockStructureValidator` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/EntityBindingValidator.java` | `EntityBindingValidator` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/FetchPlanValidator.java` | `FetchPlanValidator` | AT83 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/RuleAstAndDagValidator.java` | `RuleAstAndDagValidator` | AT08 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckContext.java` | `TemplateCheckContext` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckEngine.java` | `TemplateCheckEngine` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckEngine.java` | `check` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/ValidationIssue.java` | `ValidationIssue` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/facade/EntityCatalogMeta.java` | `EntityCatalogMeta` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/template/facade/TemplateDefinition.java` | `TemplateDefinition` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java` | `TemplateFacade` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java` | `CustomTypeRepository` | M03 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `TemplateDefinitionRepository` | M03 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `prepareVersionBlocks` | AT88 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `replaceVersionBlocks` | AT88 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` | `TemplateRepository` | M01 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `TemplateCatalogController` | M01 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `deleteTemplate` | M33 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `check` | M19 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `saveDraft` | AT88 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT84 |
 | `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT86 |
@@ -245,7 +263,18 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `copyVersionContent` | M02 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` | `getPublishOverview` | M17 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `copyVersionContent` | M02 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java` | `createDraftFromPublished` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java` | `TemplatePublishService` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java` | `computeDefinitionHash` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java` | `publishDraft` | AT02 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/DefinitionCanonicalizer.java` | `DefinitionCanonicalizer` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/domain/DefinitionCanonicalizer.java` | `canonicalize` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateVersionRepository.java` | `TemplateVersionRepository` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `publishOverview` | M17 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `TemplateVersionController` | M18 |
+| `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `publish` | AT02 |
 
 ## write-guard
 

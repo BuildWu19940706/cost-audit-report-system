@@ -11,6 +11,29 @@ files:
   - frontend/src/views/template/TemplateDesignerDialog.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
+  - backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java
+  - backend/src/main/java/com/pipeline/report/module/template/facade/TemplateDefinition.java
+  - backend/src/main/java/com/pipeline/report/module/template/facade/EntityCatalogMeta.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/ValidationIssue.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/DefinitionCanonicalizer.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckContext.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/BlockStructureValidator.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/RuleAstAndDagValidator.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/FetchPlanValidator.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/EntityBindingValidator.java
+  - backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckEngine.java
+  - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java
+  - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateVersionRepository.java
+  - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java
+  - backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java
+  - backend/src/main/java/com/pipeline/report/module/template/application/TemplateDraftService.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateTemplateRequest.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateCustomTypeRequest.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/dto/SaveDraftRequest.java
+  - backend/src/test/java/com/pipeline/report/TemplateValidateAndPublishSeamTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
@@ -35,7 +58,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 # 模板设计器
 
-`TemplateController#list`、`TemplateController#count`、`TemplateController#create` 管理模板库。`TemplateController#deleteTemplate` 处理删除，CR-012 一次性重建入口已迁入 `@Profile("ops")` 的 `OpsTemplateRebuildController#rebuildEntityTemplates`（在线环境零注册返回 404），默认仅预演，实际重建需额外授权。`TemplateController#listTypes`、`TemplateController#createType`、`TemplateController#deleteType` 管理类型。实体目录启动结果见 `EntityCatalogController#syncStatus`。
+`TemplateCatalogController#list`、`TemplateCatalogController#count`、`TemplateCatalogController#create` 管理模板库，`TemplateCatalogController#deleteTemplate` 处理删除，`TemplateCatalogController#listTypes`、`TemplateCatalogController#createType`、`TemplateCatalogController#deleteType` 管理报表类型；`TemplateVersionController#saveDraft`、`TemplateVersionController#check` 负责草稿保存与纯内存校验。跨模块统一经 `TemplateFacade` 消费不可变快照 `TemplateDefinition` 与 `EntityCatalogMeta`。CR-012 一次性重建入口已迁入 `@Profile("ops")` 的 `OpsTemplateRebuildController#rebuildEntityTemplates`（在线环境零注册返回 404），默认仅预演，实际重建需额外授权。实体目录启动结果见 `EntityCatalogController#syncStatus`。旧 `TemplateService` 保留薄门面委托转发。
 
 ## 配置入口
 
@@ -47,14 +70,15 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 ## 发布前依赖校验与权限
 
-- `TemplateService#checkDraft` 与 `getPublishOverview` 要求具备 `TEMPLATE_DESIGN` 或 `TEMPLATE_PUBLISH` 菜单权限。
+- `TemplateDraftService#checkDraft`（经 `TemplateCheckEngine` 与 4 个纯内存分项校验器：`BlockStructureValidator`、`RuleAstAndDagValidator`、`FetchPlanValidator`、`EntityBindingValidator`）与 `TemplateCatalogService#getPublishOverview` 要求具备 `TEMPLATE_DESIGN` 或 `TEMPLATE_PUBLISH` 菜单权限；`RuleAstAndDagValidator` 直接复用 `engine.formula.FormulaExpressionEngine` 与 `RuleDependencyGraph`，彻底切断 `template -> calc` 跨模块依赖。
 - 规则依赖图校验中，目标节点 `tNode` 与来源节点 `extractRuleDeps` 均将 `itemKey` 为 `"CURRENT"` 或空白统一归一化为通配符 `"*"`，确保同块与跨块自引用/环路（AT08）检出一致。
 - 单条计算规则同样进入自环检测（`CalcAndValidateService#topoOrderRulesInBlock`），目标字段作为自身来源时报 `CIRCULAR_DEPENDENCY`，不再因规则数量少被跳过。
-- `TemplateService#createDraftFromPublished` 校验草稿起点版本属于本模板且状态为 `PUBLISHED`（M18 / AT24），阻止跨模板定义灌入当前模板。
+- `TemplateDraftService#createDraftFromPublished` 校验草稿起点版本属于本模板且状态为 `PUBLISHED`（M18 / AT24），阻止跨模板定义灌入当前模板。
+- 表 4-3 / 表 4-9 预置结构补齐方法 `TemplateCatalogService#ensureTable49PresetStructure` 已从 `ApplicationReadyEvent` 自动启动链路剥离（P2-01），仅作为显式幂等修复方法保留。
 
 ## 启动补数据与配置包导入（CR-006）
 
-- `TemplateService#ensureDynamicHeaderPreset` 的启动补数据只作用于 `VERSION_STATE='DRAFT'`，写库前逐块复查版本状态，已发布版本的 `DIM_ITEM`、`BLOCK_CONFIG_JSON` 与 `DEFINITION_HASH` 一律不动（版本不可变）。
+- `TemplateCatalogService#ensureDynamicHeaderPreset` 的预置补数据只作用于 `VERSION_STATE='DRAFT'`，写库前逐块复查版本状态，已发布版本的 `DIM_ITEM`、`BLOCK_CONFIG_JSON` 与 `DEFINITION_HASH` 一律不动（版本不可变）；且已从 `ApplicationReadyEvent` 启动链路剥离为显式幂等修复方法（P2-01）。
 - `TemplateService#evaluateOrApplyBundle` 导入前按包内 `sourceTmplCode` 依赖做拓扑排序，被引用模板优先导入，与包内先后顺序无关；包内成环抛 `CIRCULAR_DEPENDENCY`。
 - 解析不到的 `sourceTmplCode` 记 `MISSING_DEPENDENCY` 并只阻塞该模板（`action=BLOCKED_MISSING_DEPENDENCY`），其余模板照常导入，不回滚整包；模板中心将该动作显示为「依赖缺失已阻塞」。
 - 易错点：预览模式没有真实 gid，判断依赖是否可达要看 `satisfiedTmplCodes`（目标环境已有或本包已成功处理的编码），不能只查 `tmplGidByCode`。
@@ -68,9 +92,9 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 - 模板库列表的「删除」仅对未被引用的模板可用：`TemplateService#listTemplates` 返回 `boundTaskCount`、`fetchProfileRefCount`、`externalRefCount` 与 `deletable`，任一引用计数大于 0 时 `deletable=false`，前端按钮置灰并以 title 提示原因。
 - `TemplateService#deleteTemplate`（`DELETE /api/v1/templates/{tmplGid}`）在删除前重新校验三类引用：任务资料绑定（`TASK_BINDING` → 版本）、取数方案路由（`FETCH_PROFILE_ITEM.TMPL_GID`）、其他模板规则的 `EXTERNAL_TEMPLATE` 外部来源；命中抛 `TMPL_REFERENCED` 并提示具体引用方（资料名、方案名（块键）、引用模板/规则），最多列 3 项后以数量概括。
-- 未被引用时按版本级联删除 `FETCH_PLAN`、`RULE`、`DIM_ITEM`、`DIM_FIELD`、`DTL_FIELD`、`BOUND_FIELD`、`TMPL_BLOCK`（`TemplateService#deleteVersionContent`，与草稿重写共用），再删版本与模板主档，并清理 `publishedBlocks` 版本缓存，写审计日志 `TEMPLATE_DELETE`。
-- 易错点：`EXTERNAL_TEMPLATE` 引用可能只在草稿版本中（未发布），引用扫描不能只查 `LATEST_VERSION_GID`；`sourceTmplGid` 需按数值比较，禁止用字符串 `contains` 匹配（`123` 会误命中 `1234`）；`TemplateService#externalTemplateRefs` 按「模板 + 规则键」去重，草稿与已发布版本的同一规则副本只计一条。
-- `TemplateService#ensureBuiltinCustomTypes` 在 `listCustomTypes` 前按 `TYPE_CODE` 幂等补录 6 个内置报表类型（逐码判缺失，内置总数相同但缺某码时同样补齐），修复历史库未执行 V5 种子导致「报表类型」下拉「无数据」；前端 `TemplateCenterView.vue#loadReportTypes` 在空数组或接口异常时回退内置类型列表（含实体类型 `resourceGid` 8001～8003，与 V5 种子一致），并在打开新建弹窗时刷新。
+- 未被引用时按版本级联删除 `FETCH_PLAN`、`RULE`、`DIM_ITEM`、`DIM_FIELD`、`DTL_FIELD`、`BOUND_FIELD`、`TMPL_BLOCK`（`TemplateDefinitionRepository#deleteVersionContent`，与草稿重写共用），再删版本与模板主档，并清理 `publishedBlocks` 版本缓存，写审计日志 `TEMPLATE_DELETE`。
+- 易错点：`EXTERNAL_TEMPLATE` 引用可能只在草稿版本中（未发布），引用扫描不能只查 `LATEST_VERSION_GID`；`sourceTmplGid` 需按数值比较，禁止用字符串 `contains` 匹配（`123` 会误命中 `1234`）；`TemplateDefinitionRepository#findExternalTemplateRefs` 按「模板 + 规则键」去重，草稿与已发布版本的同一规则副本只计一条。
+- `CustomTypeRepository#ensureBuiltinTypes` 在 `listCustomTypes` 前按 `TYPE_CODE` 幂等补录 6 个内置报表类型（逐码判缺失，内置总数相同但缺某码时同样补齐），修复历史库未执行 V5 种子导致「报表类型」下拉「无数据」；前端 `TemplateCenterView.vue#loadReportTypes` 在空数组或接口异常时回退内置类型列表（含实体类型 `resourceGid` 8001～8003，与 V5 种子一致），并在打开新建弹窗时刷新。
 
 ## 取数规则配置与引用保护（CR-009）
 
@@ -81,8 +105,8 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 - 落库前（保存草稿、预检、发布触发的自动保存）扫描整份模板全部数据块的映射，汇总提示“N 条来源字段为空或不在契约内”，取消则中止落库。判定只覆盖填了目标字段的行；后端 `FetchExecutionService#applyMappings` 对取不到的来源键写入 `null` 而非报错，因此该确认是唯一的前端防线。
 - 空集策略与写入策略组合：`CLEAR_FIELDS_WRITE + CLEAR_SCOPE` 仍可保存，设计器提示"规格 §8.1 遇成功空集保留原数据"，运行时按 KEEP 执行（CR-018）；不要在保存期拦截该组合。
 - 规则列表提供「默认」单选：同块有规则时必须有且仅有一条默认规则（`FETCH_PLAN.IS_DEFAULT`），未显式指定时保存自动取第一条；编码为空、同块编码重复或存在多条默认直接拒绝（`VALIDATION_ERROR` / `DUPLICATE_KEY`）。
-- `TemplateService#ensureReferencedRuleKeysKept`：保存草稿前比对旧规则编码，被取数方案引用的 `(模板, 块, 规则编码)` 消失（改名或删除均表现为旧编码消失）→ `FETCH_PLAN_REFERENCED` 并列出引用方案，需先在取数方案中改选规则。
-- `TemplateService#ensurePublishedVersionKeepsRoutedRules`：发布前校验方案引用的数据块与规则在待发布版本存在，缺失 → `FETCH_PLAN_MISSING` 硬阻断，避免"最新已发布版取不到数"。
+- `TemplateDraftService#ensureReferencedRuleKeysKept`：保存草稿前比对旧规则编码，被取数方案引用的 `(模板, 块, 规则编码)` 消失（改名或删除均表现为旧编码消失）→ `FETCH_PLAN_REFERENCED` 并列出引用方案，需先在取数方案中改选规则。
+- `TemplatePublishService#verifyAndSnapshotRoutedFetchPlans`（复用 `FetchPlanValidator#validateRoutedPlans`）：发布前校验方案引用的数据块与规则在待发布版本存在并生成路由签名快照，缺失 → `FETCH_PLAN_MISSING` 硬阻断，锁后路由漂移 → `REV_CONFLICT` 拒止，避免"最新已发布版取不到数"。
 
 ## 来源变量期间选项（CR-010）
 
@@ -128,7 +152,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 - 第 4 个实体目录 `8004`（`ENTITY_AUDIT_ADJUST_VOUCHER`，中文名“调整凭证表”）绑定 `OOS_PC_AUDIT_ADJ_CERTS`，由 `entity-catalogs.json` 声明 81 个业务列；启动同步同时落库目录行与 `ENT_ADJ_VOUCHER` 报表类型行。
 - 物理表按业务方 89 个字段原样建表，并补齐 `REL_UNIT_GID`/`BLOCK_KEY`/`RECORD_KEY`/`PERIOD_KEY`/`ROW_REV`/`VALUE_STATE_JSON`/`LINEAGE_JSON`，唯一键为期间 + 记录键。GaussDB 交付脚本在 `database/ddl/`，H2 等价脚本为 `V16`（登记为 h2 例外）。
 - 默认可见 10 列为凭证编号、凭证日期、摘要、科目编码/名称、借方金额、贷方金额、调整类型、调整后金额、调整原因；后续只改 JSON 的 `defaultVisible` 即可调整。81 个业务列 `name` 已按权威表结构快照回填，且 `V18__fix_adj_certs_comments.sql` 幂等补正 `OOS_PC_AUDIT_ADJ_CERTS` 全部 89 列注释（见 `Cr017AdjustVoucherEntityTest#adjustVoucher81ColumnsHaveRealChineseNamesAndDdlComments`）。
-- 实体块保存草稿（`TemplateService#saveBlockFields`）保留目录物理列约束的同时透传用户配置的 `formulaOverridable`，支持实体块公式列人工覆盖。
+- 实体块保存草稿（`TemplateDefinitionRepository#saveBlockFields`）保留目录物理列约束的同时透传用户配置的 `formulaOverridable`，支持实体块公式列人工覆盖。
 - 易错点：全新 GaussDB 环境未先执行 `database/ddl/V16__audit_adj_certs_entity_table.sql` 时，8004 会以 `SKIPPED（物理表不存在）` 出现，目录与类型行都不会写入，属预期护栏。
 
 ## 验收定位

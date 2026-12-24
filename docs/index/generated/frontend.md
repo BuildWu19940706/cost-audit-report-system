@@ -54,13 +54,13 @@
 | `loadSession` | GET | `/tasks` | `TaskController#listTasks` |
 | `loadSession` | GET | `/orgs/tree` | `SystemMetaController#orgTree` |
 | `loadSession` | GET | `/meta/enums` | `SystemMetaController#listEnums` |
-| `loadSession` | GET | `/templates/count` | `TemplateController#count` |
+| `loadSession` | GET | `/templates/count` | `TemplateCatalogController#count` |
 | `loadDataVersions` | GET | `/tasks/${this.activeTaskGid}/data-versions` | `TaskController#listDataVersions` |
 | `refreshOrgTree` | GET | `/auth/me` | `SystemMetaController#me` |
 | `refreshOrgTree` | GET | `/orgs/tree` | `SystemMetaController#orgTree` |
 | `ensureDesignerMetaLoaded` | GET | `/meta/system-fields` | `SystemMetaController#listSystemFields` |
 | `ensureDesignerMetaLoaded` | GET | `/resources` | `SystemMetaController#listResources` |
-| `refreshTemplateCount` | GET | `/templates/count` | `TemplateController#count` |
+| `refreshTemplateCount` | GET | `/templates/count` | `TemplateCatalogController#count` |
 
 ### frontend/src/utils/aggregatePreview.ts
 
@@ -197,7 +197,7 @@
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
 | `loadData` | GET | `/tasks/${session.activeTaskGid}/bindings` | `TaskController#listBindings` |
-| `loadData` | GET | `/templates` | `TemplateController#list` |
+| `loadData` | GET | `/templates` | `TemplateCatalogController#list` |
 | `loadData` | GET | `/tasks/${session.activeTaskGid}/scopes` | `TaskController#listScopes` |
 | `submitNewMaterial` | POST | `/tasks/${session.activeTaskGid}/materials` | `TaskController#registerMaterial` |
 | `submitInitialBind` | POST | `/tasks/${session.activeTaskGid}/bindings` | `TaskController#createBinding` |
@@ -238,8 +238,8 @@
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `loadOverview` | GET | `/templates/publish-overview` | `TemplateController#publishOverview` |
-| `confirmPublish` | POST | `/templates/versions/${row.tmplVersionGid}/publish` | `TemplateController#publish` |
+| `loadOverview` | GET | `/templates/publish-overview` | `TemplateCatalogController#publishOverview` |
+| `confirmPublish` | POST | `/templates/versions/${row.tmplVersionGid}/publish` | `TemplateVersionController#publish` |
 
 ### frontend/src/views/template/TemplateCenterView.vue
 
@@ -255,15 +255,15 @@
 | `downloadSampleBundle` | GET | `/templates/config-bundle/sample` | `TemplateController#getSampleConfigBundle` |
 | `onBundleFileSelect` | POST | `/templates/config-bundle/preview` | `TemplateController#previewConfigBundle` |
 | `confirmImportBundle` | POST | `/templates/config-bundle/import` | `TemplateController#importConfigBundle` |
-| `loadTemplates` | GET | `/templates` | `TemplateController#list` |
-| `loadReportTypes` | GET | `/templates/types` | `TemplateController#listTypes` |
+| `loadTemplates` | GET | `/templates` | `TemplateCatalogController#list` |
+| `loadReportTypes` | GET | `/templates/types` | `TemplateCatalogController#listTypes` |
 | `onImportT1` | POST | `/templates/import-t1?autoPublish=${autoPublish}` | `TemplateController#importT1` |
-| `submitCreate` | POST | `/templates` | `TemplateController#create` |
-| `addReportType` | POST | `/templates/types` | `TemplateController#createType` |
-| `delReportType` | DELETE | `/templates/types/${row.typeGid}` | `TemplateController#deleteType` |
-| `createNewDraft` | POST | `/templates/${tmplGid}/new-draft` | `TemplateController#newDraft` |
-| `deleteTemplate` | DELETE | `/templates/${row.tmplGid}` | `TemplateController#deleteTemplate` |
-| `openVersions` | GET | `/templates/${row.tmplGid}/versions` | `TemplateController#versions` |
+| `submitCreate` | POST | `/templates` | `TemplateCatalogController#create` |
+| `addReportType` | POST | `/templates/types` | `TemplateCatalogController#createType` |
+| `delReportType` | DELETE | `/templates/types/${row.typeGid}` | `TemplateCatalogController#deleteType` |
+| `createNewDraft` | POST | `/templates/${tmplGid}/new-draft` | `TemplateVersionController#newDraft` |
+| `deleteTemplate` | DELETE | `/templates/${row.tmplGid}` | `TemplateCatalogController#deleteTemplate` |
+| `openVersions` | GET | `/templates/${row.tmplGid}/versions` | `TemplateVersionController#versions` |
 
 ### frontend/src/views/template/TemplateDesignerDialog.vue
 
@@ -273,14 +273,14 @@
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `loadVersion` | GET | `/templates/versions/${verGid}` | `TemplateController#versionDetail` |
-| `loadVersion` | GET | `/templates/${ver.tmplGid}/versions` | `TemplateController#versions` |
-| `loadVersion` | GET | `/templates` | `TemplateController#list` |
-| `createAdjustmentDraft` | POST | `/templates/${editingVer.value.tmplGid}/new-draft?fromVersionGid=${editingVer.value.tmplVersionGid}` | `TemplateController#newDraft` |
-| `ensureExternalTmplLoaded` | GET | `/templates/versions/${meta.latestVersionGid}` | `TemplateController#versionDetail` |
-| `saveDraft` | PUT | `/templates/versions/${editingVer.value.tmplVersionGid}/draft` | `TemplateController#saveDraft` |
-| `checkDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/check` | `TemplateController#check` |
-| `publishDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/check` | `TemplateController#check` |
-| `publishDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/publish` | `TemplateController#publish` |
-| `publishDraft` | GET | `/templates/${pub.tmplGid}/versions` | `TemplateController#versions` |
+| `loadVersion` | GET | `/templates/versions/${verGid}` | `TemplateVersionController#versionDetail` |
+| `loadVersion` | GET | `/templates/${ver.tmplGid}/versions` | `TemplateVersionController#versions` |
+| `loadVersion` | GET | `/templates` | `TemplateCatalogController#list` |
+| `createAdjustmentDraft` | POST | `/templates/${editingVer.value.tmplGid}/new-draft?fromVersionGid=${editingVer.value.tmplVersionGid}` | `TemplateVersionController#newDraft` |
+| `ensureExternalTmplLoaded` | GET | `/templates/versions/${meta.latestVersionGid}` | `TemplateVersionController#versionDetail` |
+| `saveDraft` | PUT | `/templates/versions/${editingVer.value.tmplVersionGid}/draft` | `TemplateVersionController#saveDraft` |
+| `checkDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/check` | `TemplateVersionController#check` |
+| `publishDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/check` | `TemplateVersionController#check` |
+| `publishDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/publish` | `TemplateVersionController#publish` |
+| `publishDraft` | GET | `/templates/${pub.tmplGid}/versions` | `TemplateVersionController#versions` |
 
