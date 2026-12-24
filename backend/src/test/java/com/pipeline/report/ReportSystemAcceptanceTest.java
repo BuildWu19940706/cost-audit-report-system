@@ -9,6 +9,7 @@ import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.excel.ExcelService;
 import com.pipeline.report.module.fetch.FetchExecutionService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.query.QueryReportService;
 import com.pipeline.report.module.task.TaskAndVersionService;
 import com.pipeline.report.module.task.TaskBindingService;
@@ -34,6 +35,7 @@ class ReportSystemAcceptanceTest {
     @Autowired private TaskAndVersionService taskAndVersionService;
     @Autowired private TaskBindingService taskBindingService;
     @Autowired private MaterialFillService fillService;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private ApprovalService approvalService;
     @Autowired private CalcAndValidateService calcService;
     @Autowired private FetchExecutionService fetchService;
@@ -158,7 +160,7 @@ class ReportSystemAcceptanceTest {
         Long bindingGid = ((Number) bindRes.get("bindingGid")).longValue();
 
         // 获取各单位实例 ID
-        Map<String, Object> listAll = fillService.listMaterials(1001L, 2001L, List.of("ORG_HQ", "ORG_EAST", "ORG_NORTH", "ORG_EAST_A"));
+        Map<String, Object> listAll = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_HQ", "ORG_EAST", "ORG_NORTH", "ORG_EAST_A"));
         assertTrue(Boolean.TRUE.equals(listAll.get("multiCompReadOnly"))); // Q14 多单位筛选只读
         Map<String, Long> relByComp = new HashMap<>();
         for (Map<String, Object> item : (List<Map<String, Object>>) listAll.get("items")) {
@@ -192,7 +194,7 @@ class ReportSystemAcceptanceTest {
         calcService.executeCalculate(eastRel, "BLK_DIM", "TASK_PERIOD", null, false);
 
         // AT08：校验 IK_1 资产负债率 = 0.5，IK_2 分母为 0 结果为空
-        Map<String, Object> eastDetail = fillService.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
+        Map<String, Object> eastDetail = workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> eastDimRows = (List<Map<String, Object>>) ((Map<String, Object>) eastDetail.get("data")).get("rows");
         assertEquals("0.5", ((Map<String, Object>) eastDimRows.get(0).get("values")).get("ratio"));
         assertNull(((Map<String, Object>) eastDimRows.get(1).get("values")).get("ratio"));
@@ -207,7 +209,7 @@ class ReportSystemAcceptanceTest {
         assertTrue(xlsx.length > 0);
         Map<String, Object> impPre = excelService.previewImport(eastRel, xlsx, "SYNC_KEYS", List.of("contractNo"));
         excelService.commitImport(((Number) impPre.get("execGid")).longValue());
-        Map<String, Object> eastAfterImp = fillService.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
+        Map<String, Object> eastAfterImp = workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> rowsAfterImp = (List<Map<String, Object>>) ((Map<String, Object>) eastAfterImp.get("data")).get("rows");
         assertEquals("保密原值", ((Map<String, Object>) rowsAfterImp.get(0).get("values")).get("internalNote"));
 
@@ -249,7 +251,7 @@ class ReportSystemAcceptanceTest {
         Map<String, Object> fullAgg = aggregationService.executeAggregate(
                 hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-FULL-1");
         assertTrue(Boolean.TRUE.equals(fullAgg.get("complete")));
-        Map<String, Object> hqDetail = fillService.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
+        Map<String, Object> hqDetail = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> hqRows = (List<Map<String, Object>>) ((Map<String, Object>) hqDetail.get("data")).get("rows");
         Map<String, Object> hqIk1 = (Map<String, Object>) hqRows.get(0).get("values");
         assertEquals("400", hqIk1.get("assetAmt"));
@@ -265,7 +267,7 @@ class ReportSystemAcceptanceTest {
         assertFalse(approvalService.evaluateQualification(eastRel).isQualified());
 
         UserContext.set(authAdapter.loadUserByUsername("admin"));
-        Map<String, Object> hqAfterChildEdit = fillService.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
+        Map<String, Object> hqAfterChildEdit = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         Map<String, Object> hqBlkState = (Map<String, Object>) ((Map<String, Object>) hqAfterChildEdit.get("blockStates")).get("BLK_DIM");
         assertTrue(Boolean.TRUE.equals(hqBlkState.get("dependencyStale"))); // AT64 待更新
         // 单凭待更新不阻断总部提报
@@ -279,8 +281,8 @@ class ReportSystemAcceptanceTest {
         taskAndVersionService.setVersionFreeze(2001L, true);
         // 冻结后总部表不可写，但单独重开仅解冻本表
         fillService.setSingleFreeze(hqRel, false);
-        assertFalse((Boolean) fillService.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 10).get("effectiveFrozen"));
-        assertTrue((Boolean) fillService.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 10).get("effectiveFrozen"));
+        assertFalse((Boolean) workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 10).get("effectiveFrozen"));
+        assertTrue((Boolean) workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 10).get("effectiveFrozen"));
 
         // 发布模板 V2（字段改码 assetAmt -> totalAssetAmt，稳定 fieldKey FK_ASSET 不变）
         Map<String, Object> draftV2 = templateService.createDraftFromPublished(tmplGid, ver1Gid);
@@ -302,7 +304,7 @@ class ReportSystemAcceptanceTest {
         assertTrue(Boolean.TRUE.equals(okPreview.get("canAdopt")));
         taskBindingService.adoptMigration(bindingGid, ((Number) okPreview.get("migrationGid")).longValue(), "MIG-V2");
 
-        Map<String, Object> hqAfterV2 = fillService.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
+        Map<String, Object> hqAfterV2 = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         assertEquals("DRAFT", hqAfterV2.get("processNode"));
         List<Map<String, Object>> hqV2Rows = (List<Map<String, Object>>) ((Map<String, Object>) hqAfterV2.get("data")).get("rows");
         assertEquals("400", ((Map<String, Object>) hqV2Rows.get(0).get("values")).get("totalAssetAmt"));
@@ -323,19 +325,19 @@ class ReportSystemAcceptanceTest {
         assertTrue(Boolean.TRUE.equals(q01Binding.get("queryOnly")));
         assertFalse(Boolean.TRUE.equals(q01Binding.get("requireValidation")));
 
-        Map<String, Object> compileNorth = fillService.listMaterials(1001L, 2001L, List.of("ORG_NORTH"), false);
+        Map<String, Object> compileNorth = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_NORTH"), false);
         Map<String, Object> q01North = ((List<Map<String, Object>>) compileNorth.get("items")).stream()
                 .filter(m -> "Q-01".equals(m.get("costMonitorId")))
                 .findFirst().orElseThrow();
         assertTrue(Boolean.TRUE.equals(q01North.get("queryOnly")));
         Long northQryRel = ((Number) q01North.get("relUnitGid")).longValue();
 
-        Map<String, Object> approvalList = fillService.listMaterials(1001L, 2001L, List.of("ORG_NORTH"), true);
+        Map<String, Object> approvalList = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_NORTH"), true);
         assertTrue(((List<Map<String, Object>>) approvalList.get("items")).stream()
                 .noneMatch(m -> Boolean.TRUE.equals(m.get("queryOnly"))));
 
         // 2. 穿透进入查询资料详情：queryOnly=true, writable=false
-        Map<String, Object> detail = fillService.getMaterialDetail(northQryRel, null, null, 1, 20);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(northQryRel, null, null, 1, 20);
         assertTrue(Boolean.TRUE.equals(detail.get("queryOnly")));
         assertFalse(Boolean.TRUE.equals(detail.get("writable")));
 

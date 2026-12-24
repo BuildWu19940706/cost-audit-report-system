@@ -7,6 +7,7 @@ import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.aggregate.UnitAggregationService;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -32,6 +33,7 @@ class UnitAggregationSeamTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private ApprovalService approval;
     @Autowired private UnitAggregationService aggregation;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -274,19 +276,19 @@ class UnitAggregationSeamTest {
         Map<String, Long> rels = createAndBind("AGG_STALE_NO_AGG", List.of(dimBlock), List.of("ORG_HQ", "ORG_EAST"));
         long hqRel = rels.get("ORG_HQ");
 
-        Map<String, Object> detail = fill.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 100);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 100);
         String periodKey = String.valueOf(detail.get("periodKey"));
         // 模拟历史汇总遗留：块曾被标记待更新，但当前模板该块未启用跨单位汇总
         jdbcTemplate.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ? WHERE REL_UNIT_GID = ?",
                 JsonUtils.toJson(Map.of(PeriodResolver.scopedBlockKey("BLK_DIM", periodKey),
                         Map.of("dependencyStale", true))), hqRel);
 
-        Map<String, Object> reloaded = fill.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 100);
+        Map<String, Object> reloaded = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 100);
         Map<String, Object> blockState = (Map<String, Object>)
                 ((Map<String, Object>) reloaded.get("blockStates")).get("BLK_DIM");
         assertFalse(Boolean.TRUE.equals(blockState.get("dependencyStale")), "未启用汇总的块不应下发待更新");
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of("ORG_HQ"));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_HQ"));
         Map<String, Object> hqRow = ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> "AGG_STALE_NO_AGG".equals(item.get("costMonitorId")))
                 .filter(item -> "ORG_HQ".equals(item.get("sourceCompId")))
@@ -421,7 +423,7 @@ class UnitAggregationSeamTest {
         templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         bindings.registerNewMaterial(1001L, code, "汇总资料_" + code, "", verGid, compIds, false);
 
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, compIds);
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, compIds);
         Map<String, Long> relByComp = new LinkedHashMap<>();
         for (Map<String, Object> item : (List<Map<String, Object>>) listed.get("items")) {
             if (code.equals(item.get("costMonitorId")) && !Boolean.TRUE.equals(item.get("virtualDrilldown"))) {
@@ -433,7 +435,7 @@ class UnitAggregationSeamTest {
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> loadBlockRows(long relUnitGid, String blockKey) {
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, blockKey, "TASK_PERIOD", 1, 100);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, blockKey, "TASK_PERIOD", 1, 100);
         return (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
     }
 }

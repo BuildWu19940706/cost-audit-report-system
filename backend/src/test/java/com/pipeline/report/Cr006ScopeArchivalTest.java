@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -31,6 +32,7 @@ class Cr006ScopeArchivalTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
@@ -121,7 +123,7 @@ class Cr006ScopeArchivalTest {
 
     @SuppressWarnings("unchecked")
     private int materialCount(String code, List<String> compIds) {
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, compIds);
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, compIds);
         return (int) ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> code.equals(item.get("costMonitorId")))
                 .filter(item -> !Boolean.TRUE.equals(item.get("virtualDrilldown")))

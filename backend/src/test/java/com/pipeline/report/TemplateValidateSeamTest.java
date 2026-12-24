@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.HeaderAssembler;
 import com.pipeline.report.module.template.TemplateService;
@@ -28,6 +29,7 @@ class TemplateValidateSeamTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
@@ -167,7 +169,7 @@ class TemplateValidateSeamTest {
 
     @SuppressWarnings("unchecked")
     private long findRelUnitGid(String costMonitorId, String compId) {
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of(compId));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of(compId));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> costMonitorId.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())

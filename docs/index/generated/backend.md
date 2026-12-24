@@ -319,19 +319,6 @@
 
 `backend/src/main/java/com/pipeline/report/common/SnowflakeIdGenerator.java` · class · @Component · 0 个方法
 
-### SystemMetaController
-
-`backend/src/main/java/com/pipeline/report/common/SystemMetaController.java` · class · @RestController · 6 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `me` | public | — | `authAdapter.listAllUsers`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
-| `orgTree` | public | — | `orgAdapter.listAllActiveOrgs` |
-| `manageableOrgs` | public | — | `orgAdapter.listSelfAndDescendants` |
-| `listResources` | public | OOS_PC_RPT_RESOURCE | — |
-| `listEnums` | public | OOS_PC_RPT_RESOURCE | — |
-| `listSystemFields` | public | — | — |
-
 ### UserContext
 
 `backend/src/main/java/com/pipeline/report/common/UserContext.java` · class · 5 个方法
@@ -801,6 +788,18 @@
 | `executeAggregate` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `calcService.executeCalculate`, `periodResolver.defaultPeriod`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `aggregateDimensionBlock` | private | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData` |
 
+## com.pipeline.report.module.aggregate.web
+
+### AggregateController
+
+`backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java` · class · @RestController · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listAggregateCandidates` | public | — | `aggregationService.listAggregationCandidates` |
+| `previewAggregate` | public | — | `aggregationService.previewAggregate` |
+| `executeAggregate` | public | — | `aggregationService.executeAggregate` |
+
 ## com.pipeline.report.module.approval
 
 ### ApprovalService
@@ -1046,6 +1045,18 @@
 | `collectIdentifiers` | public | — | — |
 | `evaluateNumeric` | public | — | — |
 
+## com.pipeline.report.module.calc.web
+
+### CalcController
+
+`backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` · class · @RestController · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `calculate` | public | — | `calcService.executeCalculate` |
+| `validate` | public | — | `calcService.validateMaterial` |
+| `previewValidationSource` | public | — | `calcService.previewValidationSource` |
+
 ## com.pipeline.report.module.excel
 
 ### DynamicHeaderExportResolver
@@ -1136,8 +1147,8 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `previewFetch` | public | — | — |
-| `previewFetch (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fetchProfileService.resolveLockedRoute`, `fillService.loadBlockRows`, `orgAdapter.getOrg`, `periodResolver.normalizeForWrite`, `templateService.getVersionDetail` |
-| `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData`, `periodResolver.normalizeForWrite` |
+| `previewFetch (重载2)` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `fetchAdapter.fetchPage`, `fetchProfileService.resolveLockedRoute`, `orgAdapter.getOrg`, `periodResolver.normalizeForWrite` |
+| `commitFetch` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `periodResolver.normalizeForWrite` |
 | `applyPeriodPlaceholders` | private | — | — |
 | `replacePeriodPlaceholderValue` | private | — | — |
 | `applyMappings` | private | — | — |
@@ -1190,54 +1201,31 @@
 | `parseEnabled` | private | — | — |
 | `reqString` | private | — | — |
 
-## com.pipeline.report.module.fill
+## com.pipeline.report.module.fetch.web
 
-### MaterialController
+### FetchExecutionController
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` · class · @RestController · 15 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` · class · @RestController · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `listMaterials` | public | — | `fillService.listMaterials` |
-| `queryMaterial` | public | — | `queryReportService.executeMaterialQuery` |
-| `exportQueryCsv` | public | — | `queryReportService.exportQueryCsvToTempFile` |
-| `getMaterial` | public | — | `fillService.getMaterialDetail` |
-| `getAllBlocks` | public | — | `fillService.getAllBlocksPreview` |
-| `getMultiOrgData` | public | — | `fillService.getMultiOrgBlockData` |
-| `listAggregateCandidates` | public | — | `aggregationService.listAggregationCandidates` |
-| `calculate` | public | — | `calcService.executeCalculate` |
-| `validate` | public | — | `calcService.validateMaterial` |
-| `previewValidationSource` | public | — | `calcService.previewValidationSource` |
-| `previewFetch` | public | — | `asyncJobService.createJob`, `asyncJobService.runAsync`, `fetchService.commitFetch`, `fetchService.previewFetch` |
+| `previewFetch` | public | — | `fetchService.commitFetch`, `fetchService.previewFetch` |
 | `commitFetch` | public | — | `fetchService.commitFetch` |
-| `previewAggregate` | public | — | `aggregationService.previewAggregate` |
-| `executeAggregate` | public | — | `aggregationService.executeAggregate` |
 | `batchFetch` | public | — | `fetchService.commitFetch`, `fetchService.previewFetch` |
+
+## com.pipeline.report.module.fill
 
 ### MaterialFillService
 
-`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 38 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` · class · @Service · 17 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `listMaterials` | public | — | — |
-| `listMaterials (重载2)` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualifications`, `orgAdapter.listSelfAndDescendants`, `periodResolver.describe`, `periodResolver.resolve`, `taskBindingService.ensureDefaultQueryMaterial` |
-| `insertByCostMonitorId` | private | — | — |
-| `compareCostMonitorId` | private | — | — |
-| `leadingNumber` | private | — | — |
-| `MaterialBlocks` | private | — | — |
-| `loadMaterialBlocks` | private | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TMPL_BLOCK | — |
-| `latestReject` | private | OOS_PC_RPT_APPROVAL_ACTION | — |
-| `getMaterialDetail` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualification`, `fetchProfileService.listLockedRoutesForTemplate`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants`, `periodResolver.defaultPeriod`, `periodResolver.describe`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
-| `getMultiOrgBlockData` | public | — | — |
-| `getMultiOrgBlockData (重载2)` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `saveMultiOrgBlockData` | public | — | — |
 | `loadMultiOrgFilteredRows` | public | — | — |
 | `selectedCompanies` | private | — | — |
-| `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
+| `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve` |
 | `matchesFilters` | private | — | — |
-| `getAllBlocksPreview` | public | — | — |
-| `lockedContext` | private | — | — |
 | `reviewCopiedAggregation` | public | — | — |
 | `saveBlockData` | public | — | — |
 | `saveGeneratedBlockData` | public | — | — |
@@ -1245,19 +1233,11 @@
 | `setSingleFreeze` | public | — | — |
 | `hasAnyBusinessData` | public | — | — |
 | `loadBlockRows` | public | — | — |
-| `countBlockRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `resolveEntityTable` | public | — | — |
 | `resolveEntityPk` | public | — | — |
 | `itemsByKey` | public | — | — |
 | `cellConfigOf` | public | — | — |
 | `cellDataType` | public | — | — |
-| `effectiveBlockStates` | private | — | — |
-| `blockSupportsAggregation` | private | — | — |
-| `rawAggregationEnabled` | private | — | — |
-| `aggregatableBlockKeys` | private | — | — |
-| `summarizePeriodCompleteness` | private | — | — |
-| `hasDependencyStale` | private | — | — |
-| `hasIncompleteBlock` | private | — | — |
 
 ## com.pipeline.report.module.fill.application
 
@@ -1555,7 +1535,7 @@
 
 ### JobAndAuditController
 
-`backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java` · class · @RestController · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java` · class · @RestController · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1563,10 +1543,6 @@
 | `listJobs` | public | — | `asyncJobService.listJobs` |
 | `getJob` | public | — | `asyncJobService.getJob` |
 | `requireJobAccess` | private | — | — |
-| `searchQueryReport` | public | — | `authAdapter.requireMenu`, `fetchAdapter.fetchPage` |
-| `executeQueryTemplate` | public | — | `queryReportService.executeTemplateQuery` |
-| `enforceManageableOrgParams` | private | — | `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
-| `resolvePageNum` | private | — | — |
 
 ## com.pipeline.report.module.ops.application
 
@@ -1616,15 +1592,30 @@
 
 ### QueryReportService
 
-`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · @Service · 15 个方法
+`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · @Service · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `QueryReportService` | public | — | — |
+| `executeMaterialQuery` | public | — | — |
+| `executeMaterialQuery (重载2)` | public | — | — |
+| `executeTemplateQuery` | public | — | — |
+| `executeTemplateQuery (重载2)` | public | — | — |
+| `exportQueryCsvToTempFile` | public | — | — |
+
+## com.pipeline.report.module.query.application
+
+### QueryReportService
+
+`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · @Service · 15 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `executeMaterialQuery` | public | — | — |
-| `executeMaterialQuery (重载2)` | public | OOS_PC_SOURCE_INDEX | — |
-| `resolveQueryContext` | private | — | `orgAdapter.listSelfAndDescendants`, `templateService.getVersionDetail` |
+| `executeMaterialQuery (重载2)` | public | — | — |
+| `resolveQueryContext` | private | — | `orgAdapter.listSelfAndDescendants` |
 | `executeTemplateQuery` | public | — | — |
-| `executeTemplateQuery (重载2)` | public | — | `authAdapter.requireMenu`, `orgAdapter.getOrg`, `templateService.getVersionDetail` |
+| `executeTemplateQuery (重载2)` | public | — | `authAdapter.requireMenu`, `orgAdapter.getOrg` |
 | `exportQueryCsvToTempFile` | public | — | — |
 | `createExportTempFile` | private | — | — |
 | `deleteQuietly` | private | — | — |
@@ -1638,7 +1629,7 @@
 
 ### QueryReportService.QueryContext
 
-`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · 1 个方法
+`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · 1 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1646,13 +1637,125 @@
 
 ### QueryReportService.QueryRows
 
-`backend/src/main/java/com/pipeline/report/module/query/QueryReportService.java` · class · 3 个方法
+`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `QueryRows` | package | — | — |
 | `add` | package | — | — |
 | `writeTo` | package | — | — |
+
+### WorkspaceQueryService
+
+`backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` · class · @Service · 21 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listMaterials` | public | — | — |
+| `listMaterials (重载2)` | public | — | `orgAdapter.listSelfAndDescendants`, `periodResolver.describe`, `periodResolver.resolve` |
+| `getMaterialDetail` | public | — | `orgAdapter.getOrg`, `periodResolver.defaultPeriod`, `periodResolver.describe`, `periodResolver.normalize`, `periodResolver.resolve` |
+| `getAllBlocksPreview` | public | — | — |
+| `getAllBlocks` | public | — | — |
+| `getMultiOrgBlockData` | public | — | — |
+| `getMultiOrgBlockData (重载2)` | public | — | — |
+| `getMultiOrgData` | public | — | — |
+| `loadMultiOrgFilteredRows` | public | — | — |
+| `selectedCompanies` | private | — | — |
+| `loadMultiOrgFilteredRows (重载2)` | private | — | `periodResolver.normalize`, `periodResolver.resolve` |
+| `matchesFilters` | private | — | — |
+| `insertByCostMonitorId` | private | — | — |
+| `compareCostMonitorId` | private | — | — |
+| `leadingNumber` | private | — | — |
+| `effectiveBlockStates` | private | — | — |
+| `blockSupportsAggregation` | private | — | — |
+| `aggregatableBlockKeys` | private | — | — |
+| `summarizePeriodCompleteness` | private | — | — |
+| `hasDependencyStale` | private | — | — |
+| `hasIncompleteBlock` | private | — | — |
+
+## com.pipeline.report.module.query.facade
+
+### QueryFacade
+
+`backend/src/main/java/com/pipeline/report/module/query/facade/QueryFacade.java` · interface · 0 个方法
+
+## com.pipeline.report.module.query.infra
+
+### WorkspaceQueryProjection
+
+`backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` · class · @Repository · 30 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `MaterialRow` | public | — | — |
+| `MaterialBlocks` | public | — | — |
+| `ManageableScope` | public | — | — |
+| `CopyMeta` | public | — | — |
+| `resolveManageableScope` | public | — | `orgAdapter.listSelfAndDescendants` |
+| `verifyManageable` | public | — | — |
+| `findMaterialsForComps` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `findChildMaterialsForComps` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `loadMaterialBlocks` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_TMPL_BLOCK | — |
+| `findLatestReject` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
+| `findBindingSourcePolicy` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `findMaterialName` | public | OOS_PC_SOURCE_INDEX | — |
+| `findLockedFetchRoutes` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
+| `findSiblingInstances` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `findLastFetchTime` | public | OOS_PC_RPT_EXECUTION | — |
+| `findCopyMeta` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `findRelUnitGidByComp` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `findUnitRevs` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `loadBlockRows` | public | — | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
+| `countBlockRows` | public | OOS_PC_RPT_DTL_DATA | — |
+| `loadDimensionRows` | private | OOS_PC_RPT_DIM_DATA | — |
+| `loadDtlJsonRows` | private | OOS_PC_RPT_DTL_DATA | — |
+| `loadEntityRows` | private | — | — |
+| `resolveEntityTable` | private | — | — |
+| `requireEntityTable` | private | — | — |
+| `requireEntityColumns` | private | — | — |
+| `catalog` | private | — | — |
+| `legacyEntityTableByGid` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
+| `legacyEntityTableByBusinessType` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
+| `rawAggregationEnabled` | private | — | — |
+
+## com.pipeline.report.module.query.web
+
+### MetaQueryController
+
+`backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java` · class · @RestController · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `me` | public | — | `authAdapter.listAllUsers`, `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
+| `orgTree` | public | — | `orgAdapter.listAllActiveOrgs` |
+| `manageableOrgs` | public | — | `orgAdapter.listSelfAndDescendants` |
+| `listResources` | public | — | — |
+| `listEnums` | public | — | — |
+| `listSystemFields` | public | — | — |
+
+### QueryReportController
+
+`backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` · class · @RestController · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `searchQueryReport` | public | — | `authAdapter.requireMenu`, `fetchAdapter.fetchPage` |
+| `executeQueryTemplate` | public | — | `queryReportService.executeTemplateQuery` |
+| `enforceManageableOrgParams` | private | — | `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
+| `resolvePageNum` | private | — | — |
+
+### WorkspaceQueryController
+
+`backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` · class · @RestController · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listMaterials` | public | — | `workspaceQueryService.listMaterials` |
+| `queryMaterial` | public | — | `queryReportService.executeMaterialQuery` |
+| `exportQueryCsv` | public | — | `queryReportService.exportQueryCsvToTempFile` |
+| `getMaterial` | public | — | `workspaceQueryService.getMaterialDetail` |
+| `getAllBlocks` | public | — | `workspaceQueryService.getAllBlocksPreview` |
+| `getMultiOrgData` | public | — | `workspaceQueryService.getMultiOrgBlockData` |
 
 ## com.pipeline.report.module.task
 

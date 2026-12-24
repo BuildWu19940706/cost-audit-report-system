@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskAndVersionService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -41,6 +42,7 @@ class Cr016CatalogDataDrivenFillTest {
     @Autowired TaskBindingService bindings;
     @Autowired TaskAndVersionService versions;
     @Autowired MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired MenuAuthAdapter users;
     @Autowired JdbcTemplate jdbc;
 
@@ -105,7 +107,7 @@ class Cr016CatalogDataDrivenFillTest {
                 "SELECT ACC_BOOK_NAME FROM " + TEST_TABLE + " WHERE REL_UNIT_GID = ?", String.class, newRel));
         assertNotEquals(relUnit, newRel);
 
-        Map<String, Object> detail = fill.getMaterialDetail(newRel, BLOCK_KEY, "TASK_PERIOD", 1, 20);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(newRel, BLOCK_KEY, "TASK_PERIOD", 1, 20);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
         assertEquals(1, rows.size());
         assertEquals("第4张实体表-西部管道",

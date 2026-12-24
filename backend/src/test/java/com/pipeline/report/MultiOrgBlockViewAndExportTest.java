@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.apache.poi.ss.usermodel.*;
@@ -39,6 +40,7 @@ class MultiOrgBlockViewAndExportTest {
     @Autowired TemplateService templates;
     @Autowired TaskBindingService bindings;
     @Autowired MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired JdbcTemplate jdbc;
     private long east, north;
     private String url;
@@ -123,7 +125,7 @@ class MultiOrgBlockViewAndExportTest {
                 SELECT -(2000000 + X), ?, 'B', CONCAT('R', X), 'YEAR:2025', X, '{}', '{}', '{}', 'test', 'test'
                 FROM SYSTEM_RANGE(1, 5001)
                 """, east);
-        var legacy = fill.getMultiOrgBlockData(east, "B", "YEAR:2025", List.of(EAST, NORTH));
+        var legacy = workspaceQuery.getMultiOrgBlockData(east, "B", "YEAR:2025", List.of(EAST, NORTH));
         assertEquals(5001, legacy.get("total"));
         assertEquals(5000, ((List<?>) legacy.get("rows")).size());
         mvc.perform(get(url + "/multi-org-data").param("blockKey", "B").param("compIds", EAST, NORTH)

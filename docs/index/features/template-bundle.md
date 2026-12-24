@@ -53,3 +53,5 @@ rules: [M17, M18, M30]
 <!-- Wave 2 模板域收官同步（T11）：配置包导出/预检/导入已拆至 domain/BundlePlanner + application/TemplateBundleService + web/TemplateImportController，预检纯内存零写入、正式导入透传预检快照 draftRev 乐观锁短事务原子提交/回滚。 -->
 
 <!-- Wave 2 T13 同步：关联测试 RouteAHardeningTest 已改调 ReopenMaterialUseCase，本域业务规则无变更。 -->
+
+<!-- Wave 2 T14 同步：只读查询入口迁入 module.query（WorkspaceQueryService / WorkspaceQueryController），关联测试仅切换读入口调用，本域业务规则无变更。 -->

@@ -3,6 +3,7 @@ package com.pipeline.report;
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -35,6 +36,8 @@ class VirtualDrilldownRowOrderTest {
     private TaskBindingService bindings;
     @Autowired
     private MaterialFillService fill;
+    @Autowired
+    private WorkspaceQueryService workspaceQuery;
 
     @BeforeEach
     void setUp() {
@@ -57,7 +60,7 @@ class VirtualDrilldownRowOrderTest {
                 List.of("ORG_EAST"), false);
 
         List<Map<String, Object>> items = (List<Map<String, Object>>)
-                fill.listMaterials(1001L, 2001L, List.of("ORG_HQ")).get("items");
+                workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_HQ")).get("items");
 
         int virtualIndex = indexOf(items, "VRT-100");
         int normalIndex = indexOf(items, "VRT-900");

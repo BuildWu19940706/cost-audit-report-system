@@ -7,6 +7,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import com.pipeline.report.shared.error.ErrorCode;
@@ -62,6 +63,7 @@ class GidAndDecimalRoundTripG5Test {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private JdbcTemplate jdbc;
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -349,7 +351,7 @@ class GidAndDecimalRoundTripG5Test {
 
     @SuppressWarnings("unchecked")
     private long findRelUnitGid(long dataVersionGid, String costMonitorId, String compId) {
-        Map<String, Object> listed = fill.listMaterials(1001L, dataVersionGid, List.of(compId));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, dataVersionGid, List.of(compId));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> costMonitorId.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())

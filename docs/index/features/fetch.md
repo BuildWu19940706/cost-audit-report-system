@@ -2,7 +2,7 @@
 id: fetch
 title: 接口取数与多版本取数方案路由
 files:
-  - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
+  - backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileController.java
@@ -21,9 +21,9 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 
 # 接口取数与按规则的取数方案路由
 
-`MaterialController#commitFetch` 按预检执行号提交，`MaterialController#batchFetch` 按实例执行批量取数。明细直接提交的异步分支见[作业与审计](job-audit.md)。
+`FetchExecutionController#commitFetch` 按预检执行号提交，`FetchExecutionController#batchFetch` 按实例执行批量取数。明细直接提交的异步分支见[作业与审计](job-audit.md)。
 
-T12 同步说明　取数预览、提交及批量取数仍由 `MaterialController` 接收。提交时按 EXTERNAL_FETCH 复核后，生成行由填报用例统一落库。
+T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 `FetchExecutionController`（URL 保持 `/api/v1/materials/...` 与 `/api/v1/executions/...` 不变）；`FetchExecutionService` 改用 `kernel.period.PeriodResolver`、`TemplateFacade`、`FillDataFacade` 与 `kernel.audit.AuditLogService`，彻底切断 `fetch ↔ task` 循环依赖。
 
 ## 职责
 管理预置接口取数执行（拉取→暂存→预检→原子提交）以及两层解耦的取数方案路由（模板数据块的取数规则绑定唯一接口并声明默认规则 → 取数方案按 `TMPL_GID + BLOCK_KEY` 指定规则 → 数据版本绑定并在运行时锁定规则；未绑定方案时按块默认规则执行）。
@@ -41,7 +41,9 @@ T12 同步说明　取数预览、提交及批量取数仍由 `MaterialControlle
 | POST | `/api/v1/fetch-profiles` | `FetchProfileController#createProfile` |
 | PUT | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#updateProfile` |
 | DELETE | `/api/v1/fetch-profiles/{profileGid}` | `FetchProfileController#deleteProfile` |
-| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `MaterialController#previewFetch` |
+| POST | `/api/v1/materials/{relUnitGid}/fetch/preview` | `FetchExecutionController#previewFetch` |
+| POST | `/api/v1/executions/{execGid}/commit` | `FetchExecutionController#commitFetch` |
+| POST | `/api/v1/materials/batch-fetch` | `FetchExecutionController#batchFetch` |
 
 ## 后端核心符号
 - `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定的取数规则编码与附加参数（接口由规则联查，不再随路由保存）。
@@ -87,7 +89,7 @@ T12 同步说明　取数预览、提交及批量取数仍由 `MaterialControlle
 
 - `periodMode` 停用：`FetchExecutionService` 不再读取该配置，目标期间一律按 `PeriodResolver` 校验资料合法集合；旧方案中的值被忽略，模板保存不再写回。
 - 服务端注入 `periodKey`/`periodYear`，方案 `PARAMS_JSON` 的键或值可用 `{{periodKey}}`/`{{periodYear}}` 占位符接接口参数。
-- 维度块预览确认写入；明细块 `directCommit=true` 时由 `MaterialController` 直接原子提交，超过 5000 行创建 `ASYNC_JOB` 异步提交。
+- 维度块预览确认写入；明细块 `directCommit=true` 时由 `FetchExecutionController` 直接原子提交，超过 5000 行经 `AsyncTaskDispatcher` 创建 `ASYNC_JOB` 异步提交。
 - `EXECUTION` 写入 `PERIOD_KEY`，`STAGE_HASH`/`REQUEST_HASH` 纳入期间，同一请求内容跨期不共用幂等结果。
 
 ## 验收定位

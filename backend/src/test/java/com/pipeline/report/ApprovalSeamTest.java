@@ -7,6 +7,7 @@ import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.approval.web.ApprovalController;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +31,7 @@ class ApprovalSeamTest {
     @Autowired private TemplateService templates;
     @Autowired private TaskBindingService bindings;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private ApprovalService approval;
     @Autowired private CalcAndValidateService calc;
     @Autowired private ApprovalController approvalController;
@@ -234,8 +236,8 @@ class ApprovalSeamTest {
         assertEquals(2, ((Number) batchSub.get("total")).intValue());
         assertEquals(1, ((Number) batchSub.get("successCount")).intValue());
         assertEquals(1, ((Number) batchSub.get("failCount")).intValue());
-        assertEquals("MGMT_AUDIT", fill.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
-        assertEquals("DRAFT", fill.getMaterialDetail(northRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
+        assertEquals("MGMT_AUDIT", workspaceQuery.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
+        assertEquals("DRAFT", workspaceQuery.getMaterialDetail(northRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
 
         // 2. 批量审核（PASS）：华东成功推进至 MGMT_REVIEW，华北因处于 DRAFT 报 NODE_READONLY 且不回滚华东
         Map<String, Object> batchRev = approvalController.batchReview(Map.of(
@@ -251,7 +253,7 @@ class ApprovalSeamTest {
         assertEquals(1, failed.size());
         assertEquals(northRel, ((Number) failed.get(0).get("relUnitGid")).longValue());
         assertEquals("NODE_READONLY", failed.get(0).get("code"));
-        assertEquals("MGMT_REVIEW", fill.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
+        assertEquals("MGMT_REVIEW", workspaceQuery.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
     }
 
     // 覆盖规则：三岗互斥 —— 复核节点比对本轮全部提报人与审核人，而非只比最近一条
@@ -368,7 +370,7 @@ class ApprovalSeamTest {
 
     @SuppressWarnings("unchecked")
     private long findRelUnitGid(String costMonitorId, String compId) {
-        Map<String, Object> listed = fill.listMaterials(1001L, 2001L, List.of(compId));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of(compId));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> costMonitorId.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())

@@ -7,7 +7,7 @@ files:
   - backend/src/main/java/com/pipeline/report/common/UserContext.java
   - backend/src/main/java/com/pipeline/report/common/CurrentUser.java
   - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
-  - backend/src/main/java/com/pipeline/report/common/SystemMetaController.java
+  - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
   - backend/src/main/java/com/pipeline/report/adapter/MenuAuthAdapter.java
   - backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java
   - frontend/src/api/client.ts
@@ -35,10 +35,10 @@ rules: [F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80]
 
 | HTTP | 路径 | 处理方法 |
 |---|---|---|
-| GET | `/api/v1/auth/me` | `SystemMetaController#me` |
-| GET | `/api/v1/meta/enums` | `SystemMetaController#listEnums` |
-| GET | `/api/v1/meta/system-fields` | `SystemMetaController#listSystemFields` |
-| GET | `/api/v1/resources` | `SystemMetaController#listResources` |
+| GET | `/api/v1/auth/me` | `MetaQueryController#me` |
+| GET | `/api/v1/meta/enums` | `MetaQueryController#listEnums` |
+| GET | `/api/v1/meta/system-fields` | `MetaQueryController#listSystemFields` |
+| GET | `/api/v1/resources` | `MetaQueryController#listResources` |
 
 ## 规则、落点与易错点
 

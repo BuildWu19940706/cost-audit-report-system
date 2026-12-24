@@ -4,6 +4,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.apache.poi.ss.usermodel.*;
@@ -39,6 +40,7 @@ class DetailUpdateOnlyImportTest {
     @Autowired TemplateService templates;
     @Autowired TaskBindingService bindings;
     @Autowired MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired JdbcTemplate jdbc;
 
     private long relUnitGid;
@@ -164,7 +166,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(status().isOk());
 
         UserContext.set(users.loadUserByUsername("admin"));
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "U", "TASK_PERIOD", 1, 50);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, "U", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
         assertEquals(2, rows.size());
         Map<String, Map<String, Object>> byCode = new LinkedHashMap<>();
@@ -291,7 +293,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(status().isOk());
 
         UserContext.set(users.loadUserByUsername("admin"));
-        Map<String, Object> detail = fill.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50);
         List<?> rows = (List<?>) ((Map<?, ?>) detail.get("data")).get("rows");
         assertEquals(2, rows.size());
     }
@@ -389,7 +391,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(status().isOk());
 
         UserContext.set(users.loadUserByUsername("admin"));
-        List<Map<String, Object>> northRows = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(northUnitGid, "U", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        List<Map<String, Object>> northRows = (List<Map<String, Object>>) ((Map<String, Object>) workspaceQuery.getMaterialDetail(northUnitGid, "U", "TASK_PERIOD", 1, 50).get("data")).get("rows");
         assertEquals("华北新备注", ((Map<?, ?>) northRows.get(0).get("values")).get("remark"));
         assertEquals("华北内部", ((Map<?, ?>) northRows.get(0).get("values")).get("secret"));
     }
@@ -495,7 +497,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(jsonPath("$.message").value(containsString("冻结")));
 
         UserContext.set(users.loadUserByUsername("admin"));
-        List<Map<String, Object>> eastAfterRollback = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        List<Map<String, Object>> eastAfterRollback = (List<Map<String, Object>>) ((Map<String, Object>) workspaceQuery.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
         assertEquals("旧F1", ((Map<?, ?>) eastAfterRollback.get(0).get("values")).get("remark"));
 
         // 3) 解冻华北后同时修改华东与华北并删除华北第 2 行 -> 原子成功
@@ -521,9 +523,9 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(jsonPath("$.data.deletedCount").value(1));
 
         UserContext.set(users.loadUserByUsername("admin"));
-        List<Map<String, Object>> eastFinal = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        List<Map<String, Object>> eastFinal = (List<Map<String, Object>>) ((Map<String, Object>) workspaceQuery.getMaterialDetail(relUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
         assertEquals("华东改后F1", ((Map<?, ?>) eastFinal.get(0).get("values")).get("remark"));
-        List<Map<String, Object>> northFinal = (List<Map<String, Object>>) ((Map<String, Object>) fill.getMaterialDetail(northUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
+        List<Map<String, Object>> northFinal = (List<Map<String, Object>>) ((Map<String, Object>) workspaceQuery.getMaterialDetail(northUnitGid, "F", "TASK_PERIOD", 1, 50).get("data")).get("rows");
         assertEquals(1, northFinal.size());
         assertEquals("华北改后F1", ((Map<?, ?>) northFinal.get(0).get("values")).get("remark"));
 
@@ -629,7 +631,7 @@ class DetailUpdateOnlyImportTest {
         long updExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(updPrev).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + updExec + "/commit")).andExpect(status().isOk());
         UserContext.set(users.loadUserByUsername("admin"));
-        Map<String, Object> afterUpd = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
+        Map<String, Object> afterUpd = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
         assertEquals("RO-ORIG", afterUpd.get("roCode"));
         assertEquals("100", String.valueOf(afterUpd.get("calcAmt")));
         assertEquals("15", String.valueOf(afterUpd.get("inAmt")));
@@ -642,7 +644,7 @@ class DetailUpdateOnlyImportTest {
         long repExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(repPrev).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + repExec + "/commit")).andExpect(status().isOk());
         UserContext.set(users.loadUserByUsername("admin"));
-        Map<String, Object> afterRep = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
+        Map<String, Object> afterRep = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
         assertEquals("RO-ORIG", afterRep.get("roCode"));
         assertEquals("100", String.valueOf(afterRep.get("calcAmt")));
 
@@ -671,7 +673,7 @@ class DetailUpdateOnlyImportTest {
         long syncExec = Long.parseLong(String.valueOf(syncData.get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + syncExec + "/commit")).andExpect(status().isOk());
         UserContext.set(users.loadUserByUsername("admin"));
-        List<Map<String, Object>> afterSync = (List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows");
+        List<Map<String, Object>> afterSync = (List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows");
         Map<String, Map<String, Object>> syncByKey = new LinkedHashMap<>();
         for (Map<String, Object> row : afterSync) {
             Map<String, Object> v = (Map<String, Object>) row.get("values");
@@ -704,7 +706,7 @@ class DetailUpdateOnlyImportTest {
         long appExec = Long.parseLong(String.valueOf(appData.get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + appExec + "/commit")).andExpect(status().isOk());
         UserContext.set(users.loadUserByUsername("admin"));
-        List<Map<String, Object>> afterApp = (List<Map<String, Object>>) ((Map<?, ?>) fill.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows");
+        List<Map<String, Object>> afterApp = (List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows");
         Map<String, Object> k3 = afterApp.stream()
                 .map(r -> (Map<String, Object>) r.get("values"))
                 .filter(v -> "K-3".equals(v.get("bizKey"))).findFirst().orElseThrow();

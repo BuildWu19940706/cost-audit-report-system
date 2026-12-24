@@ -4,6 +4,7 @@ title: 跨单位维度汇总
 files:
   - backend/src/test/java/com/pipeline/report/UnitAggregationSeamTest.java
   - backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java
+  - backend/src/main/java/com/pipeline/report/module/aggregate/web/AggregateController.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
@@ -27,9 +28,9 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 ## API
 | HTTP | 路径 | 处理方法 |
 |---|---|---|
-| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `MaterialController#listAggregateCandidates` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `MaterialController#previewAggregate` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `MaterialController#executeAggregate` |
+| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `AggregateController#listAggregateCandidates` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `AggregateController#previewAggregate` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `AggregateController#executeAggregate` |
 
 ## 后端核心符号
 - `UnitAggregationService#executeAggregate`：校验明细块禁归集、按 `fieldKey -> fieldCode` 映射参与字段、单元格级 `(itemKey, fieldCode)` 排除 `RECALCULATE` 目标；汇总后仅对本块与其依赖块触发 `RECALCULATE` 联动重算，默认不强制覆盖人工值。

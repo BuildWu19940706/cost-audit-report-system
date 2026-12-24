@@ -6,6 +6,7 @@ import com.pipeline.report.common.JsonUtils;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.task.TaskAndVersionService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -32,6 +33,7 @@ class BindingAndVersionSeamTest {
     @Autowired private TaskBindingService bindings;
     @Autowired private TaskAndVersionService versions;
     @Autowired private MaterialFillService fill;
+    @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private ApprovalService approval;
     @Autowired private JdbcTemplate jdbc;
 
@@ -95,7 +97,7 @@ class BindingAndVersionSeamTest {
         long dNewRel = findRelUnitGid(dNewVerGid, "BV-ENT-01", "ORG_EAST");
 
         // 3. 新版本实体数据完整保留，且审批节点重置为 DRAFT、无取数资格
-        Map<String, Object> newDetail = fill.getMaterialDetail(dNewRel, "BLK_ASSET", "TASK_PERIOD", 1, 20);
+        Map<String, Object> newDetail = workspaceQuery.getMaterialDetail(dNewRel, "BLK_ASSET", "TASK_PERIOD", 1, 20);
         assertEquals("DRAFT", newDetail.get("processNode"));
         assertFalse(approval.evaluateQualification(dNewRel).isQualified());
         List<Map<String, Object>> newRows = (List<Map<String, Object>>) ((Map<String, Object>) newDetail.get("data")).get("rows");
@@ -117,7 +119,7 @@ class BindingAndVersionSeamTest {
                 )))
         ));
 
-        Map<String, Object> d1After = fill.getMaterialDetail(d1Rel, "BLK_ASSET", "TASK_PERIOD", 1, 20);
+        Map<String, Object> d1After = workspaceQuery.getMaterialDetail(d1Rel, "BLK_ASSET", "TASK_PERIOD", 1, 20);
         List<Map<String, Object>> d1Rows = (List<Map<String, Object>>) ((Map<String, Object>) d1After.get("data")).get("rows");
         Map<String, Object> d1Vals = (Map<String, Object>) d1Rows.get(0).get("values");
         assertEquals("西气东输压气站", d1Vals.get("ASSET_NAME"));
@@ -181,7 +183,7 @@ class BindingAndVersionSeamTest {
         // 2. 确认采用换版：审核中实例重置为 DRAFT（AT61），按稳定 fieldKey 将 oldCode 迁移为 newCode（AT38），删除字段清除
         bindings.adoptMigration(bindingGid, ((Number) preview.get("migrationGid")).longValue(), "MIG-BV-V2");
 
-        Map<String, Object> afterDetail = fill.getMaterialDetail(eastRel, "BLK_DTL", "TASK_PERIOD", 1, 20);
+        Map<String, Object> afterDetail = workspaceQuery.getMaterialDetail(eastRel, "BLK_DTL", "TASK_PERIOD", 1, 20);
         assertEquals("DRAFT", afterDetail.get("processNode"));
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) afterDetail.get("data")).get("rows");
         assertEquals(1, rows.size());
@@ -263,7 +265,7 @@ class BindingAndVersionSeamTest {
                 "SELECT COUNT(1) FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = 'BLK_B'",
                 Integer.class, eastRel);
         assertEquals(0, droppedRows, "采用换版后旧块数据必须清空");
-        Map<String, Object> aDetail = fill.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 20);
+        Map<String, Object> aDetail = workspaceQuery.getMaterialDetail(eastRel, "BLK_A", "TASK_PERIOD", 1, 20);
         List<Map<String, Object>> aRows = (List<Map<String, Object>>) ((Map<String, Object>) aDetail.get("data")).get("rows");
         assertEquals("123", ((Map<String, Object>) aRows.get(0).get("values")).get("amt"), "保留块数据不得受影响");
         Integer auditCount = jdbc.queryForObject(
@@ -601,7 +603,7 @@ class BindingAndVersionSeamTest {
 
     @SuppressWarnings("unchecked")
     private long findRelUnitGid(long dataVersionGid, String costMonitorId, String compId) {
-        Map<String, Object> listed = fill.listMaterials(1001L, dataVersionGid, List.of(compId));
+        Map<String, Object> listed = workspaceQuery.listMaterials(1001L, dataVersionGid, List.of(compId));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
                 .filter(item -> costMonitorId.equals(item.get("costMonitorId")))
                 .map(item -> ((Number) item.get("relUnitGid")).longValue())

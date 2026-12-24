@@ -6,8 +6,11 @@ import com.pipeline.report.module.approval.ApprovalService;
 import com.pipeline.report.module.approval.application.ReopenMaterialUseCase;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialController;
+import com.pipeline.report.module.query.web.MetaQueryController;
+import com.pipeline.report.module.query.web.QueryReportController;
+import com.pipeline.report.module.query.web.WorkspaceQueryController;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import com.pipeline.report.module.job.AsyncJobService;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.job.JobAndAuditController;
@@ -47,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RouteAHardeningTest {
 
     @Autowired private MenuAuthAdapter authAdapter;
-    @Autowired private SystemMetaController metaController;
+    @Autowired private MetaQueryController metaController;
     @Autowired private TemplateService templateService;
     @Autowired private TemplateController templateController;
     @Autowired private QueryReportService queryReportService;
@@ -55,12 +58,14 @@ class RouteAHardeningTest {
     @Autowired private TaskBindingService taskBindingService;
     @Autowired private TaskAndVersionService taskAndVersionService;
     @Autowired private MaterialFillService fillService;
-    @Autowired private MaterialController materialController;
+    @Autowired private WorkspaceQueryService workspaceQuery;
+    @Autowired private WorkspaceQueryController materialController;
     @Autowired private ApprovalService approvalService;
     @Autowired private ReopenMaterialUseCase reopenMaterialUseCase;
     @Autowired private CalcAndValidateService calcService;
     @Autowired private ExcelService excelService;
     @Autowired private JobAndAuditController jobAndAuditController;
+    @Autowired private QueryReportController queryReportController;
     @Autowired private AsyncJobService asyncJobService;
     @Autowired private AuditLogService auditLogService;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -126,7 +131,7 @@ class RouteAHardeningTest {
         assertTrue(Boolean.TRUE.equals(saved.get("changed")));
         assertEquals(1, ((Number) saved.get("upsertedCount")).intValue());
 
-        Map<String, Object> detail = fillService.getMaterialDetail(relGid, "BLK_ASSET", "TASK_PERIOD", 1, 20);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relGid, "BLK_ASSET", "TASK_PERIOD", 1, 20);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows");
         assertEquals(1, rows.size());
         Map<String, Object> vals = (Map<String, Object>) rows.get(0).get("values");
@@ -377,7 +382,7 @@ class RouteAHardeningTest {
 
         // 4. 模块内越权隔离验证：华北账号无法查询总部 query-reports/search，也无法偷看华东审批历史
         login("north_filler");
-        BizException queryIdor = assertThrows(BizException.class, () -> jobAndAuditController.searchQueryReport(Map.of(
+        BizException queryIdor = assertThrows(BizException.class, () -> queryReportController.searchQueryReport(Map.of(
                 "resourceCode", "IF_MID_TRUST_REVENUE",
                 "params", Map.of("compCode", "1000")
         )));
@@ -472,7 +477,7 @@ class RouteAHardeningTest {
         assertEquals(1, ((Number) prev.get("deleteCount")).intValue());
 
         excelService.commitImport(((Number) prev.get("execGid")).longValue());
-        Map<String, Object> afterSync = fillService.getMaterialDetail(eastRel, "BLK_DTL", "TASK_PERIOD", 1, 50);
+        Map<String, Object> afterSync = workspaceQuery.getMaterialDetail(eastRel, "BLK_DTL", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> syncedRows = (List<Map<String, Object>>) ((Map<String, Object>) afterSync.get("data")).get("rows");
         assertEquals(3, syncedRows.size());
         Map<String, Map<String, Object>> byNo = new HashMap<>();
@@ -552,7 +557,7 @@ class RouteAHardeningTest {
         fillService.saveBlockData(relGid, "BLK_DAG", Map.of("rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("a", "5")))));
         calcService.executeCalculate(relGid, "BLK_DAG", "TASK_PERIOD", null, false);
 
-        Map<String, Object> detail = fillService.getMaterialDetail(relGid, "BLK_DAG", "TASK_PERIOD", 1, 20);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(relGid, "BLK_DAG", "TASK_PERIOD", 1, 20);
         Map<String, Object> row0Vals = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows")).get(0).get("values");
         assertEquals("15", String.valueOf(row0Vals.get("b"))); // 5 + 10 = 15
         assertEquals("30", String.valueOf(row0Vals.get("c"))); // 15 * 2 = 30
@@ -800,7 +805,7 @@ class RouteAHardeningTest {
         Map<String, Object> calcRes = calcService.executeCalculate(eastRel, "BLK_DIM", "TASK_PERIOD", null, false);
         assertEquals(2, ((Number) calcRes.get("evaluatedRules")).intValue());
 
-        Map<String, Object> afterCalc = fillService.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
+        Map<String, Object> afterCalc = workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> calcRows = (List<Map<String, Object>>) ((Map<String, Object>) afterCalc.get("data")).get("rows");
         Map<String, Object> totalRow = calcRows.stream().filter(r -> "IK_TOTAL".equals(r.get("itemKey"))).findFirst().orElseThrow();
         Map<String, Object> totalVals = (Map<String, Object>) totalRow.get("values");
@@ -875,7 +880,7 @@ class RouteAHardeningTest {
         assertEquals(1, binding.get("blockCount"));
         assertEquals(List.of("主表"), binding.get("blockNames"));
         assertEquals(List.of("ORG_EAST"), binding.get("scopeCompIds"));
-        List<Map<String, Object>> materials = (List<Map<String, Object>>) fillService.listMaterials(1001L, 2001L, List.of("ORG_EAST")).get("items");
+        List<Map<String, Object>> materials = (List<Map<String, Object>>) workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST")).get("items");
         Map<String, Object> ordinary = materials.stream().filter(m -> "RA-B2".equals(m.get("costMonitorId"))).findFirst().orElseThrow();
         assertEquals(false, ordinary.get("queryOnly"));
         assertEquals(1, ordinary.get("blockCount"));
@@ -925,7 +930,7 @@ class RouteAHardeningTest {
         assertEquals("MGMT_FILL", approvalService.review(instance, "RETURN", comment, "MGMT_AUDIT", "B3-RET").get("processNode"));
 
         login("east_filler");
-        Map<String, Object> detail = fillService.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
+        Map<String, Object> detail = workspaceQuery.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
         Map<?, ?> feedback = assertInstanceOf(Map.class, detail.get("latestReject"));
         assertEquals(comment, feedback.get("comment"));
         assertEquals("admin", feedback.get("actor"));
@@ -934,7 +939,7 @@ class RouteAHardeningTest {
         assertNotNull(feedback.get("actedAt"));
 
         assertEquals("MGMT_AUDIT", approvalService.submit(instance, "MANAGEMENT", null, fillService.hasAnyBusinessData(instance), "B3-SUB-2").get("processNode"));
-        detail = fillService.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
+        detail = workspaceQuery.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
         assertTrue(detail.containsKey("latestReject"));
         assertNull(detail.get("latestReject"));
     }

@@ -24,7 +24,9 @@ files:
   - frontend/src/utils/headerTree.ts
   - frontend/src/utils/csvExportIntegrity.ts
   - frontend/src/utils/csvExportIntegrity.test.ts
-  - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
+  - backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java
+  - backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java
+  - backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
   - backend/src/main/java/com/pipeline/report/common/JsonUtils.java
   - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
@@ -56,7 +58,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 # 填报工作台
 
-`MaterialController#listMaterials` 提供编制列表，`MaterialController#getAllBlocks` 提供整表预览，`MaterialFillController#saveBlock` 保存单块，`MaterialFillController#saveMultiOrgBlock` 按涉改单位复核并保存，`MaterialFillController#setBusinessState` 变更整表业务声明。
+`WorkspaceQueryController#listMaterials` 提供编制列表，`WorkspaceQueryController#getAllBlocks` 提供整表预览，`MaterialFillController#saveBlock` 保存单块，`MaterialFillController#saveMultiOrgBlock` 按涉改单位复核并保存，`MaterialFillController#setBusinessState` 变更整表业务声明。
 
 ## 入口与规则
 
@@ -66,7 +68,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## 数据编制虚拟穿透行（CR-011 / AT75）
 
-- 上级单位不在某份资料编报范围内、且下级已有实例时，`MaterialFillService#listMaterials` 生成 `virtualDrilldown` 行；该行不创建上级实例，`relUnitGid` 复用下级实例，仅用于穿透查看。
+- 上级单位不在某份资料编报范围内、且下级已有实例时，`WorkspaceQueryService#listMaterials` 生成 `virtualDrilldown` 行；该行不创建上级实例，`relUnitGid` 复用下级实例，仅用于穿透查看。
 - 虚拟行按 `costMonitorId` 并入普通实例行排序：`insertByCostMonitorId` 将其插入首个表号更大的行之前；表号数字前缀按数值比较，无数字前缀按字典序比较。普通行相对顺序不变；多单位视图不生成虚拟行。
 - `DataCompileView.vue` 按后端返回顺序渲染，不做二次排序；虚拟行不可勾选、不参与提报/冻结，操作仅“穿透查看”。
 
@@ -80,9 +82,10 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## API 与测试
 
-- `MaterialController#getMaterial` 返回主单位、同资料可选实例和模板定义。
-- `MaterialController#getMultiOrgData` 接收单位、块、期间、筛选及分页参数。`MaterialFillService#loadMultiOrgFilteredRows` 校验管辖范围，用字段的 EQ、LIKE、RANGE 策略过滤各单位行后再分页。
-- MultiOrgBlockViewAndExportTest 验证跨单位分页、来源及越权拒绝。
+- `WorkspaceQueryController#getMaterial` 返回主单位、同资料可选实例和模板定义。
+- `WorkspaceQueryController#getAllBlocks` 返回整张资料全部数据块及业务数据预览。
+- `WorkspaceQueryController#getMultiOrgData` 接收单位、块、期间、筛选及分页参数。`WorkspaceQueryService#loadMultiOrgFilteredRows`（以及过渡兼容的 `MaterialFillService#loadMultiOrgFilteredRows`）校验管辖范围，用字段的 EQ、LIKE、RANGE 策略过滤各单位行后再分页。
+- MultiOrgBlockViewAndExportTest 与 WorkspaceQueryProjectionSeamTest 验证跨单位分页、来源、只读零 DML 及越权拒绝。
 
 顶部下拉框显示块名及行数，切块前确认是否放弃未保存修改。顶部办理整表校验、导出、状态及审批。块工具栏集中单位选择、保存、计算、取数、汇总、本块文件及行操作。
 
@@ -91,7 +94,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 ## 人工覆写失效联动与并发安全（C11 / AT09）
 
 - 维度表保存时，`RowChangePlanner#invalidateStaleManualOverrides` 与 `RowChangePlanner#crossRowInvalidations` 监测规范值发生变化的输入字段，按同行链式传递依赖与跨行合计依赖自动清除受影响公式目标格过期的 `MANUAL_OVERRIDE` 状态（兼容 `FIELD_REF`/`BIN_OP`/`FUNC`/`EXPR_TEXT` 与 `AGG_RANGE`），使后续重算覆盖过期人工值；改无关字段保持覆盖值不变。
-- `MaterialController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`；工作台单单位分份明细全量 CSV 导出经 `csvExportIntegrity.ts#collectAllDetailRows` 固定透传 `periodKey` 并逐页锁定 `relUnitGid`/`blockKey`/`periodKey`/`dataRev`，中途变更立即中止（P0-01 / G1）。
+- `WorkspaceQueryController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`；工作台单单位分份明细全量 CSV 导出经 `csvExportIntegrity.ts#collectAllDetailRows` 固定透传 `periodKey` 并逐页锁定 `relUnitGid`/`blockKey`/`periodKey`/`dataRev`，中途变更立即中止（P0-01 / G1）。
 - `BLOCK_STATE_JSON` 更新（含下级改数标记 `dependencyStale`）前统一使用 `SELECT ... FOR UPDATE` 行锁防并发覆盖；`FillInstanceLockCoordinator#bumpRevisionAndMergeBlockState` 升级修订前先加锁重读，避免请求开始时的快照覆盖汇总写入的 `completeness`。
 - “待更新”只对仍启用跨单位汇总的块展示（CR-015）：详情 `effectiveBlockStates` 与编制列表 `hasDependencyStale` 按块 `unitAggregation.enabled` / 预置表标记过滤，未启用汇总块的历史标记不下发；库内标记不清理，页面刷新即不再显示，重新启用并汇总后由汇总动作清除。
 - 明细/实体行（`DTL_JSON`、`ENTITY`）的删除与存在性判定统一按 `REL_UNIT_GID + BLOCK_KEY + PERIOD_KEY + RECORD_KEY` 限定本期（F04），跨期间主键不得删除或覆盖本期数据。
