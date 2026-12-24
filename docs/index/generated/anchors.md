@@ -385,6 +385,8 @@
 | `backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` | `planTemplate` | AT94 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` | `sortTemplatesByDependency` | AT94 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java` | `TemplateImportController` | AT94 |
+| `frontend/src/domains/template/api.ts` | `sample` | M17 |
+| `frontend/src/domains/template/components/BundleExport.vue` | `onMounted` | M17 |
 
 ## template-designer
 
@@ -440,10 +442,18 @@
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `check` | M19 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `saveDraft` | AT88 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
-| `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT84 |
-| `frontend/src/views/template/TemplateDesignerDialog.vue` | `?` | AT86 |
-| `frontend/src/views/template/TemplateDesignerDialog.vue` | `moveRule` | AT88 |
-| `frontend/src/views/template/TemplateDesignerDialog.vue` | `ruleOrderHints` | AT88 |
+| `frontend/src/domains/template/api.ts` | `list` | M04 |
+| `frontend/src/domains/template/components/BasicMetaPane.vue` | `?` | AT86 |
+| `frontend/src/domains/template/components/FormulaRulePane.vue` | `?` | AT84 |
+| `frontend/src/domains/template/components/FormulaRulePane.vue` | `moveRule` | AT88 |
+| `frontend/src/domains/template/components/FormulaRulePane.vue` | `ruleOrderHints` | AT88 |
+| `frontend/src/domains/template/composables/draft.ts` | `buildBlock` | M04 |
+| `frontend/src/domains/template/composables/draft.ts` | `buildField` | M05 |
+| `frontend/src/domains/template/composables/draft.ts` | `buildItem` | M07 |
+| `frontend/src/domains/template/composables/draft.ts` | `loadedDraft` | M04 |
+| `frontend/src/domains/template/composables/draft.ts` | `previewHeaders` | M20 |
+| `frontend/src/domains/template/composables/usePane.ts` | `usePane` | M04 |
+| `frontend/src/domains/template/composables/useTemplateDesigner.ts` | `useTemplateDesigner` | M04 |
 
 ## template-excel-import
 
@@ -458,6 +468,8 @@
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java` | `TemplateWorkbookReader` | AT95 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java` | `readWorkbook` | AT95 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java` | `TemplateImportController` | AT95 |
+| `frontend/src/domains/template/api.ts` | `importT1` | M01 |
+| `frontend/src/domains/template/components/T1ImportDialog.vue` | `onMounted` | M01 |
 
 ## template-publish
 
@@ -475,6 +487,7 @@
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `publishOverview` | M17 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `TemplateVersionController` | M18 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `publish` | AT02 |
+| `frontend/src/domains/template/api.ts` | `save` | M17 |
 
 ## write-guard
 

@@ -2,6 +2,13 @@
 id: template-publish
 title: 模板发布与版本历史
 files:
+  - frontend/src/domains/template/api.ts
+  - frontend/src/domains/template/components/PublishCheckDrawer.vue
+  - frontend/src/domains/template/components/VersionHistoryDialog.vue
+  - frontend/src/domains/template/composables/useTemplateDesigner.ts
+  - frontend/src/domains/template/types.ts
+  - frontend/src/domains/template/views/PublishCenterView.vue
+  - frontend/src/domains/template/views/TemplateCenterView.vue
   - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
   - frontend/src/views/template/PublishCenterView.vue
   - frontend/src/views/template/TemplateCenterView.vue
@@ -24,6 +31,8 @@ rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 # 模板发布与版本历史
 
 ## 职责与入口
+
+发布中心和版本历史位于 `domains/template`。设计器由 `useTemplateDesigner` 依次保存、检查、确认发布，阻断项通过 `PublishCheckDrawer.vue` 回到对应块和页签。
 
 `/templates` 维护草稿，`/publish` 查看发布概览和办理发布。
 

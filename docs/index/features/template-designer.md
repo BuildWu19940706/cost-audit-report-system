@@ -2,6 +2,28 @@
 id: template-designer
 title: 模板设计器
 files:
+  - frontend/src/domains/template/api.ts
+  - frontend/src/domains/template/components/BasicMetaPane.vue
+  - frontend/src/domains/template/components/BlockNavSidebar.vue
+  - frontend/src/domains/template/components/CellOverrideGridPane.vue
+  - frontend/src/domains/template/components/DimensionItemPane.vue
+  - frontend/src/domains/template/components/FetchPlanPane.vue
+  - frontend/src/domains/template/components/FieldSchemaPane.vue
+  - frontend/src/domains/template/components/FormulaRulePane.vue
+  - frontend/src/domains/template/components/HeaderTreePreviewPane.vue
+  - frontend/src/domains/template/components/PublishCheckDrawer.vue
+  - frontend/src/domains/template/components/ResourceCatalog.vue
+  - frontend/src/domains/template/components/TemplateDesignerDialog.vue
+  - frontend/src/domains/template/components/ValidationRulePane.vue
+  - frontend/src/domains/template/components/pane.css
+  - frontend/src/domains/template/composables/draft.ts
+  - frontend/src/domains/template/composables/useDesignerEnums.ts
+  - frontend/src/domains/template/composables/usePane.ts
+  - frontend/src/domains/template/composables/useTemplateDesigner.test.ts
+  - frontend/src/domains/template/composables/useTemplateDesigner.ts
+  - frontend/src/domains/template/index.ts
+  - frontend/src/domains/template/types.ts
+  - frontend/src/domains/template/views/TemplateCenterView.vue
   - backend/src/main/java/com/pipeline/report/module/template/HeaderAssembler.java
   - backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java
   - backend/src/test/java/com/pipeline/report/engine/grid/HeaderAssemblerTest.java
@@ -64,6 +86,8 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 `TemplateCatalogController#list`、`TemplateCatalogController#count`、`TemplateCatalogController#create` 管理模板库，`TemplateCatalogController#deleteTemplate` 处理删除，`TemplateCatalogController#listTypes`、`TemplateCatalogController#createType`、`TemplateCatalogController#deleteType` 管理报表类型；`TemplateVersionController#saveDraft`、`TemplateVersionController#check` 负责草稿保存与纯内存校验。跨模块统一经 `TemplateFacade` 消费不可变快照 `TemplateDefinition` 与 `EntityCatalogMeta`。CR-012 一次性重建入口已迁入 `@Profile("ops")` 的 `OpsTemplateRebuildController#rebuildEntityTemplates`（在线环境零注册返回 404），默认仅预演，实际重建需额外授权。实体目录启动结果见 `EntityCatalogController#syncStatus`。旧 `TemplateService` 保留薄门面委托转发。
 
 ## 配置入口
+
+旧视图路径重导出 `domains/template` 中的实现。`TemplateDesignerDialog.vue` 组织十个子面板，查询和存储由基础配置面板按块类型展示。面板通过 `usePane` 编辑独立副本并提交新快照，`useTemplateDesigner` 统一管理修订号和离开拦截。遇到 `REV_CONFLICT` 保留本地内容及原修订号。预览使用共享 `ReportGrid`，样例编辑不会写入草稿。
 
 旧表头入口委托给 `engine.grid.HeaderAssembler#assemble`，按完整祖先路径合并连续列。`CellPolicyEvaluator#evaluate` 提供字段及单元格覆盖判定，区分只读默认值回传与公式人工覆盖，权限检查仍由调用方负责。T09 尚未切换填报服务。
 
@@ -136,13 +160,13 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 - `TemplateService#checkDraft` 对同一数据块内的 `CALC` 规则按 `blockKey:itemKey:fieldKey` 判重，`itemKey` 空白或 `CURRENT` 归一为 `*`；命中报 `DUP_CALC_TARGET`（BLOCKING），问题项带 `ruleKey`/`ruleName` 供前端定位。
 - 同块同字段同时存在 `itemKey='*'` 的 `CALC` 与指定项目 `CALC` 时，另报 `CALC_SCOPE_OVERLAP`（WARNING），不区分 `aggPhase`，不阻断发布：汇总阶段会把整列 `RECALCULATE` 目标排除求和，阶段差异不能隔离两者。该告警只对非 `QUERY` 块生效，`QUERY` 规则不参与计算。
 - `VALIDATE` 不做重复校验，`CALC` 与 `VALIDATE` 同格也不报；重复的校验规则只会让整表校验结果出现重复问题。
-- 规则列表顺序即执行顺序（`SORT_NO`），同目标后置规则覆盖前置规则。规则表提供执行序号与「上移/下移」（只读版本按钮禁用），规则目录上方提示覆盖方向；`TemplateDesignerDialog.vue#saveRuleForm` 写入前本地提示同目标、范围重叠与 `ruleKey` 重复（比较前去首尾空格），但不阻断编辑。
+- 规则列表顺序即执行顺序（`SORT_NO`），同目标后置规则覆盖前置规则。规则表提供执行序号与「上移/下移」（只读版本按钮禁用），规则目录上方提示覆盖方向；`FormulaRulePane.vue#saveRuleForm` 写入前本地提示同目标、范围重叠与 `ruleKey` 重复（比较前去首尾空格），但不阻断编辑。
 - `TemplateService#saveDraft` 落库前按块检查非空 `ruleKey` 重复，命中抛 `DUPLICATE_KEY`，避免唯一索引冲突落成 `INTERNAL_ERROR`。
 - 易错点：判重只看目标，不看公式是否相同；重叠告警不得按 `aggPhase` 分组；`CALC_SCOPE_OVERLAP` 必须登记进 `checkCodesByTab.rules` 并填 `ruleKey`，否则弹窗分组与定位会落空。
 
 ## 报表信息配置：导出序号列（CR-012 / AT86）
 
-- `TemplateDesignerDialog.vue` 的「报表信息与操作配置」页签对明细块提供 `reportInfo.exportOptions.showRowNo`（默认关闭），文案注明仅正式展示版与合并导出生效。
+- `BasicMetaPane.vue` 的「报表信息与操作配置」页签对明细块提供 `reportInfo.exportOptions.showRowNo`（默认关闭），文案注明仅正式展示版与合并导出生效。
 
 ## 实体目录配置化同步（CR-016 / AT89）
 

@@ -2,6 +2,12 @@
 id: template-bundle
 title: 模板配置包迁移
 files:
+  - frontend/src/domains/template/api.ts
+  - frontend/src/domains/template/components/BundleExport.vue
+  - frontend/src/domains/template/components/BundleImportDialog.vue
+  - frontend/src/domains/template/components/import.css
+  - frontend/src/domains/template/types.ts
+  - frontend/src/domains/template/views/TemplateCenterView.vue
   - frontend/src/views/template/TemplateCenterView.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java
@@ -20,6 +26,8 @@ rules: [M17, M18, M30]
 # 模板配置包迁移
 
 ## 职责与入口
+
+配置包导出与导入分别按需挂载 `BundleExport.vue` 和 `BundleImportDialog.vue`，JSON 下载经模板域 API 调用共享下载工具。
 
 `/templates`（`TemplateCenterView.vue`，列表分页档位 100/200/500、默认 100）按[配置包契约](../../03_报表模板配置导入导出契约规范.md)在环境间传递模板定义。
 

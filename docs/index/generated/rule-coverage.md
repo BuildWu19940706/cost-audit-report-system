@@ -19,13 +19,13 @@
 
 | 编号 | 功能或场景 | 卡片 | 代码出现 | 测试 |
 |---|---|---|---|---|
-| M01 | 模板新建 | template-designer, template-excel-import | 3 | RouteAHardeningTest#test08_Batch1P0HardeningVerification |
+| M01 | 模板新建 | template-designer, template-excel-import | 5 | RouteAHardeningTest#test08_Batch1P0HardeningVerification |
 | M02 | 模板复制 | template-publish | 2 | TemplateValidateSeamTest#entityPhysicalConstraintsTemplateCopyAndDuplicateLeafReorderingWorkAsSpecified |
 | M03 | 基本属性与类型 | template-designer | 4 | Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated |
-| M04 | 多数据块设计 | template-designer, template-excel-import | 1 | ❌ |
-| M05 | 字段定义 | template-designer | 0 | ❌ |
+| M04 | 多数据块设计 | template-designer, template-excel-import | 5 | ❌ |
+| M05 | 字段定义 | template-designer | 1 | ❌ |
 | M06 | 字段控制 | template-designer | 0 | ❌ |
-| M07 | 维度与固定项目 | template-designer | 0 | ❌ |
+| M07 | 维度与固定项目 | template-designer | 1 | ❌ |
 | M08 | 项目身份与编码修改 | template-designer | 0 | ❌ |
 | M09 | 固定匹配字段配置 | template-designer | 0 | ❌ |
 | M10 | 固定期间及年度 | template-designer | 0 | ❌ |
@@ -35,10 +35,10 @@
 | M14 | 校验规则配置 | template-designer | 0 | ❌ |
 | M15 | 来源及版式配置 | template-designer | 0 | ❌ |
 | M16 | 编辑及覆盖能力 | template-designer | 0 | ❌ |
-| M17 | 草稿与预览 | template-bundle, template-excel-import, template-publish | 2 | ❌ |
-| M18 | 发布与历史版本查看 | template-bundle, template-designer, template-publish | 8 | ❌ |
+| M17 | 草稿与预览 | template-bundle, template-excel-import, template-publish | 5 | ❌ |
+| M18 | 发布与历史版本查看 | template-bundle, template-designer, template-publish | 9 | ❌ |
 | M19 | 发布检查 | template-designer, template-publish | 6 | ❌ |
-| M20 | 字段上层表头路径 | template-designer | 4 | ❌ |
+| M20 | 字段上层表头路径 | template-designer | 5 | ❌ |
 | M21 | 合并表头组装 | template-designer | 4 | ❌ |
 | M22 | 预置行列结构 | template-designer | 0 | ❌ |
 | M23 | 指定行字段默认值 | template-designer | 0 | ❌ |

@@ -196,6 +196,130 @@
 - 函数：`resetScopeFilter`、`filterOrgNode`、`loadAll`、`confirmLockToggle`、`toggleScope`
 - 计算属性：`activeTask`、`publishedScopeCount`、`unpublishedScopeCount`、`lockedScopeCount`、`hasScopeFilter`、`filteredScopes`
 
+### frontend/src/domains/template/api.ts
+
+- 函数：`headers`、`reportError`、`list`、`types`、`createType`、`deleteType`、`create`、`remove`、`versions`、`version`、`newDraft`、`save`、`check`、`publish`、`overview`、`importT1`、`standardExcel`、`previewExcel`、`createExcel`、`sample`、`exportBundle`、`bundle`、`downloadJson`
+
+| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
+|---|---|---|---|
+| `list` | GET | `/templates` | `TemplateCatalogController#list` |
+| `types` | GET | `/templates/types` | `TemplateCatalogController#listTypes` |
+| `createType` | POST | `/templates/types` | `TemplateCatalogController#createType` |
+| `deleteType` | DELETE | `/templates/types/${id}` | `TemplateCatalogController#deleteType` |
+| `create` | POST | `/templates` | `TemplateCatalogController#create` |
+| `remove` | DELETE | `/templates/${id}` | `TemplateCatalogController#deleteTemplate` |
+| `versions` | GET | `/templates/${id}/versions` | `TemplateVersionController#versions` |
+| `version` | GET | `/templates/versions/${id}` | `TemplateVersionController#versionDetail` |
+| `newDraft` | POST | `/templates/${id}/new-draft` | `TemplateVersionController#newDraft` |
+| `save` | PUT | `/templates/versions/${tmplVersionGid}/draft` | `TemplateVersionController#saveDraft` |
+| `check` | POST | `/templates/versions/${id}/check` | `TemplateVersionController#check` |
+| `publish` | POST | `/templates/versions/${tmplVersionGid}/publish` | `TemplateVersionController#publish` |
+| `overview` | GET | `/templates/publish-overview` | `TemplateCatalogController#publishOverview` |
+| `importT1` | POST | `/templates/import-t1?autoPublish=${autoPublish}` | `TemplateImportController#importT1` |
+| `previewExcel` | POST | `/templates/import-excel/preview` | `TemplateImportController#previewImportExcel` |
+| `createExcel` | POST | `/templates/import-excel/create` | `TemplateImportController#createFromExcelPreview` |
+| `sample` | GET | `/templates/config-bundle/sample` | `TemplateImportController#getSampleConfigBundle` |
+| `exportBundle` | POST | `/templates/config-bundle/export` | `TemplateImportController#exportConfigBundle` |
+| `bundle` | POST | `/templates/config-bundle/preview` | `TemplateImportController#previewConfigBundle` |
+| `bundle` | POST | `/templates/config-bundle/import` | `TemplateImportController#importConfigBundle` |
+
+### frontend/src/domains/template/components/BasicMetaPane.vue
+
+- 引用组件：`ResourceCatalog ← ./ResourceCatalog.vue`
+- 函数：`selectHeaderSource`、`onPageSizesChange`、`addCustomPageSize`、`addFixedParam`、`onExcelImportPolicyChange`、`onToggleExportRowNo`、`onTogglePresetTable`、`addQueryParamMapping`、`addQueryResultMapping`
+- 计算属性：`apiResources`、`pageSizeChoices`、`storageMappingPreview`
+
+### frontend/src/domains/template/components/BlockNavSidebar.vue
+
+- 函数：`confirmAddBlock`、`moveBlock`、`removeBlock`
+- 计算属性：`activeBlockIdx`
+
+### frontend/src/domains/template/components/BundleImportDialog.vue
+
+- 函数：`downloadSampleBundle`、`resetBundleImport`、`onBundleFileSelect`、`confirmImportBundle`、`bundleActionLabel`、`bundleActionTag`
+
+### frontend/src/domains/template/components/CellOverrideGridPane.vue
+
+- 函数：`isWholeColRecalcField`、`initGridSelection`、`onGridModeChange`、`selectAllBatchItems`、`selectCurrentRowOnly`、`selectAllBatchFields`、`selectCurrentColOnly`、`setAllBatchMask`、`onGridKindChange`、`onGridAllowOverrideChange`、`loadGridCellForm`、`applyGridCellOverride`、`resetGridCellOverride`、`applyBatchCellOverrides`、`resetBatchCellOverrides`、`locateCellOverride`、`removeCellOverride`、`clearAllCellOverrides`、`openBrushDialog`、`selectAllBrushTargets`、`confirmBrushCopy`、`normalizeHeaderPathStr`、`nextExpandLabel`、`nextUniqueFieldCode`、`clonePresetColumn`、`clonePresetHeaderGroup`
+- 计算属性：`batchCellCount`、`checkedBatchPropsCount`、`brushOptions`、`configuredCellOverrides`、`filteredCellOverrides`、`selectedPresetField`、`selectedHeaderGroupInfo`
+
+### frontend/src/domains/template/components/DimensionItemPane.vue
+
+- 函数：`isHeaderIdentifierItem`、`headerIdentifierHint`、`getFixedFieldCellValue`、`setFixedFieldCellValue`、`addItem`、`copyItem`、`moveItem`、`removeItem`
+- 计算属性：`allFixedFields`、`hiddenFixedFieldsCount`、`displayedFixedFields`
+
+### frontend/src/domains/template/components/ExcelImportDialog.vue
+
+- 函数：`resetExcelImport`、`onExcelTemplateSelectionChange`、`importTypeLabel`、`importTypeTag`、`downloadStandardExcelTemplate`、`onExcelFileSelect`、`confirmCreateFromExcel`
+
+### frontend/src/domains/template/components/FetchPlanPane.vue
+
+- 引用组件：`ResourceCatalog ← ./ResourceCatalog.vue`
+- 函数：`sourceFieldWarning`、`addMappingRow`、`applySameNameMappings`、`repairInvalidByTargetName`、`removeInvalidMappingRows`、`newFetchPlan`、`selectFetchPlan`、`onFetchApiChange`、`setDefaultFetchPlan`、`saveFetchPlanForm`、`deleteFetchPlan`、`flush`
+- 计算属性：`apiResources`、`fetchContractFields`、`fetchMappedSourceFields`、`fetchUnmappedFields`、`fetchInvalidMappingCount`、`fetchSameNameCandidates`、`blockDefaultPlanKey`
+
+### frontend/src/domains/template/components/FieldSchemaPane.vue
+
+- 函数：`mergedFieldType`、`applyMergedFieldType`、`onToggleReadonly`、`addField`、`removeField`、`moveField`、`openRenameCode`、`confirmRenameCode`、`openFieldProps`、`onPropsPurposeChange`、`onPropsFormulaOverridableChange`、`saveFieldProps`
+
+### frontend/src/domains/template/components/FormulaRulePane.vue
+
+- 引用组件：`ValidationRulePane ← ./ValidationRulePane.vue`
+- 函数：`ensureExternalTmplLoaded`、`externalBlocksOf`、`resolveSourceBlockDef`、`sourceFieldsOf`、`sourceAllFieldsOf`、`sourceItemsOf`、`onRuleSourceKindChange`、`onExternalTmplChange`、`onSourceBlockChanged`、`syncRuleSourceFieldKey`、`openSourceFilterDialog`、`addSourceFilterCond`、`sourceFilterCount`、`appendExpressionToken`、`newRule`、`selectRule`、`onRuleSourceOrgScopeChange`、`addRuleSource`、`normalizedItemKey`、`calcTargetKey`、`ruleOrderHints`、`moveRule`、`saveRuleForm`、`deleteRule`、`locate`、`flush`
+- 计算属性：`otherNonQueryBlocks`、`externalTemplateOptions`、`expressionTokens`、`hasCrossOrgSource`
+
+### frontend/src/domains/template/components/HeaderTreePreviewPane.vue
+
+- 引用组件：`ReportGrid ← ../../../shared/report-grid/ReportGrid.vue`
+- 函数：`apply`
+- 计算属性：`headers`、`samples`
+
+### frontend/src/domains/template/components/PublishCheckDrawer.vue
+
+- 计算属性：`checkBlockingCount`、`checkWarningCount`、`checkAlertType`、`checkSummary`
+
+### frontend/src/domains/template/components/ResourceCatalog.vue
+
+- 计算属性：`catalogResources`
+
+### frontend/src/domains/template/components/TemplateDesignerDialog.vue
+
+- 引用组件：`BlockNavSidebar ← ./BlockNavSidebar.vue`、`BasicMetaPane ← ./BasicMetaPane.vue`、`FieldSchemaPane ← ./FieldSchemaPane.vue`、`DimensionItemPane ← ./DimensionItemPane.vue`、`CellOverrideGridPane ← ./CellOverrideGridPane.vue`、`FormulaRulePane ← ./FormulaRulePane.vue`、`FetchPlanPane ← ./FetchPlanPane.vue`、`HeaderTreePreviewPane ← ./HeaderTreePreviewPane.vue`、`PublishCheckDrawer ← ./PublishCheckDrawer.vue`
+- 函数：`typeShort`、`handleBeforeClose`、`locateCheckIssue`
+
+### frontend/src/domains/template/composables/draft.ts
+
+- 函数：`copy`、`loadedDraft`、`editDraft`、`saveResult`、`previewHeaders`、`isFixedField`、`normalizeBlockDefaults`、`computeDefaultReadonlyByPurpose`、`buildBlock`、`buildField`、`buildItem`
+
+### frontend/src/domains/template/composables/useDesignerEnums.ts
+
+- 函数：`useDesignerEnums`、`cleanEnumName`、`enumDisplayLabel`、`resolveCanonicalEnumCode`、`enumDictOf`、`enumAliasesOf`
+- 计算属性：`primaryEnums`
+
+### frontend/src/domains/template/composables/usePane.ts
+
+- 函数：`usePane`、`markDirty`、`confirmRemoval`
+- 计算属性：`currentBlock`、`dataFields`
+
+### frontend/src/domains/template/composables/useTemplateDesigner.test.ts
+
+- 函数：`freeze`
+
+### frontend/src/domains/template/composables/useTemplateDesigner.ts
+
+- 函数：`useTemplateDesigner`、`discard`、`update`、`markPending`、`loadVersion`、`onSwitchVersion`、`createAdjustmentDraft`、`confirmMappingIssuesBeforeSave`、`run`
+- 计算属性：`editingVer`、`dirty`、`currentBlock`、`hasDraftVersion`、`dialogTitle`
+
+### frontend/src/domains/template/views/PublishCenterView.vue
+
+- 函数：`resetPubFilters`、`loadOverview`、`confirmPublish`
+- 计算属性：`latestPublishedCount`、`adoptedPublishedCount`、`hasPubFilter`、`filteredPublished`、`publishedTableMaxHeight`
+
+### frontend/src/domains/template/views/TemplateCenterView.vue
+
+- 函数：`setQuickStatus`、`resetAllFilters`、`onTemplateSelectionChange`、`clearSelection`、`onMoreToolCommand`、`onExportBundle`、`onExcelCreated`、`typeLabel`、`typeTag`、`loadTemplates`、`loadReportTypes`、`focusCreateCodeInput`、`resetCreateValidation`、`openCreateDialog`、`addCreateBlockRow`、`submitCreate`、`focusTypeCodeInput`、`addReportType`、`delReportType`、`openDesigner`、`createNewDraft`、`deleteTemplate`、`openVersions`、`onDesignerChanged`
+- 计算属性：`publishedCount`、`draftCount`、`boundCount`、`advancedFilterCount`、`hasAnyFilter`、`filteredTemplates`、`tableMaxHeight`、`pagedTemplates`、`publishedTemplates`、`versionHistoryTitle`
+
 ### frontend/src/main.ts
 
 - 引用组件：`App ← ./App.vue`
@@ -340,57 +464,4 @@
 ### frontend/src/views/fill/MaterialWorkspaceView.vue
 
 - 引用组件：`MaterialWorkspaceView ← ../../domains/fill/views/MaterialWorkspaceView.vue`
-
-### frontend/src/views/template/PublishCenterView.vue
-
-- 函数：`resetPubFilters`、`loadOverview`、`confirmPublish`
-- 计算属性：`latestPublishedCount`、`adoptedPublishedCount`、`hasPubFilter`、`filteredPublished`、`publishedTableMaxHeight`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadOverview` | GET | `/templates/publish-overview` | `TemplateCatalogController#publishOverview` |
-| `confirmPublish` | POST | `/templates/versions/${row.tmplVersionGid}/publish` | `TemplateVersionController#publish` |
-
-### frontend/src/views/template/TemplateCenterView.vue
-
-- 函数：`setQuickStatus`、`resetAllFilters`、`onTemplateSelectionChange`、`clearSelection`、`onMoreToolCommand`、`triggerJsonDownload`、`onExportBundle`、`openExcelImportDialog`、`resetExcelImport`、`onExcelTemplateSelectionChange`、`importTypeLabel`、`importTypeTag`、`downloadStandardExcelTemplate`、`onExcelFileSelect`、`confirmCreateFromExcel`、`downloadSampleBundle`、`openBundleImportDialog`、`resetBundleImport`、`onBundleFileSelect`、`confirmImportBundle`、`bundleActionLabel`、`bundleActionTag`、`typeLabel`、`typeTag`、`loadTemplates`、`loadReportTypes`、`onImportT1`、`focusCreateCodeInput`、`resetCreateValidation`、`openCreateDialog`、`addCreateBlockRow`、`submitCreate`、`focusTypeCodeInput`、`addReportType`、`delReportType`、`openDesigner`、`createNewDraft`、`deleteTemplate`、`openVersions`、`onDesignerChanged`
-- 计算属性：`publishedCount`、`draftCount`、`boundCount`、`advancedFilterCount`、`hasAnyFilter`、`filteredTemplates`、`tableMaxHeight`、`pagedTemplates`、`publishedTemplates`、`hasOpenedDesigner`、`versionHistoryTitle`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `onExportBundle` | POST | `/templates/config-bundle/export` | `TemplateImportController#exportConfigBundle` |
-| `downloadStandardExcelTemplate` | GET | `/templates/import-excel/standard-template` | `TemplateImportController#downloadStandardImportTemplate` |
-| `onExcelFileSelect` | POST | `/templates/import-excel/preview` | `TemplateImportController#previewImportExcel` |
-| `confirmCreateFromExcel` | POST | `/templates/import-excel/create` | `TemplateImportController#createFromExcelPreview` |
-| `downloadSampleBundle` | GET | `/templates/config-bundle/sample` | `TemplateImportController#getSampleConfigBundle` |
-| `onBundleFileSelect` | POST | `/templates/config-bundle/preview` | `TemplateImportController#previewConfigBundle` |
-| `confirmImportBundle` | POST | `/templates/config-bundle/import` | `TemplateImportController#importConfigBundle` |
-| `loadTemplates` | GET | `/templates` | `TemplateCatalogController#list` |
-| `loadReportTypes` | GET | `/templates/types` | `TemplateCatalogController#listTypes` |
-| `onImportT1` | POST | `/templates/import-t1?autoPublish=${autoPublish}` | `TemplateImportController#importT1` |
-| `submitCreate` | POST | `/templates` | `TemplateCatalogController#create` |
-| `addReportType` | POST | `/templates/types` | `TemplateCatalogController#createType` |
-| `delReportType` | DELETE | `/templates/types/${row.typeGid}` | `TemplateCatalogController#deleteType` |
-| `createNewDraft` | POST | `/templates/${tmplGid}/new-draft` | `TemplateVersionController#newDraft` |
-| `deleteTemplate` | DELETE | `/templates/${row.tmplGid}` | `TemplateCatalogController#deleteTemplate` |
-| `openVersions` | GET | `/templates/${row.tmplGid}/versions` | `TemplateVersionController#versions` |
-
-### frontend/src/views/template/TemplateDesignerDialog.vue
-
-- 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
-- 函数：`selectHeaderSource`、`isHeaderIdentifierItem`、`headerIdentifierHint`、`getFixedFieldCellValue`、`setFixedFieldCellValue`、`isFixedField`、`typeShort`、`markDirty`、`normalizeBlockDefaults`、`loadVersion`、`onSwitchVersion`、`createAdjustmentDraft`、`handleBeforeClose`、`confirmAddBlock`、`moveBlock`、`confirmRemoval`、`removeBlock`、`onPageSizesChange`、`addCustomPageSize`、`addFixedParam`、`cleanEnumName`、`enumDisplayLabel`、`resolveCanonicalEnumCode`、`enumDictOf`、`enumAliasesOf`、`mergedFieldType`、`applyMergedFieldType`、`onToggleReadonly`、`addField`、`removeField`、`moveField`、`openRenameCode`、`confirmRenameCode`、`computeDefaultReadonlyByPurpose`、`openFieldProps`、`onPropsPurposeChange`、`onPropsFormulaOverridableChange`、`saveFieldProps`、`setItemExtraAttr`、`addItem`、`copyItem`、`moveItem`、`removeItem`、`onExcelImportPolicyChange`、`onToggleExportRowNo`、`onTogglePresetTable`、`initGridSelection`、`onGridModeChange`、`selectAllBatchItems`、`selectCurrentRowOnly`、`selectAllBatchFields`、`selectCurrentColOnly`、`setAllBatchMask`、`onGridKindChange`、`onGridAllowOverrideChange`、`loadGridCellForm`、`applyGridCellOverride`、`resetGridCellOverride`、`applyBatchCellOverrides`、`resetBatchCellOverrides`、`locateCellOverride`、`removeCellOverride`、`clearAllCellOverrides`、`openBrushDialog`、`selectAllBrushTargets`、`confirmBrushCopy`、`normalizeHeaderPathStr`、`sourceFieldWarning`、`addMappingRow`、`applySameNameMappings`、`repairInvalidByTargetName`、`removeInvalidMappingRows`、`nextExpandLabel`、`nextUniqueFieldCode`、`clonePresetColumn`、`clonePresetHeaderGroup`、`addQueryParamMapping`、`addQueryResultMapping`、`ensureExternalTmplLoaded`、`externalBlocksOf`、`resolveSourceBlockDef`、`sourceFieldsOf`、`sourceAllFieldsOf`、`sourceItemsOf`、`onRuleSourceKindChange`、`onExternalTmplChange`、`onSourceBlockChanged`、`syncRuleSourceFieldKey`、`openSourceFilterDialog`、`addSourceFilterCond`、`sourceFilterCount`、`appendExpressionToken`、`newRule`、`selectRule`、`onRuleSourceOrgScopeChange`、`isWholeColRecalcField`、`addRuleSource`、`normalizedItemKey`、`calcTargetKey`、`ruleOrderHints`、`moveRule`、`saveRuleForm`、`deleteRule`、`newFetchPlan`、`selectFetchPlan`、`onFetchApiChange`、`setDefaultFetchPlan`、`saveFetchPlanForm`、`deleteFetchPlan`、`locateCheckIssue`、`confirmMappingIssuesBeforeSave`、`saveDraft`、`checkDraft`、`publishDraft`
-- 计算属性：`currentBlock`、`hasDraftVersion`、`dialogTitle`、`apiResources`、`catalogResources`、`dataFields`、`allFixedFields`、`hiddenFixedFieldsCount`、`displayedFixedFields`、`pageSizeChoices`、`storageMappingPreview`、`primaryEnums`、`batchCellCount`、`checkedBatchPropsCount`、`brushOptions`、`configuredCellOverrides`、`filteredCellOverrides`、`selectedPresetField`、`selectedHeaderGroupInfo`、`fetchContractFields`、`fetchMappedSourceFields`、`fetchUnmappedFields`、`fetchInvalidMappingCount`、`fetchSameNameCandidates`、`otherNonQueryBlocks`、`externalTemplateOptions`、`expressionTokens`、`hasCrossOrgSource`、`blockDefaultPlanKey`、`previewSampleRows`、`checkBlockingCount`、`checkWarningCount`、`checkAlertType`、`checkSummary`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadVersion` | GET | `/templates/versions/${verGid}` | `TemplateVersionController#versionDetail` |
-| `loadVersion` | GET | `/templates/${ver.tmplGid}/versions` | `TemplateVersionController#versions` |
-| `loadVersion` | GET | `/templates` | `TemplateCatalogController#list` |
-| `createAdjustmentDraft` | POST | `/templates/${editingVer.value.tmplGid}/new-draft?fromVersionGid=${editingVer.value.tmplVersionGid}` | `TemplateVersionController#newDraft` |
-| `ensureExternalTmplLoaded` | GET | `/templates/versions/${meta.latestVersionGid}` | `TemplateVersionController#versionDetail` |
-| `saveDraft` | PUT | `/templates/versions/${editingVer.value.tmplVersionGid}/draft` | `TemplateVersionController#saveDraft` |
-| `checkDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/check` | `TemplateVersionController#check` |
-| `publishDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/check` | `TemplateVersionController#check` |
-| `publishDraft` | POST | `/templates/versions/${editingVer.value.tmplVersionGid}/publish` | `TemplateVersionController#publish` |
-| `publishDraft` | GET | `/templates/${pub.tmplGid}/versions` | `TemplateVersionController#versions` |
 
