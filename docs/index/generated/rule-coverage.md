@@ -65,7 +65,7 @@
 | F02 | 信息与状态展示 | fill-workspace | 2 | ❌ |
 | F03 | 维度表填报 | fill-workspace | 3 | ❌ |
 | F04 | 明细表填报 | fill-workspace | 1 | DetailManualAddControlTest#unrestrictedDetailDeleteIsScopedToCurrentPeriod |
-| F05 | 同页分块填报 | fill-workspace | 2 | ❌ |
+| F05 | 同页分块填报 | fill-workspace | 1 | ❌ |
 | F06 | 保存与未保存处理 | fill-workspace | 2 | ❌ |
 | F07 | 标准 Excel 导入 | excel-io | 0 | ❌ |
 | F08 | 无业务报表 | fill-workspace | 0 | ❌ |
@@ -94,7 +94,7 @@
 | T04 | 取数预检与预览 | fetch | 0 | ❌ |
 | T05 | 四种写入方式 | fetch | 0 | ❌ |
 | T06 | 完整生效及冲突复核 | fetch | 0 | ❌ |
-| T07 | 执行审计 | fetch, job-audit | 8 | ❌ |
+| T07 | 执行审计 | fetch, job-audit | 10 | ❌ |
 | T08 | 批量取数与反馈 | fetch | 0 | ❌ |
 | T09 | 空集及来源空值 | fetch | 1 | FetchExecutionSeamTest#dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult |
 | H01 | 来源单位选择 | aggregate | 1 | ❌ |
@@ -113,7 +113,7 @@
 | A04 | 管理口径链路 | approval | 1 | ❌ |
 | A05 | 法人口径链路 | approval | 3 | ❌ |
 | A06 | 整表通过与退回 | approval | 1 | ❌ |
-| A07 | 整表节点可写控制 | approval, write-guard | 2 | WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
+| A07 | 整表节点可写控制 | approval, write-guard | 1 | WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
 | A08 | 整表提报条件 | approval | 2 | ❌ |
 | A09 | 整表取数资格 | approval | 3 | ❌ |
 | A10 | 任一块改数的资格失效与恢复 | approval | 2 | ❌ |
@@ -124,7 +124,7 @@
 | V02 | 复制当前保存值 | data-version | 1 | ❌ |
 | V03 | 复制后重填重审 | data-version | 1 | ❌ |
 | V04 | 任务模板调整 | binding | 0 | ❌ |
-| V05 | 留存与追溯范围 | job-audit | 0 | ❌ |
+| V05 | 留存与追溯范围 | job-audit | 1 | ❌ |
 | E01 | 当前数据导出 | excel-io | 1 | ❌ |
 | E02 | 字段导出控制 | excel-io | 0 | ❌ |
 | E03 | 同 Sheet 多数据块 | excel-io | 0 | ❌ |
@@ -134,7 +134,7 @@
 | E07 | 预置结构及名称行导出 | excel-io | 0 | ❌ |
 | G01 | 权限组合 | query-material, task-scope, write-guard | 3 | ❌ |
 | G02 | 数据独立 | write-guard | 0 | BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions |
-| G03 | 规模及查询 | job-audit, query-material | 1 | ❌ |
+| G03 | 规模及查询 | job-audit, query-material | 4 | ❌ |
 | G04 | 冲突及重复请求 | write-guard | 0 | ❌ |
 | G05 | 校验与运行反馈 | job-audit | 1 | ❌ |
 | R54 | 固定模板年度及表头 | template-designer | 0 | ❌ |
@@ -163,7 +163,7 @@
 | AT06 | D2乙单位从另一张报表取指定已保存指标 | calc-validate | 0 | ❌ |
 | AT07 | 单一来源跨表条件汇总及内部接口取数 | calc-validate | 0 | ❌ |
 | AT08 | 比例除零、来源空值与真正计算错误 | template-designer | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT09 | 人工覆盖合计后改无关字段，再改输入字段 | fill-workspace | 15 | ❌ |
+| AT09 | 人工覆盖合计后改无关字段，再改输入字段 | fill-workspace | 18 | ❌ |
 | AT10 | 中台返回两条同名“其他” | fetch | 0 | ❌ |
 | AT11 | 取数预览后另一人保存或任务换版 | fetch, write-guard | 3 | FetchExecutionSeamTest#compositeBusinessKeySyncsIndependentlyAndCommitRejectsConcurrentModification |
 | AT12 | 下级甲合格、乙未审核，先生成汇总 | aggregate | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
@@ -219,27 +219,27 @@
 | AT62 | 甲未提报、乙审核中，两家均无可汇总数据，分别在首次和已有结果时执行汇总 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT63 | 任务期间单位调动；汇总当天同时选择某分公司及其下属单位 | aggregate, task-scope | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT64 | 上级已有完整汇总并取得资格，随后下级改数 | aggregate | 6 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT65 | 某单位本期整表无业务 | approval, fill-workspace | 8 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards |
+| AT65 | 某单位本期整表无业务 | approval, fill-workspace | 9 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards |
 | AT66 | 有对应菜单访问权的人员办理所列操作，随后在冻结版本中单独重开甲表 | approval, fetch, write-guard | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT67 | 同一绑定版本下仅调整页签顺序，随后在允许编辑的节点修改一个受审块金额 | approval, fill-workspace | 5 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT68 | 填报页按块选择单位及合并查询 | fill-workspace, query-material, template-designer | 4 | ❌ |
+| AT67 | 同一绑定版本下仅调整页签顺序，随后在允许编辑的节点修改一个受审块金额 | approval, fill-workspace | 6 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT68 | 填报页按块选择单位及合并查询 | fill-workspace, query-material, template-designer | 6 | ❌ |
 | AT69 | 填报页合并导出 | excel-io | 2 | ❌ |
-| AT70 | 独立控制明细块的手动新增和标准回导 | excel-io, fill-workspace, template-designer | 5 | ❌ |
-| AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 5 | ❌ |
-| AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 9 | ❌ |
-| AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 5 | WriteGuardHttpSeamTest#setupMaterial |
+| AT70 | 独立控制明细块的手动新增和标准回导 | excel-io, fill-workspace, template-designer | 4 | ❌ |
+| AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 7 | ❌ |
+| AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 11 | ❌ |
+| AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 7 | WriteGuardHttpSeamTest#setupMaterial |
 | AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 1 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
-| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 3 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
+| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 4 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 3 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 7 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 11 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
+| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 8 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
+| AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 12 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 5 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
 | AT83 | 取数规则引用保护与版本兼容预检 | fetch, template-designer | 4 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
-| AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, job-audit, task-scope, template-designer | 11 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
+| AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, job-audit, task-scope, template-designer | 15 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
 | AT85 | 实体明细字段物理化与一次性重建 | fill-workspace, template-designer, template-excel-import | 4 | Cr012EntityCatalogTest#entityTablesRoundTripTextNumberDateAndBoolean<br>Cr012EntityCatalogTest#saveDraftAlignsToCatalogAndPublishRejectsMissingColumns<br>Cr012EntityCatalogTest#t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>Cr012RebuildTest#guardFailureAbortsWithoutDeletingAnything |
 | AT86 | 正式展示版与合并导出序号列 | excel-io, template-designer | 3 | Cr012ExportRowNoTest#mergedExportContinuesRowNoAcrossSheets<br>Cr012ExportRowNoTest#presentationExportAddsContinuousRowNoColumnAcrossBlocks<br>Cr012ExportRowNoTest#standardExportAndDimensionBlockDoNotAddRowNo |
 | AT87 | 查询匹配方式词表统一 | fill-workspace, query-material, template-designer, template-excel-import | 0 | Cr013QueryModeTest#likeMatchesSubstringWhileEqRequiresExactValue<br>Cr013QueryModeTest#setUp<br>Cr013QueryModeTest#t1ImportAndSaveDraftNormalizeLegacyQueryModes |

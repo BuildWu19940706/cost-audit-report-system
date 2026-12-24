@@ -19,6 +19,30 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr017AdjustVoucherEntityTest.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - frontend/src/views/fill/DataCompileView.vue
+  - frontend/src/domains/fill/index.ts
+  - frontend/src/domains/fill/types.ts
+  - frontend/src/domains/fill/api.ts
+  - frontend/src/domains/fill/composables/useWorkspaceContext.ts
+  - frontend/src/domains/fill/composables/useWorkspaceContext.test.ts
+  - frontend/src/domains/fill/composables/useBlockDraft.ts
+  - frontend/src/domains/fill/composables/useBlockDraft.test.ts
+  - frontend/src/domains/fill/composables/useWorkspaceExport.ts
+  - frontend/src/domains/fill/composables/useWorkspaceExport.test.ts
+  - frontend/src/domains/fill/composables/useFetchExecution.ts
+  - frontend/src/domains/fill/composables/useMaterialWorkspace.ts
+  - frontend/src/domains/fill/composables/errorMessage.ts
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
+  - frontend/src/domains/fill/views/DataCompileView.vue
+  - frontend/src/domains/fill/components/WorkspaceHeaderBar.vue
+  - frontend/src/domains/fill/components/BlockToolbar.vue
+  - frontend/src/domains/fill/components/FetchDialog.vue
+  - frontend/src/domains/fill/components/AggregateDialog.vue
+  - frontend/src/domains/fill/components/ImportExcelDialog.vue
+  - frontend/src/domains/fill/components/ExportDialog.vue
+  - frontend/src/domains/fill/components/ApprovalDialog.vue
+  - frontend/src/domains/fill/components/NoBusinessDialog.vue
+  - frontend/src/domains/fill/components/ValidationDrawer.vue
+  - frontend/src/domains/fill/components/BatchFetchDialog.vue
   - frontend/src/components/DynamicReportTable.vue
   - frontend/src/components/HeaderColumnNode.vue
   - frontend/src/utils/headerTree.ts
@@ -201,3 +225,5 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
 <!-- Wave 2 T13 同步：MaterialController 审批端点与 MaterialFillService#reopenCompleted 已迁回 module.approval，FillInstanceFacade 对齐 ApprovalInstancePort 过渡端口，本域填报规则无变更。 -->
+
+<!-- Wave 4 T23 同步：前端工作台与数据编制垂直迁入 domains/fill/（MaterialWorkspaceView 主壳 ≤ 300 行 + 受控 ReportGrid 切换 + WorkspaceKey 防串页 + useBlockDraft 补丁/冲突保留 + useWorkspaceExport G1 跨期校验 + useFetchExecution 异步进度 + 6 弹窗 1 抽屉 v-if 按需挂载 + DataCompileView 分份批取期间选择器），旧 views/fill/{MaterialWorkspaceView,DataCompileView}.vue 保留为薄包装入口。 -->

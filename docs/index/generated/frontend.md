@@ -36,6 +36,123 @@
 
 - 函数：`leafLabel`、`isFixedCol`、`colWidth`、`activateCell`、`finishEdit`、`onTab`、`onPaste`、`onEditorKey`、`displayOf`、`fixedAttrVal`、`normalizeBool`、`enumOptionsOf`、`datePickerType`、`dateValueFormat`、`inputPlaceholder`、`cellIssue`、`cellTitle`、`cellClass`、`onUpdate`
 
+### frontend/src/domains/fill/api.ts
+
+- 函数：`listMaterials`、`getMaterialDetail`、`getAllBlocksPreview`、`getMultiOrgData`、`saveBlock`、`saveMultiOrgBlock`、`calculateMaterial`、`validateMaterial`、`previewValidationSource`、`setBusinessState`、`freezeMaterial`、`unfreezeMaterial`、`reopenMaterial`、`reviewCopiedAggregation`、`submitMaterial`、`withdrawMaterial`、`getApprovalHistory`、`batchSubmitMaterials`、`previewFetch`、`commitFetch`、`batchFetchMaterials`、`getAggregateCandidates`、`previewAggregate`、`executeAggregate`、`exportMaterialExcel`、`exportMergedExcel`、`previewImportExcel`、`commitImportExcel`
+
+### frontend/src/domains/fill/components/AggregateDialog.vue
+
+- 函数：`invalidatePreview`、`onAggModeChange`、`toggleComp`、`loadCandidates`、`runPreview`、`runExecute`
+- 计算属性：`previewRows`
+
+### frontend/src/domains/fill/components/ApprovalDialog.vue
+
+- 函数：`loadHistory`
+- 计算属性：`dialogTitle`
+
+### frontend/src/domains/fill/components/BatchFetchDialog.vue
+
+- 函数：`buildChoices`、`applyDefaultPeriodToSplits`、`onConfirm`
+- 计算属性：`sharedSplitPeriodOptions`、`hasSplitItems`、`missingSplitPeriod`
+
+### frontend/src/domains/fill/components/BlockToolbar.vue
+
+- 函数：`readFilter`、`enumOptions`
+- 计算属性：`siblingCompIds`
+
+### frontend/src/domains/fill/components/FetchDialog.vue
+
+- 引用组件：`JobProgressBar ← ../../../shared/ui/JobProgressBar.vue`
+- 计算属性：`lockedRoute`、`activePlan`、`ruleLabel`、`interfaceLabel`、`ruleMissing`、`canCommitPreview`、`jobStageMessage`
+
+### frontend/src/domains/fill/components/ImportExcelDialog.vue
+
+- 函数：`resetPreview`、`onFileSelect`、`onCommit`
+- 计算属性：`previewSummary`、`clearedFieldNames`、`ignoredFieldNames`
+
+### frontend/src/domains/fill/components/NoBusinessDialog.vue
+
+- 计算属性：`isNoBusiness`
+
+### frontend/src/domains/fill/components/ValidationDrawer.vue
+
+- 函数：`isBlockingIssue`、`orgScopeLabel`、`sourceTabLabel`、`openSourcePreview`、`loadSourcePreviewPage`
+- 计算属性：`blockingCount`
+
+### frontend/src/domains/fill/components/WorkspaceHeaderBar.vue
+
+- 引用组件：`JobProgressBar ← ../../../shared/ui/JobProgressBar.vue`
+- 函数：`nodeBadgeClass`、`formatTime`
+
+### frontend/src/domains/fill/composables/errorMessage.ts
+
+- 函数：`getErrorMessage`
+
+### frontend/src/domains/fill/composables/useBlockDraft.test.ts
+
+- 函数：`deepFreeze`
+
+### frontend/src/domains/fill/composables/useBlockDraft.ts
+
+- 函数：`resolveDraftRowKey`、`clonePatchesMap`、`cloneDeletedByUnit`、`valuesEqual`、`useBlockDraft`、`syncDirtyGuard`、`pushUndoSnapshot`、`clearDraftOnly`、`resetFromServer`、`discardDraft`、`applyPatchesInternal`、`applyCellPatch`、`applyBulkPatches`、`addTempRow`、`deleteRows`、`deleteRow`、`undo`、`buildSingleOrgSavePayload`、`buildMultiOrgSaveUnits`、`executeSave`
+- 计算属性：`serverRowIndex`、`displayRows`、`isDirty`、`canUndo`
+
+### frontend/src/domains/fill/composables/useFetchExecution.ts
+
+- 函数：`useFetchExecution`、`clearPreview`、`runPreview`、`commitCurrentPreview`
+- 计算属性：`hasActiveAsyncJob`
+
+### frontend/src/domains/fill/composables/useMaterialWorkspace.ts
+
+- 函数：`useMaterialWorkspace`、`rowProxyFillBlocked`、`canModifySourceRows`、`updateDetailFilter`、`clearDetailFilters`、`filterDetailRows`、`isBlockingIssue`、`buildMultiOrgParams`、`runAction`、`fetchMergedPage`、`loadDetail`、`retryDetail`、`onSelectBlockChange`、`onPeriodChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`resetDetailFilters`、`onDetailPageChange`、`onDetailPageSizeChange`、`onCellPatch`、`onBulkPatch`、`onPasteOutcome`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`openFetchDialog`、`handleFetchPreview`、`handleFetchCommit`、`handleExportExcel`、`handleExportCsv`、`openNoBusinessDialog`、`confirmNoBusiness`、`toggleFreeze`、`reviewCopiedAgg`、`openApprovalDialog`、`handleSubmitMaterial`、`handleReopenMaterial`、`handleWithdraw`、`handleAggExecuted`、`handleImportCommitted`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
+- 计算属性：`relUnitGid`、`activeBlock`、`workspaceBusy`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`multiOrgReadOnly`、`siblingCompIds`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`activePeriodLabel`、`queryableFields`、`activeFilterCount`、`filteredRows`、`workspaceTableMaxHeight`、`valBlockingCount`、`activeBlockIssueMap`
+
+### frontend/src/domains/fill/composables/useWorkspaceContext.test.ts
+
+- 函数：`deferred`
+
+### frontend/src/domains/fill/composables/useWorkspaceContext.ts
+
+- 函数：`buildWorkspaceKey`、`useWorkspaceContext`、`getWorkspaceKey`、`invalidate`、`updateContext`、`syncResolvedMeta`、`beginRequest`、`isTokenCurrent`、`isSeqCurrent`、`runGuarded`、`dispose`
+- 计算属性：`workspaceKey`
+
+### frontend/src/domains/fill/composables/useWorkspaceExport.ts
+
+- 函数：`collectVerifiedDetailRows`、`useWorkspaceExport`、`exportExcel`、`exportBlockCsv`
+
+### frontend/src/domains/fill/types.ts
+
+- 函数：`isSplitPeriodMaterial`
+
+### frontend/src/domains/fill/views/DataCompileView.vue
+
+- 引用组件：`BatchFetchDialog ← ../components/BatchFetchDialog.vue`
+- 函数：`filterOrgNode`、`isRowSelectable`、`resetFilters`、`clearSelection`、`loadMaterials`、`periodCompletenessSummary`、`periodCompletenessHint`、`onSelectOrg`、`onSelectionChange`、`exportMerged`、`openWorkspace`、`freezeSingle`、`unfreezeSingle`、`reopenCompletedSingle`、`openBatchSubmit`、`confirmBatchSubmit`、`confirmBatchFetch`、`openGroupPreview`、`nodeBadgeClass`
+- 计算属性：`activeVersionName`、`manageableTree`、`selectedOrgName`、`isDelegated`、`catalogOptions`、`editingCount`、`inAuditCount`、`completedCount`、`alertCount`、`hasFilter`、`filteredItems`、`fillableItems`、`tableMaxHeight`
+
+### frontend/src/domains/fill/views/MaterialWorkspaceView.vue
+
+- 引用组件：`QueryMaterialPanel ← ../../../views/fill/QueryMaterialPanel.vue`、`AggregateDialog ← ../components/AggregateDialog.vue`、`ApprovalDialog ← ../components/ApprovalDialog.vue`、`BlockToolbar ← ../components/BlockToolbar.vue`、`ExportDialog ← ../components/ExportDialog.vue`、`FetchDialog ← ../components/FetchDialog.vue`、`ImportExcelDialog ← ../components/ImportExcelDialog.vue`、`NoBusinessDialog ← ../components/NoBusinessDialog.vue`、`ValidationDrawer ← ../components/ValidationDrawer.vue`、`WorkspaceHeaderBar ← ../components/WorkspaceHeaderBar.vue`
+- 函数：`onWorkspaceOrgMultiChange`、`runCalc`、`openFetchDialog`、`openAggDialog`、`exportCsv`
+
+### frontend/src/domains/job/api.ts
+
+- 函数：`listAuditLogs`、`listAsyncJobs`、`getAsyncJob`
+
+### frontend/src/domains/job/composables/useJobPoller.test.ts
+
+- 函数：`createFakeTimers`、`clearTimer`、`activeTimers`、`flushNext`
+
+### frontend/src/domains/job/composables/useJobPoller.ts
+
+- 函数：`normalizeJobState`、`isTerminalJobState`、`extractErrorMessage`、`useJobPoller`、`stopTimer`、`cancel`、`reset`、`pollOnce`、`start`
+- 计算属性：`isPolling`、`normalizedJobState`
+
+### frontend/src/domains/job/views/AuditLogView.vue
+
+- 函数：`resolveState`、`resetLogFilters`、`jobBadgeClass`、`errorText`、`loadLogs`、`loadJobs`、`openDiff`、`formatJson`、`exportLogs`
+- 计算属性：`hasLogFilter`
+
 ### frontend/src/main.ts
 
 - 引用组件：`App ← ./App.vue`
@@ -190,13 +307,7 @@
 
 ### frontend/src/views/audit/AuditLogView.vue
 
-- 函数：`resetLogFilters`、`jobBadgeClass`、`loadLogs`、`loadJobs`、`openDiff`、`formatJson`、`exportLogs`
-- 计算属性：`hasLogFilter`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadLogs` | GET | `/audit-logs` | `JobAndAuditController#listAuditLogs` |
-| `loadJobs` | GET | `/jobs` | `JobAndAuditController#listJobs` |
+- 引用组件：`AuditLogView ← ../../domains/job/views/AuditLogView.vue`
 
 ### frontend/src/views/fetch/FetchProfileView.vue
 
@@ -214,56 +325,11 @@
 
 ### frontend/src/views/fill/DataCompileView.vue
 
-- 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
-- 函数：`filterOrgNode`、`resetFilters`、`clearSelection`、`loadMaterials`、`periodCompletenessSummary`、`periodCompletenessHint`、`onSelectOrg`、`onSelectionChange`、`exportMerged`、`openWorkspace`、`freezeSingle`、`unfreezeSingle`、`reopenCompletedSingle`、`openBatchSubmit`、`confirmBatchSubmit`、`openBatchFetch`、`confirmBatchFetch`、`openGroupPreview`、`nodeBadgeClass`
-- 计算属性：`activeVersionName`、`manageableTree`、`selectedOrgName`、`isDelegated`、`catalogOptions`、`editingCount`、`inAuditCount`、`completedCount`、`alertCount`、`hasFilter`、`filteredItems`、`fillableItems`、`tableMaxHeight`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadMaterials` | GET | `/materials?${params.toString()}` | `WorkspaceQueryController#listMaterials` |
-| `exportMerged` | POST | `/materials/export-merged` | `ExcelController#exportMerged` |
-| `freezeSingle` | POST | `/materials/${row.relUnitGid}/freeze` | `MaterialFillController#freeze` |
-| `unfreezeSingle` | POST | `/materials/${row.relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` |
-| `reopenCompletedSingle` | POST | `/materials/${row.relUnitGid}/reopen` | `ApprovalController#reopen` |
-| `confirmBatchSubmit` | POST | `/materials/batch-submit` | `ApprovalController#batchSubmit` |
-| `confirmBatchFetch` | POST | `/materials/batch-fetch` | `FetchExecutionController#batchFetch` |
-| `openGroupPreview` | GET | `/materials/${target.relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` |
+- 引用组件：`DataCompileView ← ../../domains/fill/views/DataCompileView.vue`
 
 ### frontend/src/views/fill/MaterialWorkspaceView.vue
 
-- 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`、`QueryMaterialPanel ← ./QueryMaterialPanel.vue`
-- 函数：`nodeBadgeClass`、`runAction`、`onBulkPaste`、`formatTime`、`rowProxyFillBlocked`、`canModifySourceRows`、`enumOptions`、`clearDetailFilters`、`resetDetailFilters`、`filterDetailRows`、`isBlockingIssue`、`loadDetail`、`isCurrent`、`retryDetail`、`fetchDetail`、`onDetailPageChange`、`onDetailPageSizeChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`multiOrgParams`、`loadMultiOrgData`、`clearMultiOrgDirtyTracking`、`fetchMergedPage`、`onSelectBlockChange`、`onPeriodChange`、`onCellChange`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`orgScopeLabel`、`openSourcePreview`、`loadSourcePreviewPage`、`jumpToIssue`、`matchesRow`、`toggleNoBusiness`、`toggleFreeze`、`reopenCompletedMaterial`、`reviewCopiedAgg`、`doSubmit`、`doWithdraw`、`openFetchDialog`、`runFetchPreview`、`commitFetch`、`invalidateAggPreview`、`openAggDialog`、`onAggModeChange`、`toggleAggComp`、`runAggPreview`、`runAggExecute`、`exportExcel`、`exportCsv`、`defaultDetailImportMode`、`openImportDialog`、`resetImportDialog`、`onFileSelect`、`commitImport`、`openHistory`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
-- 计算属性：`relUnitGid`、`workspaceBusy`、`activeFilterCount`、`workspaceTableMaxHeight`、`multiOrgReadOnly`、`siblingCompIds`、`activeBlock`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`queryableFields`、`filteredRows`、`pagedRows`、`valBlockingCount`、`activeBlockIssueMap`、`activeLockedFetchRoute`、`activeFetchPlan`、`fetchRuleLabel`、`fetchRuleInterfaceLabel`、`fetchRuleMissing`、`aggPreviewRows`、`importPreviewSummary`、`clearedFieldNames`、`ignoredFieldNames`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `fetchDetail` | GET | `/materials/${gid}` | `WorkspaceQueryController#getMaterial` |
-| `fetchDetail` | GET | `/materials/${gid}` | `WorkspaceQueryController#getMaterial` |
-| `fetchMergedPage` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` |
-| `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}/multi-org-save` | `MaterialFillController#saveMultiOrgBlock` |
-| `persistCurrentBlock` | PATCH | `/materials/${relUnitGid.value}/blocks/${activeBlockKey.value}` | `MaterialFillController#saveBlock` |
-| `runCalc` | POST | `/materials/${relUnitGid.value}/calculate` | `CalcController#calculate` |
-| `runValidate` | POST | `/materials/${relUnitGid.value}/validate` | `CalcController#validate` |
-| `loadSourcePreviewPage` | POST | `/materials/${relUnitGid.value}/validate/source-preview` | `CalcController#previewValidationSource` |
-| `matchesRow` | GET | `/materials/${gid}` | `WorkspaceQueryController#getMaterial` |
-| `toggleNoBusiness` | POST | `/materials/${relUnitGid.value}/business-state` | `MaterialFillController#setBusinessState` |
-| `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#freeze` |
-| `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#unfreeze` |
-| `reopenCompletedMaterial` | POST | `/materials/${relUnitGid.value}/reopen` | `ApprovalController#reopen` |
-| `reviewCopiedAgg` | POST | `/materials/${relUnitGid.value}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` |
-| `doSubmit` | POST | `/materials/${relUnitGid.value}/submit` | `ApprovalController#submit` |
-| `doWithdraw` | POST | `/materials/${relUnitGid.value}/withdraw` | `ApprovalController#withdraw` |
-| `runFetchPreview` | POST | `/materials/${relUnitGid.value}/fetch/preview` | `FetchExecutionController#previewFetch` |
-| `commitFetch` | POST | `/executions/${fetchPreview.value.execGid}/commit` | `FetchExecutionController#commitFetch` |
-| `openAggDialog` | GET | `/materials/${relUnitGid.value}/aggregate/candidates` | `AggregateController#listAggregateCandidates` |
-| `runAggPreview` | POST | `/materials/${relUnitGid.value}/aggregate/preview` | `AggregateController#previewAggregate` |
-| `runAggExecute` | POST | `/materials/${relUnitGid.value}/aggregate/execute` | `AggregateController#executeAggregate` |
-| `exportExcel` | POST | `/materials/${relUnitGid.value}/export` | `ExcelController#exportExcel` |
-| `exportCsv` | GET | `/materials/${relUnitGid.value}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` |
-| `exportCsv` | GET | `/materials/${snapshot.relUnitGid}` | `WorkspaceQueryController#getMaterial` |
-| `onFileSelect` | POST | `/materials/${relUnitGid.value}/import/preview?${qs.toString()}` | `ExcelController#previewImport` |
-| `commitImport` | POST | `/import-executions/${importPreview.value.execGid}/commit` | `ExcelController#commitImport` |
-| `openHistory` | GET | `/materials/${relUnitGid.value}/approval-history` | `ApprovalController#approvalHistory` |
+- 引用组件：`MaterialWorkspaceView ← ../../domains/fill/views/MaterialWorkspaceView.vue`
 
 ### frontend/src/views/fill/QueryMaterialPanel.vue
 

@@ -18,9 +18,9 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` | `markParentsStale` | AT64 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `childWaitsForLowerParentBeforeTakingItsOwnLock` | AT64 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `dependencyCreatedWhileWaitingIsMarkedOnlyAfterChildCommit` | AT64 |
+| `frontend/src/domains/fill/components/AggregateDialog.vue` | `invalidatePreview` | H06 |
 | `frontend/src/utils/aggregatePreview.ts` | `AggregatePreviewRow` | H06 |
 | `frontend/src/utils/aggregatePreview.ts` | `aggregatePreviewRows` | H06 |
-| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `invalidateAggPreview` | H06 |
 
 ## approval
 
@@ -217,6 +217,7 @@
 | `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `externalFetchPortExecutesOutsideActiveTransaction_arch08` | AT54 |
 | `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `orphanFetchCommitJobsRecoverFromExecutionState` | T07 |
 | `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `fetchReplayRequiresBothMenuAndJurisdictionEvenAfterCommit` | AT66 |
+| `frontend/src/domains/fill/api.ts` | `batchFetchMaterials` | AT84 |
 | `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 
 ## fill-workspace
@@ -291,13 +292,14 @@
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `multiOrgOnlineSaveSupportsEditAndDeleteForbidsInsertAndGuardsFrozenUnit` | AT73 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `filterAndPageAcrossUnits` | AT68 |
 | `backend/src/test/java/com/pipeline/report/VirtualDrilldownRowOrderTest.java` | `virtualDrilldownRowSortsByCostMonitorIdWithNormalRows` | AT75 |
-| `frontend/src/views/fill/DataCompileView.vue` | `periodCompletenessHint` | AT84 |
-| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `?` | AT84 |
-| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `computed` | AT80 |
-| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onPeriodChange` | AT84 |
-| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onSelectBlockChange` | AT71 |
-| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `onWorkspaceOrgMultiChange` | AT68 |
-| `frontend/src/views/fill/MaterialWorkspaceView.vue` | `persistCurrentBlock` | AT73 |
+| `frontend/src/domains/fill/api.ts` | `getMaterialDetail` | AT67 |
+| `frontend/src/domains/fill/api.ts` | `getMultiOrgData` | AT68 |
+| `frontend/src/domains/fill/api.ts` | `listMaterials` | AT75 |
+| `frontend/src/domains/fill/api.ts` | `saveBlock` | AT09 |
+| `frontend/src/domains/fill/api.ts` | `saveMultiOrgBlock` | AT73 |
+| `frontend/src/domains/fill/api.ts` | `setBusinessState` | AT65 |
+| `frontend/src/domains/fill/components/WorkspaceHeaderBar.vue` | `?` | AT84 |
+| `frontend/src/domains/fill/views/DataCompileView.vue` | `isSplitPeriodMaterial` | AT84 |
 | `frontend/src/views/task/BindingSettingView.vue` | `?` | AT84 |
 
 ## job-audit
@@ -310,6 +312,8 @@
 | `backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogRepository.java` | `append` | T07 |
 | `backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java` | `findExecutionState` | T07 |
 | `backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionStageRepository.java` | `read` | G05 |
+| `frontend/src/domains/job/api.ts` | `listAsyncJobs` | T07 |
+| `frontend/src/domains/job/api.ts` | `listAuditLogs` | V05 |
 
 ## query-material
 
