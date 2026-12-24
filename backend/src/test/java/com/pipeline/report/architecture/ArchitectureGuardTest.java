@@ -154,7 +154,7 @@ class ArchitectureGuardTest {
     /** ARCH-07 白名单方法（成员级精准收窄）：POI 压缩比常量 + 已受 precision()>15 保护的 writeTypedCell。 */
     private static final Set<String> FLOAT_WHITELISTED_METHODS = Set.of(
             "com.pipeline.report.bootstrap.WebMvcAndSecurityConfig#configurePoiSecurity",
-            "com.pipeline.report.module.excel.ExcelService#writeTypedCell"
+            "com.pipeline.report.module.excel.infra.ExcelCellWriter#writeTypedCell"
     );
 
     private static final DescribedPredicate<JavaClass> FLOAT_CLASS_SCOPE =

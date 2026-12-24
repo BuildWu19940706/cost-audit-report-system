@@ -1070,23 +1070,39 @@
 | `resolve` | public | — | — |
 | `isMeaningfulValue` | package | — | — |
 
-### ExcelController
+### ExcelService
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java` · class · @RestController · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 12 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `exportExcel` | public | — | `excelService.exportMaterial` |
-| `MergedExportRequest` | public | — | — |
-| `exportMerged` | public | — | `excelService.exportMergedPresentation` |
-| `workbookResponse` | private | — | — |
-| `exportQueryExcel` | public | — | `excelService.exportQueryReport` |
-| `previewImport` | public | — | `excelService.previewImport` |
-| `commitImport` | public | — | `excelService.commitImport` |
+| `exportQueryReport` | public | — | — |
+| `exportOriginalLayout` | public | — | — |
+| `exportPresentationLayout` | public | — | — |
+| `exportMaterial` | public | — | — |
+| `exportMaterial (重载2)` | public | — | — |
+| `exportMaterial (重载3)` | public | — | — |
+| `exportMaterial (重载4)` | public | — | — |
+| `exportMergedPresentation` | public | — | — |
+| `previewImport` | public | — | — |
+| `previewImport (重载2)` | public | — | — |
+| `previewImport (重载3)` | public | — | — |
+| `commitImport` | public | — | — |
 
-### ExcelService
+## com.pipeline.report.module.excel.application
 
-`backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` · class · @Service · 47 个方法
+### CommitImportUseCase
+
+`backend/src/main/java/com/pipeline/report/module/excel/application/CommitImportUseCase.java` · class · @Service · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `commitImport` | public | — | — |
+| `commitLocked` | private | — | `auditLogService.record`, `fillService.saveGeneratedBlockData` |
+
+### ExportWorkbookUseCase
+
+`backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` · class · @Service · 12 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1096,21 +1112,121 @@
 | `exportMaterial` | public | — | — |
 | `exportMaterial (重载2)` | public | — | — |
 | `exportMaterial (重载3)` | public | — | — |
-| `exportMaterial (重载4)` | public | — | `fillService.loadMultiOrgFilteredRows`, `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
-| `exportMergedPresentation` | public | OOS_PC_SOURCE_INDEX | `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
-| `writeExport` | private | — | — |
-| `effectivePeriod` | private | — | — |
-| `templateBlocksByKey` | private | — | — |
-| `requireFillBlock` | private | — | — |
-| `resolveExcelImportPolicy` | private | — | — |
-| `checkExcelImportAllowed` | private | — | — |
-| `validateImportBlocks` | private | — | — |
-| `editableFieldCodes` | private | — | — |
+| `exportMaterial (重载4)` | public | — | `periodResolver.normalizeForRead` |
+| `exportMergedPresentation` | public | — | `periodResolver.normalizeForRead` |
+| `prepare` | private | — | `fillService.loadBlockRows` |
 | `verifyExportRevision` | private | — | — |
-| `uniqueSheetName` | private | — | — |
-| `writeMetadata` | private | — | — |
-| `editableRowHash` | private | — | — |
+| `loadMultiOrgFilteredRows` | private | — | `fillService.loadBlockRows`, `orgAdapter.listSelfAndDescendants` |
+| `matchesFilters` | private | — | — |
+
+### StageImportUseCase
+
+`backend/src/main/java/com/pipeline/report/module/excel/application/StageImportUseCase.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `previewImport` | public | — | `fillService.loadBlockRows`, `periodResolver.normalize`, `periodResolver.resolve` |
+| `stageHash` | package | — | — |
+| `validateMetadata` | private | — | `periodResolver.normalize` |
+| `stageMultiOrg` | private | — | `orgAdapter.listSelfAndDescendants` |
+
+## com.pipeline.report.module.excel.domain
+
+### ExcelBlockRules
+
+`backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelBlockRules.java` · class · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ExcelBlockRules` | private | — | — |
+| `templateBlocksByKey` | public | — | — |
+| `requireFillBlock` | public | — | — |
+| `resolveExcelImportPolicy` | public | — | — |
+| `checkExcelImportAllowed` | public | — | — |
+| `validateImportBlocks` | public | — | — |
+| `editableFieldCodes` | public | — | — |
+
+### ExcelRowFingerprint
+
+`backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelRowFingerprint.java` · class · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ExcelRowFingerprint` | private | — | — |
+| `editableRowHash` | public | — | — |
 | `normalizeForHash` | private | — | — |
+
+### ImportDiffPlanner
+
+`backend/src/main/java/com/pipeline/report/module/excel/domain/ImportDiffPlanner.java` · class · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ImportDiffPlanner` | private | — | — |
+| `Change` | public | — | — |
+| `plan` | public | — | — |
+| `delete` | private | — | — |
+| `values` | private | — | — |
+| `buildCompositeBizKey` | private | — | — |
+
+## com.pipeline.report.module.excel.infra
+
+### ExcelCellWriter
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelCellWriter.java` · class · 14 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ExcelCellWriter` | private | — | — |
+| `writeExport` | package | — | — |
+| `uniqueSheetName` | package | — | — |
+| `writeMetadata` | package | — | — |
+| `writeTypedCell` | package | — | — |
+| `isPotentialFormulaText` | private | — | — |
+| `resolveDisplayScale` | private | — | — |
+| `resolveNumericStyle` | private | — | — |
+| `createTitleStyle` | package | — | — |
+| `createInstructionStyle` | package | — | — |
+| `createHeaderStyle` | package | — | — |
+| `createDataStyle` | package | — | — |
+| `sanitizeSheetName` | package | — | — |
+| `cellConfigOf` | private | — | — |
+
+### ExcelReadProjection
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelReadProjection.java` · class · @Repository · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `materialName` | public | OOS_PC_SOURCE_INDEX | — |
+| `unitIds` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `existingKeys` | public | OOS_PC_RPT_DTL_DATA | — |
+| `targets` | public | OOS_PC_RPT_EXECUTION | — |
+| `lockExecution` | public | OOS_PC_RPT_EXECUTION | — |
+
+### ExcelWorkbookParser
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelWorkbookParser.java` · class · @Component · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `Parsed` | public | — | — |
+| `parse` | public | — | — |
+| `parseBlock` | private | — | — |
+| `readTypedCell` | private | — | — |
+| `readCellAsString` | private | — | — |
+
+### ExportSheet
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/ExportSheet.java` · record · 0 个方法
+
+### MaterialSheetRenderer
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/MaterialSheetRenderer.java` · class · 11 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `MaterialSheetRenderer` | private | — | — |
 | `isRowNoEnabled` | private | — | — |
 | `textDisplayWidth` | private | — | — |
 | `trackColumnWidth` | private | — | — |
@@ -1120,23 +1236,43 @@
 | `estimateMergedLines` | private | — | — |
 | `estimateWrappedHeight` | private | — | — |
 | `applyWholeTableLayout` | private | — | — |
-| `renderMaterialSheet` | private | — | `fillService.loadBlockRows` |
+| `renderMaterialSheet` | package | — | — |
+
+### PresentationExcelExporter
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/PresentationExcelExporter.java` · class · @Component · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `export` | public | — | — |
+| `exportQuery` | public | — | — |
+
+### StandardExcelExporter
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/StandardExcelExporter.java` · class · @Component · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `export` | public | — | — |
+
+## com.pipeline.report.module.excel.web
+
+### ExcelController
+
+`backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java` · class · @RestController · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `QueryExportRequest` | public | — | — |
+| `PreviewResponse` | public | — | — |
+| `CommitResponse` | public | — | — |
+| `exportExcel` | public | — | — |
+| `MergedExportRequest` | public | — | — |
+| `exportMerged` | public | — | — |
+| `workbookResponse` | private | — | — |
+| `exportQueryExcel` | public | — | — |
 | `previewImport` | public | — | — |
-| `previewImport (重载2)` | public | — | — |
-| `previewImport (重载3)` | public | OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
-| `buildCompositeBizKey` | private | — | — |
-| `commitImport` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_STAGE | `auditLogService.record`, `fillService.saveGeneratedBlockData`, `templateService.getVersionDetail` |
-| `writeTypedCell` | private | — | — |
-| `isPotentialFormulaText` | private | — | — |
-| `resolveDisplayScale` | private | — | — |
-| `resolveNumericStyle` | private | — | — |
-| `readTypedCell` | private | — | — |
-| `readCellAsString` | private | — | — |
-| `createTitleStyle` | private | — | — |
-| `createInstructionStyle` | private | — | — |
-| `createHeaderStyle` | private | — | — |
-| `createDataStyle` | private | — | — |
-| `sanitizeSheetName` | private | — | — |
+| `commitImport` | public | — | — |
 
 ## com.pipeline.report.module.fetch
 
