@@ -1,7 +1,7 @@
 import type { TagTone } from '../types/index.ts'
 
 /**
- * 全站枚举码 → 中文显示文案与语义 Tag 统一映射工具（零 any 强类型版）。
+ * 全站枚举码 → 中文显示文案与语义 Tag 统一映射工具（强类型版）。
  */
 
 export function nodeLabel(node?: string | null): string {

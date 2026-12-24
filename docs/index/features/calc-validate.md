@@ -30,7 +30,7 @@ files:
   - backend/src/main/java/com/pipeline/report/common/ValidationIssue.java
   - backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
-  - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/Cr010PeriodSplitTest.java
   - backend/src/test/java/com/pipeline/report/Cr014CalcRuleDedupTest.java
   - backend/src/test/java/com/pipeline/report/CalcAndValidateSeamTest.java

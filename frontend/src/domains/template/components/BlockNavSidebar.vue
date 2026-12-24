@@ -55,7 +55,7 @@ import { buildBlock, type Draft } from '../composables/draft'
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { ReportType } from '../types'
-import { storageModeLabel, tableTypeLabel } from '../../../utils/labels'
+import { storageModeLabel, tableTypeLabel } from '../../../shared/utils/labels'
 import { usePane, type PaneProps } from '../composables/usePane'
 
 const props = defineProps<PaneProps & { reportTypes: ReportType[] }>()

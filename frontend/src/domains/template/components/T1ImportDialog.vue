@@ -6,7 +6,7 @@
 import { templateApi as api } from '../api'
 import { ElMessage } from 'element-plus'
 import { onMounted } from 'vue'
-import { confirmAction } from '../../../utils/confirmAction'
+import { confirmAction } from '../../../shared/utils/confirmAction'
 
 const props = defineProps<{ mode: 'publish' | 'draft' }>()
 const emit = defineEmits<{ imported: [], closed: [] }>()

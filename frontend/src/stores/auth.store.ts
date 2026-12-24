@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../api/client'
-import type { AuthMeResponse, OrgNode, UserInfo } from '../shared/types'
+import { bootstrapApi } from '../shared/api/bootstrapApi'
+import type { OrgNode, UserInfo } from '../shared/types'
 
 interface ViteEnvLike {
   PROD?: boolean
@@ -22,7 +22,7 @@ function readInitialUsername(): string {
 }
 
 /**
- * 认证与组织权限薄 Store（零 any）：
+ * 认证与组织权限薄 Store：
  * 仅持有当前登录身份、所属单位、可管辖组织列表、全量组织树与演示账号切换状态。
  */
 export const useAuthStore = defineStore('auth', () => {
@@ -34,15 +34,15 @@ export const useAuthStore = defineStore('auth', () => {
   const availableUsers = ref<UserInfo[]>([])
 
   async function loadMe(): Promise<void> {
-    const me = await api.get<AuthMeResponse, AuthMeResponse>('/auth/me')
+    const me = await bootstrapApi.me()
     user.value = me?.user ?? null
     org.value = me?.org ?? null
-    manageableOrgs.value = me?.manageableOrgs ?? []
+    manageableOrgs.value = me?.manageableOrgs ?? await bootstrapApi.manageableOrgs()
     availableUsers.value = me?.availableUsers ?? []
   }
 
   async function loadOrgTree(): Promise<void> {
-    const tree = await api.get<OrgNode[], OrgNode[]>('/orgs/tree')
+    const tree = await bootstrapApi.orgTree()
     orgTree.value = tree ?? []
   }
 
@@ -52,11 +52,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function refreshOrgTree(): Promise<void> {
     const [me, tree] = await Promise.all([
-      api.get<AuthMeResponse, AuthMeResponse>('/auth/me'),
-      api.get<OrgNode[], OrgNode[]>('/orgs/tree')
+      bootstrapApi.me(),
+      bootstrapApi.orgTree()
     ])
     org.value = me?.org ?? null
-    manageableOrgs.value = me?.manageableOrgs ?? []
+    manageableOrgs.value = me?.manageableOrgs ?? await bootstrapApi.manageableOrgs()
     orgTree.value = tree ?? []
   }
 

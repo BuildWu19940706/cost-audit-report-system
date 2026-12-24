@@ -18,7 +18,7 @@
         @click="freezeFilter = 'ALL'"
       >
         <span class="rpt-kpi-label">数据版本总数</span>
-        <span class="rpt-kpi-value">{{ session.dataVersions.length }}</span>
+        <span class="rpt-kpi-value">{{ context.dataVersions.length }}</span>
       </button>
       <button
         type="button"
@@ -82,7 +82,7 @@
           <template #default="{ row }">
             <span class="version-name-text">{{ row.versionName }}</span>
             <el-tag
-              v-if="String(row.dataVersionGid) === session.activeDataVersionGid"
+              v-if="String(row.dataVersionGid) === context.activeDataVersionGid"
               size="small"
               type="primary"
               effect="plain"
@@ -211,7 +211,7 @@
         <el-form-item label="复制来源版本" prop="fromVersionGid">
           <el-select v-model="copyForm.fromVersionGid" style="width:100%" placeholder="选择复制来源版本">
             <el-option
-              v-for="v in session.dataVersions"
+              v-for="v in context.dataVersions"
               :key="v.dataVersionGid"
               :label="`${v.calVersion} · ${v.versionName}`"
               :value="String(v.dataVersionGid)"
@@ -254,9 +254,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { taskApi } from '../api'
 import { confirmAction } from '../../../shared/utils/confirmAction'
-import { useSessionStore } from '../../../stores/session'
+import { useContextStore } from '../../../stores/context.store'
 
-const session = useSessionStore()
+const context = useContextStore()
 const keyword = ref('')
 const freezeFilter = ref<'ALL' | 'ACTIVE' | 'FROZEN'>('ALL')
 const copyVisible = ref(false)
@@ -274,15 +274,15 @@ const copyRules: FormRules = {
   versionName: [{ required: true, message: '请输入新版本名称，例如 D2-正式上报版', trigger: 'blur' }]
 }
 
-const activeVersionCount = computed(() => session.dataVersions.filter((v) => !v.frozen).length)
-const frozenVersionCount = computed(() => session.dataVersions.filter((v) => v.frozen).length)
+const activeVersionCount = computed(() => context.dataVersions.filter((v) => !v.frozen).length)
+const frozenVersionCount = computed(() => context.dataVersions.filter((v) => v.frozen).length)
 const totalInstanceCount = computed(() =>
-  session.dataVersions.reduce((acc: number, v) => acc + Number(v.instanceCount || 0), 0)
+  context.dataVersions.reduce((acc: number, v) => acc + Number(v.instanceCount || 0), 0)
 )
 const hasFilter = computed(() => Boolean(keyword.value.trim() || freezeFilter.value !== 'ALL'))
 
 const filteredVersions = computed(() => {
-  let list = session.dataVersions || []
+  let list = context.dataVersions || []
   if (freezeFilter.value === 'ACTIVE') list = list.filter((v) => !v.frozen)
   else if (freezeFilter.value === 'FROZEN') list = list.filter((v) => v.frozen)
   const kw = keyword.value.trim().toLowerCase()
@@ -308,8 +308,8 @@ function resetCopyValidation() {
 }
 
 function openCopy() {
-  const n = session.dataVersions.length + 1
-  copyForm.fromVersionGid = session.activeDataVersionGid || String(session.dataVersions[0]?.dataVersionGid || '')
+  const n = context.dataVersions.length + 1
+  copyForm.fromVersionGid = context.activeDataVersionGid || String(context.dataVersions[0]?.dataVersionGid || '')
   copyForm.calVersion = `D${n}`
   copyForm.versionName = `D${n}-调整版本`
   copyForm.detailDesc = ''
@@ -322,7 +322,7 @@ async function loadList() {
   loadingList.value = true
   try {
     const [, fpList] = await Promise.all([
-      session.loadDataVersions(),
+      context.loadDataVersions(),
       fetchApi.list().catch((error: unknown) => {
         ElMessage.error(error instanceof Error ? error.message : '取数方案加载失败')
         return []
@@ -387,7 +387,7 @@ async function doCopy() {
   }
   copying.value = true
   try {
-    const res = await taskApi.copy(session.activeTaskGid, copyForm)
+    const res = await taskApi.copy(context.activeTaskGid, copyForm)
     ElMessage.success(`复制完成：共复制 ${res.copiedInstances} 份实例、${res.copiedRows} 行数据`)
     copyVisible.value = false
     await loadList()

@@ -5,13 +5,12 @@ files:
   - backend/src/main/java/com/pipeline/report/kernel/audit/AuditTrailService.java
   - backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionRepository.java
   - backend/src/test/java/com/pipeline/report/RouteAHardeningTest.java
-  - frontend/src/views/audit/AuditLogView.vue
+  - frontend/src/domains/job/views/AuditLogView.vue
   - frontend/src/domains/job/index.ts
   - frontend/src/domains/job/types.ts
   - frontend/src/domains/job/api.ts
   - frontend/src/domains/job/composables/useJobPoller.ts
   - frontend/src/domains/job/composables/useJobPoller.test.ts
-  - frontend/src/domains/job/views/AuditLogView.vue
   - backend/src/main/java/com/pipeline/report/module/job/JobAndAuditController.java
   - backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java
   - backend/src/main/java/com/pipeline/report/module/job/AuditLogService.java
@@ -73,4 +72,4 @@ T14 同步说明　明细取数的异步入口已迁入 `FetchExecutionControlle
 
 <!-- Wave 3 T17 同步：FetchCommitUseCase 注册为 FETCH_COMMIT AsyncTaskHandler 并接入 AsyncTaskDispatcher（5000 行阈值 + ProgressReporter + resolveExecutionGid 孤儿对账），FetchExecutionController 与 FetchExecutionService 已收口委托。 -->
 
-<!-- Wave 4 T23 同步：前端异步作业轮询与审计日志迁入 domains/job/（公开桶 index.ts 导出 useJobPoller 供 domains/fill 合法导入，终态按 WorkspaceKey 一致性防过期刷新并自动清理定时器），旧 views/audit/AuditLogView.vue 保留为薄包装入口。 -->
+<!-- Wave 4 T23 同步：前端异步作业轮询与审计日志迁入 domains/job/（公开桶 index.ts 导出 useJobPoller 供 domains/fill 合法导入，终态按 WorkspaceKey 一致性防过期刷新并自动清理定时器），路由直接加载域内页面。 -->

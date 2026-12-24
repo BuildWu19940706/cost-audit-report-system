@@ -178,7 +178,7 @@
           <div class="org-tree-scroll">
             <el-tree
               ref="orgTreeRef"
-              :data="session.orgTree"
+              :data="auth.orgTree"
               :props="{ label: 'compName', children: 'children' }"
               :filter-node-method="filterOrgNode"
               default-expand-all
@@ -206,10 +206,12 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { taskApi } from '../api'
 import { confirmAction } from '../../../shared/utils/confirmAction'
-import { useSessionStore } from '../../../stores/session'
+import { useAuthStore } from '../../../stores/auth.store'
+import { useContextStore } from '../../../stores/context.store'
 
 const router = useRouter()
-const session = useSessionStore()
+const auth = useAuthStore()
+const context = useContextStore()
 const scopes = ref<TaskScope[]>([])
 const loadingAll = ref(false)
 const scopeKeyword = ref('')
@@ -218,7 +220,7 @@ const treeKeyword = ref('')
 const orgTreeRef = ref<{ filter(value: string): void } | null>(null)
 
 const activeTask = computed(() =>
-  session.tasks.find((t) => String(t.taskGid) === session.activeTaskGid)
+  context.tasks.find((t) => String(t.taskGid) === context.activeTaskGid)
 )
 const publishedScopeCount = computed(() => scopes.value.filter((s) => s.published).length)
 const unpublishedScopeCount = computed(() => scopes.value.filter((s) => !s.published).length)
@@ -255,9 +257,9 @@ watch(treeKeyword, (val) => {
 async function loadAll() {
   loadingAll.value = true
   try {
-    const sc = await taskApi.scopes(session.activeTaskGid)
+    const sc = await taskApi.scopes(context.activeTaskGid)
     scopes.value = sc || []
-    await session.refreshOrgTree()
+    await auth.refreshOrgTree()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '操作失败')
   } finally {
@@ -283,7 +285,7 @@ async function confirmLockToggle(row: TaskScope) {
 
 async function toggleScope(row: TaskScope) {
   try {
-    await taskApi.updateScope(session.activeTaskGid, row.sourceCompId, {
+    await taskApi.updateScope(context.activeTaskGid, row.sourceCompId, {
       published: row.published,
       locked: row.locked
     })

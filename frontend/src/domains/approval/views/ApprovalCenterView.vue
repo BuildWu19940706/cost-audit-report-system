@@ -229,7 +229,7 @@
             :block="b"
             :rows="reviewData.allBlocksData?.[b.blockKey]?.rows || []"
             :editable="false"
-            :enums="session.enums"
+            :enums="meta.enums"
             max-height="calc(100vh - 420px)"
           />
         </el-tab-pane>
@@ -286,10 +286,14 @@ import { ElMessage } from 'element-plus'
 import { approvalApi } from '../api'
 import { confirmAction } from '../../../shared/utils/confirmAction'
 import { nodeLabel, reportBasisLabel } from '../../../shared/utils/labels'
-import { useSessionStore } from '../../../stores/session'
+import { useMetaStore } from '../../../stores/meta.store'
+import { useAuthStore } from '../../../stores/auth.store'
+import { useContextStore } from '../../../stores/context.store'
 import { ReportGrid } from '../../../shared/report-grid'
 
-const session = useSessionStore()
+const meta = useMetaStore()
+const auth = useAuthStore()
+const context = useContextStore()
 const allRows = ref<ApprovalRow[]>([])
 const viewMode = ref<'PENDING' | 'ALL' | 'COMPLETED'>('PENDING')
 const keyword = ref('')
@@ -354,7 +358,7 @@ const failureVisible = ref(false)
 const failedRows = ref<(Partial<ApprovalRow> & { message: string })[]>([])
 async function loadList() {
   const request = ++listRequest
-  if (!session.manageableOrgs.length) {
+  if (!auth.manageableOrgs.length) {
     loadingList.value = false
     allRows.value = []
     return
@@ -362,7 +366,7 @@ async function loadList() {
   loadingList.value = true
   try {
     const res = await approvalApi.list(
-      session.activeTaskGid, session.activeDataVersionGid, session.manageableOrgs.map(o => o.compId)
+      context.activeTaskGid, context.activeDataVersionGid, auth.manageableOrgs.map(o => o.compId)
     )
     if (request === listRequest) allRows.value = (res.items || []).filter((r) => !r.queryOnly)
   } catch (error) {
@@ -503,7 +507,7 @@ async function openHistory(row: ApprovalRow) {
   }
 }
 
-watch(() => [session.activeTaskGid, session.activeDataVersionGid, session.currentUsername, session.manageableOrgs], loadList, { immediate: true })
+watch(() => [context.activeTaskGid, context.activeDataVersionGid, auth.currentUsername, auth.manageableOrgs], loadList, { immediate: true })
 </script>
 
 <style scoped>

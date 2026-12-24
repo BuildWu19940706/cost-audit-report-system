@@ -7,34 +7,24 @@
 | 路径 | 页面 | 标题 |
 |---|---|---|
 | `/` | → 重定向 /compile |  |
-| `/templates` | `frontend/src/views/template/TemplateCenterView.vue` | 报表模板库 |
-| `/publish` | `frontend/src/views/template/PublishCenterView.vue` | 模型发布中心 |
-| `/tasks` | `frontend/src/views/task/TaskOrgView.vue` | 监审任务与组织 |
-| `/versions` | `frontend/src/views/task/DataVersionView.vue` | 数据版本管理 |
-| `/bindings` | `frontend/src/views/task/BindingSettingView.vue` | 报送数据设置 |
-| `/fetch-profiles` | `frontend/src/views/fetch/FetchProfileView.vue` | 取数方案路由 |
-| `/compile` | `frontend/src/views/fill/DataCompileView.vue` | 数据编制与填报 |
-| `/materials/:relUnitGid` | `frontend/src/views/fill/MaterialWorkspaceView.vue` | 资料工作台 |
-| `/approvals` | `frontend/src/views/approval/ApprovalCenterView.vue` | 整表审核中心 |
+| `/templates` | `frontend/src/domains/template/views/TemplateCenterView.vue` | 报表模板库 |
+| `/publish` | `frontend/src/domains/template/views/PublishCenterView.vue` | 模型发布中心 |
+| `/tasks` | `frontend/src/domains/task/views/TaskOrgView.vue` | 监审任务与组织 |
+| `/versions` | `frontend/src/domains/task/views/DataVersionView.vue` | 数据版本管理 |
+| `/bindings` | `frontend/src/domains/task/views/BindingSettingView.vue` | 报送数据设置 |
+| `/fetch-profiles` | `frontend/src/domains/fetch/views/FetchProfileView.vue` | 取数方案路由 |
+| `/compile` | `frontend/src/domains/fill/views/DataCompileView.vue` | 数据编制与填报 |
+| `/materials/:relUnitGid` | `frontend/src/domains/fill/views/MaterialWorkspaceView.vue` | 资料工作台 |
+| `/approvals` | `frontend/src/domains/approval/views/ApprovalCenterView.vue` | 整表审核中心 |
 | `/query-reports` | → 重定向 /compile |  |
-| `/audit-logs` | `frontend/src/views/audit/AuditLogView.vue` | 操作审计与异步作业 |
+| `/audit-logs` | `frontend/src/domains/job/views/AuditLogView.vue` | 操作审计与异步作业 |
 
 ## 文件明细
 
 ### frontend/src/App.vue
 
-- 函数：`formatRoles`、`onSwitchVersion`、`onSwitchUser`
+- 函数：`formatRoles`、`onSwitchVersion`、`onSwitchUser`、`loadSession`
 - 计算属性：`activeMenu`、`currentTaskTitle`、`currentRoleLabels`
-
-### frontend/src/components/DynamicReportTable.vue
-
-- 引用组件：`HeaderColumnNode ← ./HeaderColumnNode.vue`
-- 函数：`canEditRow`、`cellKey`、`policyKey`、`setActiveCell`、`getCellPolicy`、`canEditCell`、`moveToAdjacentCell`、`pasteMatrix`、`issueCellDomId`、`focusCell`
-- 计算属性：`fields`、`headerTree`、`leafFields`、`rowPositions`、`fieldPositions`、`itemMap`、`enumMap`、`cacheByColumn`、`policyCache`
-
-### frontend/src/components/HeaderColumnNode.vue
-
-- 函数：`leafLabel`、`isFixedCol`、`colWidth`、`activateCell`、`finishEdit`、`onTab`、`onPaste`、`onEditorKey`、`displayOf`、`fixedAttrVal`、`normalizeBool`、`enumOptionsOf`、`datePickerType`、`dateValueFormat`、`inputPlaceholder`、`cellIssue`、`cellTitle`、`cellClass`、`onUpdate`
 
 ### frontend/src/domains/approval/api.ts
 
@@ -137,7 +127,7 @@
 
 ### frontend/src/domains/fill/composables/useWorkspaceExport.ts
 
-- 函数：`collectVerifiedDetailRows`、`useWorkspaceExport`、`exportExcel`、`exportBlockCsv`
+- 函数：`useWorkspaceExport`、`exportExcel`、`exportBlockCsv`
 
 ### frontend/src/domains/fill/types.ts
 
@@ -151,7 +141,7 @@
 
 ### frontend/src/domains/fill/views/MaterialWorkspaceView.vue
 
-- 引用组件：`QueryMaterialPanel ← ../../../views/fill/QueryMaterialPanel.vue`、`AggregateDialog ← ../components/AggregateDialog.vue`、`ApprovalDialog ← ../components/ApprovalDialog.vue`、`BlockToolbar ← ../components/BlockToolbar.vue`、`ExportDialog ← ../components/ExportDialog.vue`、`FetchDialog ← ../components/FetchDialog.vue`、`ImportExcelDialog ← ../components/ImportExcelDialog.vue`、`NoBusinessDialog ← ../components/NoBusinessDialog.vue`、`ValidationDrawer ← ../components/ValidationDrawer.vue`、`WorkspaceHeaderBar ← ../components/WorkspaceHeaderBar.vue`
+- 引用组件：`AggregateDialog ← ../components/AggregateDialog.vue`、`ApprovalDialog ← ../components/ApprovalDialog.vue`、`BlockToolbar ← ../components/BlockToolbar.vue`、`ExportDialog ← ../components/ExportDialog.vue`、`FetchDialog ← ../components/FetchDialog.vue`、`ImportExcelDialog ← ../components/ImportExcelDialog.vue`、`NoBusinessDialog ← ../components/NoBusinessDialog.vue`、`ValidationDrawer ← ../components/ValidationDrawer.vue`、`WorkspaceHeaderBar ← ../components/WorkspaceHeaderBar.vue`
 - 函数：`onWorkspaceOrgMultiChange`、`runCalc`、`openFetchDialog`、`openAggDialog`、`exportCsv`
 
 ### frontend/src/domains/job/api.ts
@@ -198,7 +188,7 @@
 
 ### frontend/src/domains/template/api.ts
 
-- 函数：`headers`、`reportError`、`list`、`types`、`createType`、`deleteType`、`create`、`remove`、`versions`、`version`、`newDraft`、`save`、`check`、`publish`、`overview`、`importT1`、`standardExcel`、`previewExcel`、`createExcel`、`sample`、`exportBundle`、`bundle`、`downloadJson`
+- 函数：`reportError`、`list`、`types`、`createType`、`deleteType`、`create`、`remove`、`versions`、`version`、`newDraft`、`save`、`check`、`publish`、`overview`、`importT1`、`standardExcel`、`previewExcel`、`createExcel`、`sample`、`exportBundle`、`bundle`、`downloadJson`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
@@ -328,6 +318,22 @@
 
 - 函数：`isDynamicImportError`
 
+### frontend/src/shared/api/bootstrapApi.ts
+
+- 函数：`enums`、`templateCount`、`systemFields`、`resources`、`me`、`manageableOrgs`、`orgTree`、`tasks`、`dataVersions`
+
+| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
+|---|---|---|---|
+| `enums` | GET | `/meta/enums` | `MetaQueryController#listEnums` |
+| `templateCount` | GET | `/templates/count` | `TemplateCatalogController#count` |
+| `systemFields` | GET | `/meta/system-fields` | `MetaQueryController#listSystemFields` |
+| `resources` | GET | `/resources` | `MetaQueryController#listResources` |
+| `me` | GET | `/auth/me` | `MetaQueryController#me` |
+| `manageableOrgs` | GET | `/orgs/manageable` | `MetaQueryController#manageableOrgs` |
+| `orgTree` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
+| `tasks` | GET | `/tasks` | `TaskController#listTasks` |
+| `dataVersions` | GET | `/tasks/${taskGid}/data-versions` | `TaskController#listDataVersions` |
+
 ### frontend/src/shared/http/download.ts
 
 - 函数：`readHeader`、`sanitizeFilename`、`parseContentDispositionFilename`、`isJsonContentType`、`resolveBlobResponse`、`triggerBrowserDownload`、`downloadFile`
@@ -393,6 +399,10 @@
 
 - 函数：`confirmAction`
 
+### frontend/src/shared/utils/csvExportIntegrity.ts
+
+- 函数：`describeCsvPageMismatch`、`isCsvPageConsistent`、`collectAllDetailRows`
+
 ### frontend/src/shared/utils/decimalFormat.ts
 
 - 函数：`parseSignedInt`、`normalizeScale`、`stripLeadingZeros`、`isAllZeros`、`addOneToDigitString`、`roundHalfUp`、`groupThousands`、`formatDecimalString`
@@ -405,63 +415,12 @@
 
 - 函数：`readInitialUsername`、`loadMe`、`loadOrgTree`、`loadAuth`、`refreshOrgTree`、`setCurrentUsername`、`switchUser`
 
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadMe` | GET | `/auth/me` | `MetaQueryController#me` |
-| `loadOrgTree` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
-| `refreshOrgTree` | GET | `/auth/me` | `MetaQueryController#me` |
-| `refreshOrgTree` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
-
 ### frontend/src/stores/context.store.ts
 
 - 函数：`readStorage`、`resolveDirtyLabel`、`setUnsaved`、`registerDirtyGuard`、`unregisterDirtyGuard`、`confirmLeaveIfDirty`、`setActiveTaskGid`、`setActiveDataVersionGid`、`loadTasks`、`loadDataVersions`
 - 计算属性：`hasDirtyState`
 
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadTasks` | GET | `/tasks` | `TaskController#listTasks` |
-| `loadDataVersions` | GET | `/tasks/${activeTaskGid.value}/data-versions` | `TaskController#listDataVersions` |
-
 ### frontend/src/stores/meta.store.ts
 
 - 函数：`loadEnums`、`refreshTemplateCount`、`loadBaseMeta`、`ensureDesignerMetaLoaded`、`resetDesignerMeta`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadEnums` | GET | `/meta/enums` | `MetaQueryController#listEnums` |
-| `refreshTemplateCount` | GET | `/templates/count` | `TemplateCatalogController#count` |
-| `ensureDesignerMetaLoaded` | GET | `/meta/system-fields` | `MetaQueryController#listSystemFields` |
-| `ensureDesignerMetaLoaded` | GET | `/resources` | `MetaQueryController#listResources` |
-
-### frontend/src/stores/session.ts
-
-- 函数：`setUnsaved`、`confirmDiscardIfDirty`、`loadSession`、`loadDataVersions`、`refreshOrgTree`、`ensureDesignerMetaLoaded`、`refreshTemplateCount`、`switchUser`
-
-### frontend/src/utils/confirmAction.ts
-
-- 函数：`confirmAction`
-
-### frontend/src/utils/csvExportIntegrity.ts
-
-- 函数：`describeCsvPageMismatch`、`isCsvPageConsistent`、`collectAllDetailRows`
-
-### frontend/src/utils/headerTree.ts
-
-- 函数：`splitHeaderPath`、`buildHeaderTree`、`collectLeafFields`、`parseClipboardMatrix`、`resolveCellPolicy`、`formatCellDisplay`、`exportRowsToCsv`
-
-### frontend/src/utils/labels.ts
-
-- 函数：`nodeLabel`、`roundStateLabel`、`roundStateTagType`、`actionTypeLabel`、`actionTypeTagType`、`reportBasisLabel`、`tableTypeLabel`、`storageModeLabel`、`versionStateLabel`、`severityLabel`、`severityTagType`、`dataTypeLabel`、`queryModeLabel`、`writeStrategyLabel`、`emptyPolicyLabel`、`auditObjectTypeLabel`、`jobTypeLabel`、`jobStateLabel`、`jobStateTagType`
-
-### frontend/src/views/audit/AuditLogView.vue
-
-- 引用组件：`AuditLogView ← ../../domains/job/views/AuditLogView.vue`
-
-### frontend/src/views/fill/DataCompileView.vue
-
-- 引用组件：`DataCompileView ← ../../domains/fill/views/DataCompileView.vue`
-
-### frontend/src/views/fill/MaterialWorkspaceView.vue
-
-- 引用组件：`MaterialWorkspaceView ← ../../domains/fill/views/MaterialWorkspaceView.vue`
 

@@ -89,37 +89,39 @@
                   需先开启“是否为预置表”，开启后可在“单元格与汇总配置”复制选中列扩容
                 </span>
               </el-form-item>
-              <el-divider>导出自动替换表头（正式展示版）</el-divider>
-              <el-form-item label="启用替换表头合并导出">
-                <el-switch v-model="currentBlock.reportInfo.dynamicHeaderExport.enabled"
-                  :disabled="editingVer.readOnly || !currentBlock.reportInfo.presetTable" @change="markDirty" />
-              </el-form-item>
-              <template v-if="currentBlock.reportInfo.dynamicHeaderExport.enabled">
-                <el-form-item label="表头名称标识行">
-                  <el-select :model-value="currentBlock.reportInfo.dynamicHeaderExport.sourceItemKey"
-                    :disabled="editingVer.readOnly" clearable filterable placeholder="选择固定项目" @change="selectHeaderSource">
-                    <el-option v-for="item in currentBlock.items" :key="item.itemKey"
-                      :label="`${item.itemCode} · ${item.itemName}`" :value="item.itemKey" />
-                  </el-select>
+              <template v-if="currentBlock.reportInfo.dynamicHeaderExport">
+                <el-divider>导出自动替换表头（正式展示版）</el-divider>
+                <el-form-item label="启用替换表头合并导出">
+                  <el-switch v-model="currentBlock.reportInfo.dynamicHeaderExport.enabled"
+                    :disabled="editingVer.readOnly || !currentBlock.reportInfo.presetTable" @change="markDirty" />
                 </el-form-item>
-                <el-form-item label="替换目标">
-                  <el-radio-group v-model="currentBlock.reportInfo.dynamicHeaderExport.replaceTarget" :disabled="editingVer.readOnly" @change="markDirty">
-                    <el-radio value="LEAF_HEADER">替换末级列头（如表4-3）</el-radio>
-                    <el-radio value="GROUP_HEADER">替换上层分组头（如表4-9）</el-radio>
-                  </el-radio-group>
-                </el-form-item>
-                <el-form-item v-if="currentBlock.reportInfo.dynamicHeaderExport.replaceTarget === 'GROUP_HEADER'" label="剥离叶列旧分组名前缀">
-                  <el-switch v-model="currentBlock.reportInfo.dynamicHeaderExport.stripLeafGroupPrefix" :disabled="editingVer.readOnly" @change="markDirty" />
-                </el-form-item>
-                <el-form-item label="展示版正文隐藏标识行">
-                  <el-switch v-model="currentBlock.reportInfo.dynamicHeaderExport.hideSourceRow" :disabled="editingVer.readOnly" @change="markDirty" />
-                </el-form-item>
-                <el-form-item label="未填名称空列/空组处理">
-                  <el-radio-group v-model="currentBlock.reportInfo.dynamicHeaderExport.emptySlotPolicy" :disabled="editingVer.readOnly" @change="markDirty">
-                    <el-radio value="HIDE_EMPTY_COLUMNS">自动隐藏全空列/组</el-radio>
-                    <el-radio value="KEEP_TEMPLATE">保留模板原表头</el-radio>
-                  </el-radio-group>
-                </el-form-item>
+                <template v-if="currentBlock.reportInfo.dynamicHeaderExport.enabled">
+                  <el-form-item label="表头名称标识行">
+                    <el-select :model-value="currentBlock.reportInfo.dynamicHeaderExport.sourceItemKey"
+                      :disabled="editingVer.readOnly" clearable filterable placeholder="选择固定项目" @change="selectHeaderSource">
+                      <el-option v-for="item in currentBlock.items" :key="item.itemKey"
+                        :label="`${item.itemCode} · ${item.itemName}`" :value="item.itemKey" />
+                    </el-select>
+                  </el-form-item>
+                  <el-form-item label="替换目标">
+                    <el-radio-group v-model="currentBlock.reportInfo.dynamicHeaderExport.replaceTarget" :disabled="editingVer.readOnly" @change="markDirty">
+                      <el-radio value="LEAF_HEADER">替换末级列头（如表4-3）</el-radio>
+                      <el-radio value="GROUP_HEADER">替换上层分组头（如表4-9）</el-radio>
+                    </el-radio-group>
+                  </el-form-item>
+                  <el-form-item v-if="currentBlock.reportInfo.dynamicHeaderExport.replaceTarget === 'GROUP_HEADER'" label="剥离叶列旧分组名前缀">
+                    <el-switch v-model="currentBlock.reportInfo.dynamicHeaderExport.stripLeafGroupPrefix" :disabled="editingVer.readOnly" @change="markDirty" />
+                  </el-form-item>
+                  <el-form-item label="展示版正文隐藏标识行">
+                    <el-switch v-model="currentBlock.reportInfo.dynamicHeaderExport.hideSourceRow" :disabled="editingVer.readOnly" @change="markDirty" />
+                  </el-form-item>
+                  <el-form-item label="未填名称空列/空组处理">
+                    <el-radio-group v-model="currentBlock.reportInfo.dynamicHeaderExport.emptySlotPolicy" :disabled="editingVer.readOnly" @change="markDirty">
+                      <el-radio value="HIDE_EMPTY_COLUMNS">自动隐藏全空列/组</el-radio>
+                      <el-radio value="KEEP_TEMPLATE">保留模板原表头</el-radio>
+                    </el-radio-group>
+                  </el-form-item>
+                </template>
               </template>
             </template>
             <template v-if="currentBlock.tableType !== 'DIMENSION'">
@@ -228,7 +230,7 @@
     </el-descriptions>
 
     <div style="font-weight:600;font-size:13px;margin-bottom:6px">内置系统字段（系统自动维护，业务字段不可占用）</div>
-    <el-table :data="session.systemFields" border size="small" style="margin-bottom:12px">
+    <el-table :data="meta.systemFields" border size="small" style="margin-bottom:12px">
       <el-table-column prop="code" label="系统列名" width="170" />
       <el-table-column prop="name" label="中文名称" width="150" />
       <el-table-column prop="type" label="数据类型" width="120" />
@@ -316,21 +318,22 @@
 import { type Draft } from '../composables/draft'
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useSessionStore } from '../../../stores/session'
+import { useMetaStore } from '../../../stores/meta.store'
 import ResourceCatalog from './ResourceCatalog.vue'
 import { usePane, type PaneProps } from '../composables/usePane'
 
 const props = defineProps<PaneProps & { section: 'info' | 'storage' | 'interface' }>()
 const emit = defineEmits<{ change: [draft: Draft] }>()
 const { editingVer, currentBlock, markDirty } = usePane(props, next => emit('change', next))
-const session = useSessionStore()
+const meta = useMetaStore()
 const apiResources = computed(() =>
-  session.resources.filter((r) => ['MID_API', 'INNER_API', 'QUERY_API', 'API'].includes(r.resourceKind) || String(r.resourceCode || '').startsWith('IF_'))
+  meta.resources.filter((r) => ['MID_API', 'INNER_API', 'QUERY_API', 'API'].includes(r.resourceKind ?? '') || String(r.resourceCode || '').startsWith('IF_'))
 )
 const resourceCatalogVisible = ref(false)
 function selectHeaderSource(itemKey: string) {
   const item = currentBlock.value.items.find((it) => it.itemKey === itemKey)
   const config = currentBlock.value.reportInfo.dynamicHeaderExport
+  if (!config) return
   config.sourceItemKey = item?.itemKey || ''
   config.sourceItemCode = item?.itemCode || ''
   markDirty()
@@ -411,7 +414,8 @@ function onTogglePresetTable(val: unknown) {
     currentBlock.value.unitAggregation.enabled = false
   } else {
     currentBlock.value.reportInfo.allowColumnExpansion = false
-    currentBlock.value.reportInfo.dynamicHeaderExport.enabled = false
+    const config = currentBlock.value.reportInfo.dynamicHeaderExport
+    if (config) config.enabled = false
   }
   markDirty()
 }

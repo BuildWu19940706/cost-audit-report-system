@@ -2,13 +2,12 @@
 id: fetch
 title: 接口取数与多版本取数方案路由
 files:
-  - frontend/src/utils/fetchMapping.ts
+  - frontend/src/domains/fetch/utils/fetchMapping.ts
   - frontend/src/domains/fetch/api.ts
   - frontend/src/domains/fetch/index.ts
   - frontend/src/domains/fetch/profile.test.ts
   - frontend/src/domains/fetch/types.ts
   - frontend/src/domains/fetch/utils/fetchMapping.test.ts
-  - frontend/src/domains/fetch/utils/fetchMapping.ts
   - frontend/src/domains/fetch/views/FetchProfileView.vue
   - backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java
   - backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java
@@ -21,8 +20,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fetch/application/BatchFetchUseCase.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchProfileService.java
-  - frontend/src/views/fetch/FetchProfileView.vue
-  - frontend/src/views/fill/MaterialWorkspaceView.vue
+  - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/test/java/com/pipeline/report/Cr006DataIntegrityTest.java
   - backend/src/test/java/com/pipeline/report/FetchExecutionSeamTest.java
@@ -37,7 +35,7 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 
 # 接口取数与按规则的取数方案路由
 
-T25 前端迁移。取数方案管理和映射校验已迁入取数域，原映射工具入口仅转发导出。
+T25 前端迁移。取数方案管理和映射校验已迁入取数域，模板设计器直接复用 `domains/fetch/utils/fetchMapping.ts`。
 
 `FetchExecutionController#commitFetch` 按预检执行号提交，`FetchExecutionController#batchFetch` 按实例执行批量取数。明细直接提交的异步分支见[作业与审计](job-audit.md)。
 

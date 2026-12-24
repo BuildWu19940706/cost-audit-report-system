@@ -4,10 +4,9 @@ import {
   splitHeaderPath,
   buildHeaderTree,
   collectLeafFields,
-  parseClipboardMatrix,
-  resolveCellPolicy,
-  formatCellDisplay
+  parseClipboardMatrix
 } from './headerTree.ts'
+import { resolveCellPolicy, formatCellDisplay } from './cellPolicy.ts'
 
 // 覆盖规则：M20 / M21 / AT26
 test('splitHeaderPath and buildHeaderTree handle escaped slashes and never merge non-adjacent duplicate groups', () => {

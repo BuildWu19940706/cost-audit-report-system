@@ -13,7 +13,6 @@ files:
   - backend/src/test/java/com/pipeline/report/TaskRebindAndCopySeamTest.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
-  - frontend/src/views/task/DataVersionView.vue
 rules: [V01, V02, V03, AT79, AT16, AT18]
 ---
 

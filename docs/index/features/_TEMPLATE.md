@@ -3,7 +3,7 @@ id: example-id            # 与文件名一致，小写短横线
 title: 功能中文名
 files:                    # 本功能的关联文件（校验脚本据此判断卡片是否过期）
   - backend/src/main/java/com/pipeline/report/module/xxx/XxxService.java
-  - frontend/src/views/xxx/XxxView.vue
+  - frontend/src/domains/xxx/views/XxxView.vue
 rules: [AT17, M01]        # 追踪矩阵 CSV 中的编号
 ---
 

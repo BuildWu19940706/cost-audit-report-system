@@ -235,7 +235,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { templateApi as api } from '../api'
 import type { VersionSummary } from '../types'
-import { confirmAction } from '../../../utils/confirmAction'
+import { confirmAction } from '../../../shared/utils/confirmAction'
 
 const router = useRouter()
 const drafts = ref<VersionSummary[]>([])

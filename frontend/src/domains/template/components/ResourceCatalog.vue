@@ -33,14 +33,14 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useSessionStore } from '../../../stores/session'
-const session = useSessionStore()
+import { useMetaStore } from '../../../stores/meta.store'
+const meta = useMetaStore()
 const resourceCatalogVisible = defineModel<boolean>()
 const resourceKinds: Record<string, string> = {
   MID_API: '中台接口', QUERY_API: '查询接口', INNER_API: '内部接口', FETCH_API: '取数接口',
   API: '接口', ENTITY: '物理实体', ENTITY_CATALOG: '物理实体'
 }
-const catalogResources = computed(() => session.resources.filter(r => resourceKinds[r.resourceKind]))
+const catalogResources = computed(() => meta.resources.filter(r => r.resourceKind && resourceKinds[r.resourceKind]))
 </script>
 <style scoped>
 .resource-contract {

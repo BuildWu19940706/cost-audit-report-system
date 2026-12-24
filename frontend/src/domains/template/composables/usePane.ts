@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
-import { confirmAction } from '../../../utils/confirmAction'
+import { confirmAction } from '../../../shared/utils/confirmAction'
 import { copy, isFixedField, editDraft, type Draft } from './draft'
 import type { TemplateVersion } from '../types'
 

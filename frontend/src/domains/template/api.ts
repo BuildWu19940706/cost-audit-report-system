@@ -1,17 +1,10 @@
 import { ElMessage } from 'element-plus'
-import { useAuthStore } from '../../stores/auth.store'
 import { httpGet, httpPost, httpPut, httpDelete } from '../../shared/http/http'
 import { downloadFile, triggerBrowserDownload } from '../../shared/http/download'
 import type {
   BundlePreview, CheckIssue, ConfigBundle, CreateTemplate, ExcelPreview, ExcelTemplate,
   Id, ReportType, TemplateSummary, TemplateVersion, VersionSummary
 } from './types'
-
-// 模板域保留原有身份头和错误提示，不改写共享客户端的全局回调。
-function headers() {
-  const user = useAuthStore().currentUsername
-  return user ? { 'X-User': user } : {}
-}
 
 function reportError(error: unknown): never {
   ElMessage.error(error instanceof Error ? error.message : '请求失败')
@@ -20,12 +13,12 @@ function reportError(error: unknown): never {
 
 const http = {
   get: <T>(url: string, params?: Record<string, Id>) =>
-    httpGet<T>(url, { headers: headers(), params }).catch(reportError),
+    httpGet<T>(url, { params }).catch(reportError),
   post: <T>(url: string, data?: unknown, params?: Record<string, Id>) =>
-    httpPost<T>(url, data, { headers: headers(), params }).catch(reportError),
+    httpPost<T>(url, data, { params }).catch(reportError),
   put: <T>(url: string, data: unknown) =>
-    httpPut<T>(url, data, { headers: headers() }).catch(reportError),
-  delete: (url: string) => httpDelete(url, { headers: headers() }).catch(reportError)
+    httpPut<T>(url, data).catch(reportError),
+  delete: (url: string) => httpDelete(url).catch(reportError)
 }
 
 // @feature template-designer @rule M04
@@ -80,13 +73,13 @@ function importT1(autoPublish: boolean) {
 }
 function standardExcel() {
   return downloadFile({
-    headers: headers(), url: '/templates/import-excel/standard-template', fallbackFilename: '报表模板标准导入模板.xlsx'
+    url: '/templates/import-excel/standard-template', fallbackFilename: '报表模板标准导入模板.xlsx'
   }).catch(reportError)
 }
 function previewExcel(data: FormData) {
   return http.post<ExcelPreview>('/templates/import-excel/preview', data)
 }
-function createExcel(ownerTaskGid: Id, templates: ExcelTemplate[]) {
+function createExcel(ownerTaskGid: Id | null, templates: ExcelTemplate[]) {
   return http.post<{ createdCount: number, created: VersionSummary[] }>('/templates/import-excel/create', {
     ownerTaskGid, templates
   })
@@ -100,7 +93,7 @@ function exportBundle(tmplGids: Id[], sourceMode: string) {
   return http.post<ConfigBundle>('/templates/config-bundle/export', { tmplGids, sourceMode })
 }
 function bundle(action: 'preview' | 'import', data: ConfigBundle, ownerTaskGid: Id) {
-  const params = { ownerTaskGid: ownerTaskGid || undefined }
+  const params = ownerTaskGid ? { ownerTaskGid } : undefined
   return action === 'preview'
     ? http.post<BundlePreview>('/templates/config-bundle/preview', data, params)
     : http.post<BundlePreview>('/templates/config-bundle/import', data, params)

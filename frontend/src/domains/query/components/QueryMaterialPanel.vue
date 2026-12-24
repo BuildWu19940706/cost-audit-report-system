@@ -129,7 +129,7 @@
           :block="activeBlock"
           :rows="result.rows || []"
           :editable="false"
-          :enums="session.enums"
+          :enums="meta.enums"
           :selectable="!!result.queryConfig?.multiple"
           :show-org-column="multiOrgMode"
           max-height="calc(100vh - 360px)"
@@ -171,7 +171,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { queryApi } from '../api'
-import { useSessionStore } from '../../../stores/session'
+import { useMetaStore } from '../../../stores/meta.store'
 import { ReportGrid, exportRowsToCsv } from '../../../shared/report-grid'
 import type { QueryDetail, QueryResult } from '../types'
 
@@ -181,7 +181,7 @@ const emit = defineEmits<{
   (e: 'switch-unit', compId: string): void
 }>()
 
-const session = useSessionStore()
+const meta = useMetaStore()
 const activeBlockKey = ref('')
 const selectedCompIds = ref<string[]>([])
 const filters = reactive<Record<string, string>>({})
@@ -208,7 +208,7 @@ const queryableFields = computed(() =>
 const exportAllFlag = computed(() => result.value?.queryConfig?.exportAll !== false)
 
 function enumOptions(code?: string) {
-  return session.enums.find((e) => e.code === code)?.options || []
+  return meta.enums.find((e) => e.code === code)?.options || []
 }
 function modePlaceholder(mode?: string) {
   return ({ LIKE: '模糊查询', EQ: '精确匹配', IN: '逗号分隔多值' } as Record<string, string>)[mode || ''] || '请输入'

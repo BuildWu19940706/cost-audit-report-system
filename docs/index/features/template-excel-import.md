@@ -8,7 +8,6 @@ files:
   - frontend/src/domains/template/components/import.css
   - frontend/src/domains/template/types.ts
   - frontend/src/domains/template/views/TemplateCenterView.vue
-  - frontend/src/views/template/TemplateCenterView.vue
   - backend/src/main/java/com/pipeline/report/module/template/TemplateController.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/template/TemplateService.java

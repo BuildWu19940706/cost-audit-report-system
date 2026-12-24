@@ -1,15 +1,14 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../api/client'
+import { bootstrapApi } from '../shared/api/bootstrapApi'
 import type {
   EnumDict,
   ResourceItem,
-  SystemFieldMeta,
-  TemplateCountResult
+  SystemFieldMeta
 } from '../shared/types'
 
 /**
- * 系统只读元数据薄 Store（零 any）：
+ * 系统只读元数据薄 Store：
  * 按需缓存标准枚举字典、内置系统字段、资源目录与模板总数，不承载页面编辑草稿。
  */
 export const useMetaStore = defineStore('meta', () => {
@@ -22,12 +21,12 @@ export const useMetaStore = defineStore('meta', () => {
   let designerMetaRequest: Promise<void> | null = null
 
   async function loadEnums(): Promise<void> {
-    const list = await api.get<EnumDict[], EnumDict[]>('/meta/enums')
+    const list = await bootstrapApi.enums()
     enums.value = list ?? []
   }
 
   async function refreshTemplateCount(): Promise<void> {
-    const result = await api.get<TemplateCountResult, TemplateCountResult>('/templates/count')
+    const result = await bootstrapApi.templateCount()
     templateCount.value = result?.count ?? 0
   }
 
@@ -40,8 +39,8 @@ export const useMetaStore = defineStore('meta', () => {
     if (designerMetaRequest) return designerMetaRequest
 
     const request = Promise.all([
-      api.get<SystemFieldMeta[], SystemFieldMeta[]>('/meta/system-fields'),
-      api.get<ResourceItem[], ResourceItem[]>('/resources')
+      bootstrapApi.systemFields(),
+      bootstrapApi.resources()
     ])
       .then(([fields, resList]) => {
         if (designerMetaRequest !== request) return
