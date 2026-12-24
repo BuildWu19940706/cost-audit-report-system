@@ -36,4 +36,18 @@ public interface FillInstanceFacade extends ApprovalInstancePort {
     // @feature aggregate @rule AT84
     void recordAggregationBlockState(long id, String block, String period, String defaultPeriod,
             long execGid, List<Map<String, Object>> missing);
+
+    record CreatedInstance(long id, boolean created, boolean queryOnly) {}
+
+    CreatedInstance ensureInstance(long task, long version, long index, String company, long template, int rev);
+
+    List<Long> lockVersion(long task, long version, boolean resetOverrides);
+
+    CreatedInstance copyInstance(long source, long targetVersion);
+
+    void attachInitialRound(long id, long round);
+
+    List<Long> lockForRebind(long task, long index, long from, int revision);
+
+    void adoptVersion(long id, long from, long to, int revision, Long round);
 }

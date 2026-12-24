@@ -138,25 +138,25 @@
 
 ## TaskController
 
-文件：`backend/src/main/java/com/pipeline/report/module/task/TaskController.java`
+文件：`backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java`
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | `taskBindingService.updateBindingConfig` | — |
-| POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | `taskBindingService.adoptMigration` | — |
-| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | `taskBindingService.updateDisplayOrder` | — |
-| POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | `taskBindingService.previewRebind` | — |
-| PATCH | `/api/v1/data-versions/{dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` | `taskAndVersionService.bindFetchProfile` | — |
-| POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | `taskAndVersionService.setVersionFreeze` | — |
-| POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | `taskAndVersionService.setVersionFreeze` | — |
-| GET | `/api/v1/tasks` | `TaskController#listTasks` | `taskAndVersionService.listTasks` | `frontend/src/stores/context.store.ts#loadTasks` |
-| GET | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#listBindings` | `taskBindingService.listTaskBindings` | — |
-| POST | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#createBinding` | `taskBindingService.createInitialBinding` | — |
-| GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | `taskAndVersionService.listDataVersions` | `frontend/src/stores/context.store.ts#loadDataVersions` |
-| POST | `/api/v1/tasks/{taskGid}/data-versions/copy` | `TaskController#copyDataVersion` | `taskAndVersionService.copyDataVersion` | — |
-| POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` | `taskBindingService.registerNewMaterial` | — |
-| GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` | `taskAndVersionService.listTaskScopes` | — |
-| PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` | `taskAndVersionService.updateTaskScope` | — |
+| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | — | — |
+| POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | — | — |
+| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | — | — |
+| POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | — | — |
+| PATCH | `/api/v1/data-versions/{dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` | — | — |
+| POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | — | — |
+| POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | — | — |
+| GET | `/api/v1/tasks` | `TaskController#listTasks` | — | `frontend/src/stores/context.store.ts#loadTasks` |
+| GET | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#listBindings` | — | — |
+| POST | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#createBinding` | — | — |
+| GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | — | `frontend/src/stores/context.store.ts#loadDataVersions` |
+| POST | `/api/v1/tasks/{taskGid}/data-versions/copy` | `TaskController#copyDataVersion` | — | — |
+| POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` | — | — |
+| GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` | — | — |
+| PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` | — | — |
 
 ## TemplateCatalogController
 

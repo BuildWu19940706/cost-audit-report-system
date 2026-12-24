@@ -625,11 +625,15 @@
 | `queryLogs` | public | — | `orgAdapter.listSelfAndDescendants` |
 | `queryLogs (重载2)` | public | — | — |
 
+### AuditTrailService
+
+`backend/src/main/java/com/pipeline/report/kernel/audit/AuditTrailService.java` · interface · 0 个方法
+
 ## com.pipeline.report.kernel.execution
 
 ### ExecutionLedgerService
 
-`backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java` · class · @Service · 10 个方法
+`backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java` · class · @Service · 12 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -643,10 +647,12 @@
 | `StageRow` | public | — | — |
 | `writeStages` | public | — | — |
 | `readStages` | public | — | — |
+| `RequestResult` | public | — | — |
+| `findRequest` | public | — | — |
 
 ### ExecutionRepository
 
-`backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionRepository.java` · class · @Repository · 5 个方法
+`backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionRepository.java` · class · @Repository · 6 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -655,6 +661,7 @@
 | `findState` | package | OOS_PC_RPT_EXECUTION | — |
 | `addSource` | package | OOS_PC_RPT_EXEC_SOURCE | — |
 | `findDependentParentRelUnitGids` | package | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE | — |
+| `findRequest` | package | OOS_PC_RPT_EXECUTION | — |
 
 ### ExecutionStageRepository
 
@@ -752,17 +759,25 @@
 
 `backend/src/main/java/com/pipeline/report/kernel/period/MaterialPeriod.java` · record · 0 个方法
 
+### PeriodCalculator
+
+`backend/src/main/java/com/pipeline/report/kernel/period/PeriodCalculator.java` · interface · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `allowedPeriods` | package | — | — |
+| `defaultPeriod` | package | — | — |
+| `rules` | private | — | — |
+
 ### PeriodResolver
 
-`backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java` · class · @Service · 15 个方法
+`backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java` · class · @Service · 13 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `resolve` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `resolveByTaskAndIndex` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX | — |
 | `build` | private | — | — |
-| `allowedPeriods` | public | — | — |
-| `defaultPeriod` | public | — | — |
 | `normalize` | public | — | — |
 | `normalizeForWrite` | public | — | — |
 | `normalizeForRead` | public | — | — |
@@ -1568,7 +1583,7 @@
 
 ### FetchProfileUseCase
 
-`backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` · class · @Service · 16 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/application/FetchProfileUseCase.java` · class · @Service · 18 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1588,6 +1603,8 @@
 | `validateProfileLengths` | private | — | — |
 | `parseEnabled` | private | — | — |
 | `reqString` | private | — | — |
+| `requireEnabledName` | public | — | — |
+| `rebindBlockers` | public | — | — |
 
 ## com.pipeline.report.module.fetch.facade
 
@@ -1618,7 +1635,7 @@
 
 ### FetchProfileRepository
 
-`backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchProfileRepository.java` · class · @Repository · 23 个方法
+`backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchProfileRepository.java` · class · @Repository · 24 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1645,6 +1662,7 @@
 | `findLockedRoute` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
 | `findLockedRoutesForTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
 | `toLockedRoute` | private | — | — |
+| `rebindBlockers` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT | — |
 
 ## com.pipeline.report.module.fetch.web
 
@@ -1708,7 +1726,7 @@
 
 ### ApplyGeneratedBlockChanges
 
-`backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` · class · @Service · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` · class · @Service · 11 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1719,6 +1737,10 @@
 | `block` | private | — | — |
 | `recordChanges` | private | — | — |
 | `migrateBlockData` | public | — | — |
+| `hasMaterialData` | public | — | — |
+| `copyVersionRows` | public | — | — |
+| `migrateVersionRows` | public | — | — |
+| `entityResourceSignature` | private | — | — |
 
 ### BlockDataReader
 
@@ -1731,7 +1753,7 @@
 
 ### FillInstanceLockCoordinator
 
-`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 13 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 21 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1748,6 +1770,14 @@
 | `updateApprovalPointer` | public | — | — |
 | `mergeBlockStatesWithoutRevBump` | public | — | — |
 | `recordAggregationBlockState` | public | — | — |
+| `ensureInstance` | public | — | — |
+| `lockVersion` | public | — | — |
+| `copyInstance` | public | — | — |
+| `attachInitialRound` | public | — | — |
+| `lockForRebind` | public | — | — |
+| `verifyRebind` | package | — | — |
+| `adoptVersion` | public | — | — |
+| `initBlockStateMap` | private | — | — |
 
 ### FillInstanceLockCoordinator.LockScope
 
@@ -1865,6 +1895,10 @@
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
 
+### FillInstanceFacade.CreatedInstance
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
 ### InstanceLockPolicy
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/InstanceLockPolicy.java` · record · 3 个方法
@@ -1891,7 +1925,7 @@
 
 ### DimDataRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/DimDataRepository.java` · class · @Repository · 6 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/DimDataRepository.java` · class · @Repository · 9 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1900,11 +1934,14 @@
 | `save` | public | OOS_PC_RPT_DIM_DATA | `auditLogService.record` |
 | `invalidateCrossRowManualOverrides` | private | OOS_PC_RPT_DIM_DATA | — |
 | `copy` | public | OOS_PC_RPT_DIM_DATA | — |
-| `migrate` | public | OOS_PC_RPT_DIM_DATA | — |
+| `migrate` | public | — | — |
+| `migrate (重载2)` | public | OOS_PC_RPT_DIM_DATA | `auditLogService.record` |
+| `copyAll` | public | OOS_PC_RPT_DIM_DATA | — |
+| `removeBlock` | public | OOS_PC_RPT_DIM_DATA | — |
 
 ### DtlDataRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/DtlDataRepository.java` · class · @Repository · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/DtlDataRepository.java` · class · @Repository · 10 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1914,11 +1951,14 @@
 | `save` | public | OOS_PC_RPT_DTL_DATA | `auditLogService.record` |
 | `insertDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `copy` | public | OOS_PC_RPT_DTL_DATA | — |
-| `migrate` | public | OOS_PC_RPT_DTL_DATA | — |
+| `migrate` | public | — | — |
+| `migrate (重载2)` | public | OOS_PC_RPT_DTL_DATA | `auditLogService.record` |
+| `copyAll` | public | OOS_PC_RPT_DTL_DATA | — |
+| `removeBlock` | public | OOS_PC_RPT_DTL_DATA | — |
 
 ### EntityDataRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/EntityDataRepository.java` · class · @Repository · 16 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/EntityDataRepository.java` · class · @Repository · 21 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1938,10 +1978,15 @@
 | `convertEntityColumnValue` | private | — | — |
 | `copyEntityRows` | public | — | — |
 | `migrateEntityRows` | public | — | — |
+| `migrateEntityRows (重载2)` | public | — | `auditLogService.record` |
+| `copyAll` | public | — | `templateService.listEntityDataCatalogs` |
+| `copyEntityTable` | private | — | — |
+| `removeBlock` | public | — | `templateService.findEntityCatalogByGid` |
+| `hasMaterialData` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.listEntityDataCatalogs` |
 
 ### MaterialInstanceRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 12 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 22 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1957,6 +2002,16 @@
 | `updateApprovalPointer` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `mergeBlockMetadata` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `recordAggregationBlockState` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `versionIds` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `materialIds` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `resetOverride` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `existing` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `validBinding` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING | — |
+| `preparingCopy` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT | — |
+| `insert` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `attachRound` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `adopt` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `isCopyTarget` | public | OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
 
 ## com.pipeline.report.module.fill.web
 
@@ -2232,106 +2287,278 @@
 
 ## com.pipeline.report.module.task
 
-### PeriodResolver
+### TaskAndVersionService
 
-`backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java` · class · @Service · 15 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` · class · @Service · 8 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `MaterialPeriod` | public | — | — |
-| `resolve` | public | — | — |
-| `resolveByTaskAndIndex` | public | — | — |
-| `allowedPeriods` | public | — | — |
-| `defaultPeriod` | public | — | — |
-| `normalize` | public | — | — |
-| `normalizeForWrite` | public | — | — |
-| `normalizeForRead` | public | — | — |
-| `describe` | public | — | — |
-| `periodKeyOf` | public | — | — |
-| `yearOf` | public | — | — |
-| `resolveRelativePeriods` | public | — | — |
-| `scopedBlockKey` | public | — | — |
-| `readBlockState` | public | — | — |
-| `writeBlockState` | public | — | — |
+| `listTasks` | public | — | — |
+| `listTaskScopes` | public | — | — |
+| `updateTaskScope` | public | — | — |
+| `listDataVersions` | public | — | — |
+| `setVersionFreeze` | public | — | — |
+| `bindFetchProfile` | public | — | — |
+| `copyDataVersion` | public | — | — |
+| `copyDataVersion (重载2)` | public | — | — |
 
-### TaskAndVersionService
+### TaskBindingService
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` · class · @Service · 9 个方法
+`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 12 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ensureDefaultQueryMaterial` | public | — | — |
+| `listTaskBindings` | public | — | — |
+| `registerNewMaterial` | public | — | — |
+| `registerNewMaterial (重载2)` | public | — | — |
+| `createInitialBinding` | public | — | — |
+| `createInitialBinding (重载2)` | public | — | — |
+| `updateBindingConfig` | public | — | — |
+| `updateBindingConfig (重载2)` | public | — | — |
+| `updateBindingConfig (重载3)` | public | — | — |
+| `updateDisplayOrder` | public | — | — |
+| `previewRebind` | public | — | — |
+| `adoptMigration` | public | — | — |
+
+## com.pipeline.report.module.task.application
+
+### BindingRules
+
+`backend/src/main/java/com/pipeline/report/module/task/application/BindingRules.java` · class · @Service · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `verifyNoMixedQueryBlocks` | package | — | `templateService.getVersionDefinition` |
+| `verifyLatestPublishedVersionForTask` | package | — | `templateService.getVersionDefinition`, `templateService.latestPublishedVersion` |
+
+### BindingUseCase
+
+`backend/src/main/java/com/pipeline/report/module/task/application/BindingUseCase.java` · class · @Service · 13 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ensureDefaultQueryMaterial` | public | — | `authAdapter.requireMenu`, `templateService.ensureDefaultQueryTemplate` |
+| `listTaskBindings` | public | — | `authAdapter.requireMenu`, `templateService.bindingSummaries` |
+| `registerNewMaterial` | public | — | — |
+| `registerNewMaterial (重载2)` | public | — | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `createInitialBinding` | public | — | — |
+| `createInitialBinding (重载2)` | public | — | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `updateBindingConfig` | public | — | — |
+| `updateBindingConfig (重载2)` | public | — | — |
+| `updateBindingConfig (重载3)` | public | — | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
+| `applyIsComAnnSwitch` | private | — | `auditLogService.record` |
+| `updateDisplayOrder` | public | — | `auditLogService.record`, `authAdapter.requireMenu` |
+| `updateMaterialScopesInternal` | private | — | — |
+| `assertUnitsRemovable` | private | — | — |
+
+### DataVersionUseCase
+
+`backend/src/main/java/com/pipeline/report/module/task/application/DataVersionUseCase.java` · class · @Service · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listDataVersions` | public | — | — |
+| `setVersionFreeze` | public | — | `auditLogService.record`, `authAdapter.requireMenu` |
+| `bindFetchProfile` | public | — | `auditLogService.record`, `authAdapter.requireMenu`, `fetchProfileService.assertProfileCompatibleWithDataVersion`, `fetchProfileService.requireEnabledName` |
+| `copyDataVersion` | public | — | — |
+| `copyDataVersion (重载2)` | public | — | `auditLogService.record`, `authAdapter.requireMenu`, `fetchProfileService.assertProfileCompatibleWithDataVersion`, `fetchProfileService.requireEnabledName` |
+
+### RebindMigrationUseCase
+
+`backend/src/main/java/com/pipeline/report/module/task/application/RebindMigrationUseCase.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `previewRebind` | public | SYS_MOCK_ORG | `authAdapter.requireMenu`, `fetchProfileService.rebindBlockers`, `templateService.getVersionDefinition`, `templateService.isQueryOnlyVersion` |
+| `adoptMigration` | public | — | `auditLogService.record`, `authAdapter.requireMenu`, `fetchProfileService.rebindBlockers`, `templateService.getVersionDefinition`, `templateService.isQueryOnlyVersion` |
+| `entityResourceSignature` | private | — | — |
+| `computeSchemaDiff` | private | — | — |
+
+### TaskScopeUseCase
+
+`backend/src/main/java/com/pipeline/report/module/task/application/TaskScopeUseCase.java` · class · @Service · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listTasks` | public | — | — |
+| `listTaskScopes` | public | SYS_MOCK_ORG | `authAdapter.requireMenu` |
+| `updateTaskScope` | public | — | `authAdapter.requireMenu` |
+
+## com.pipeline.report.module.task.facade
+
+### TaskFacade
+
+`backend/src/main/java/com/pipeline/report/module/task/facade/TaskFacade.java` · class · @Service · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `Task` | public | — | — |
+| `Version` | public | — | — |
+| `Binding` | public | — | — |
+| `task` | public | — | — |
+| `version` | public | — | — |
+| `binding` | public | — | — |
+
+## com.pipeline.report.module.task.infra
+
+### DataVersionRepository
+
+`backend/src/main/java/com/pipeline/report/module/task/infra/DataVersionRepository.java` · class · @Repository · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `listDataVersions` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `freeze` | public | OOS_PC_RPT_VERSION_EXT | — |
+| `bindProfile` | public | OOS_PC_RPT_VERSION_EXT | — |
+| `owners` | public | OOS_PC_AUDIT_DATA_VERSION | — |
+| `extension` | public | OOS_PC_RPT_VERSION_EXT | — |
+| `insert` | public | OOS_PC_AUDIT_DATA_VERSION | — |
+| `beginCopy` | public | OOS_PC_RPT_VERSION_EXT | — |
+| `finishCopy` | public | OOS_PC_RPT_VERSION_EXT | — |
+| `ids` | public | OOS_PC_AUDIT_DATA_VERSION | — |
+| `snapshot` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT | — |
+
+### MaterialCatalogRepository
+
+`backend/src/main/java/com/pipeline/report/module/task/infra/MaterialCatalogRepository.java` · class · @Repository · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `defaultCount` | public | OOS_PC_SOURCE_INDEX | — |
+| `insertDefault` | public | OOS_PC_SOURCE_INDEX | — |
+| `insert` | public | OOS_PC_SOURCE_INDEX | — |
+| `split` | public | OOS_PC_SOURCE_INDEX | — |
+| `currentIsComAnn` | public | OOS_PC_SOURCE_INDEX | — |
+| `belongsToTask` | public | OOS_PC_SOURCE_INDEX | — |
+
+### MaterialScopeRepository
+
+`backend/src/main/java/com/pipeline/report/module/task/infra/MaterialScopeRepository.java` · class · @Repository · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `active` | public | OOS_PC_RPT_MATERIAL_SCOPE | — |
+| `deactivate` | public | OOS_PC_RPT_MATERIAL_SCOPE | — |
+| `count` | public | OOS_PC_RPT_MATERIAL_SCOPE | — |
+| `restore` | public | OOS_PC_RPT_MATERIAL_SCOPE | — |
+| `insert` | public | OOS_PC_RPT_MATERIAL_SCOPE | — |
+| `blocked` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `byBinding` | public | OOS_PC_RPT_MATERIAL_SCOPE | — |
+
+### MigrationRepository
+
+`backend/src/main/java/com/pipeline/report/module/task/infra/MigrationRepository.java` · class · @Repository · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `insert` | public | OOS_PC_RPT_MIGRATION | — |
+| `find` | public | OOS_PC_RPT_MIGRATION | — |
+| `commit` | public | OOS_PC_RPT_MIGRATION | — |
+
+### TaskBindingRepository
+
+`backend/src/main/java/com/pipeline/report/module/task/infra/TaskBindingRepository.java` · class · @Repository · 15 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `preparing` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `insertDefault` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `count` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `insert` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `lock` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `validation` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `proxy` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `policy` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `updatePolicy` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `find` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `previewInstances` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `prepare` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `adopt` | public | OOS_PC_RPT_TASK_BINDING | — |
+| `list` | public | OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX | — |
+| `snapshot` | public | OOS_PC_RPT_TASK_BINDING | — |
+
+### TaskRepository
+
+`backend/src/main/java/com/pipeline/report/module/task/infra/TaskRepository.java` · class · @Repository · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listTasks` | public | OOS_PC_AUDIT_TASKS | — |
-| `listTaskScopes` | public | OOS_PC_AUDIT_TASK_SCOPE, SYS_MOCK_ORG | `authAdapter.requireMenu` |
-| `updateTaskScope` | public | OOS_PC_AUDIT_TASK_SCOPE | `authAdapter.requireMenu` |
-| `listDataVersions` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `setVersionFreeze` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `bindFetchProfile` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_VERSION_EXT | `auditLogService.record`, `authAdapter.requireMenu`, `fetchProfileService.assertProfileCompatibleWithDataVersion` |
-| `copyDataVersion` | public | — | — |
-| `copyDataVersion (重载2)` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.listEntityDataCatalogs` |
-| `copyEntityTable` | private | — | — |
+| `lock` | public | OOS_PC_AUDIT_TASKS | — |
+| `count` | public | OOS_PC_AUDIT_TASKS | — |
+| `snapshot` | public | OOS_PC_AUDIT_TASKS | — |
 
-### TaskBindingService
+### TaskScopeRepository
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` · class · @Service · 32 个方法
+`backend/src/main/java/com/pipeline/report/module/task/infra/TaskScopeRepository.java` · class · @Repository · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `ensureDefaultQueryMaterial` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX | `templateService.ensureDefaultQueryTemplate` |
-| `listTaskBindings` | public | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu` |
-| `hasBusinessData` | private | OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `businessDataTables` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `templateService.listEntityDataCatalogs` |
-| `registerNewMaterial` | public | — | — |
-| `registerNewMaterial (重载2)` | public | OOS_PC_SOURCE_INDEX | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
-| `createInitialBinding` | public | — | — |
-| `createInitialBinding (重载2)` | public | OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
-| `updateBindingConfig` | public | — | — |
-| `updateBindingConfig (重载2)` | public | — | — |
-| `updateBindingConfig (重载3)` | public | OOS_PC_RPT_TASK_BINDING | `authAdapter.requireMenu`, `templateService.isQueryOnlyVersion` |
-| `applyIsComAnnSwitch` | private | OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `periodResolver.defaultPeriod`, `periodResolver.resolveByTaskAndIndex` |
-| `currentIsComAnn` | private | OOS_PC_SOURCE_INDEX | — |
-| `updateDisplayOrder` | public | OOS_PC_RPT_TASK_BINDING | `auditLogService.record`, `authAdapter.requireMenu` |
-| `previewRebind` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT, SYS_MOCK_ORG | `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
-| `adoptMigration` | public | OOS_PC_AUDIT_TASKS, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `templateService.getVersionDetail`, `templateService.isQueryOnlyVersion` |
-| `migrateJsonTable` | private | — | `auditLogService.record` |
-| `migrateEntityTable` | private | — | `auditLogService.record`, `templateService.findEntityCatalogByTable` |
-| `clearRemovedBlockRows` | private | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `auditLogService.record` |
-| `entityColumn` | private | — | — |
-| `readColumnIgnoreCase` | private | — | — |
-| `resolveEntityTable` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | `templateService.findEntityCatalogByGid` |
-| `validateEntityTableName` | private | — | — |
-| `entityResourceSignature` | private | — | — |
-| `remapFieldKeyedMap` | private | — | — |
-| `computeSchemaDiff` | private | — | — |
-| `updateMaterialScopesInternal` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE | `templateService.getVersionDetail` |
-| `assertUnitsRemovable` | private | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `ensureInstanceExists` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `initBlockStateMap` | private | — | — |
-| `verifyNoMixedQueryBlocks` | private | OOS_PC_RPT_TMPL_BLOCK | — |
-| `verifyLatestPublishedVersionForTask` | private | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `list` | public | OOS_PC_AUDIT_TASK_SCOPE | — |
+| `update` | public | OOS_PC_AUDIT_TASK_SCOPE | — |
+| `companies` | public | OOS_PC_AUDIT_TASK_SCOPE | — |
+| `count` | public | OOS_PC_AUDIT_TASK_SCOPE | — |
+
+## com.pipeline.report.module.task.web
 
 ### TaskController
 
-`backend/src/main/java/com/pipeline/report/module/task/TaskController.java` · class · @RestController · 17 个方法
+`backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java` · class · @RestController · 17 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `listTasks` | public | — | `taskAndVersionService.listTasks` |
-| `listScopes` | public | — | `taskAndVersionService.listTaskScopes` |
-| `updateScope` | public | — | `taskAndVersionService.updateTaskScope` |
-| `listDataVersions` | public | — | `taskAndVersionService.listDataVersions` |
-| `copyDataVersion` | public | — | `taskAndVersionService.copyDataVersion` |
-| `bindFetchProfile` | public | — | `taskAndVersionService.bindFetchProfile` |
+| `listTasks` | public | — | — |
+| `listScopes` | public | — | — |
+| `updateScope` | public | — | — |
+| `listDataVersions` | public | — | — |
+| `copyDataVersion` | public | — | — |
+| `bindFetchProfile` | public | — | — |
+| `freezeVersion` | public | — | — |
+| `unfreezeVersion` | public | — | — |
+| `registerMaterial` | public | — | — |
+| `listBindings` | public | — | — |
+| `createBinding` | public | — | — |
+| `updateBinding` | public | — | — |
+| `updateDisplayOrder` | public | — | — |
+| `previewRebind` | public | — | — |
+| `adoptRebind` | public | — | — |
 | `parseRequiredLong` | private | — | — |
 | `parseOptionalLong` | private | — | — |
-| `freezeVersion` | public | — | `taskAndVersionService.setVersionFreeze` |
-| `unfreezeVersion` | public | — | `taskAndVersionService.setVersionFreeze` |
-| `registerMaterial` | public | — | `taskBindingService.registerNewMaterial` |
-| `listBindings` | public | — | `taskBindingService.listTaskBindings` |
-| `createBinding` | public | — | `taskBindingService.createInitialBinding` |
-| `updateBinding` | public | — | `taskBindingService.updateBindingConfig` |
-| `updateDisplayOrder` | public | — | `taskBindingService.updateDisplayOrder` |
-| `previewRebind` | public | — | `taskBindingService.previewRebind` |
-| `adoptRebind` | public | — | `taskBindingService.adoptMigration` |
+
+### TaskDtos
+
+`backend/src/main/java/com/pipeline/report/module/task/web/TaskDtos.java` · class · 27 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `TaskDtos` | private | — | — |
+| `ScopePatch` | public | — | — |
+| `CopyRequest` | public | — | — |
+| `ProfileRequest` | public | — | — |
+| `MaterialRequest` | public | — | — |
+| `BindingRequest` | public | — | — |
+| `BindingPatch` | public | — | — |
+| `OrderRequest` | public | — | — |
+| `PreviewRequest` | public | — | — |
+| `AdoptRequest` | public | — | — |
+| `Task` | public | — | — |
+| `Scope` | public | — | — |
+| `Updated` | public | — | — |
+| `Version` | public | — | — |
+| `CopyResult` | public | — | — |
+| `Profile` | public | — | — |
+| `Freeze` | public | — | — |
+| `Material` | public | — | — |
+| `Binding` | public | — | — |
+| `Created` | public | — | — |
+| `Config` | public | — | — |
+| `Order` | public | — | — |
+| `FrozenBlocker` | public | — | — |
+| `BlockDiff` | public | — | — |
+| `Diff` | public | — | — |
+| `Preview` | public | — | — |
+| `Adopted` | public | — | — |
 
 ## com.pipeline.report.module.template
 
@@ -2468,7 +2695,7 @@
 
 ### TemplateCatalogService
 
-`backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` · class · @Service · 29 个方法
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplateCatalogService.java` · class · @Service · 31 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2501,6 +2728,8 @@
 | `reqString` | private | — | — |
 | `listEnabledResources` | public | — | — |
 | `listEnabledEnumDicts` | public | — | — |
+| `latestPublishedVersion` | public | — | — |
+| `bindingSummaries` | public | — | — |
 
 ### TemplateDraftService
 
@@ -2711,6 +2940,10 @@
 
 `backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java` · interface · 0 个方法
 
+### TemplateFacade.BindingSummary
+
+`backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java` · record · 0 个方法
+
 ## com.pipeline.report.module.template.infra
 
 ### CatalogResourceRepository
@@ -2831,7 +3064,7 @@
 
 ### TemplateRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` · class · @Repository · 19 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` · class · @Repository · 20 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2854,6 +3087,7 @@
 | `loadTemplateCodeByGid` | public | OOS_PC_RPT_TEMPLATE | — |
 | `findExportVersionMeta` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
 | `findExistingWithDraft` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
+| `bindingSummaries` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION | — |
 
 ### TemplateVersionRepository
 

@@ -27,8 +27,7 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.TaskScopeRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.TaskScopeRepository",
-        "com.pipeline.report.module.task.TaskAndVersionService"
+        "com.pipeline.report.module.task.infra.TaskScopeRepository"
       ],
       "readAccess": "TaskFacade / kernel.guard / module.query"
     },
@@ -38,8 +37,7 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.DataVersionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.DataVersionRepository",
-        "com.pipeline.report.module.task.TaskAndVersionService"
+        "com.pipeline.report.module.task.infra.DataVersionRepository"
       ],
       "readAccess": "TaskFacade / module.query"
     },
@@ -49,8 +47,7 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.DataVersionRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.DataVersionRepository",
-        "com.pipeline.report.module.task.TaskAndVersionService"
+        "com.pipeline.report.module.task.infra.DataVersionRepository"
       ],
       "readAccess": "TaskFacade / kernel.guard / module.query"
     },
@@ -60,8 +57,7 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.MaterialCatalogRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.MaterialCatalogRepository",
-        "com.pipeline.report.module.task.TaskBindingService"
+        "com.pipeline.report.module.task.infra.MaterialCatalogRepository"
       ],
       "readAccess": "TaskFacade / kernel.period / module.query"
     },
@@ -71,8 +67,7 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.TaskBindingRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.TaskBindingRepository",
-        "com.pipeline.report.module.task.TaskBindingService"
+        "com.pipeline.report.module.task.infra.TaskBindingRepository"
       ],
       "readAccess": "TaskFacade / kernel.guard / module.query"
     },
@@ -82,8 +77,7 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.MaterialScopeRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.MaterialScopeRepository",
-        "com.pipeline.report.module.task.TaskBindingService"
+        "com.pipeline.report.module.task.infra.MaterialScopeRepository"
       ],
       "readAccess": "TaskFacade / kernel.guard / module.query"
     },
@@ -93,8 +87,7 @@
       "ownerModule": "module.task",
       "ownerRepository": "com.pipeline.report.module.task.infra.MigrationRepository",
       "allowedWriteClasses": [
-        "com.pipeline.report.module.task.infra.MigrationRepository",
-        "com.pipeline.report.module.task.TaskBindingService"
+        "com.pipeline.report.module.task.infra.MigrationRepository"
       ],
       "readAccess": "module.task 内部"
     },
@@ -524,160 +517,11 @@
       "maxCount": 1,
       "clearWave": "Wave 1",
       "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "copyDataVersion",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 版本复制改调 FillInstanceFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "copyDataVersion",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 版本复制改调 FillInstanceFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "setVersionFreeze",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 版本冻结改调 FillInstanceFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "copyDataVersion",
-      "table": "OOS_PC_RPT_DIM_DATA",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 版本复制改调 FillDataFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "copyDataVersion",
-      "table": "OOS_PC_RPT_DTL_DATA",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 版本复制改调 FillDataFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "copyDataVersion",
-      "table": "OOS_PC_RPT_APPROVAL_ROUND",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 版本复制初始审批轮次改调 ApprovalFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "copyDataVersion",
-      "table": "OOS_PC_RPT_EXECUTION",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "adoptMigration",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 2,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 换版迁移改调 FillInstanceFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "ensureInstanceExists",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 绑定初始化改调 FillInstanceFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "ensureInstanceExists",
-      "table": "OOS_PC_SOURCE_IND_REL_UNIT",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 绑定初始化改调 FillInstanceFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "adoptMigration",
-      "table": "OOS_PC_RPT_APPROVAL_ROUND",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 换版轮次重置改调 ApprovalFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "adoptMigration",
-      "table": "OOS_PC_RPT_APPROVAL_ROUND",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 换版轮次重置改调 ApprovalFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "ensureInstanceExists",
-      "table": "OOS_PC_RPT_APPROVAL_ROUND",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 绑定初始轮次改调 ApprovalFacade"
     }
   ],
   "frozenAppendOnlyExceptions": [],
   "frozenSysMockRefExceptions": [],
   "frozenDynamicDmlExceptions": [
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "copyEntityTable",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 实体表版本复制收口至 FillDataFacade / EntityDataRepository"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "clearRemovedBlockRows",
-      "op": "DELETE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 换版迁移清块收口至 FillDataFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "migrateEntityTable",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 换版迁移实体表收口至 FillDataFacade"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "migrateJsonTable",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 换版迁移 JSON 表收口至 FillDataFacade"
-    },
     {
       "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",

@@ -81,7 +81,13 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `resolveEntityTable` | AT89 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` | `migrateVersionRows` | AT17 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `ensureInstance` | S04 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `lockForRebind` | AT17 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/BindingUseCase.java` | `createInitialBinding` | S04 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/BindingUseCase.java` | `createInitialBinding` | S04 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/RebindMigrationUseCase.java` | `adoptMigration` | AT61 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` | `bindingSummaries` | S05 |
 | `frontend/src/domains/task/api.ts` | `?` | AT03 |
 | `frontend/src/domains/task/api.ts` | `?` | AT61 |
 
@@ -124,8 +130,11 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` | `bindFetchProfile` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/task/TaskController.java` | `bindFetchProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java` | `copyVersionRows` | V03 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `copyInstance` | AT16 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/DataVersionUseCase.java` | `bindFetchProfile` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/DataVersionUseCase.java` | `copyDataVersion` | AT16 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/DataVersionUseCase.java` | `setVersionFreeze` | AT18 |
 | `frontend/src/domains/task/api.ts` | `?` | V01 |
 
 ## excel-io
@@ -226,11 +235,12 @@
 | `backend/src/main/java/com/pipeline/report/module/fetch/facade/FetchProfileFacade.java` | `FetchProfileFacade` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchExecutionReadRepository.java` | `FetchExecutionReadRepository` | AT11 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchProfileRepository.java` | `FetchProfileRepository` | AT79 |
+| `backend/src/main/java/com/pipeline/report/module/fetch/infra/FetchProfileRepository.java` | `rebindBlockers` | AT83 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `FetchExecutionController` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `batchFetch` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchExecutionController.java` | `previewFetch` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/web/FetchProfileController.java` | `FetchProfileController` | AT79 |
-| `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `previewRebind` | AT83 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/RebindMigrationUseCase.java` | `previewRebind` | AT83 |
 | `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `batchFetchRequiresPeriodKeyForSplitMaterialAndSucceedsWhenProvided` | AT84 |
 | `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `commitRejectedAfterBindingVersionChange` | AT11 |
 | `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `detailDirectCommitMatchesBetween5000SyncAnd5001AsyncWithProgress` | T07 |
@@ -306,7 +316,7 @@
 | `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `listMaterials` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `listMaterials` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `loadMultiOrgFilteredRows` | AT68 |
-| `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `assertUnitsRemovable` | AT44 |
+| `backend/src/main/java/com/pipeline/report/module/task/application/BindingUseCase.java` | `assertUnitsRemovable` | AT44 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `reverseOrderMultiUnitSaveLocksAllInstancesBeforeAnyDetail` | AT73 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `unrestrictedDetailDeleteIsScopedToCurrentPeriod` | AT70 |
@@ -357,6 +367,8 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/task/application/TaskScopeUseCase.java` | `updateTaskScope` | G01 |
+| `backend/src/main/java/com/pipeline/report/module/task/facade/TaskFacade.java` | `task` | S01 |
 | `frontend/src/domains/task/api.ts` | `encodeURIComponent` | S01 |
 
 ## template-bundle

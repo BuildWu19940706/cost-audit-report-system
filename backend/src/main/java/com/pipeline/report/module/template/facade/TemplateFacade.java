@@ -36,4 +36,17 @@ public interface TemplateFacade {
 
     /** 查询已启用的标准枚举字典清单（含别名编码，供 module.query 承接 /api/v1/meta/enums）。 */
     List<Map<String, Object>> listEnabledEnumDicts();
+
+    Long ensureDefaultQueryTemplate();
+
+    Long latestPublishedVersion(Long tmplGid);
+
+    record BindingSummary(long tmplGid, String tmplCode, String tmplName, int versionNo,
+                          Long latestVersionGid, Integer latestVersionNo, List<String> blockNames, boolean queryOnly) {
+        public BindingSummary {
+            blockNames = List.copyOf(blockNames);
+        }
+    }
+
+    Map<Long, BindingSummary> bindingSummaries(List<Long> versions);
 }

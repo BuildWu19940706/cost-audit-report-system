@@ -128,4 +128,77 @@ public class ApplyGeneratedBlockChanges implements FillDataFacade {
             return periods.size();
         });
     }
+
+    private final MaterialInstanceRepository materials;
+
+    @Override
+    public boolean hasMaterialData(long task, long index, String excludedPeriod) {
+        auth.requireMenu("TASK_SETTING");
+        return entities.hasMaterialData(task, index, excludedPeriod);
+    }
+
+    // @feature data-version @rule V03
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public int copyVersionRows(long source, long target) {
+        var locked = instances.lockReadable(List.of(source, target), false, "VERSION_MANAGE");
+        var src = locked.get(source);
+        var dst = locked.get(target);
+        if (src.taskGid() != dst.taskGid() || src.sourceIndexGid() != dst.sourceIndexGid()
+                || !src.sourceCompId().equals(dst.sourceCompId()) || src.tmplVersionGid() != dst.tmplVersionGid()
+                || dst.queryOnly() || dst.effectiveFrozen() || dst.dataRev() != 1 || !"DRAFT".equals(dst.processNode())
+                || !materials.preparingCopy(src.taskGid(), src.dataVersionGid(), dst.dataVersionGid())) {
+            throw new BizException("CONTEXT_MISMATCH", "复制来源与准备中的目标实例不匹配");
+        }
+        return dimensions.copyAll(source, target) + details.copyAll(source, target)
+                + entities.copyAll(source, target, dst.dataVersionGid());
+    }
+
+    // @feature binding @rule AT17
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void migrateVersionRows(long id, long from, long to) {
+        var snap = instances.lockReadable(List.of(id), false, "TASK_SETTING").get(id);
+        FillInstanceLockCoordinator.verifyRebind(snap, from, snap.bindingRev());
+        var target = templates.getVersionDefinition(to);
+        if (!target.isPublished() || target.isQueryOnly() || snap.queryOnly()
+                || !Objects.equals(templates.latestPublishedVersion(target.tmplGid()), to)
+                || ("TASK".equals(target.scopeType()) && !Objects.equals(target.ownerTaskGid(), snap.taskGid()))) {
+            throw new BizException("BINDING_CHANGED", "迁移目标版本不匹配");
+        }
+        Map<String, Map<String, Object>> next = new HashMap<>();
+        for (var block : target.blocks()) next.put((String) block.get("blockKey"), block);
+        var blocks = new TreeMap<String, Map<String, Object>>();
+        for (var block : templates.getVersionDefinition(from).blocks()) blocks.put((String) block.get("blockKey"), block);
+        blocks.forEach((key, old) -> {
+            var replacement = next.get(key);
+            boolean dim = "DIMENSION".equals(old.get("tableType"));
+            boolean json = "DTL_JSON".equals(old.get("storageMode"));
+            if (replacement == null || !Objects.equals(old.get("tableType"), replacement.get("tableType"))
+                    || !Objects.equals(old.get("storageMode"), replacement.get("storageMode"))
+                    || ("ENTITY".equals(old.get("storageMode")) && !entityResourceSignature(old).equals(entityResourceSignature(replacement)))) {
+                if (replacement != null && "ENTITY".equals(replacement.get("storageMode"))) entities.resolveEntityTable(replacement);
+                int count = dim ? dimensions.removeBlock(id, key) : json ? details.removeBlock(id, key)
+                        : entities.removeBlock(id, key, old);
+                if (count > 0) audit.record(snap.taskGid(), id, null, "MIGRATE_BLOCK_DELETE", key, key, null,
+                        Map.of("deletedRows", count, "blockName", String.valueOf(old.get("blockName"))),
+                        null, "模板换版删除整块，清空旧块数据");
+                return;
+            }
+            var migration = new BlockMigration(old, replacement);
+            if (dim) dimensions.migrate(id, key, migration, snap.taskGid());
+            else if (json) details.migrate(id, key, migration, snap.taskGid());
+            else entities.migrateEntityRows(id, old, replacement, migration, snap.taskGid());
+        });
+    }
+
+    private static String entityResourceSignature(Map<String, Object> block) {
+        if (block == null) return "";
+        Object resGid = block.get("resourceGid");
+        if (resGid == null) resGid = block.get("entityResourceGid");
+        if (resGid != null && !resGid.toString().isBlank()) {
+            return "GID:" + resGid.toString().trim();
+        }
+        return "BT:" + String.valueOf(block.getOrDefault("businessType", "")).trim().toUpperCase(Locale.ROOT);
+    }
 }

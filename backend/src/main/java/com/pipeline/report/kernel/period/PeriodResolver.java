@@ -23,7 +23,7 @@ import java.util.Map;
 // @feature fill-workspace @rule AT84
 @Service("kernelPeriodResolver")
 @RequiredArgsConstructor
-public class PeriodResolver {
+public class PeriodResolver implements PeriodCalculator {
 
     public static final String PERIOD_TYPE_YEAR = "YEAR";
     public static final String LEGACY_PERIOD_KEY = "TASK_PERIOD";
@@ -77,24 +77,6 @@ public class PeriodResolver {
         long taskGid = r.get("TASK_GID") != null ? ((Number) r.get("TASK_GID")).longValue() : 0L;
         long sourceIndexGid = r.get("SOURCE_INDEX_GID") != null ? ((Number) r.get("SOURCE_INDEX_GID")).longValue() : 0L;
         return new MaterialPeriod(relUnitGid, taskGid, sourceIndexGid, periodType, startYear, endYear, split);
-    }
-
-    /** 合法期间集合：分份为任务各年；整期为任务周期类型的末个周期。 */
-    public List<String> allowedPeriods(MaterialPeriod mp) {
-        List<String> periods = new ArrayList<>();
-        if (mp.split()) {
-            for (int y = mp.startYear(); y <= mp.endYear(); y++) {
-                periods.add(periodKeyOf(y));
-            }
-        } else {
-            periods.add(periodKeyOf(mp.endYear()));
-        }
-        return List.copyOf(periods);
-    }
-
-    /** 默认期间：末个周期（分份与整期一致）。 */
-    public String defaultPeriod(MaterialPeriod mp) {
-        return periodKeyOf(mp.endYear());
     }
 
     /**

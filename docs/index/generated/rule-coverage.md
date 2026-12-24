@@ -52,11 +52,11 @@
 | M31 | 预置字典及身份自动维护 | template-designer | 0 | ❌ |
 | M32 | 输入保存与显示分离 | template-designer | 2 | ❌ |
 | M33 | 模板删除 | template-designer | 3 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
-| S01 | 沿用资料目录 | binding, task-scope | 1 | ❌ |
+| S01 | 沿用资料目录 | binding, task-scope | 2 | ❌ |
 | S02 | 选择对应模板 | binding | 1 | ❌ |
 | S03 | 设置编报单位 | binding, task-scope | 0 | DynamicHeaderExportTest#importT1<br>DynamicHeaderExportTest#mergedWorkbookPreservesSelectionOrderAndOrdinaryRowsAndRejectsQueryMaterial<br>RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules |
-| S04 | 任务统一绑定 | binding | 2 | Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>NoDeleteTests#successfulRebuildDoesNotPhysicallyDeleteChangeLogAndApprovalAction |
-| S05 | 最新版重新绑定 | binding | 1 | ❌ |
+| S04 | 任务统一绑定 | binding | 3 | Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>NoDeleteTests#successfulRebuildDoesNotPhysicallyDeleteChangeLogAndApprovalAction |
+| S05 | 最新版重新绑定 | binding | 2 | ❌ |
 | S06 | 换版影响预检 | binding | 1 | ❌ |
 | S07 | 兼容数据迁移 | binding | 1 | ❌ |
 | S08 | 完整生效与历史兼容 | binding | 1 | ❌ |
@@ -122,7 +122,7 @@
 | A13 | 撤回及批量办理 | approval | 3 | ApprovalSeamTest#withdrawRevertsPendingInitialAuditPreservesQualificationWhenUneditedAndRejectsReviewedOrCrossOrg |
 | V01 | 基础及复制版本 | data-version | 2 | ❌ |
 | V02 | 复制当前保存值 | data-version | 1 | ❌ |
-| V03 | 复制后重填重审 | data-version | 1 | ❌ |
+| V03 | 复制后重填重审 | data-version | 2 | ❌ |
 | V04 | 任务模板调整 | binding | 0 | ❌ |
 | V05 | 留存与追溯范围 | job-audit | 1 | ❌ |
 | E01 | 当前数据导出 | excel-io | 1 | ❌ |
@@ -170,8 +170,8 @@
 | AT13 | 汇总后二次修改，再执行汇总 | aggregate | 0 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
 | AT14 | 管理复核通过进入法人填报，随后改数 | approval | 2 | ApprovalSeamTest#managementToLegalFlowInvalidatesQualificationOnEditRequiresReturnReasonAndRecoversAfterReAudit |
 | AT15 | A填写完成、B必填未完成，分别关闭／开启提报校验 | approval | 2 | ApprovalSeamTest#multiBlockSubmitHonorsValidationSwitchAndBlocksStaleValidationAfterEdit |
-| AT16 | 从旧版复制新监审数据版本 | data-version | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT17 | 任务改用最新模板 | binding | 1 | ❌ |
+| AT16 | 从旧版复制新监审数据版本 | data-version | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT17 | 任务改用最新模板 | binding | 3 | ❌ |
 | AT18 | 冻结或审核中，从导入／批量取数入口尝试改数 | data-version, write-guard | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
 | AT19 | A扩行、B保留不同结构后导出 | excel-io | 4 | ❌ |
 | AT20 | 某字段不导出，导出后原样回导 | excel-io | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
@@ -233,17 +233,17 @@
 | AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 3 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 8 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 13 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
+| AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 12 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 5 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
-| AT83 | 取数规则引用保护与版本兼容预检 | fetch, template-designer | 4 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
+| AT83 | 取数规则引用保护与版本兼容预检 | fetch, template-designer | 5 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
 | AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, job-audit, task-scope, template-designer | 17 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
 | AT85 | 实体明细字段物理化与一次性重建 | fill-workspace, template-designer, template-excel-import | 4 | Cr012EntityCatalogTest#entityTablesRoundTripTextNumberDateAndBoolean<br>Cr012EntityCatalogTest#saveDraftAlignsToCatalogAndPublishRejectsMissingColumns<br>Cr012EntityCatalogTest#t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>Cr012RebuildTest#guardFailureAbortsWithoutDeletingAnything |
 | AT86 | 正式展示版与合并导出序号列 | excel-io, template-designer | 3 | Cr012ExportRowNoTest#mergedExportContinuesRowNoAcrossSheets<br>Cr012ExportRowNoTest#presentationExportAddsContinuousRowNoColumnAcrossBlocks<br>Cr012ExportRowNoTest#standardExportAndDimensionBlockDoNotAddRowNo |
 | AT87 | 查询匹配方式词表统一 | fill-workspace, query-material, template-designer, template-excel-import | 1 | Cr013QueryModeTest#likeMatchesSubstringWhileEqRequiresExactValue<br>Cr013QueryModeTest#setUp<br>Cr013QueryModeTest#t1ImportAndSaveDraftNormalizeLegacyQueryModes |
 | AT88 | 计算规则查重与规则执行顺序 | calc-validate, template-designer, template-publish | 4 | Cr014CalcRuleDedupTest#blankAndCurrentItemKeyNormalizeToWildcard<br>Cr014CalcRuleDedupTest#duplicateCalcTargetIsBlocking<br>Cr014CalcRuleDedupTest#duplicateRuleKeyFailsSaveWithDuplicateKey<br>Cr014CalcRuleDedupTest#overlapWarningIgnoresAggPhase<br>Cr014CalcRuleDedupTest#validateRulesAreNotDeduplicated<br>Cr014CalcRuleDedupTest#wildcardAndItemRuleOverlapIsWarning |
-| AT89 | 实体明细目录配置化同步与数据驱动接入 | binding, fill-workspace, template-designer | 9 | Cr016CatalogDataDrivenFillTest#catalogColumnMissingFromPhysicalTableStillThrowsSchemaMismatch<br>Cr016CatalogDataDrivenFillTest#disabledCatalogRejectsFillWithExplicitError<br>Cr016CatalogDataDrivenFillTest#fourthEntityTableFlowsThroughSaveCopyAndBusinessDataProbe<br>Cr016CatalogDataDrivenFillTest#normalizeKeepsUserFieldConfigAndAppliesCatalogDefaultsToNewColumns<br>Cr016CatalogDataDrivenFillTest#setUp<br>Cr016EntityCatalogSyncTest#removedColumnStillReferencedIsRetained<br>Cr016EntityCatalogSyncTest#setUp<br>Cr016EntityCatalogSyncTest#structuralErrorsAndGidChangeSkipEntryWithoutTouchingDatabase<br>Cr016EntityCatalogSyncTest#syncAppliesDeclaredCatalogsIdempotentlyAndSkipsBrokenEntry<br>Cr016EntityCatalogSyncTest#undeclaredCatalogRetainedWhenReferencedAndDisabledOtherwise |
+| AT89 | 实体明细目录配置化同步与数据驱动接入 | binding, fill-workspace, template-designer | 8 | Cr016CatalogDataDrivenFillTest#catalogColumnMissingFromPhysicalTableStillThrowsSchemaMismatch<br>Cr016CatalogDataDrivenFillTest#disabledCatalogRejectsFillWithExplicitError<br>Cr016CatalogDataDrivenFillTest#fourthEntityTableFlowsThroughSaveCopyAndBusinessDataProbe<br>Cr016CatalogDataDrivenFillTest#normalizeKeepsUserFieldConfigAndAppliesCatalogDefaultsToNewColumns<br>Cr016CatalogDataDrivenFillTest#setUp<br>Cr016EntityCatalogSyncTest#removedColumnStillReferencedIsRetained<br>Cr016EntityCatalogSyncTest#setUp<br>Cr016EntityCatalogSyncTest#structuralErrorsAndGidChangeSkipEntryWithoutTouchingDatabase<br>Cr016EntityCatalogSyncTest#syncAppliesDeclaredCatalogsIdempotentlyAndSkipsBrokenEntry<br>Cr016EntityCatalogSyncTest#undeclaredCatalogRetainedWhenReferencedAndDisabledOtherwise |
 | AT90 | 调整凭证实体明细接入 | fill-workspace, template-designer | 0 | Cr017AdjustVoucherEntityTest#catalogAndReportTypeAreAppliedByStartupSync<br>Cr017AdjustVoucherEntityTest#templateCanSaveAndReadAdjustVoucherRows |
 | M35 | 查询匹配方式词表 | template-designer | 0 | ❌ |

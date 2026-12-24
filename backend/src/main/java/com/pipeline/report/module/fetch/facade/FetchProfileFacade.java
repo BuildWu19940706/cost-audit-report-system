@@ -50,4 +50,8 @@ public interface FetchProfileFacade {
      * 绑定/换用取数方案前，校验该数据版本下全部资料采用中的模板版本都包含方案路由的规则（AT79 / AT83）。
      */
     void assertProfileCompatibleWithDataVersion(Long profileGid, Long dataVersionGid);
+
+    String requireEnabledName(Long profileGid, boolean copying);
+
+    java.util.List<String> rebindBlockers(Long template, Long task, Long version);
 }

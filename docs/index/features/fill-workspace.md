@@ -2,6 +2,7 @@
 id: fill-workspace
 title: 填报工作台
 files:
+  - backend/src/main/java/com/pipeline/report/module/task/application/BindingUseCase.java
   - backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java
   - backend/src/main/java/com/pipeline/report/module/fill/application/BlockDataReader.java
   - backend/src/main/java/com/pipeline/report/module/fill/application/InstanceStateUseCase.java
@@ -55,8 +56,8 @@ files:
   - backend/src/main/java/com/pipeline/report/common/JsonUtils.java
   - backend/src/main/java/com/pipeline/report/common/WriteGuardService.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
-  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
-  - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
+  - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
+  - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
   - frontend/src/views/task/BindingSettingView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
@@ -101,7 +102,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - `MaterialFillController` 承接原路径的单块、多单位、业务声明、冻结、解冻与复制汇总审阅。旧服务写方法转调对应的应用用例，查询和重开编排暂留原处。
 - `SaveBlockUseCase` 读取 `TemplateFacade` 快照，`CellConstraintValidator` 校验补丁的类型、精度和范围。暂存允许不完整数据，完整行才检查必填。`RowChangePlannerUnitTest` 覆盖空值与零、覆盖权限、同值回写和行修订。
 - `SaveMultiOrgUseCase` 一次传齐涉改单位。`FillInstanceLockCoordinator#withLockedInstances` 合并目标和直接依赖上级，按实例号升序加锁再复核，子表改数、上级待更新和审计同事务提交。`InstanceStateUseCase` 管理整表声明、冻结和复制审阅。
-- `FillDataFacade` 由 `ApplyGeneratedBlockChanges` 实现，生成数据来源由服务端指定。复制按同任务、同单位、同资料及同模板校验，兼容换版须加入调用方的绑定事务，按稳定字段键迁移值、状态和溯源。实体动态表、主键和业务列由目录核准。既有任务模块调用方留待后续迁移。
+- `FillDataFacade` 由 `ApplyGeneratedBlockChanges` 实现，生成数据来源由服务端指定。复制按同任务、同单位、同资料及同模板校验，兼容换版须加入调用方的绑定事务，按稳定字段键迁移值、状态和溯源。实体动态表、主键和业务列由目录核准。任务级复制与换版只允许在调用方的事务内执行，分别校验版本复制准备状态和绑定换版准备状态。
 - `FillFacadeSeamTest` 验证读写、整批冲突回滚、冻结、复制、迁移回滚及越权拒止。`ConcurrencyLockOrderG2Test` 验证并发审批、冻结和父子联锁。
 
 ## API 与测试
@@ -154,7 +155,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 ## 移除编报单位（CR-006 4.7）
 
 - 移除只把 `OOS_PC_RPT_MATERIAL_SCOPE.IS_ACTIVE` 置 0，实例与数据留存；读取侧改为经 `OOS_PC_RPT_TASK_BINDING`（实例表无 `BINDING_GID`）关联 `MATERIAL_SCOPE` 并只取 `IS_ACTIVE=1`，被移除单位不再出现在编制列表。
-- `TaskBindingService#updateMaterialScopesInternal` 在停用前做移除前置校验：被移除单位任一实例当前轮次不在 `DRAFT`/`COMPLETED` 时整次拒绝，提示"请先撤回或退回该单位资料后再移出编报范围"，避免审批中的资料轮次卡死。
+- `BindingUseCase#updateMaterialScopesInternal` 在停用前做移除前置校验：被移除单位任一实例当前轮次不在 `DRAFT`/`COMPLETED` 时整次拒绝，提示"请先撤回或退回该单位资料后再移出编报范围"，避免审批中的资料轮次卡死。
 - 重新加入范围会复位 `IS_ACTIVE=1` 并递增 `SCOPE_REV`，历史数据原样回归；`Cr006ScopeArchivalTest` 覆盖移除不可见、审批中拒绝、重新加入可写三条路径。
 
 ## 监审任务周期类型与按周期分份（CR-010）
@@ -179,8 +180,8 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 ## 实体表数据驱动与目录禁用（CR-016 / AT89）
 
 - `EntityDataRepository#resolveEntityTable` 不再使用 `ALLOWED_ENTITY_TABLES`：按 `resourceGid` 读目录 `IMPLEMENTATION_REF`，校验表名格式、`INFORMATION_SCHEMA` 存在性与 `IS_ENABLED=1`；历史 8001～8003 与 `businessType` 回退得到的表仍须有启用的目录。`#resolveEntityPk` 从目录 `CONTRACT_JSON.pk` 读取。
-- 换版删除整块或实体列变更由 `TaskBindingService` 在采用时清值/迁移并留审计；填报页不保留无模板块的孤儿数据，新增块按空行展示（CR-018）。
-- `#hasAnyBusinessData` 遍历全部 `ENTITY_CATALOG`（忽略 `IS_ENABLED`）统计实体行，新增目录表无需改代码；`TaskBindingService#businessDataTables` 与 `TaskAndVersionService#copyDataVersion` 共用同一声明来源。
+- 换版删除整块或实体列变更由 `ApplyGeneratedBlockChanges` 在采用时清值/迁移并留审计；填报页不保留无模板块的孤儿数据，新增块按空行展示（CR-018）。
+- `#hasAnyBusinessData` 遍历全部 `ENTITY_CATALOG`（忽略 `IS_ENABLED`）统计实体行，新增目录表无需改代码；`ApplyGeneratedBlockChanges#hasMaterialData` 与 `DataVersionUseCase#copyDataVersion` 共用同一声明来源。
 - 目录被禁用后保存/填报直接报 `ENTITY_CATALOG_DISABLED`，不会静默回退到旧表；目录声明的列不在物理表时仍由保存期 `SCHEMA_MISMATCH` 兜底。
 - 易错点：目录表名来自配置文件，所有动态 SQL 拼接前必须过 `^OOS_PC_[A-Z0-9_]+$` 校验；数据完整性扫描不能只看启用目录，否则历史数据会漏检。
 

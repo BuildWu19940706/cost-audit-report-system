@@ -247,4 +247,109 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
         instances.recordAggregationBlockState(requireLockedTarget(id), block, period, defaultPeriod,
                 execGid, missing, UserContext.require().getUsername());
     }
+
+    private final com.pipeline.report.module.template.facade.TemplateFacade templates;
+    private final com.pipeline.report.shared.value.SnowflakeIdGenerator ids;
+    private final com.pipeline.report.adapter.OrgAdapter organizations;
+
+    // @feature binding @rule S04
+    @Override
+    public CreatedInstance ensureInstance(long task, long version, long index, String company, long template, int rev) {
+        auth.requireMenu("TASK_SETTING");
+        var actor = UserContext.require();
+        if (!organizations.isSelfOrDescendant(actor.getCompId(), company)) throw new BizException("FORBIDDEN", "编报单位不在管辖范围内");
+        if (!instances.validBinding(task, version, index, company, template, rev)) {
+            throw new BizException("BINDING_CHANGED", "实例与资料绑定不匹配");
+        }
+        var existing = instances.existing(task, version, index, company);
+        var def = templates.getVersionDefinition(template);
+        if (!existing.isEmpty()) return new CreatedInstance(existing.get(0), false, def.isQueryOnly());
+        long id = ids.nextId();
+        instances.insert(id, task, index, company, version, template, rev, "HAS_DATA",
+                initBlockStateMap(def.blocks()), null, actor, Timestamp.from(Instant.now()));
+        return new CreatedInstance(id, true, def.isQueryOnly());
+    }
+
+    @Override
+    public List<Long> lockVersion(long task, long version, boolean resetOverrides) {
+        var targets = instances.versionIds(task, version);
+        lockReadable(targets, false, "VERSION_MANAGE");
+        if (resetOverrides) targets.forEach(instances::resetOverride);
+        return targets;
+    }
+
+    // @feature data-version @rule AT16
+    @Override
+    public CreatedInstance copyInstance(long source, long targetVersion) {
+        var snap = lockReadable(List.of(source), false, "VERSION_MANAGE").get(source);
+        if (!instances.preparingCopy(snap.taskGid(), snap.dataVersionGid(), targetVersion)) {
+            throw new BizException("CONTEXT_MISMATCH", "目标版本不处于复制准备状态");
+        }
+        long id = ids.nextId();
+        var state = new LinkedHashMap<>(snap.blockState());
+        state.keySet().removeIf(k -> k.startsWith("_copiedAggregationReviewed"));
+        if (!snap.queryOnly()) state.put("_copiedFromRelUnitGid", String.valueOf(source));
+        instances.insert(id, snap.taskGid(), snap.sourceIndexGid(), snap.sourceCompId(), targetVersion,
+                snap.tmplVersionGid(), snap.bindingRev(), snap.businessState(), state,
+                snap.queryOnly() ? null : source, UserContext.require(), Timestamp.from(Instant.now()));
+        return new CreatedInstance(id, true, snap.queryOnly());
+    }
+
+    @Override
+    public void attachInitialRound(long id, long round) {
+        var snap = guard.requireReadable(id);
+        auth.requireMenu(instances.isCopyTarget(id) ? "VERSION_MANAGE" : "TASK_SETTING");
+        if (snap.currentRoundGid() != null || !instances.lock(id)) throw new BizException("REV_CONFLICT", "实例已初始化");
+        instances.attachRound(id, round);
+    }
+
+    // @feature binding @rule AT17
+    @Override
+    public List<Long> lockForRebind(long task, long index, long from, int revision) {
+        var targets = instances.materialIds(task, index);
+        var locked = lockReadable(targets, false, "TASK_SETTING");
+        for (var snap : locked.values()) verifyRebind(snap, from, revision);
+        return targets;
+    }
+
+    static void verifyRebind(InstanceSnapshot snap, long from, int revision) {
+        if (!"PREPARING".equals(snap.bindingState()) || snap.tmplVersionGid() != from
+                || !Objects.equals(snap.bindingTmplVersionGid(), from) || snap.bindingRev() != revision
+                || !Objects.equals(snap.latestBindingRev(), revision)) {
+            throw new BizException("BINDING_CHANGED", "实例或绑定修订已变化");
+        }
+        if (!snap.queryOnly() && snap.effectiveFrozen()) {
+            throw new BizException("FROZEN", "执行换版前二次复核发现实例 " + snap.relUnitGid() + " 已冻结，事务已回滚");
+        }
+    }
+
+    @Override
+    public void adoptVersion(long id, long from, long to, int revision, Long round) {
+        var snap = lockReadable(List.of(id), false, "TASK_SETTING").get(id);
+        verifyRebind(snap, from, revision);
+        var def = templates.getVersionDefinition(to);
+        if (!def.isPublished() || !Objects.equals(templates.latestPublishedVersion(def.tmplGid()), to)
+                || ("TASK".equals(def.scopeType()) && !Objects.equals(def.ownerTaskGid(), snap.taskGid()))
+                || def.isQueryOnly() != snap.queryOnly() || (round == null) != snap.queryOnly()) {
+            throw new BizException("CONTEXT_MISMATCH", "换版目标或审批轮次不匹配");
+        }
+        instances.adopt(id, to, revision + 1, round, initBlockStateMap(def.blocks()),
+                Timestamp.from(Instant.now()), UserContext.require().getUsername());
+    }
+
+    private Map<String, Object> initBlockStateMap(List<Map<String, Object>> blocks) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        if (blocks != null) {
+            for (Map<String, Object> b : blocks) {
+                Map<String, Object> st = new LinkedHashMap<>();
+                st.put("dataRev", 1);
+                st.put("fillStatus", "NOT_STARTED");
+                st.put("completeness", "COMPLETE");
+                st.put("validationStatus", "UNKNOWN");
+                st.put("dependencyStale", false);
+                map.put(String.valueOf(b.get("blockKey")), st);
+            }
+        }
+        return map;
+    }
 }

@@ -2,6 +2,8 @@
 id: job-audit
 title: 异步作业与变更审计
 files:
+  - backend/src/main/java/com/pipeline/report/kernel/audit/AuditTrailService.java
+  - backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionRepository.java
   - backend/src/test/java/com/pipeline/report/RouteAHardeningTest.java
   - frontend/src/views/audit/AuditLogView.vue
   - frontend/src/domains/job/index.ts
@@ -42,6 +44,8 @@ T14 同步说明　明细取数的异步入口已迁入 `FetchExecutionControlle
 | GET | `/api/v1/jobs/{jobGid}` | `JobAndAuditController#getJob` |
 
 ## 规则、落点与易错点
+
+- 版本复制通过 `ExecutionLedgerService#findRequest` 校验请求哈希并回放结果。任务配置通过 `AuditTrailService` 追加审计，与业务写入共享事务。
 
 - `FetchExecutionController#previewFetch` 仅在明细 `directCommit=true` 且来源行数大于 5000 时创建 `FETCH_COMMIT` 作业，返回 `ASYNC` 和 `asyncJobGid`。5000 行仍同步提交。该判断直接使用常量。
 - `AsyncJobService#runAsync` 传入调用人快照，执行后清理用户上下文。`OOS_PC_RPT_ASYNC_JOB` 由 PENDING 经 RUNNING 进入 COMPLETED 或 FAILED。查看最终结果后再判定业务成功。

@@ -610,4 +610,14 @@ public class TemplateCatalogService implements TemplateFacade {
     public List<Map<String, Object>> listEnabledEnumDicts() {
         return catalogResourceRepository.listEnabledEnumDicts();
     }
+
+    @Override
+    public Long latestPublishedVersion(Long tmplGid) {
+        return templateRepository.findLatestVersionGid(tmplGid);
+    }
+
+    @Override
+    public Map<Long, BindingSummary> bindingSummaries(List<Long> versions) {
+        return templateRepository.bindingSummaries(versions);
+    }
 }

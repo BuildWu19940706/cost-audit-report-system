@@ -11,7 +11,7 @@ import java.util.*;
 
 @Service("kernelAuditLogService")
 @RequiredArgsConstructor
-public class AuditLogService {
+public class AuditLogService implements AuditTrailService {
 
     private final AuditLogRepository repository;
     private final OrgAdapter orgAdapter;
