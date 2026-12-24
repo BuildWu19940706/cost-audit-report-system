@@ -1,12 +1,14 @@
 package com.pipeline.report.module.ops.application;
+import com.pipeline.report.module.template.facade.EntityCatalogMeta;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.job.AuditLogService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.kernel.audit.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -49,16 +51,17 @@ public class OfflineTemplateRebuildService {
             "OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA");
 
     private final JdbcTemplate jdbcTemplate;
-    private final MenuAuthAdapter authAdapter;
-    private final TemplateService templateService;
-    private final TaskBindingService taskBindingService;
+    private final MenuAuthPort authAdapter;
+    private final TemplateCatalogService templateCatalogService;
+    private final TemplateExcelImportService templateExcelImportService;
+    private final BindingUseCase bindingUseCase;
     private final AuditLogService auditLogService;
 
     /** CR-016：固定表 + 实体目录表动态拼接，避免目录新增表被重建守卫漏检。 */
     private List<String> dataTables() {
         List<String> tables = new ArrayList<>(FIXED_DATA_TABLES);
-        for (Map<String, Object> catalog : templateService.listEntityDataCatalogs()) {
-            tables.add(String.valueOf(catalog.get("table")));
+        for (EntityCatalogMeta catalog : templateCatalogService.listEntityDataCatalogs()) {
+            tables.add(catalog.table());
         }
         return tables;
     }
@@ -89,7 +92,7 @@ public class OfflineTemplateRebuildService {
         log.info("[CR-012] 模板重建备份已写入 {}", backup);
 
         deleteMaterialsAndTemplates(plan);
-        Map<String, Object> imported = templateService.importT1Templates(true);
+        Map<String, Object> imported = templateExcelImportService.importT1Templates(true);
         Map<String, Object> restored = restoreBindings(plan);
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -243,7 +246,7 @@ public class OfflineTemplateRebuildService {
             if (rebuildGids.contains(consumerGid)) continue;
             Map<String, Object> expr;
             try {
-                expr = JsonUtils.parseMap(row.get("EXPRESSION_JSON"));
+                expr = JsonCodec.parseMap(row.get("EXPRESSION_JSON"));
             } catch (RuntimeException ignored) {
                 continue;
             }
@@ -259,7 +262,7 @@ public class OfflineTemplateRebuildService {
             }
         }
         for (Long gid : tmplGids) {
-            List<String> fp = templateService.fetchProfileReferrersForRebuild(gid);
+            List<String> fp = templateCatalogService.fetchProfileReferrers(gid);
             if (!fp.isEmpty()) {
                 plan.fetchProfileMessages.add(codeByGid.getOrDefault(gid, "模板#" + gid)
                         + " 被取数方案引用: " + String.join("、", fp));
@@ -285,7 +288,7 @@ public class OfflineTemplateRebuildService {
             snap.put("allowProxyFill", b.get("ALLOW_PROXY_FILL") == null || ((Number) b.get("ALLOW_PROXY_FILL")).intValue() == 1);
             snap.put("isComAnn", b.get("IS_COM_ANN") != null && ((Number) b.get("IS_COM_ANN")).intValue() == 1);
             snap.put("sourceIndexCompId", b.get("COMP_ID"));
-            snap.put("sourcePolicy", JsonUtils.parseMap(b.get("SOURCE_POLICY_JSON")));
+            snap.put("sourcePolicy", JsonCodec.parseMap(b.get("SOURCE_POLICY_JSON")));
             List<Map<String, Object>> scopeSnaps = new ArrayList<>();
             for (Map<String, Object> s : plan.scopes) {
                 if (((Number) s.get("BINDING_GID")).longValue() != bindingGid) continue;
@@ -361,7 +364,7 @@ public class OfflineTemplateRebuildService {
         }
         // 模板定义按版本级联删除（复用 CR-008 的删除口径），S29 同样删除后不再登记
         for (Map<String, Object> t : plan.templates) {
-            templateService.deleteTemplate(((Number) t.get("TMPL_GID")).longValue());
+            templateCatalogService.deleteTemplate(((Number) t.get("TMPL_GID")).longValue());
         }
     }
 
@@ -383,7 +386,7 @@ public class OfflineTemplateRebuildService {
             String materialName = snap.get("materialName") == null ? String.valueOf(snap.get("costMonitorId"))
                     : String.valueOf(snap.get("materialName"));
             List<String> compIds = (List<String>) snap.get("scopeCompIds");
-            Map<String, Object> reg = taskBindingService.registerNewMaterial(taskGid,
+            Map<String, Object> reg = bindingUseCase.registerNewMaterial(taskGid,
                     String.valueOf(snap.get("costMonitorId")), materialName,
                     snap.get("labelName") == null ? null : String.valueOf(snap.get("labelName")),
                     verGid, compIds, Boolean.TRUE.equals(snap.get("requireValidation")),
@@ -400,7 +403,7 @@ public class OfflineTemplateRebuildService {
             jdbcTemplate.update(
                     "UPDATE OOS_PC_RPT_TASK_BINDING SET SOURCE_POLICY_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
                             "WHERE BINDING_GID = ?",
-                    JsonUtils.toJson(snap.get("sourcePolicy") == null ? Map.of() : snap.get("sourcePolicy")),
+                    JsonCodec.toJson(snap.get("sourcePolicy") == null ? Map.of() : snap.get("sourcePolicy")),
                     Timestamp.from(Instant.now()), UserContext.require().getUsername(), newBindingGid);
             for (Map<String, Object> s : (List<Map<String, Object>>) snap.get("scopes")) {
                 jdbcTemplate.update(
@@ -432,7 +435,7 @@ public class OfflineTemplateRebuildService {
             backup.put("rounds", plan.rounds);
             backup.put("dataRowCounts", plan.dataRowCounts);
             Path file = dir.resolve("template-rebuild-" + System.currentTimeMillis() + ".json");
-            Files.writeString(file, JsonUtils.toJson(backup), StandardCharsets.UTF_8);
+            Files.writeString(file, JsonCodec.toJson(backup), StandardCharsets.UTF_8);
             return file;
         } catch (Exception e) {
             throw new BizException("REBUILD_FAILED", "重建前备份文件写入失败，已中止: " + e.getMessage());

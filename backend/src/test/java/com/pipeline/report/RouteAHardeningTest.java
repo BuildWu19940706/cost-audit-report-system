@@ -1,25 +1,39 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.template.domain.BundlePlanner;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.api.ValidationIssue;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.value.DecimalUtils;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.kernel.asyncjob.AsyncJobRepository;
+import com.pipeline.report.module.calc.facade.CalcFacade;
+import com.pipeline.report.module.calc.application.CalculateUseCase;
+import com.pipeline.report.module.excel.application.StageImportUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.excel.application.CommitImportUseCase;
+import com.pipeline.report.module.task.application.DataVersionUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.approval.application.ApprovalUseCase;
+import com.pipeline.report.module.approval.facade.ApprovalFacade;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateBundleService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.*;
-import com.pipeline.report.module.approval.ApprovalService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
 import com.pipeline.report.module.approval.application.ReopenMaterialUseCase;
-import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.excel.ExcelService;
 import com.pipeline.report.module.query.web.MetaQueryController;
 import com.pipeline.report.module.query.web.QueryReportController;
 import com.pipeline.report.module.query.web.WorkspaceQueryController;
-import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.job.AsyncJobService;
-import com.pipeline.report.module.job.AuditLogService;
+import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.job.JobAndAuditController;
-import com.pipeline.report.module.task.TaskAndVersionService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.query.QueryReportService;
-import com.pipeline.report.module.template.TemplateController;
-import com.pipeline.report.module.template.TemplateExcelImportService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.module.query.application.QueryReportService;
+import com.pipeline.report.module.template.web.TemplateCatalogController;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
@@ -49,24 +63,33 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class RouteAHardeningTest {
 
-    @Autowired private MenuAuthAdapter authAdapter;
+    @Autowired private MenuAuthPort authAdapter;
     @Autowired private MetaQueryController metaController;
-    @Autowired private TemplateService templateService;
-    @Autowired private TemplateController templateController;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplateBundleService templateBundleService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateCatalogController templateController;
     @Autowired private QueryReportService queryReportService;
     @Autowired private TemplateExcelImportService templateExcelImportService;
-    @Autowired private TaskBindingService taskBindingService;
-    @Autowired private TaskAndVersionService taskAndVersionService;
-    @Autowired private MaterialFillService fillService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private DataVersionUseCase dataVersionUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private InstanceStateUseCase instanceStateUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private WorkspaceQueryController materialController;
-    @Autowired private ApprovalService approvalService;
+    @Autowired private ApprovalFacade approvalFacade;
+    @Autowired private ApprovalUseCase approvalUseCase;
     @Autowired private ReopenMaterialUseCase reopenMaterialUseCase;
-    @Autowired private CalcAndValidateService calcService;
-    @Autowired private ExcelService excelService;
+    @Autowired private CalculateUseCase calculateUseCase;
+    @Autowired private CalcFacade calcFacade;
+    @Autowired private CommitImportUseCase commitImportUseCase;
+    @Autowired private ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired private StageImportUseCase stageImportUseCase;
     @Autowired private JobAndAuditController jobAndAuditController;
     @Autowired private QueryReportController queryReportController;
-    @Autowired private AsyncJobService asyncJobService;
+    @Autowired private AsyncJobRepository asyncJobRepository;
     @Autowired private AuditLogService auditLogService;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -98,7 +121,7 @@ class RouteAHardeningTest {
         assertTrue(enums.stream().anyMatch(e -> "DICT_SERVICE_TYPE".equals(e.get("code"))));
 
         // 2. 创建三类实体明细模板并验证全部核心金额/业务列 100% 落库与回读（零静默丢数）
-        Map<String, Object> assetTmpl = templateService.createTemplate(Map.of(
+        Map<String, Object> assetTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "RA_ENTITY_ASSET_01",
                 "tmplName", "路线A特殊资产实体测试表",
                 "scopeType", "COMMON",
@@ -108,15 +131,15 @@ class RouteAHardeningTest {
                 ))
         ));
         Long assetVerGid = ((Number) assetTmpl.get("tmplVersionGid")).longValue();
-        templateService.publishDraft(assetVerGid, ((Number) assetTmpl.get("draftRev")).intValue(), "PUB-RA-ASSET");
+        templatePublishService.publishDraft(assetVerGid, ((Number) assetTmpl.get("draftRev")).intValue(), "PUB-RA-ASSET");
 
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "RA-ENT-01", "特殊资产测试资料", "", assetVerGid, List.of("ORG_EAST"), false);
         Long srcIdxGid = ((Number) reg.get("sourceIndexGid")).longValue();
         Long relGid = findInstanceGid(1001L, 2001L, srcIdxGid, "ORG_EAST");
 
         login("east_filler");
-        Map<String, Object> saved = fillService.saveBlockData(relGid, "BLK_ASSET", Map.of(
+        Map<String, Object> saved = saveBlockUseCase.saveBlockData(relGid, "BLK_ASSET", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of(
                         "ASSET_CODE", "AST-999",
@@ -146,7 +169,7 @@ class RouteAHardeningTest {
 
         // 4. 验证目录外编码/物理列在保存阶段即显式拒绝（CR-012：实体字段必须是目录物理列，杜绝静默丢数）
         login("admin");
-        Map<String, Object> badTmpl = templateService.createTemplate(Map.of(
+        Map<String, Object> badTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "RA_BAD_ENTITY_COL",
                 "tmplName", "错配物理列测试表",
                 "scopeType", "COMMON",
@@ -162,7 +185,7 @@ class RouteAHardeningTest {
                 "dataType", "NUMBER", "storagePath", "NON_EXISTENT_COL_XYZ", "visible", true, "editable", true));
         badBlocks.get(0).put("fields", badFields);
         BizException schemaEx = assertThrows(BizException.class,
-                () -> templateService.saveDraft(badVerGid, Map.of("blocks", badBlocks)));
+                () -> templateDraftService.saveDraft(badVerGid, Map.of("blocks", badBlocks)));
         assertEquals("ENTITY_FIELD_UNKNOWN", schemaEx.getCode());
     }
 
@@ -170,12 +193,12 @@ class RouteAHardeningTest {
     @SuppressWarnings("unchecked")
     void test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules() {
         login("admin");
-        templateService.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
 
         // 检查表 1-1（S03）：保留稳定 fieldKey、节标题 cellConfig、以及 30 条 expressionRules
         Long s03VerGid = jdbcTemplate.queryForObject(
                 "SELECT LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_CODE = 'COST_0e182f78_S03'", Long.class);
-        Map<String, Object> s03 = templateService.getVersionDetail(s03VerGid);
+        Map<String, Object> s03 = templateDraftService.getVersionDetail(s03VerGid);
         Map<String, Object> s03Blk = ((List<Map<String, Object>>) s03.get("blocks")).get(0);
         List<Map<String, Object>> s03Fields = (List<Map<String, Object>>) s03Blk.get("fields");
         assertTrue(s03Fields.stream().anyMatch(f -> "COST_0e182f78_S03_MAIN:FIELD:B".equals(f.get("fieldKey"))));
@@ -201,7 +224,7 @@ class RouteAHardeningTest {
         // 检查表 4-16（S32）：105 行默认说明文字与只读覆盖保留
         Long s32VerGid = jdbcTemplate.queryForObject(
                 "SELECT LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_CODE = 'COST_0e182f78_S32'", Long.class);
-        Map<String, Object> s32 = templateService.getVersionDetail(s32VerGid);
+        Map<String, Object> s32 = templateDraftService.getVersionDetail(s32VerGid);
         Map<String, Object> s32Blk = ((List<Map<String, Object>>) s32.get("blocks")).get(0);
         List<Map<String, Object>> s32Items = (List<Map<String, Object>>) s32Blk.get("items");
         Map<String, Object> loss105 = s32Items.stream().filter(i -> "LOSS_105".equals(i.get("itemCode"))).findFirst().orElseThrow();
@@ -211,7 +234,7 @@ class RouteAHardeningTest {
         // 检查表 3-8（S13）：保留 attributes（如 COL_B = 政府无偿投入或移交）
         Long s13VerGid = jdbcTemplate.queryForObject(
                 "SELECT LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_CODE = 'COST_0e182f78_S13'", Long.class);
-        Map<String, Object> s13 = templateService.getVersionDetail(s13VerGid);
+        Map<String, Object> s13 = templateDraftService.getVersionDetail(s13VerGid);
         Map<String, Object> s13Blk0 = ((List<Map<String, Object>>) s13.get("blocks")).get(0);
         Map<String, Object> s13Row6 = ((List<Map<String, Object>>) s13Blk0.get("items")).stream()
                 .filter(i -> "ROW_6".equals(i.get("itemCode"))).findFirst().orElseThrow();
@@ -223,22 +246,22 @@ class RouteAHardeningTest {
     @SuppressWarnings("unchecked")
     void test02b_T1BasicInfoProfitChainCalcAndValidate() {
         login("admin");
-        templateService.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
         Long s03VerGid = jdbcTemplate.queryForObject(
                 "SELECT LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_CODE = 'COST_0e182f78_S03'", Long.class);
-        Map<String, Object> s03Blk = ((List<Map<String, Object>>) templateService.getVersionDetail(s03VerGid).get("blocks")).get(0);
+        Map<String, Object> s03Blk = ((List<Map<String, Object>>) templateDraftService.getVersionDetail(s03VerGid).get("blocks")).get(0);
         Map<String, String> itemKeyByCode = new HashMap<>();
         for (Map<String, Object> it : (List<Map<String, Object>>) s03Blk.get("items")) {
             itemKeyByCode.put(String.valueOf(it.get("itemCode")), String.valueOf(it.get("itemKey")));
         }
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "RA-T1-PROFIT", "1-1利润链计算与校验", "", s03VerGid, List.of("ORG_EAST"), false);
         Long rel = findInstanceGid(1001L, 2001L, ((Number) reg.get("sourceIndexGid")).longValue(), "ORG_EAST");
         String blockKey = String.valueOf(s03Blk.get("blockKey"));
 
         // 1. 计算目标单元格受写保护：营业总成本、利润总额不允许人工直填（AT81）
         login("east_filler");
-        BizException calcCellEx = assertThrows(BizException.class, () -> fillService.saveBlockData(rel, blockKey, Map.of(
+        BizException calcCellEx = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, blockKey, Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", itemKeyByCode.get("ROW_19"), "values", Map.of("COL_B", "501")))
         )));
@@ -256,18 +279,18 @@ class RouteAHardeningTest {
         for (String[] pair : seed) {
             seedRows.add(Map.of("itemKey", itemKeyByCode.get(pair[0]), "values", Map.of("COL_B", pair[1])));
         }
-        fillService.saveBlockData(rel, blockKey, Map.of("periodKey", "TASK_PERIOD", "rows", seedRows));
+        saveBlockUseCase.saveBlockData(rel, blockKey, Map.of("periodKey", "TASK_PERIOD", "rows", seedRows));
 
         // 3. 校验：命中营业利润勾稽不一致，其余规则不在本用例断言范围（AT81）
-        Map<String, Object> badVal = calcService.validateMaterial(rel, "TASK_PERIOD");
+        Map<String, Object> badVal = calcFacade.executeValidate(rel, "TASK_PERIOD");
         List<ValidationIssue> badIssues = (List<ValidationIssue>) badVal.get("issues");
         assertTrue(badIssues.stream().anyMatch(i -> "BASIC_OPERATING_PROFIT_COST_0e182f78_S03_MAIN:FIELD:B".equals(i.getRuleKey())));
         assertEquals(false, badVal.get("passed"));
 
         // 4. 计算：两条 CALC 写入营业总成本 500、利润总额 360，人工无法直填的合计由系统补出（AT81）
-        calcService.executeCalculate(rel, blockKey, "TASK_PERIOD", null, false);
+        calculateUseCase.executeCalculate(rel, blockKey, "TASK_PERIOD", null, false, null);
         Map<String, Object> valuesByCode = new HashMap<>();
-        for (Map<String, Object> row : (List<Map<String, Object>>) fillService
+        for (Map<String, Object> row : (List<Map<String, Object>>) fillDataFacade
                 .loadBlockRows(rel, s03Blk, "TASK_PERIOD", 1, 1000).get("rows")) {
             valuesByCode.put(String.valueOf(row.get("itemCode")), ((Map<String, Object>) row.get("values")).get("COL_B"));
         }
@@ -275,7 +298,7 @@ class RouteAHardeningTest {
         assertEquals(0, DecimalUtils.parse(valuesByCode.get("ROW_37")).compareTo(DecimalUtils.parse("360")));
 
         // 5. 复算后利润链四条规则全部通过
-        Map<String, Object> okVal = calcService.validateMaterial(rel, "TASK_PERIOD");
+        Map<String, Object> okVal = calcFacade.executeValidate(rel, "TASK_PERIOD");
         List<ValidationIssue> okIssues = (List<ValidationIssue>) okVal.get("issues");
         Set<String> profitRules = Set.of(
                 "BASIC_TOTAL_COST_COST_0e182f78_S03_MAIN:FIELD:B",
@@ -291,7 +314,7 @@ class RouteAHardeningTest {
         login("admin");
         Map<String, Object> tmpl = createSimpleDimTemplate("RA_A12_TEST");
         Long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "RA-A12", "A12与安全验收表", "", verGid, List.of("ORG_EAST", "ORG_NORTH"), true);
         Long srcIdxGid = ((Number) reg.get("sourceIndexGid")).longValue();
         Long eastRel = findInstanceGid(1001L, 2001L, srcIdxGid, "ORG_EAST");
@@ -299,63 +322,63 @@ class RouteAHardeningTest {
 
         // 1. AT65：空表直接提报必须被拦截；声明 NO_BUSINESS 后可提报
         login("north_filler");
-        assertThrows(BizException.class, () -> approvalService.submit(northRel, "LEGAL", null, false, "AT65-EMPTY-FAIL"));
-        fillService.setBusinessState(northRel, "NO_BUSINESS", null);
-        Map<String, Object> nbSub = approvalService.submit(northRel, "LEGAL", null, false, "AT65-NB-OK");
+        assertThrows(BizException.class, () -> approvalUseCase.submit(northRel, "LEGAL", null, "AT65-EMPTY-FAIL"));
+        instanceStateUseCase.setBusinessState(northRel, "NO_BUSINESS", null);
+        Map<String, Object> nbSub = approvalUseCase.submit(northRel, "LEGAL", null, "AT65-NB-OK");
         assertEquals("LEGAL_AUDIT", nbSub.get("processNode"));
 
         // 2. 强校验不可被空 BLOCK_STATE_JSON 绕过
         login("east_filler");
-        Map<String, Object> saveRes = fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        Map<String, Object> saveRes = saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amtA", "100", "amtB", "50")))
         ));
         int rev1 = ((Number) saveRes.get("dataRev")).intValue();
 
         // 乐观锁 CAS：传入过期 expectedDataRev 抛 REV_CONFLICT
-        BizException revEx = assertThrows(BizException.class, () -> fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        BizException revEx = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "expectedDataRev", rev1 - 1,
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amtA", "200")))
         )));
         assertEquals("REV_CONFLICT", revEx.getCode());
 
         // 开启强校验且尚未校验时提报必须被阻断
-        assertThrows(BizException.class, () -> approvalService.submit(eastRel, "LEGAL", rev1, true, "SUB-NO-VAL"));
-        calcService.validateMaterial(eastRel, "TASK_PERIOD");
+        assertThrows(BizException.class, () -> approvalUseCase.submit(eastRel, "LEGAL", rev1, "SUB-NO-VAL"));
+        calcFacade.executeValidate(eastRel, "TASK_PERIOD");
 
         // 提报（法人口径直达 LEGAL_AUDIT） + 幂等重放 + 同 ID 变参拒绝
-        approvalService.submit(eastRel, "LEGAL", rev1, true, "SUB-IDEM-01");
-        Map<String, Object> replay = approvalService.submit(eastRel, "LEGAL", rev1, true, "SUB-IDEM-01");
+        approvalUseCase.submit(eastRel, "LEGAL", rev1, "SUB-IDEM-01");
+        Map<String, Object> replay = approvalUseCase.submit(eastRel, "LEGAL", rev1, "SUB-IDEM-01");
         assertTrue(Boolean.TRUE.equals(replay.get("idempotent")));
         BizException idemEx = assertThrows(BizException.class,
-                () -> approvalService.submit(eastRel, "MANAGEMENT", rev1, true, "SUB-IDEM-01"));
+                () -> approvalUseCase.submit(eastRel, "MANAGEMENT", rev1, "SUB-IDEM-01"));
         assertEquals("IDEMPOTENT_CONFLICT", idemEx.getCode());
 
         // 三岗互斥：纯复核员 east_reviewer 严禁在 LEGAL_AUDIT 节点越岗代审
         login("east_reviewer");
         BizException auditRoleEx = assertThrows(BizException.class,
-                () -> approvalService.review(eastRel, "PASS", "越岗尝试", "LEGAL_AUDIT", "REV-ILLEGAL-ROLE"));
+                () -> approvalUseCase.review(eastRel, "PASS", "越岗尝试", "LEGAL_AUDIT", "REV-ILLEGAL-ROLE"));
         assertEquals("FORBIDDEN", auditRoleEx.getCode());
 
         // 正常推进至 COMPLETED（办结）
         login("east_filler");
-        approvalService.review(eastRel, "PASS", "法人审核通过", "LEGAL_AUDIT", "REV-E-L1");
+        approvalUseCase.review(eastRel, "PASS", "法人审核通过", "LEGAL_AUDIT", "REV-E-L1");
         login("east_reviewer");
-        approvalService.review(eastRel, "PASS", "法人复核办结", "LEGAL_REVIEW", "REV-E-L2");
-        assertTrue(approvalService.evaluateQualification(eastRel).isQualified());
+        approvalUseCase.review(eastRel, "PASS", "法人复核办结", "LEGAL_REVIEW", "REV-E-L2");
+        assertTrue(approvalFacade.evaluateQualification(eastRel).qualified());
 
         // 3. A12 模式 A 验证：整版本冻结 + 单表解冻（纯物理锁）绝不改变 COMPLETED 与取数资格
         login("admin");
-        taskAndVersionService.setVersionFreeze(2001L, true);
+        dataVersionUseCase.setVersionFreeze(2001L, true);
         try {
             // 冻结只读态执行 validate 不写库
-            Map<String, Object> roVal = calcService.validateMaterial(eastRel, "TASK_PERIOD");
+            Map<String, Object> roVal = calcFacade.executeValidate(eastRel, "TASK_PERIOD");
             assertEquals(false, roVal.get("persisted"));
 
             // 单表解冻（纯物理锁）：审批节点仍为 COMPLETED、仍然严格只读、取数资格完好
-            Map<String, Object> unfreezeRes = fillService.setSingleFreeze(eastRel, false);
+            Map<String, Object> unfreezeRes = instanceStateUseCase.setSingleFreeze(eastRel, false);
             assertEquals("COMPLETED", unfreezeRes.get("processNode"));
-            assertTrue(approvalService.evaluateQualification(eastRel).isQualified());
-            assertThrows(BizException.class, () -> fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+            assertTrue(approvalFacade.evaluateQualification(eastRel).qualified());
+            assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                     "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amtA", "999")))
             )));
 
@@ -366,29 +389,27 @@ class RouteAHardeningTest {
             Map<String, Object> reopenRes = reopenMaterialUseCase.reopenCompleted(eastRel, "资产原值口径核减需重报");
             assertEquals("DRAFT", reopenRes.get("processNode"));
             assertEquals(true, reopenRes.get("freezeOverride"));
-            assertFalse(approvalService.evaluateQualification(eastRel).isQualified());
+            assertFalse(approvalFacade.evaluateQualification(eastRel).qualified());
 
-            List<Map<String, Object>> hist = approvalService.listApprovalHistory(eastRel);
+            List<Map<String, Object>> hist = approvalUseCase.listApprovalHistory(eastRel);
             assertTrue(hist.stream().anyMatch(h -> "REOPEN_RESET".equals(h.get("actionType"))));
 
             // 重开后即使整版本仍冻结，本表也可正常修改保存
-            Map<String, Object> editAfterReopen = fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+            Map<String, Object> editAfterReopen = saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                     "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amtA", "180")))
             ));
             assertTrue(Boolean.TRUE.equals(editAfterReopen.get("changed")));
         } finally {
-            taskAndVersionService.setVersionFreeze(2001L, false);
+            dataVersionUseCase.setVersionFreeze(2001L, false);
         }
 
         // 4. 模块内越权隔离验证：华北账号无法查询总部 query-reports/search，也无法偷看华东审批历史
         login("north_filler");
-        BizException queryIdor = assertThrows(BizException.class, () -> queryReportController.searchQueryReport(Map.of(
-                "resourceCode", "IF_MID_TRUST_REVENUE",
-                "params", Map.of("compCode", "1000")
-        )));
+        BizException queryIdor = assertThrows(BizException.class, () -> queryReportController.searchQueryReport(
+                new QueryReportController.SearchRequest("IF_MID_TRUST_REVENUE", Map.of("compCode", "1000"), null, null, null, null)));
         assertEquals("FORBIDDEN", queryIdor.getCode());
 
-        BizException histIdor = assertThrows(BizException.class, () -> approvalService.listApprovalHistory(eastRel));
+        BizException histIdor = assertThrows(BizException.class, () -> approvalUseCase.listApprovalHistory(eastRel));
         assertEquals("FORBIDDEN", histIdor.getCode());
 
         BizException auditIdor = assertThrows(BizException.class, () -> auditLogService.queryLogs(1001L, eastRel, null, null, 20));
@@ -399,7 +420,7 @@ class RouteAHardeningTest {
     @SuppressWarnings("unchecked")
     void test04_ExcelSyncKeysCrossUnitGuardAndServerPaginationPageNum() throws Exception {
         login("admin");
-        Map<String, Object> dtlTmpl = templateService.createTemplate(Map.of(
+        Map<String, Object> dtlTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "RA_DTL_SYNC_PAGE",
                 "tmplName", "路线A明细同步与真分页表",
                 "scopeType", "COMMON",
@@ -414,10 +435,10 @@ class RouteAHardeningTest {
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "amount", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true, "exportable", true),
                 Map.of("fieldKey", "FK_RMK", "fieldCode", "secretRemark", "fieldName", "内部备注", "dataType", "TEXT", "visible", true, "editable", true, "exportable", false)
         ));
-        Map<String, Object> saved = templateService.saveDraft(verGid, Map.of("blocks", blocks));
-        templateService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-RA-DTL");
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-RA-DTL");
 
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "RA-DTL-01", "明细同步与分页资料", "", verGid, List.of("ORG_EAST", "ORG_NORTH"), false);
         Long srcIdxGid = ((Number) reg.get("sourceIndexGid")).longValue();
         Long eastRel = findInstanceGid(1001L, 2001L, srcIdxGid, "ORG_EAST");
@@ -425,7 +446,7 @@ class RouteAHardeningTest {
 
         // 1. 华东写入 3 条明细（含未导出列 secretRemark）
         login("east_filler");
-        fillService.saveBlockData(eastRel, "BLK_DTL", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_DTL", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("values", Map.of("contractNo", "HT-01", "amount", "100", "secretRemark", "保留备注A")),
@@ -435,7 +456,7 @@ class RouteAHardeningTest {
         ));
 
         // 2. 导出原版式 Excel，并修改：HT-01 改金额为 150、删除 HT-02、新增 HT-04（金额 400）
-        byte[] exported = excelService.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD");
+        byte[] exported = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
         byte[] modifiedBytes;
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(exported));
              ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
@@ -466,17 +487,17 @@ class RouteAHardeningTest {
         // 3. 跨单位拦截：华北尝试导入华东导出的 Excel 必须拒绝
         login("north_filler");
         BizException crossUnitEx = assertThrows(BizException.class,
-                () -> excelService.previewImport(northRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo")));
+                () -> stageImportUseCase.previewImport(northRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo"), null, null));
         assertEquals("CONTEXT_MISMATCH", crossUnitEx.getCode());
 
         // 4. 华东按 contractNo 主键执行 SYNC_KEYS 预检并提交
         login("east_filler");
-        Map<String, Object> prev = excelService.previewImport(eastRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo"));
+        Map<String, Object> prev = stageImportUseCase.previewImport(eastRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo"), null, null);
         assertEquals(1, ((Number) prev.get("insertCount")).intValue());
         assertEquals(2, ((Number) prev.get("updateCount")).intValue());
         assertEquals(1, ((Number) prev.get("deleteCount")).intValue());
 
-        excelService.commitImport(((Number) prev.get("execGid")).longValue());
+        commitImportUseCase.commitImport(((Number) prev.get("execGid")).longValue());
         Map<String, Object> afterSync = workspaceQuery.getMaterialDetail(eastRel, "BLK_DTL", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> syncedRows = (List<Map<String, Object>>) ((Map<String, Object>) afterSync.get("data")).get("rows");
         assertEquals(3, syncedRows.size());
@@ -496,15 +517,15 @@ class RouteAHardeningTest {
         for (int i = 1; i <= 125; i++) {
             bulk125.add(Map.of("values", Map.of("contractNo", String.format("NB-%03d", i), "amount", String.valueOf(i * 10))));
         }
-        fillService.saveBlockData(northRel, "BLK_DTL", Map.of("periodKey", "TASK_PERIOD", "rows", bulk125));
+        saveBlockUseCase.saveBlockData(northRel, "BLK_DTL", Map.of("periodKey", "TASK_PERIOD", "rows", bulk125));
 
-        Map<String, Object> p1 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 1, null, 50).getData();
+        Map<String, Object> p1 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 1, null, 50).getData().fields();
         Map<String, Object> p1Data = (Map<String, Object>) p1.get("data");
         assertEquals(125, ((Number) p1Data.get("total")).intValue());
         assertEquals(1, ((Number) p1Data.get("pageNum")).intValue());
         assertEquals(50, ((List<?>) p1Data.get("rows")).size());
 
-        Map<String, Object> p3 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 3, null, 50).getData();
+        Map<String, Object> p3 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 3, null, 50).getData().fields();
         Map<String, Object> p3Data = (Map<String, Object>) p3.get("data");
         assertEquals(125, ((Number) p3Data.get("total")).intValue());
         assertEquals(3, ((Number) p3Data.get("pageNum")).intValue());
@@ -515,7 +536,7 @@ class RouteAHardeningTest {
     @SuppressWarnings("unchecked")
     void test05_InBlockDagTopoOrderAndCircularDetection() {
         login("admin");
-        Map<String, Object> tmpl = templateService.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "RA_DAG_CALC",
                 "tmplName", "块内公式拓扑测试表",
                 "scopeType", "COMMON",
@@ -546,16 +567,16 @@ class RouteAHardeningTest {
                         )),
                         "aggPhase", "RECALCULATE", "config", Map.of())
         ));
-        Map<String, Object> saved = templateService.saveDraft(verGid, Map.of("blocks", blocks));
-        templateService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-RA-DAG");
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-RA-DAG");
 
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "RA-DAG-01", "DAG测试资料", "", verGid, List.of("ORG_EAST"), false);
         Long relGid = findInstanceGid(1001L, 2001L, ((Number) reg.get("sourceIndexGid")).longValue(), "ORG_EAST");
 
         login("east_filler");
-        fillService.saveBlockData(relGid, "BLK_DAG", Map.of("rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("a", "5")))));
-        calcService.executeCalculate(relGid, "BLK_DAG", "TASK_PERIOD", null, false);
+        saveBlockUseCase.saveBlockData(relGid, "BLK_DAG", Map.of("rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("a", "5")))));
+        calculateUseCase.executeCalculate(relGid, "BLK_DAG", "TASK_PERIOD", null, false, null);
 
         Map<String, Object> detail = workspaceQuery.getMaterialDetail(relGid, "BLK_DAG", "TASK_PERIOD", 1, 20);
         Map<String, Object> row0Vals = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<String, Object>) detail.get("data")).get("rows")).get(0).get("values");
@@ -571,13 +592,13 @@ class RouteAHardeningTest {
         // 1. 验证 docs/templates/标准模板配置包示例.json 可直接预检、导入草稿并发布
         Path samplePath = Path.of("../docs/templates/标准模板配置包示例.json");
         assertTrue(Files.exists(samplePath), "标准模板配置包示例文件必须存在");
-        Map<String, Object> sampleBundle = JsonUtils.parseMap(Files.readString(samplePath));
+        Map<String, Object> sampleBundle = JsonCodec.parseMap(Files.readString(samplePath));
 
-        Map<String, Object> pre1 = templateService.previewConfigBundleImport(sampleBundle, 1001L);
+        Map<String, Object> pre1 = templateBundleService.previewConfigBundleImport(sampleBundle, 1001L);
         assertEquals(true, pre1.get("canImport"));
         assertEquals(2, ((Number) pre1.get("createdTemplateCount")).intValue());
 
-        Map<String, Object> imp1 = templateService.importConfigBundleToDraft(sampleBundle, 1001L);
+        Map<String, Object> imp1 = templateBundleService.importConfigBundleToDraft(sampleBundle, 1001L);
         assertEquals(2, ((Number) imp1.get("createdTemplateCount")).intValue());
         List<Map<String, Object>> imp1Items = (List<Map<String, Object>>) imp1.get("items");
 
@@ -585,22 +606,22 @@ class RouteAHardeningTest {
         List<Long> exportedTmplGids = new ArrayList<>();
         for (Map<String, Object> item : imp1Items) {
             Long draftVerGid = ((Number) item.get("draftVersionGid")).longValue();
-            Map<String, Object> vDet = templateService.getVersionDetail(draftVerGid);
+            Map<String, Object> vDet = templateDraftService.getVersionDetail(draftVerGid);
             assertEquals("DRAFT", vDet.get("versionState"));
-            templateService.publishDraft(draftVerGid, ((Number) vDet.get("draftRev")).intValue(), "PUB-SAMPLE-" + item.get("tmplCode"));
+            templatePublishService.publishDraft(draftVerGid, ((Number) vDet.get("draftRev")).intValue(), "PUB-SAMPLE-" + item.get("tmplCode"));
             exportedTmplGids.add(((Number) item.get("tmplGid")).longValue());
         }
 
         // 2. 一键批量导出这两张已发布模板（检查去环境物理 ID，仅保留 resourceCode）
-        Map<String, Object> exportedBundle = templateService.exportConfigBundle(exportedTmplGids, null, "PREFER_PUBLISHED");
-        assertEquals(TemplateService.CONFIG_BUNDLE_FORMAT, exportedBundle.get("schemaFormat"));
+        Map<String, Object> exportedBundle = templateBundleService.exportConfigBundle(exportedTmplGids, null, "PREFER_PUBLISHED");
+        assertEquals(BundlePlanner.CONFIG_BUNDLE_FORMAT, exportedBundle.get("schemaFormat"));
         assertEquals(2, ((Number) exportedBundle.get("templateCount")).intValue());
-        String exportedJson = JsonUtils.toJson(exportedBundle);
+        String exportedJson = JsonCodec.toJson(exportedBundle);
         assertTrue(exportedJson.contains("ENTITY_SPEC_ASSET"));
         assertTrue(exportedJson.contains("IF_MID_TRUST_REVENUE"));
 
         // 3. 原样导入回同环境 -> 无变动必须全部跳过且绝不生成草稿
-        Map<String, Object> noChangeImp = templateService.importConfigBundleToDraft(exportedBundle, 1001L);
+        Map<String, Object> noChangeImp = templateBundleService.importConfigBundleToDraft(exportedBundle, 1001L);
         assertEquals(2, ((Number) noChangeImp.get("skippedNoChangeCount")).intValue());
         assertEquals(0, ((Number) noChangeImp.get("createdDraftCount")).intValue());
         for (Long gid : exportedTmplGids) {
@@ -611,16 +632,16 @@ class RouteAHardeningTest {
         }
 
         // 4. 修改配置包中第 1 张模板名称与字段名、保持第 2 张不变 -> 仅第 1 张派生新草稿，第 2 张仍跳过
-        Map<String, Object> modifiedBundle = JsonUtils.parseMap(exportedJson);
+        Map<String, Object> modifiedBundle = JsonCodec.parseMap(exportedJson);
         List<Map<String, Object>> tmplList = (List<Map<String, Object>>) modifiedBundle.get("templates");
         tmplList.get(0).put("tmplName", "标准模板配置示范表（生产V2修订）");
 
-        Map<String, Object> diffImp = templateService.importConfigBundleToDraft(modifiedBundle, 1001L);
+        Map<String, Object> diffImp = templateBundleService.importConfigBundleToDraft(modifiedBundle, 1001L);
         assertEquals(1, ((Number) diffImp.get("createdDraftCount")).intValue());
         assertEquals(1, ((Number) diffImp.get("skippedNoChangeCount")).intValue());
 
         // 5. 再次重复导入同一份修改包 -> 命中已有草稿指纹一致，跳过不重复写入
-        Map<String, Object> repeatImp = templateService.importConfigBundleToDraft(modifiedBundle, 1001L);
+        Map<String, Object> repeatImp = templateBundleService.importConfigBundleToDraft(modifiedBundle, 1001L);
         assertEquals(2, ((Number) repeatImp.get("skippedNoChangeCount")).intValue());
         assertEquals(0, ((Number) repeatImp.get("updatedDraftCount")).intValue());
     }
@@ -681,9 +702,9 @@ class RouteAHardeningTest {
         assertEquals(3, ((Number) created.get("createdCount")).intValue());
         for (Map<String, Object> t : (List<Map<String, Object>>) created.get("created")) {
             Long verGid = ((Number) t.get("tmplVersionGid")).longValue();
-            Map<String, Object> verDet = templateService.getVersionDetail(verGid);
+            Map<String, Object> verDet = templateDraftService.getVersionDetail(verGid);
             assertEquals("DRAFT", verDet.get("versionState"));
-            templateService.publishDraft(verGid, ((Number) verDet.get("draftRev")).intValue(), "PUB-STD-" + t.get("tmplCode"));
+            templatePublishService.publishDraft(verGid, ((Number) verDet.get("draftRev")).intValue(), "PUB-STD-" + t.get("tmplCode"));
         }
 
         // 4. 强拦截测试 A：上传非标准自由表样 Excel -> 必须校验失败并提示下载标准模板
@@ -726,7 +747,7 @@ class RouteAHardeningTest {
         login("admin");
 
         // 1. 构造含 SECTION 分节只读行 + 纵向同列求和公式 + ENUM/DATE 字段的维度模板
-        Map<String, Object> tmpl = templateService.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "B1_HARDEN_DIM",
                 "tmplName", "批次1漏洞回归维度表",
                 "scopeType", "COMMON",
@@ -770,39 +791,39 @@ class RouteAHardeningTest {
                         "expression", Map.of("type", "EXPR_TEXT", "text", "amt * 2", "sources", List.of())
                 )
         ));
-        Map<String, Object> saved = templateService.saveDraft(verGid, Map.of("blocks", blocks));
-        templateService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-B1-HARDEN");
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-B1-HARDEN");
 
-        Map<String, Object> reg = taskBindingService.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "B1-M01", "批次1漏洞回归资料", "", verGid, List.of("ORG_EAST", "ORG_NORTH"), true);
         Long srcIdxGid = ((Number) reg.get("sourceIndexGid")).longValue();
         Long eastRel = findInstanceGid(1001L, 2001L, srcIdxGid, "ORG_EAST");
 
         // 2. 服务端校验：非法 ENUM / 非法 DATE / 篡改只读分节格均必须被拦截
         login("east_filler");
-        BizException badEnum = assertThrows(BizException.class, () -> fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        BizException badEnum = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amt", "10", "assetType", "INVALID_ENUM_VAL")))
         )));
         assertEquals("TYPE_CONSTRAINT", badEnum.getCode());
 
-        BizException badDate = assertThrows(BizException.class, () -> fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        BizException badDate = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amt", "10", "bizDate", "2025-13-45")))
         )));
         assertEquals("TYPE_CONSTRAINT", badDate.getCode());
 
-        BizException readonlyAttempt = assertThrows(BizException.class, () -> fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        BizException readonlyAttempt = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "rows", List.of(Map.of("itemKey", "IK_SEC", "values", Map.of("amt", "999")))
         )));
         assertEquals("READONLY_CELL", readonlyAttempt.getCode());
 
         // 3. 合法填报 + 纵向求和公式计算（不抛循环依赖）+ SECTION 分节行跳过必填不死锁
-        fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "rows", List.of(
                         Map.of("itemKey", "IK_1", "values", Map.of("amt", "100", "assetType", "PIPELINE", "bizDate", "2025-05-01")),
                         Map.of("itemKey", "IK_2", "values", Map.of("amt", "250", "assetType", "STATION", "bizDate", "2025-06"))
                 )
         ));
-        Map<String, Object> calcRes = calcService.executeCalculate(eastRel, "BLK_DIM", "TASK_PERIOD", null, false);
+        Map<String, Object> calcRes = calculateUseCase.executeCalculate(eastRel, "BLK_DIM", "TASK_PERIOD", null, false, null);
         assertEquals(2, ((Number) calcRes.get("evaluatedRules")).intValue());
 
         Map<String, Object> afterCalc = workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
@@ -812,11 +833,11 @@ class RouteAHardeningTest {
         assertEquals(0, new java.math.BigDecimal("350").compareTo(new java.math.BigDecimal(String.valueOf(totalVals.get("amt")))));
         assertEquals(0, new java.math.BigDecimal("700").compareTo(new java.math.BigDecimal(String.valueOf(totalVals.get("dblAmt")))));
 
-        Map<String, Object> valRes = calcService.validateMaterial(eastRel, "TASK_PERIOD");
+        Map<String, Object> valRes = calcFacade.executeValidate(eastRel, "TASK_PERIOD");
         assertTrue(Boolean.TRUE.equals(valRes.get("passed")), "SECTION只读分节行不应导致必填死锁: " + valRes.get("issues"));
 
         // 4. 异步作业组织越权隔离：华东创建的作业，华北账号禁止查看
-        Long eastJobGid = asyncJobService.createJob(1001L, eastRel, "IMPORT_TEST", 10, Map.of("note", "east"));
+        Long eastJobGid = asyncJobRepository.create(1001L, eastRel, "IMPORT_TEST", 10, Map.of("note", "east"), UserContext.require()).jobGid();
         login("north_filler");
         BizException jobIdor = assertThrows(BizException.class, () -> jobAndAuditController.getJob(eastJobGid));
         assertEquals("FORBIDDEN", jobIdor.getCode());
@@ -825,14 +846,14 @@ class RouteAHardeningTest {
 
         // 5. 未绑定查询接口的 QUERY 模板发布前检查必须拦截
         login("admin");
-        Map<String, Object> bareQry = templateService.createTemplate(Map.of(
+        Map<String, Object> bareQry = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "B1_BARE_QUERY",
                 "tmplName", "未绑接口查询表",
                 "scopeType", "COMMON",
                 "blocks", List.of(Map.of("blockKey", "BLK_Q", "blockName", "查询块", "tableType", "QUERY", "storageMode", "QUERY_ONLY"))
         ));
         Long bareQryVer = ((Number) bareQry.get("tmplVersionGid")).longValue();
-        List<ValidationIssue> qryIssues = templateService.checkDraft(bareQryVer);
+        List<ValidationIssue> qryIssues = templateDraftService.checkDraft(bareQryVer);
         assertTrue(qryIssues.stream().anyMatch(i -> "MISSING_QUERY_INTERFACE".equals(i.getCode())));
     }
 
@@ -845,36 +866,36 @@ class RouteAHardeningTest {
         assertTrue(indexes.containsAll(List.of("IDX_RPT_BINDING_TMPL_VER", "IDX_REL_UNIT_DATA_VER",
                 "IDX_RPT_APPR_ACT_ROUND_TYPE", "IDX_RPT_EXEC_REL_KIND_TIME", "IDX_RPT_CHG_LOG_ACTED_AT")));
 
-        int countBefore = ((Number) templateController.count().getData().get("count")).intValue();
+        long countBefore = templateController.count().getData().count();
         Map<String, Object> published = createSimpleDimTemplate("RA_BATCH2_PERF");
         long tmplGid = ((Number) published.get("tmplGid")).longValue();
         long version = ((Number) published.get("tmplVersionGid")).longValue();
-        taskBindingService.registerNewMaterial(1001L, "RA-B2", "批查验收", "", version, List.of("ORG_EAST"), false);
-        assertEquals(countBefore + 1, ((Number) templateController.count().getData().get("count")).intValue());
-        List<Map<String, Object>> templates = templateService.listTemplates(null, null, null);
+        bindingUseCase.registerNewMaterial(1001L, "RA-B2", "批查验收", "", version, List.of("ORG_EAST"), false);
+        assertEquals(countBefore + 1, templateController.count().getData().count());
+        List<Map<String, Object>> templates = templateCatalogService.listTemplates(null, null, null, null);
         Map<String, Object> summary = templates.stream().filter(t -> t.get("tmplGid").equals(tmplGid)).findFirst().orElseThrow();
         assertEquals(false, summary.get("queryOnly"));
         assertEquals(1, summary.get("blockCount"));
         assertEquals(1, summary.get("boundTaskCount"));
 
-        Map<String, Object> block = ((List<Map<String, Object>>) templateService.getVersionDetail(version).get("blocks")).get(0);
+        Map<String, Object> block = ((List<Map<String, Object>>) templateDraftService.getVersionDetail(version).get("blocks")).get(0);
         ((List<Map<String, Object>>) block.get("fields")).get(0).put("fieldName", "调用方改名");
         block.put("blockName", "调用方改块");
-        Map<String, Object> reread = ((List<Map<String, Object>>) templateService.getVersionDetail(version).get("blocks")).get(0);
+        Map<String, Object> reread = ((List<Map<String, Object>>) templateDraftService.getVersionDetail(version).get("blocks")).get(0);
         assertEquals("主表", reread.get("blockName"));
         assertNotEquals("调用方改名", ((List<Map<String, Object>>) reread.get("fields")).get(0).get("fieldName"));
-        Map<String, Object> draft = templateService.createDraftFromPublished(tmplGid, version);
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, version);
         long draftVersion = ((Number) draft.get("tmplVersionGid")).longValue();
         List<Map<String, Object>> draftBlocks = (List<Map<String, Object>>) draft.get("blocks");
         draftBlocks.get(0).put("blockName", "修改后草稿");
-        templateService.saveDraft(draftVersion, Map.of("blocks", draftBlocks));
-        assertEquals("修改后草稿", ((List<Map<String, Object>>) templateService.getVersionDetail(draftVersion).get("blocks")).get(0).get("blockName"));
-        List<Map<String, Object>> drafts = (List<Map<String, Object>>) templateService.getPublishOverview().get("drafts");
+        templateDraftService.saveDraft(draftVersion, Map.of("blocks", draftBlocks));
+        assertEquals("修改后草稿", ((List<Map<String, Object>>) templateDraftService.getVersionDetail(draftVersion).get("blocks")).get(0).get("blockName"));
+        List<Map<String, Object>> drafts = (List<Map<String, Object>>) templateCatalogService.getPublishOverview().get("drafts");
         Map<String, Object> overview = drafts.stream().filter(d -> d.get("tmplVersionGid").equals(draftVersion)).findFirst().orElseThrow();
         assertEquals(1, overview.get("blockCount"));
         assertEquals(4, overview.get("fieldCount"));
 
-        List<Map<String, Object>> bindings = taskBindingService.listTaskBindings(1001L);
+        List<Map<String, Object>> bindings = bindingUseCase.listTaskBindings(1001L);
         Map<String, Object> binding = bindings.stream().filter(b -> "RA-B2".equals(b.get("costMonitorId"))).findFirst().orElseThrow();
         assertEquals(false, binding.get("queryOnly"));
         assertEquals(1, binding.get("blockCount"));
@@ -900,7 +921,7 @@ class RouteAHardeningTest {
         assertEquals(3, all.size());
         assertEquals(1, ((List<?>) full.get("rows")).size());
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(
-                excelService.exportQueryReport(relGid, null, null, Map.of(), 1, 1)))) {
+                exportWorkbookUseCase.exportQueryReport(relGid, null, null, Map.of(), 1, 1)))) {
             Set<String> exported = new HashSet<>();
             for (Row row : workbook.getSheetAt(0)) exported.add(row.getCell(0).toString());
             for (Map<String, Object> row : all) {
@@ -908,7 +929,7 @@ class RouteAHardeningTest {
             }
         }
         List<Long> tooMany = java.util.stream.LongStream.rangeClosed(1, 51).boxed().toList();
-        BizException limit = assertThrows(BizException.class, () -> excelService.exportMergedPresentation(tooMany, "TASK_PERIOD"));
+        BizException limit = assertThrows(BizException.class, () -> exportWorkbookUseCase.exportMergedPresentation(tooMany, "TASK_PERIOD"));
         assertEquals("LIMIT_EXCEEDED", limit.getCode());
     }
 
@@ -917,17 +938,17 @@ class RouteAHardeningTest {
         login("admin");
         Map<String, Object> published = createSimpleDimTemplate("RA_BATCH3_REJECT");
         long version = ((Number) published.get("tmplVersionGid")).longValue();
-        Map<String, Object> binding = taskBindingService.registerNewMaterial(
+        Map<String, Object> binding = bindingUseCase.registerNewMaterial(
                 1001L, "RA-B3", "华东折旧费用表", "", version, List.of("ORG_EAST"), false);
         long instance = findInstanceGid(1001L, 2001L, ((Number) binding.get("sourceIndexGid")).longValue(), "ORG_EAST");
 
         login("east_filler");
-        fillService.saveBlockData(instance, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(instance, "BLK_DIM", Map.of(
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("amtA", "100")))));
-        assertEquals("MGMT_AUDIT", approvalService.submit(instance, "MANAGEMENT", null, fillService.hasAnyBusinessData(instance), "B3-SUB-1").get("processNode"));
+        assertEquals("MGMT_AUDIT", approvalUseCase.submit(instance, "MANAGEMENT", null, "B3-SUB-1").get("processNode"));
         login("admin");
         String comment = "请核实折旧费用口径";
-        assertEquals("MGMT_FILL", approvalService.review(instance, "RETURN", comment, "MGMT_AUDIT", "B3-RET").get("processNode"));
+        assertEquals("MGMT_FILL", approvalUseCase.review(instance, "RETURN", comment, "MGMT_AUDIT", "B3-RET").get("processNode"));
 
         login("east_filler");
         Map<String, Object> detail = workspaceQuery.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
@@ -938,7 +959,7 @@ class RouteAHardeningTest {
         assertEquals("MGMT_FILL", feedback.get("toNode"));
         assertNotNull(feedback.get("actedAt"));
 
-        assertEquals("MGMT_AUDIT", approvalService.submit(instance, "MANAGEMENT", null, fillService.hasAnyBusinessData(instance), "B3-SUB-2").get("processNode"));
+        assertEquals("MGMT_AUDIT", approvalUseCase.submit(instance, "MANAGEMENT", null, "B3-SUB-2").get("processNode"));
         detail = workspaceQuery.getMaterialDetail(instance, "BLK_DIM", "TASK_PERIOD", 1, 20);
         assertTrue(detail.containsKey("latestReject"));
         assertNull(detail.get("latestReject"));
@@ -946,7 +967,7 @@ class RouteAHardeningTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> createSimpleDimTemplate(String code) {
-        Map<String, Object> created = templateService.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "测试维度模板_" + code,
                 "scopeType", "COMMON",
@@ -961,7 +982,7 @@ class RouteAHardeningTest {
                 Map.of("fieldKey", "FK_B", "fieldCode", "amtB", "fieldName", "金额B", "dataType", "NUMBER", "visible", true, "editable", true)
         ));
         blocks.get(0).put("items", List.of(Map.of("itemKey", "IK_1", "itemCode", "01", "itemName", "测试指标")));
-        Map<String, Object> saved = templateService.saveDraft(verGid, Map.of("blocks", blocks));
-        return templateService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        return templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
     }
 }

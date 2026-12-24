@@ -1,12 +1,12 @@
 package com.pipeline.report.module.approval.application;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.audit.AuditLogService;
-import com.pipeline.report.kernel.guard.ApprovalInstancePort;
-import com.pipeline.report.kernel.guard.ApprovalInstancePort.*;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade.*;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
-import com.pipeline.report.kernel.guard.InstanceBusinessDataPort;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.kernel.period.PeriodResolver;
@@ -23,7 +23,6 @@ import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.shared.value.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,10 +46,10 @@ public class ApprovalUseCase implements ApprovalFacade {
     private final ApprovalActionRepository actionRepository;
     private final SnowflakeIdGenerator idGenerator;
     private final WriteGuardService writeGuard;
-    private final MenuAuthAdapter authAdapter;
-    private final ApprovalInstancePort instances;
+    private final MenuAuthPort authAdapter;
+    private final FillInstanceFacade instances;
     // 工作台查询在 T14 迁出前仍依赖审批资格，延迟获取填报实现避免构造期循环依赖。
-    private final ObjectProvider<InstanceBusinessDataPort> fillDataFacade;
+    private final FillDataFacade fillDataFacade;
     private final AuditLogService auditLogService;
     private final PeriodResolver periodResolver;
     private final PlatformTransactionManager transactionManager;
@@ -120,8 +119,8 @@ public class ApprovalUseCase implements ApprovalFacade {
 
     /**
      * 整表提报（A01~A08 / AT12 / AT15 / AT65）：
-     * 持锁短事务内复验节点/冻结/修订，调用 {@link InstanceBusinessDataPort#hasAnyBusinessData} 核验业务数据，
-     * 通过 {@link ApprovalInstancePort#updateApprovalPointer} 更新实例摘要。
+     * 持锁短事务内复验节点/冻结/修订，调用 {@link FillDataFacade#hasAnyBusinessData} 核验业务数据，
+     * 通过 {@link FillInstanceFacade#updateApprovalPointer} 更新实例摘要。
      */
     // @feature approval @rule AT65
     public Map<String, Object> submit(Long relUnitGid, String reportBasis, Integer expectedDataRev, String requestId) {
@@ -160,7 +159,7 @@ public class ApprovalUseCase implements ApprovalFacade {
         }
 
         // 2. AT65：持锁复核业务数据存在性，禁止空表且未声明无相关业务时提报
-        boolean hasData = fillDataFacade.getObject().hasAnyBusinessData(relUnitGid);
+        boolean hasData = fillDataFacade.hasAnyBusinessData(relUnitGid);
         if (!"NO_BUSINESS".equals(ctx.businessState()) && !hasData) {
             throw new BizException("VALIDATION_ERROR", "当前资料尚未填报任何业务数据；若本期无相关业务，请先显式声明“无相关业务”后再提报");
         }

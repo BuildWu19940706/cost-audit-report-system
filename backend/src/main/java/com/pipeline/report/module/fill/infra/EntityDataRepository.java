@@ -1,6 +1,14 @@
 package com.pipeline.report.module.fill.infra;
 
-import com.pipeline.report.common.*;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.value.SnowflakeIdGenerator;
+import com.pipeline.report.shared.value.DecimalUtils;
+import com.pipeline.report.shared.jdbc.BatchQuery;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.fill.domain.BlockMigration;
 import com.pipeline.report.module.template.facade.TemplateFacade;
@@ -133,7 +141,7 @@ public class EntityDataRepository {
     public Map<String, Integer> lockRevisions(Long relUnitGid, Map<String, Object> block, String periodKey, Set<String> requestedKeys) {
         String table = resolveEntityTable(block);
         Map<String, Integer> existing = new HashMap<>();
-        BatchQuery.forEach(jdbcTemplate, "SELECT RECORD_KEY, ROW_REV FROM " + table +
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), "SELECT RECORD_KEY, ROW_REV FROM " + table +
                         " WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND PERIOD_KEY = :period" +
                         " AND RECORD_KEY IN (:ids) ORDER BY RECORD_KEY FOR UPDATE",
                 requestedKeys, Map.of("rel", relUnitGid, "block", block.get("blockKey"), "period", periodKey),
@@ -171,8 +179,8 @@ public class EntityDataRepository {
             m.put("rowRev", r.get("ROW_REV"));
             m.put("saved", true);
             m.put("values", values);
-            m.put("valueStates", JsonUtils.parseMap(r.get("VALUE_STATE_JSON")));
-            m.put("lineage", JsonUtils.parseMap(r.get("LINEAGE_JSON")));
+            m.put("valueStates", JsonCodec.parseMap(r.get("VALUE_STATE_JSON")));
+            m.put("lineage", JsonCodec.parseMap(r.get("LINEAGE_JSON")));
             rows.add(m);
         }
         return Map.of("rows", rows, "total", total == null ? 0 : total, "pageNum", page, "page", page, "pageSize", pageSize);
@@ -188,7 +196,7 @@ public class EntityDataRepository {
         return null;
     }
 
-    public int[] saveEntityRows(WriteGuardService.InstanceContext ctx, Map<String, Object> block, List<Map<String, Object>> fields,
+    public int[] saveEntityRows(InstanceSnapshot ctx, Map<String, Object> block, List<Map<String, Object>> fields,
                                  String periodKey, List<Map<String, Object>> rows, List<String> deleteRecordKeys,
                                  String user, Timestamp now, Map<String, Map<String, Object>> fieldByCode,
                                  Set<String> formulaTargets, boolean manualSave) {
@@ -203,10 +211,10 @@ public class EntityDataRepository {
         for (String delKey : deleteRecordKeys) {
             int del = jdbcTemplate.update(
                     "DELETE FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? AND RECORD_KEY = ?",
-                    ctx.getRelUnitGid(), bk, periodKey, delKey);
+                    ctx.relUnitGid(), bk, periodKey, delKey);
             if (del > 0) {
                 deleted += del;
-                auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_DELETE", delKey, bk, null,
+                auditLogService.record(ctx.taskGid(), ctx.relUnitGid(), null, "ENTITY_DELETE", delKey, bk, null,
                         Map.of("table", table, "recordKey", delKey), null, "删除实体明细行", periodKey);
             }
         }
@@ -250,7 +258,7 @@ public class EntityDataRepository {
 
             List<Map<String, Object>> existed = jdbcTemplate.queryForList(
                     "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? AND RECORD_KEY = ?",
-                    ctx.getRelUnitGid(), bk, periodKey, recKey);
+                    ctx.relUnitGid(), bk, periodKey, recKey);
             Map<String, Object> oldData = new LinkedHashMap<>();
             Map<String, Object> oldStates;
             if (!existed.isEmpty()) {
@@ -267,7 +275,7 @@ public class EntityDataRepository {
                     }
                 }
                 Object oldStatesRaw = readColumnIgnoreCase(exRow, "VALUE_STATE_JSON");
-                oldStates = oldStatesRaw == null ? Map.of() : JsonUtils.parseMap(oldStatesRaw);
+                oldStates = oldStatesRaw == null ? Map.of() : JsonCodec.parseMap(oldStatesRaw);
             } else {
                 oldStates = Map.of();
             }
@@ -283,15 +291,15 @@ public class EntityDataRepository {
                 Map<String, Object> rowStates = mergeValueStates(null, null, values, incomingStates, manualSave, forceState);
                 Map<String, Object> ins = new LinkedHashMap<>();
                 ins.put(pkCol, idGenerator.nextId());
-                if (physicalCols.contains("TASK_GID")) ins.put("TASK_GID", ctx.getTaskGid());
-                if (physicalCols.contains("TASK_ID")) ins.put("TASK_ID", ctx.getTaskGid());
-                if (physicalCols.contains("DATA_VERSION_GID")) ins.put("DATA_VERSION_GID", ctx.getDataVersionGid());
-                ins.put("REL_UNIT_GID", ctx.getRelUnitGid());
+                if (physicalCols.contains("TASK_GID")) ins.put("TASK_GID", ctx.taskGid());
+                if (physicalCols.contains("TASK_ID")) ins.put("TASK_ID", ctx.taskGid());
+                if (physicalCols.contains("DATA_VERSION_GID")) ins.put("DATA_VERSION_GID", ctx.dataVersionGid());
+                ins.put("REL_UNIT_GID", ctx.relUnitGid());
                 ins.put("BLOCK_KEY", bk);
                 ins.put("RECORD_KEY", recKey);
                 ins.put("PERIOD_KEY", periodKey);
                 ins.put("ROW_REV", 1);
-                ins.put("VALUE_STATE_JSON", JsonUtils.toJson(rowStates));
+                ins.put("VALUE_STATE_JSON", JsonCodec.toJson(rowStates));
                 ins.put("LINEAGE_JSON", "{}");
                 if (physicalCols.contains("CRE_TIME")) ins.put("CRE_TIME", now);
                 if (physicalCols.contains("FOUNDER")) ins.put("FOUNDER", user);
@@ -305,7 +313,7 @@ public class EntityDataRepository {
                 jdbcTemplate.update("INSERT INTO " + table + " (" + colSql + ") VALUES (" + phSql + ")",
                         cols.stream().map(ins::get).toArray());
                 upserted++;
-                auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
+                auditLogService.record(ctx.taskGid(), ctx.relUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
                         null, colVals, "实体明细新增", periodKey);
             } else {
                 Map<String, Object> curRow = existed.get(0);
@@ -319,8 +327,8 @@ public class EntityDataRepository {
                     }
                 }
                 Map<String, Object> mergedStates = mergeValueStates(oldData, oldStates, values, incomingStates, manualSave, forceState);
-                String mergedStatesJson = JsonUtils.toJson(mergedStates);
-                boolean statesDiff = !JsonUtils.toJson(oldStates).equals(mergedStatesJson);
+                String mergedStatesJson = JsonCodec.toJson(mergedStates);
+                boolean statesDiff = !JsonCodec.toJson(oldStates).equals(mergedStatesJson);
                 if (!rowDiff && !statesDiff) continue;
 
                 List<String> sets = new ArrayList<>();
@@ -353,7 +361,7 @@ public class EntityDataRepository {
                     throw new BizException("REV_CONFLICT", "实体明细行 [" + recKey + "] 已被其他用户并发修改，请刷新后重试", null, true);
                 }
                 upserted++;
-                auditLogService.record(ctx.getTaskGid(), ctx.getRelUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
+                auditLogService.record(ctx.taskGid(), ctx.relUnitGid(), null, "ENTITY_SAVE", recKey, bk, null,
                         oldSubset, colVals, "实体明细修改", periodKey);
             }
         }
@@ -448,13 +456,13 @@ public class EntityDataRepository {
         sql.append(" WHERE ").append(pk).append(" = ?");
         for (var row : rows) {
             var values = migration.physicalValues(row);
-            var states = JsonUtils.parseMapExact(row.get("VALUE_STATE_JSON"));
-            var lineage = JsonUtils.parseMapExact(row.get("LINEAGE_JSON"));
+            var states = JsonCodec.parseMapExact(row.get("VALUE_STATE_JSON"));
+            var lineage = JsonCodec.parseMapExact(row.get("LINEAGE_JSON"));
             var flags = migration.remap(states, false);
             var sources = migration.remap(lineage, false);
             if (states.equals(flags) && lineage.equals(sources)
                     && values.entrySet().stream().allMatch(e -> entityValuesEqual(row.get(e.getKey()), e.getValue()))) continue;
-            var args = new ArrayList<Object>(List.of(JsonUtils.toJson(flags), JsonUtils.toJson(sources), now, actor));
+            var args = new ArrayList<Object>(List.of(JsonCodec.toJson(flags), JsonCodec.toJson(sources), now, actor));
             args.addAll(values.values());
             args.add(row.get(pk));
             batch.add(args.toArray());

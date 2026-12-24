@@ -1,11 +1,14 @@
 package com.pipeline.report;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateBundleService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.common.ValidationIssue;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.api.ValidationIssue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,8 +32,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class Cr006TemplateGovernanceTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplateBundleService templateBundleService;
+    @Autowired private TemplatePublishService templatePublishService;
     @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
@@ -46,19 +52,19 @@ class Cr006TemplateGovernanceTest {
     // 覆盖规则：模板版本不可变 —— 启动补数据只对草稿生效
     @Test
     void startupBackfillOnlyTouchesDrafts() {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "T_4_9", "tmplName", "CR006 预置补齐", "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
         long tmplGid = ((Number) created.get("tmplGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-CR006-49");
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-CR006-49");
 
         String hashBefore = jdbc.queryForObject(
                 "SELECT DEFINITION_HASH FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?", String.class, verGid);
         Integer itemBefore = jdbc.queryForObject(
                 "SELECT COUNT(1) FROM OOS_PC_RPT_DIM_ITEM WHERE TMPL_VERSION_GID = ?", Integer.class, verGid);
 
-        templates.ensureTable49PresetStructure();
+        templateCatalogService.ensureTable49PresetStructure();
 
         assertEquals(hashBefore, jdbc.queryForObject(
                 "SELECT DEFINITION_HASH FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_VERSION_GID = ?", String.class, verGid));
@@ -67,9 +73,9 @@ class Cr006TemplateGovernanceTest {
         assertFalse(reportInfo(verGid).containsKey("dynamicHeaderExport"), "已发布版本不得被启动补数据改写");
 
         // 同一模板的草稿仍应被补齐
-        Map<String, Object> draft = templates.createDraftFromPublished(tmplGid, null);
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, null);
         long draftGid = ((Number) draft.get("tmplVersionGid")).longValue();
-        templates.ensureTable49PresetStructure();
+        templateCatalogService.ensureTable49PresetStructure();
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(1) FROM OOS_PC_RPT_DIM_ITEM WHERE TMPL_VERSION_GID = ? AND ITEM_CODE = 'PLACE_NAME'",
                 Integer.class, draftGid));
@@ -84,7 +90,7 @@ class Cr006TemplateGovernanceTest {
         // A 在包内排在前、引用排在其后的 B：导入后 A 应解析到 B 的真实 gid
         Map<String, Object> a = portableTemplate("CR006_DEP_A", "CR006_DEP_B");
         Map<String, Object> b = portableTemplate("CR006_DEP_B", null);
-        Map<String, Object> ordered = templates.importConfigBundleToDraft(
+        Map<String, Object> ordered = templateBundleService.importConfigBundleToDraft(
                 Map.of("templates", List.of(a, b)), null);
         assertEquals(0, ordered.get("errorCount"));
         assertEquals(2, ordered.get("createdTemplateCount"));
@@ -98,7 +104,7 @@ class Cr006TemplateGovernanceTest {
         assertEquals(bGid, ((Number) resolved).longValue());
 
         // 只含 A、不含 B：A 被标记 MISSING_DEPENDENCY 阻塞，但不回滚整包
-        Map<String, Object> missing = templates.importConfigBundleToDraft(
+        Map<String, Object> missing = templateBundleService.importConfigBundleToDraft(
                 Map.of("templates", List.of(portableTemplate("CR006_DEP_MISS", "CR006_NOT_IN_BUNDLE"))), null);
         assertEquals(1, missing.get("dependencyBlockedCount"));
         assertEquals(0, missing.get("errorCount"));
@@ -110,7 +116,7 @@ class Cr006TemplateGovernanceTest {
                 .anyMatch(i -> i.toString().startsWith("MISSING_DEPENDENCY")));
 
         // 包内互引成环：抛 CIRCULAR_DEPENDENCY
-        BizException cycle = assertThrows(BizException.class, () -> templates.importConfigBundleToDraft(
+        BizException cycle = assertThrows(BizException.class, () -> templateBundleService.importConfigBundleToDraft(
                 Map.of("templates", List.of(
                         portableTemplate("CR006_CYCLE_A", "CR006_CYCLE_B"),
                         portableTemplate("CR006_CYCLE_B", "CR006_CYCLE_A"))), null));
@@ -120,13 +126,13 @@ class Cr006TemplateGovernanceTest {
     // 覆盖规则：复制前置作用域校验 —— 公共模板不能从任务专用模板复制
     @Test
     void copyingTaskTemplateIntoCommonScopeIsRejected() {
-        Map<String, Object> taskCreated = templates.createTemplate(Map.of(
+        Map<String, Object> taskCreated = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR006_TASK_SRC", "tmplName", "任务专用来源", "scopeType", "TASK", "ownerTaskGid", 1001));
         long taskVerGid = ((Number) taskCreated.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(taskVerGid, Map.of("blocks", List.of(presetBlock())));
-        templates.publishDraft(taskVerGid, ((Number) saved.get("draftRev")).intValue(), "PUB-CR006-TASK");
+        Map<String, Object> saved = templateDraftService.saveDraft(taskVerGid, Map.of("blocks", List.of(presetBlock())));
+        templatePublishService.publishDraft(taskVerGid, ((Number) saved.get("draftRev")).intValue(), "PUB-CR006-TASK");
 
-        BizException ex = assertThrows(BizException.class, () -> templates.createTemplate(Map.of(
+        BizException ex = assertThrows(BizException.class, () -> templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR006_COMMON_FROM_TASK", "tmplName", "跨作用域复制",
                 "scopeType", "COMMON", "copyFromVersionGid", taskVerGid)));
         assertEquals("EXT_SCOPE_FORBIDDEN", ex.getCode());
@@ -143,7 +149,7 @@ class Cr006TemplateGovernanceTest {
                         "sourceTmplGid", bGid, "sourceBlockKey", "BLK_MAIN", "fieldCode", "val", "aggMode", "SUM"));
         jdbc.update("UPDATE OOS_PC_RPT_TEMPLATE SET LATEST_VERSION_GID = NULL WHERE TMPL_GID = ?", bGid);
 
-        BizException ex = assertThrows(BizException.class, () -> templates.createTemplate(Map.of(
+        BizException ex = assertThrows(BizException.class, () -> templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR006_EXT_COPY", "tmplName", "悬空引用复制",
                 "scopeType", "COMMON", "copyFromVersionGid", aVerGid)));
         assertEquals("MISSING_EXT_TMPL", ex.getCode());
@@ -152,20 +158,20 @@ class Cr006TemplateGovernanceTest {
     // 覆盖规则：发布幂等 —— 同请求 ID 重复发布返回同一版本，数据库唯一索引兜底
     @Test
     void publishIsIdempotentAndUniqueIndexProtectsRequestId() {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR006_PUB_IDEM", "tmplName", "发布幂等", "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
         long tmplGid = ((Number) created.get("tmplGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
         int rev = ((Number) saved.get("draftRev")).intValue();
 
-        Map<String, Object> first = templates.publishDraft(verGid, rev, "CR006-REQ-1");
-        Map<String, Object> second = templates.publishDraft(verGid, rev, "CR006-REQ-1");
+        Map<String, Object> first = templatePublishService.publishDraft(verGid, rev, "CR006-REQ-1");
+        Map<String, Object> second = templatePublishService.publishDraft(verGid, rev, "CR006-REQ-1");
         assertEquals(verGid, ((Number) first.get("tmplVersionGid")).longValue());
         assertEquals(verGid, ((Number) second.get("tmplVersionGid")).longValue());
 
         // 同模板另一草稿占用同一发布请求 ID 必须被唯一索引拒绝
-        Map<String, Object> draft = templates.createDraftFromPublished(tmplGid, null);
+        Map<String, Object> draft = templateDraftService.createDraftFromPublished(tmplGid, null);
         long draftGid = ((Number) draft.get("tmplVersionGid")).longValue();
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                 "UPDATE OOS_PC_RPT_TMPL_VERSION SET VERSION_STATE = 'PUBLISHED', PUBLISH_REQUEST_ID = 'CR006-REQ-1' " +
@@ -175,28 +181,28 @@ class Cr006TemplateGovernanceTest {
     // 覆盖规则：公式未声明标识符阻断发布；字符串字面量内容不误判
     @Test
     void undeclaredFormulaIdentifierBlocksPublish() {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR006_FORMULA", "tmplName", "未声明变量", "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks",
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks",
                 List.of(ruleBlock("A + B", List.of(Map.of("alias", "A", "sourceKind", "CURRENT_RECORD", "fieldCode", "baseAmt"))))));
 
-        BizException ex = assertThrows(BizException.class, () -> templates.publishDraft(
+        BizException ex = assertThrows(BizException.class, () -> templatePublishService.publishDraft(
                 verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-CR006-F1"));
         assertEquals("VALIDATION_ERROR", ex.getCode());
-        List<ValidationIssue> issues = ex.getIssues();
+        List<ValidationIssue> issues = ex.getIssues().stream().map(ValidationIssue.class::cast).toList();
         assertNotNull(issues);
         ValidationIssue undeclared = issues.stream()
                 .filter(i -> "UNDECLARED_IDENTIFIER".equals(i.getCode())).findFirst().orElseThrow();
         assertTrue(undeclared.getMessage().contains("B"), undeclared.getMessage());
 
         // 字符串字面量中的 B 不是变量，不得阻断
-        Map<String, Object> literal = templates.createTemplate(Map.of(
+        Map<String, Object> literal = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR006_FORMULA_LIT", "tmplName", "字面量", "scopeType", "COMMON"));
         long litVerGid = ((Number) literal.get("tmplVersionGid")).longValue();
-        Map<String, Object> litSaved = templates.saveDraft(litVerGid, Map.of("blocks",
+        Map<String, Object> litSaved = templateDraftService.saveDraft(litVerGid, Map.of("blocks",
                 List.of(ruleBlock("'B'", List.of()))));
-        Map<String, Object> published = templates.publishDraft(
+        Map<String, Object> published = templatePublishService.publishDraft(
                 litVerGid, ((Number) litSaved.get("draftRev")).intValue(), "PUB-CR006-F2");
         assertEquals("PUBLISHED", published.get("versionState"));
     }
@@ -257,12 +263,12 @@ class Cr006TemplateGovernanceTest {
     }
 
     private long createPublished(String code, String text, Map<String, Object> source) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", code, "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
         Map<String, Object> block = text == null ? presetBlock() : ruleBlock(text, List.of(source));
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", List.of(block)));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
         return verGid;
     }
 
@@ -270,12 +276,12 @@ class Cr006TemplateGovernanceTest {
         String json = jdbc.queryForObject(
                 "SELECT BLOCK_CONFIG_JSON FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ? AND BLOCK_KEY = 'BLK_MAIN'",
                 String.class, verGid);
-        Object info = JsonUtils.parseMap(json).get("reportInfo");
+        Object info = JsonCodec.parseMap(json).get("reportInfo");
         return info instanceof Map<?, ?> m ? new LinkedHashMap<>((Map<String, Object>) m) : Map.of();
     }
 
     private Map<String, Object> firstExternalSource(long verGid) {
-        Map<String, Object> detail = templates.getVersionDetail(verGid);
+        Map<String, Object> detail = templateDraftService.getVersionDetail(verGid);
         for (Object b : (List<?>) detail.get("blocks")) {
             Map<String, Object> block = (Map<String, Object>) b;
             for (Object r : (List<?>) block.getOrDefault("rules", List.of())) {

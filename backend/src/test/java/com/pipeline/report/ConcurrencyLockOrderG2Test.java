@@ -1,16 +1,21 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveMultiOrgUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.approval.application.ApprovalUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.kernel.guard.WritePolicy;
-import com.pipeline.report.module.approval.ApprovalService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,12 +49,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("local")
 class ConcurrencyLockOrderG2Test {
     @Autowired MockMvc mvc;
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
     @Autowired JdbcTemplate jdbc;
-    @Autowired MaterialFillService fill;
-    @Autowired ApprovalService approval;
+    @Autowired FillDataFacade fillDataFacade;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
+    @Autowired SaveMultiOrgUseCase saveMultiOrgUseCase;
+    @Autowired InstanceStateUseCase instanceStateUseCase;
+    @Autowired ApprovalUseCase approvalUseCase;
     @Autowired WriteGuardService guard;
     @Autowired ExecutionLedgerService ledger;
     @Autowired TransactionTemplate transactions;
@@ -104,10 +114,10 @@ class ConcurrencyLockOrderG2Test {
         gate.await(10, TimeUnit.SECONDS);
         boolean freeze = "FROZEN".equals(transition);
         if (freeze) {
-            fill.setSingleFreeze(id, true);
+            instanceStateUseCase.setSingleFreeze(id, true);
             assertTrue(guard.loadFreshSnapshot(id).effectiveFrozen());
         } else {
-            approval.submit(id, transition.startsWith("LEGAL") ? "LEGAL" : "MANAGEMENT", rev, true, null);
+            approvalUseCase.submit(id, transition.startsWith("LEGAL") ? "LEGAL" : "MANAGEMENT", rev, null);
             assertEquals(transition, guard.loadFreshSnapshot(id).processNode());
         }
         assertEquals(rev, guard.loadFreshSnapshot(id).dataRev());
@@ -129,22 +139,22 @@ class ConcurrencyLockOrderG2Test {
         save(id, "末行");
         CyclicBarrier gate = new CyclicBarrier(2);
         Future<BizException> submit = concurrent(() -> {
-            boolean oldHasData = fill.hasAnyBusinessData(id);
+            boolean oldHasData = fillDataFacade.hasAnyBusinessData(id);
             assertTrue(oldHasData);
             gate.await(10, TimeUnit.SECONDS);
             gate.await(10, TimeUnit.SECONDS);
-            return assertThrows(BizException.class, () -> approval.submit(id, "MANAGEMENT", null, oldHasData, null));
+            return assertThrows(BizException.class, () -> approvalUseCase.submit(id, "MANAGEMENT", null, null));
         });
         gate.await(10, TimeUnit.SECONDS);
-        assertEquals(1, fill.saveBlockData(id, "D", Map.of("deleteRecordKeys", List.of("R"))).get("deletedCount"));
+        assertEquals(1, saveBlockUseCase.saveBlockData(id, "D", Map.of("deleteRecordKeys", List.of("R"))).get("deletedCount"));
         gate.await(10, TimeUnit.SECONDS);
         assertEquals("VALIDATION_ERROR", submit.get(10, TimeUnit.SECONDS).getCode());
-        assertFalse(fill.hasAnyBusinessData(id));
+        assertFalse(fillDataFacade.hasAnyBusinessData(id));
         assertEquals("DRAFT", guard.loadFreshSnapshot(id).processNode());
-        assertTrue(approval.listApprovalHistory(id).isEmpty());
+        assertTrue(approvalUseCase.listApprovalHistory(id).isEmpty());
 
         save(id, "重新填报");
-        assertEquals("MGMT_AUDIT", approval.submit(id, "MANAGEMENT", null, false, null).get("processNode"));
+        assertEquals("MGMT_AUDIT", approvalUseCase.submit(id, "MANAGEMENT", null, null).get("processNode"));
     }
 
     // @feature approval @rule AT65
@@ -155,15 +165,15 @@ class ConcurrencyLockOrderG2Test {
         CyclicBarrier gate = new CyclicBarrier(2);
         var submitting = concurrent(() -> {
             gate.await(10, TimeUnit.SECONDS);
-            return assertThrows(BizException.class, () -> approval.submit(id, "MANAGEMENT", null, true, null));
+            return assertThrows(BizException.class, () -> approvalUseCase.submit(id, "MANAGEMENT", null, null));
         });
         transactions.executeWithoutResult(status -> {
-            fill.saveBlockData(id, "D", Map.of("deleteRecordKeys", List.of("R")));
+            saveBlockUseCase.saveBlockData(id, "D", Map.of("deleteRecordKeys", List.of("R")));
             releaseWriterAndAwaitContention(gate);
         });
         assertEquals("VALIDATION_ERROR", submitting.get(10, TimeUnit.SECONDS).getCode());
         assertEquals("DRAFT", guard.loadFreshSnapshot(id).processNode());
-        assertTrue(approval.listApprovalHistory(id).isEmpty());
+        assertTrue(approvalUseCase.listApprovalHistory(id).isEmpty());
     }
 
     // @feature aggregate @rule AT64
@@ -180,7 +190,7 @@ class ConcurrencyLockOrderG2Test {
             return save(child, "下级改数");
         });
         transactions.executeWithoutResult(status -> {
-            fill.setSingleFreeze(parent, true);
+            instanceStateUseCase.setSingleFreeze(parent, true);
             releaseWriterAndAwaitContention(gate);
             // 父事务此时仍能取得子锁，反序实现将立即失败或形成环。
             assertEquals(child, jdbc.queryForObject("""
@@ -230,7 +240,7 @@ class ConcurrencyLockOrderG2Test {
             gate.await(10, TimeUnit.SECONDS);
             var units = List.of(child, parent).stream().map(id -> Map.of("relUnitGid", id, "rows",
                     List.of(Map.of("recordKey", "R", "values", Map.of("name", "新值"))))).toList();
-            return fill.saveMultiOrgBlockData(parent, "D", Map.of("units", units));
+            return saveMultiOrgUseCase.saveMultiOrgBlockData(parent, "D", Map.of("units", units));
         });
         transactions.executeWithoutResult(status -> {
             jdbc.queryForObject("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ? FOR UPDATE",
@@ -268,20 +278,20 @@ class ConcurrencyLockOrderG2Test {
     }
 
     private int save(long id, String name) {
-        return (int) fill.saveBlockData(id, "D", Map.of("rows", List.of(
+        return (int) saveBlockUseCase.saveBlockData(id, "D", Map.of("rows", List.of(
                 Map.of("recordKey", "R", "values", Map.of("name", name))))).get("dataRev");
     }
 
     private List<Long> material(String code) {
-        var draft = templates.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
+        var draft = templateCatalogService.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
         long version = ((Number) draft.get("tmplVersionGid")).longValue();
         var block = Map.of("blockKey", "D", "blockName", "合同", "tableType", "DETAIL", "storageMode", "DTL_JSON",
                 "queryConfig", Map.of("allowMultiOrgSelect", true),
                 "fields", List.of(Map.of("fieldKey", "F", "fieldCode", "name", "fieldName", "名称",
                         "dataType", "TEXT", "editable", true)));
-        var saved = templates.saveDraft(version, Map.of("blocks", List.of(block)));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
-        var material = bindings.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_EAST_A"), false);
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
+        var material = bindingUseCase.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_EAST_A"), false);
         return jdbc.queryForList("""
                 SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT
                  WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? ORDER BY SOURCE_COMP_ID

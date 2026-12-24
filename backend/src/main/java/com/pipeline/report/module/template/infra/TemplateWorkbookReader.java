@@ -1,6 +1,6 @@
 package com.pipeline.report.module.template.infra;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFCell;

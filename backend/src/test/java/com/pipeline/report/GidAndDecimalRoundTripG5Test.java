@@ -1,18 +1,21 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.template.domain.DefinitionCanonicalizer;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.task.application.RebindMigrationUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import com.pipeline.report.shared.error.ErrorCode;
 import com.pipeline.report.shared.jdbc.JdbcDialectHelper;
-import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.shared.value.GidCodec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +31,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>{@link GidCodec} 精确把 JDBC 的 BigDecimal/Number/String 主键转 Long，并拒绝 BigInteger 越界 / 小数 / Double 静默截断；</li>
  *   <li>换版迁移 DATA_JSON 解析（parseMapExact）与模板哈希规范化（canonicalizeForHash）逐字符无损；</li>
  *   <li>HTTP 请求体高精度十进制精确反序列化（{@code JsonCodec.configure} 开启 USE_BIG_DECIMAL_FOR_FLOATS）；</li>
- *   <li>{@code common.UserContext} 与 {@code shared.identity.UserContext} 双向互通与 clear 同步；</li>
+ *   <li>{@code UserContext} 身份切换与清理；</li>
  *   <li>{@link ErrorCode} 号段映射与未预期异常返回 traceId 隐藏堆栈。</li>
  * </ul>
  */
@@ -59,10 +61,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class GidAndDecimalRoundTripG5Test {
 
     @Autowired private MockMvc mvc;
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private RebindMigrationUseCase rebindMigrationUseCase;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private JdbcTemplate jdbc;
 
@@ -85,7 +90,7 @@ class GidAndDecimalRoundTripG5Test {
     @Test
     @SuppressWarnings("unchecked")
     void frozenBlockersSerializesGidAsJsonString() throws Exception {
-        Map<String, Object> v1 = templates.createTemplate(Map.of(
+        Map<String, Object> v1 = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "G5_FROZEN",
                 "tmplName", "G5 冻结换版",
                 "scopeType", "COMMON",
@@ -94,9 +99,9 @@ class GidAndDecimalRoundTripG5Test {
         ));
         long tmplGid = ((Number) v1.get("tmplGid")).longValue();
         long ver1Gid = ((Number) v1.get("tmplVersionGid")).longValue();
-        templates.publishDraft(ver1Gid, ((Number) v1.get("draftRev")).intValue(), "PUB-G5-V1");
+        templatePublishService.publishDraft(ver1Gid, ((Number) v1.get("draftRev")).intValue(), "PUB-G5-V1");
 
-        Map<String, Object> reg = bindings.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "G5-FROZEN", "冻结换版资料", "", ver1Gid, List.of("ORG_EAST"), false);
         long bindingGid = ((Number) reg.get("bindingGid")).longValue();
         long eastRel = findRelUnitGid(2001L, "G5-FROZEN", "ORG_EAST");
@@ -104,9 +109,9 @@ class GidAndDecimalRoundTripG5Test {
         // 冻结该实例，触发 previewRebind 的 frozenBlockers
         jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET IS_FROZEN = 1 WHERE REL_UNIT_GID = ?", eastRel);
 
-        Map<String, Object> draftV2 = templates.createDraftFromPublished(tmplGid, ver1Gid);
+        Map<String, Object> draftV2 = templateDraftService.createDraftFromPublished(tmplGid, ver1Gid);
         long ver2Gid = ((Number) draftV2.get("tmplVersionGid")).longValue();
-        templates.publishDraft(ver2Gid, ((Number) draftV2.get("draftRev")).intValue(), "PUB-G5-V2");
+        templatePublishService.publishDraft(ver2Gid, ((Number) draftV2.get("draftRev")).intValue(), "PUB-G5-V2");
 
         MvcResult result = mvc.perform(post("/api/v1/bindings/" + bindingGid + "/preview")
                         .header("X-User", "admin")
@@ -128,13 +133,13 @@ class GidAndDecimalRoundTripG5Test {
     @Test
     @SuppressWarnings("unchecked")
     void genericHttpResponseSerializesGidAsString() throws Exception {
-        Map<String, Object> v1 = templates.createTemplate(Map.of(
+        Map<String, Object> v1 = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "G5_LIST", "tmplName", "G5 通用响应", "scopeType", "COMMON",
                 "blocks", List.of(Map.of("blockKey", "BLK_DIM", "blockName", "维度块",
                         "tableType", "DIMENSION", "storageMode", "DIM_JSON"))));
         long ver1Gid = ((Number) v1.get("tmplVersionGid")).longValue();
-        templates.publishDraft(ver1Gid, ((Number) v1.get("draftRev")).intValue(), "PUB-G5-LIST");
-        Map<String, Object> reg = bindings.registerNewMaterial(
+        templatePublishService.publishDraft(ver1Gid, ((Number) v1.get("draftRev")).intValue(), "PUB-G5-LIST");
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "G5-LIST", "通用响应资料", "", ver1Gid, List.of("ORG_EAST"), false);
         long bindingGid = ((Number) reg.get("bindingGid")).longValue();
 
@@ -158,7 +163,7 @@ class GidAndDecimalRoundTripG5Test {
     @SuppressWarnings("unchecked")
     void rebindMigrationPreservesHighPrecisionAmountInDataJson() {
         // V1：公共明细块 DTL_JSON，含 TEXT 字段 oldCode 与 NUMBER 字段 keepAmt
-        Map<String, Object> v1 = templates.createTemplate(Map.of(
+        Map<String, Object> v1 = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "G5_MIGRATE", "tmplName", "G5 换版精度迁移", "scopeType", "COMMON",
                 "blocks", List.of(Map.of("blockKey", "BLK_DTL", "blockName", "明细块",
                         "tableType", "DETAIL", "storageMode", "DTL_JSON"))));
@@ -171,16 +176,16 @@ class GidAndDecimalRoundTripG5Test {
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "keepAmt", "fieldName", "金额",
                         "dataType", "NUMBER", "visible", true, "editable", true)
         ));
-        Map<String, Object> savedV1 = templates.saveDraft(ver1Gid, Map.of("blocks", v1Blocks));
-        templates.publishDraft(ver1Gid, ((Number) savedV1.get("draftRev")).intValue(), "PUB-G5M-V1");
+        Map<String, Object> savedV1 = templateDraftService.saveDraft(ver1Gid, Map.of("blocks", v1Blocks));
+        templatePublishService.publishDraft(ver1Gid, ((Number) savedV1.get("draftRev")).intValue(), "PUB-G5M-V1");
 
-        Map<String, Object> reg = bindings.registerNewMaterial(
+        Map<String, Object> reg = bindingUseCase.registerNewMaterial(
                 1001L, "G5-MIGRATE", "精度迁移资料", "", ver1Gid, List.of("ORG_EAST"), false);
         long bindingGid = ((Number) reg.get("bindingGid")).longValue();
         long eastRel = findRelUnitGid(2001L, "G5-MIGRATE", "ORG_EAST");
 
         login("east_filler");
-        fill.saveBlockData(eastRel, "BLK_DTL", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_DTL", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("oldCode", "HT-2025", "keepAmt", "1234567890123456.78")))
         ));
@@ -190,7 +195,7 @@ class GidAndDecimalRoundTripG5Test {
 
         // V2：oldCode 改码 newCode，触发真实换版迁移
         login("admin");
-        Map<String, Object> draftV2 = templates.createDraftFromPublished(tmplGid, ver1Gid);
+        Map<String, Object> draftV2 = templateDraftService.createDraftFromPublished(tmplGid, ver1Gid);
         long ver2Gid = ((Number) draftV2.get("tmplVersionGid")).longValue();
         List<Map<String, Object>> v2Blocks = (List<Map<String, Object>>) draftV2.get("blocks");
         v2Blocks.get(0).put("fields", List.of(
@@ -199,11 +204,11 @@ class GidAndDecimalRoundTripG5Test {
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "keepAmt", "fieldName", "金额",
                         "dataType", "NUMBER", "visible", true, "editable", true)
         ));
-        Map<String, Object> savedV2 = templates.saveDraft(ver2Gid, Map.of("blocks", v2Blocks));
-        templates.publishDraft(ver2Gid, ((Number) savedV2.get("draftRev")).intValue(), "PUB-G5M-V2");
+        Map<String, Object> savedV2 = templateDraftService.saveDraft(ver2Gid, Map.of("blocks", v2Blocks));
+        templatePublishService.publishDraft(ver2Gid, ((Number) savedV2.get("draftRev")).intValue(), "PUB-G5M-V2");
 
-        Map<String, Object> preview = bindings.previewRebind(bindingGid, ver2Gid);
-        bindings.adoptMigration(bindingGid, ((Number) preview.get("migrationGid")).longValue(), "MIG-G5M");
+        Map<String, Object> preview = rebindMigrationUseCase.previewRebind(bindingGid, ver2Gid);
+        rebindMigrationUseCase.adoptMigration(bindingGid, ((Number) preview.get("migrationGid")).longValue(), "MIG-G5M");
 
         String dataJson = jdbc.queryForObject(
                 "SELECT DATA_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?",
@@ -240,11 +245,11 @@ class GidAndDecimalRoundTripG5Test {
 
     @Test
     void parseMapExactPreservesHighPrecisionDecimal() {
-        Map<String, Object> parsed = JsonUtils.parseMapExact("{\"amt\":1234567890123456.78}");
+        Map<String, Object> parsed = JsonCodec.parseMapExact("{\"amt\":1234567890123456.78}");
         Object amt = parsed.get("amt");
         assertInstanceOf(BigDecimal.class, amt, "浮点必须精确反序列化为 BigDecimal");
         assertEquals(0, new BigDecimal("1234567890123456.78").compareTo((BigDecimal) amt));
-        String json = JsonUtils.toJson(parsed);
+        String json = JsonCodec.toJson(parsed);
         assertTrue(json.contains("1234567890123456.78"), "金额应逐字符无损: " + json);
         assertFalse(json.contains("1234567890123456.8"), "金额不得退化为 double 舍入: " + json);
     }
@@ -266,17 +271,15 @@ class GidAndDecimalRoundTripG5Test {
 
     @Test
     void templateHashNormalizationPreservesHighPrecisionDecimal() throws Exception {
-        Method canonicalize = TemplateService.class.getDeclaredMethod("canonicalizeForHash", Object.class);
-        canonicalize.setAccessible(true);
-        Object result = canonicalize.invoke(templates, new BigDecimal("1234567890123456.78"));
+        Object result = DefinitionCanonicalizer.canonicalize(new BigDecimal("1234567890123456.78"));
         assertInstanceOf(BigDecimal.class, result, "哈希规范化结果必须为 BigDecimal 而非 double");
         assertEquals(0, new BigDecimal("1234567890123456.78").compareTo((BigDecimal) result));
     }
 
     @Test
-    void userContextBridgesBidirectionalAndClearSyncs() {
+    void userContextReplacesAndClearsIdentity() {
         try {
-            com.pipeline.report.common.CurrentUser admin = com.pipeline.report.common.CurrentUser.builder()
+            com.pipeline.report.shared.identity.CurrentUser admin = com.pipeline.report.shared.identity.CurrentUser.builder()
                     .userId(9L).username("admin").displayName("管理员").compId("ORG_HQ")
                     .roles(Set.of("ADMIN")).menus(Set.of("TASK_SETTING")).build();
             // common set -> shared 读到同一用户

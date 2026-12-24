@@ -1,7 +1,8 @@
 package com.pipeline.report.kernel.audit;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
 import com.pipeline.report.shared.identity.UserContext;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +15,7 @@ import java.util.*;
 public class AuditLogService implements AuditTrailService {
 
     private final AuditLogRepository repository;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
 
     public void record(Long taskGid, Long relUnitGid, Long execGid, String objectType, String objectKey,
                        String blockKey, String fieldKey, Object beforeVal, Object afterVal, String reason) {
@@ -37,7 +38,7 @@ public class AuditLogService implements AuditTrailService {
         if (curUser != null) {
             isGlobalAdmin = curUser.hasRole("ADMIN") || curUser.hasMenu("TEMPLATE_DESIGN") || curUser.hasMenu("TASK_SETTING");
             manageableCompIds = orgAdapter.listSelfAndDescendants(curUser.getCompId()).stream()
-                    .map(OrgAdapter.OrgNode::getCompId)
+                    .map(OrgNode::getCompId)
                     .toList();
             if (relUnitGid != null) {
                 List<String> owners = repository.owners(relUnitGid);

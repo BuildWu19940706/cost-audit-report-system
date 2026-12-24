@@ -1,13 +1,16 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.excel.application.*;
 import com.pipeline.report.module.excel.domain.ImportDiffPlanner;
 import com.pipeline.report.module.excel.infra.ExcelWorkbookParser;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -29,10 +32,13 @@ class ExcelTwoPhaseSeamTest {
         @Autowired ExportWorkbookUseCase exports;
         @Autowired StageImportUseCase stage;
         @Autowired CommitImportUseCase commit;
-        @Autowired MenuAuthAdapter users;
-        @Autowired TemplateService templates;
-        @Autowired TaskBindingService bindings;
-        @Autowired MaterialFillService fill;
+        @Autowired MenuAuthPort users;
+        @Autowired TemplateCatalogService templateCatalogService;
+        @Autowired TemplatePublishService templatePublishService;
+        @Autowired TemplateDraftService templateDraftService;
+        @Autowired BindingUseCase bindingUseCase;
+        @Autowired FillDataFacade fillDataFacade;
+        @Autowired SaveBlockUseCase saveBlockUseCase;
         @Autowired JdbcTemplate jdbc;
 
         // @feature excel-io @rule AT20
@@ -44,7 +50,7 @@ class ExcelTwoPhaseSeamTest {
                 String amount = "1234567890123456.78";
                 int revision = 0;
                 for (String key : List.of("A", "B")) {
-                    var result = fill.saveBlockData(id, key, Map.of("rows", List.of(Map.of("values", Map.of("amount", amount)))));
+                    var result = saveBlockUseCase.saveBlockData(id, key, Map.of("rows", List.of(Map.of("values", Map.of("amount", amount)))));
                     revision = ((Number) result.get("dataRev")).intValue();
                 }
                 var file = exports.exportOriginalLayout(id, "TASK_PERIOD");
@@ -61,7 +67,7 @@ class ExcelTwoPhaseSeamTest {
                 assertEquals(revision + 2, result.get("dataRev"));
                 assertEquals(2, result.get("totalUpserted"));
                 for (String key : List.of("A", "B")) {
-                    var rows = (List<?>) fill.loadBlockRows(id, detail(key), preview.get("periodKey").toString(), 1, 10).get("rows");
+                    var rows = (List<?>) fillDataFacade.loadBlockRows(id, detail(key), preview.get("periodKey").toString(), 1, 10).get("rows");
                     assertEquals(1, rows.size());
                     assertEquals(amount, ((Map<?, ?>) ((Map<?, ?>) rows.get(0)).get("values")).get("amount"));
                 }
@@ -77,11 +83,11 @@ class ExcelTwoPhaseSeamTest {
         }
 
         private long material(String code, List<Map<String, Object>> blocks) {
-            var draft = templates.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
+            var draft = templateCatalogService.createTemplate(Map.of("tmplCode", code, "tmplName", code, "tableType", "DETAIL"));
             long version = ((Number) draft.get("tmplVersionGid")).longValue();
-            var saved = templates.saveDraft(version, Map.of("blocks", blocks));
-            templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
-            var material = bindings.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_NORTH"), false);
+            var saved = templateDraftService.saveDraft(version, Map.of("blocks", blocks));
+            templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), code);
+            var material = bindingUseCase.registerNewMaterial(1001L, code, code, "", version, List.of("ORG_EAST", "ORG_NORTH"), false);
             return jdbc.queryForObject("""
                     SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT
                      WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'

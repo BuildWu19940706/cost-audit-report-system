@@ -1,14 +1,19 @@
 package com.pipeline.report;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.calc.facade.CalcFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
@@ -43,12 +48,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class DetailBlockControlAndSingleExportTest {
     @Autowired MockMvc mvc;
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired FillDataFacade fillDataFacade;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
+    @Autowired InstanceStateUseCase instanceStateUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired CalcAndValidateService calc;
+    @Autowired CalcFacade calcFacade;
     @Autowired JdbcTemplate jdbc;
     private String url;
     private long version;
@@ -58,7 +67,7 @@ class DetailBlockControlAndSingleExportTest {
     @SuppressWarnings("unchecked")
     void prepare() {
         UserContext.set(users.loadUserByUsername("admin"));
-        var template = templates.createTemplate(Map.of("tmplCode", "CONTROL", "tmplName", "独立开关", "scopeType", "COMMON",
+        var template = templateCatalogService.createTemplate(Map.of("tmplCode", "CONTROL", "tmplName", "独立开关", "scopeType", "COMMON",
                 "blocks", List.of(block("A"), block("B"), block("C"))));
         var blocks = (List<Map<String, Object>>) template.get("blocks");
         for (var block : blocks) {
@@ -72,13 +81,13 @@ class DetailBlockControlAndSingleExportTest {
             });
         }
         version = ((Number) template.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(version, Map.of("blocks", blocks));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-CONTROL");
-        var material = bindings.registerNewMaterial(1001L, "CONTROL", "合同资料", "", version, List.of("ORG_EAST", "ORG_NORTH"), false);
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-CONTROL");
+        var material = bindingUseCase.registerNewMaterial(1001L, "CONTROL", "合同资料", "", version, List.of("ORG_EAST", "ORG_NORTH"), false);
         rel = jdbc.queryForObject("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
                 Long.class, material.get("sourceIndexGid"));
         url = "/api/v1/materials/" + rel;
-        fill.saveBlockData(rel, "A", Map.of("rows", List.of(Map.of("values", Map.of("name", "原有合同")))));
+        saveBlockUseCase.saveBlockData(rel, "A", Map.of("rows", List.of(Map.of("values", Map.of("name", "原有合同")))));
     }
 
     private Map<String, Object> block(String key) {
@@ -110,7 +119,7 @@ class DetailBlockControlAndSingleExportTest {
         assertTrue(workbook.isSheetHidden(workbook.getSheetIndex(sheet)));
         var json = new StringBuilder();
         sheet.forEach(row -> json.append(row.getCell(0).getStringCellValue()));
-        return JsonUtils.parseMap(json.toString());
+        return JsonCodec.parseMap(json.toString());
     }
 
     @SuppressWarnings("unchecked")
@@ -148,7 +157,7 @@ class DetailBlockControlAndSingleExportTest {
         var response = mvc.perform(preview(edited, "B", mode)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.blocks.length()").value(1)).andExpect(jsonPath("$.data.blocks[0].blockKey").value("B"))
                 .andExpect(jsonPath("$.data.insertCount").value(1)).andReturn().getResponse();
-        var data = (Map<?, ?>) JsonUtils.parseMap(response.getContentAsString()).get("data");
+        var data = (Map<?, ?>) JsonCodec.parseMap(response.getContentAsString()).get("data");
         mvc.perform(post("/api/v1/import-executions/" + data.get("execGid") + "/commit"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("COMMITTED"));
         assertEquals("离线新增", storedName("B"));
@@ -158,7 +167,7 @@ class DetailBlockControlAndSingleExportTest {
     private Object storedName(String key) {
         var json = jdbc.queryForObject("SELECT DATA_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND BLOCK_KEY=? AND PERIOD_KEY='YEAR:2025'",
                 String.class, rel, key);
-        return JsonUtils.parseMap(json).get("name");
+        return JsonCodec.parseMap(json).get("name");
     }
 
     // @feature excel-io @rule AT71
@@ -206,7 +215,7 @@ class DetailBlockControlAndSingleExportTest {
     @Test
     void commitRechecksImportSwitchBeforeWriting() throws Exception {
         var preview = mvc.perform(preview(export("A"), "A", "APPEND")).andExpect(status().isOk()).andReturn().getResponse();
-        var data = (Map<?, ?>) JsonUtils.parseMap(preview.getContentAsString()).get("data");
+        var data = (Map<?, ?>) JsonCodec.parseMap(preview.getContentAsString()).get("data");
         jdbc.update("UPDATE OOS_PC_RPT_TMPL_BLOCK SET BLOCK_CONFIG_JSON=? WHERE TMPL_VERSION_GID=? AND BLOCK_KEY='A'",
                 "{\"queryConfig\":{\"allowExcelImport\":false}}", version);
         mvc.perform(post("/api/v1/import-executions/" + data.get("execGid") + "/commit")).andExpect(status().isBadRequest())
@@ -239,7 +248,7 @@ class DetailBlockControlAndSingleExportTest {
     @SuppressWarnings("unchecked")
     void detailJsonAndEntityPersistManualOverrideAndHonorCalcForceOverwrite() {
         // 1. DTL_JSON 块：calcAmt = baseAmt * 2，允许人工覆盖
-        Map<String, Object> dtlTmpl = templates.createTemplate(Map.of(
+        Map<String, Object> dtlTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "W1_02_DTL",
                 "tmplName", "明细状态持久化测试",
                 "scopeType", "COMMON",
@@ -259,50 +268,50 @@ class DetailBlockControlAndSingleExportTest {
                         "right", Map.of("type", "CONST", "value", "2")),
                 "config", Map.of()
         )));
-        Map<String, Object> dtlSaved = templates.saveDraft(dtlVer, Map.of("blocks", dtlBlocks));
-        templates.publishDraft(dtlVer, ((Number) dtlSaved.get("draftRev")).intValue(), "PUB-W1-02-DTL");
-        Map<String, Object> dtlMat = bindings.registerNewMaterial(1001L, "W1-02-DTL", "DTL状态测试资料", "", dtlVer, List.of("ORG_EAST"), false);
+        Map<String, Object> dtlSaved = templateDraftService.saveDraft(dtlVer, Map.of("blocks", dtlBlocks));
+        templatePublishService.publishDraft(dtlVer, ((Number) dtlSaved.get("draftRev")).intValue(), "PUB-W1-02-DTL");
+        Map<String, Object> dtlMat = bindingUseCase.registerNewMaterial(1001L, "W1-02-DTL", "DTL状态测试资料", "", dtlVer, List.of("ORG_EAST"), false);
         long dtlRel = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
                 Long.class, dtlMat.get("sourceIndexGid"));
 
-        fill.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50")))));
-        calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, false);
+        saveBlockUseCase.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50")))));
+        calcFacade.executeCalculateInLockedTx(dtlRel, "BLK_D", "TASK_PERIOD", null, false, null);
         Map<String, Object> afterCalc = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals("100", String.valueOf(((Map<?, ?>) afterCalc.get("values")).get("calcAmt")));
         assertEquals("CALCULATED", ((Map<?, ?>) afterCalc.get("valueStates")).get("calcAmt"));
 
         // 人工覆盖公式列（admin 具备 OVERRIDE_FORMULA）-> 落库 MANUAL_OVERRIDE
-        fill.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50", "calcAmt", "999")))));
+        saveBlockUseCase.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50", "calcAmt", "999")))));
         String dtlStateJson = jdbc.queryForObject("SELECT VALUE_STATE_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND RECORD_KEY='R1'", String.class, dtlRel);
-        assertEquals("MANUAL_OVERRIDE", JsonUtils.parseMap(dtlStateJson).get("calcAmt"));
+        assertEquals("MANUAL_OVERRIDE", JsonCodec.parseMap(dtlStateJson).get("calcAmt"));
 
         // forceOverwriteManual=false 不覆盖人工值
-        calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(dtlRel, "BLK_D", "TASK_PERIOD", null, false, null);
         Map<String, Object> keptRow = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals("999", String.valueOf(((Map<?, ?>) keptRow.get("values")).get("calcAmt")));
         assertEquals("MANUAL_OVERRIDE", ((Map<?, ?>) keptRow.get("valueStates")).get("calcAmt"));
 
         // forceOverwriteManual=true 恢复公式值与 CALCULATED 状态
-        calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, true);
+        calcFacade.executeCalculateInLockedTx(dtlRel, "BLK_D", "TASK_PERIOD", null, true, null);
         Map<String, Object> restoredRow = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(dtlRel, "BLK_D", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals("100", String.valueOf(((Map<?, ?>) restoredRow.get("values")).get("calcAmt")));
         assertEquals("CALCULATED", ((Map<?, ?>) restoredRow.get("valueStates")).get("calcAmt"));
 
         // 人工覆盖为与公式结果相同的值（先改 888 再改回 100）后，forceOverwriteManual=true 即使同值也必须恢复 CALCULATED
-        fill.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50", "calcAmt", "888")))));
-        fill.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50", "calcAmt", "100")))));
-        assertEquals("MANUAL_OVERRIDE", JsonUtils.parseMap(jdbc.queryForObject(
+        saveBlockUseCase.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50", "calcAmt", "888")))));
+        saveBlockUseCase.saveBlockData(dtlRel, "BLK_D", Map.of("rows", List.of(Map.of("recordKey", "R1", "values", Map.of("baseAmt", "50", "calcAmt", "100")))));
+        assertEquals("MANUAL_OVERRIDE", JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT VALUE_STATE_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND RECORD_KEY='R1'", String.class, dtlRel)).get("calcAmt"));
-        calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, false);
-        assertEquals("MANUAL_OVERRIDE", JsonUtils.parseMap(jdbc.queryForObject(
+        calcFacade.executeCalculateInLockedTx(dtlRel, "BLK_D", "TASK_PERIOD", null, false, null);
+        assertEquals("MANUAL_OVERRIDE", JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT VALUE_STATE_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND RECORD_KEY='R1'", String.class, dtlRel)).get("calcAmt"));
-        calc.executeCalculate(dtlRel, "BLK_D", "TASK_PERIOD", null, true);
-        assertEquals("CALCULATED", JsonUtils.parseMap(jdbc.queryForObject(
+        calcFacade.executeCalculateInLockedTx(dtlRel, "BLK_D", "TASK_PERIOD", null, true, null);
+        assertEquals("CALCULATED", JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT VALUE_STATE_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND RECORD_KEY='R1'", String.class, dtlRel)).get("calcAmt"));
 
         // 2. ENTITY 块（8002 特殊资产）：ACC_NET_VAL = ACC_ASSE_ORI_VAL * 0.5
-        Map<String, Object> entTmpl = templates.createTemplate(Map.of(
+        Map<String, Object> entTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "W1_02_ENT",
                 "tmplName", "实体状态持久化测试",
                 "scopeType", "COMMON",
@@ -336,47 +345,47 @@ class DetailBlockControlAndSingleExportTest {
                         "right", Map.of("type", "CONST", "value", "0.5")),
                 "config", Map.of("scale", 2)
         )));
-        Map<String, Object> entSaved = templates.saveDraft(entVer, Map.of("blocks", entBlocks));
-        templates.publishDraft(entVer, ((Number) entSaved.get("draftRev")).intValue(), "PUB-W1-02-ENT");
-        Map<String, Object> entMat = bindings.registerNewMaterial(1001L, "W1-02-ENT", "ENTITY状态测试资料", "", entVer, List.of("ORG_EAST"), false);
+        Map<String, Object> entSaved = templateDraftService.saveDraft(entVer, Map.of("blocks", entBlocks));
+        templatePublishService.publishDraft(entVer, ((Number) entSaved.get("draftRev")).intValue(), "PUB-W1-02-ENT");
+        Map<String, Object> entMat = bindingUseCase.registerNewMaterial(1001L, "W1-02-ENT", "ENTITY状态测试资料", "", entVer, List.of("ORG_EAST"), false);
         long entRel = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
                 Long.class, entMat.get("sourceIndexGid"));
 
-        fill.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
+        saveBlockUseCase.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
                 "recordKey", "E1",
                 "values", Map.of("ASSET_CODE", "AST-1", "ASSET_NAME", "资产一", "ACC_ASSE_ORI_VAL", "200")))));
-        calc.executeCalculate(entRel, "BLK_E", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(entRel, "BLK_E", "TASK_PERIOD", null, false, null);
         String entStateAfterCalc = jdbc.queryForObject(
                 "SELECT VALUE_STATE_JSON FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID=? AND RECORD_KEY='E1'", String.class, entRel);
-        assertEquals("CALCULATED", JsonUtils.parseMap(entStateAfterCalc).get("ACC_NET_VAL"));
+        assertEquals("CALCULATED", JsonCodec.parseMap(entStateAfterCalc).get("ACC_NET_VAL"));
 
-        fill.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
+        saveBlockUseCase.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
                 "recordKey", "E1",
                 "values", Map.of("ASSET_CODE", "AST-1", "ASSET_NAME", "资产一", "ACC_ASSE_ORI_VAL", "200", "ACC_NET_VAL", "777")))));
         String entStateAfterOverride = jdbc.queryForObject(
                 "SELECT VALUE_STATE_JSON FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID=? AND RECORD_KEY='E1'", String.class, entRel);
-        assertEquals("MANUAL_OVERRIDE", JsonUtils.parseMap(entStateAfterOverride).get("ACC_NET_VAL"));
+        assertEquals("MANUAL_OVERRIDE", JsonCodec.parseMap(entStateAfterOverride).get("ACC_NET_VAL"));
 
-        calc.executeCalculate(entRel, "BLK_E", "TASK_PERIOD", null, false);
+        calcFacade.executeCalculateInLockedTx(entRel, "BLK_E", "TASK_PERIOD", null, false, null);
         Map<String, Object> entKept = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(entRel, "BLK_E", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals(0, new java.math.BigDecimal("777").compareTo(new java.math.BigDecimal(String.valueOf(((Map<?, ?>) entKept.get("values")).get("ACC_NET_VAL")))));
         assertEquals("MANUAL_OVERRIDE", ((Map<?, ?>) entKept.get("valueStates")).get("ACC_NET_VAL"));
 
-        calc.executeCalculate(entRel, "BLK_E", "TASK_PERIOD", null, true);
+        calcFacade.executeCalculateInLockedTx(entRel, "BLK_E", "TASK_PERIOD", null, true, null);
         Map<String, Object> entRestored = (Map<String, Object>) ((List<?>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(entRel, "BLK_E", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0);
         assertEquals(0, new java.math.BigDecimal("100").compareTo(new java.math.BigDecimal(String.valueOf(((Map<?, ?>) entRestored.get("values")).get("ACC_NET_VAL")))));
         assertEquals("CALCULATED", ((Map<?, ?>) entRestored.get("valueStates")).get("ACC_NET_VAL"));
 
         // ENTITY 同值人工覆盖后，forceOverwriteManual=true 同样恢复 CALCULATED
-        fill.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
+        saveBlockUseCase.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
                 "recordKey", "E1", "values", Map.of("ASSET_CODE", "AST-1", "ASSET_NAME", "资产一", "ACC_ASSE_ORI_VAL", "200", "ACC_NET_VAL", "666")))));
-        fill.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
+        saveBlockUseCase.saveBlockData(entRel, "BLK_E", Map.of("rows", List.of(Map.of(
                 "recordKey", "E1", "values", Map.of("ASSET_CODE", "AST-1", "ASSET_NAME", "资产一", "ACC_ASSE_ORI_VAL", "200", "ACC_NET_VAL", "100")))));
-        assertEquals("MANUAL_OVERRIDE", JsonUtils.parseMap(jdbc.queryForObject(
+        assertEquals("MANUAL_OVERRIDE", JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT VALUE_STATE_JSON FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID=? AND RECORD_KEY='E1'", String.class, entRel)).get("ACC_NET_VAL"));
-        calc.executeCalculate(entRel, "BLK_E", "TASK_PERIOD", null, true);
-        assertEquals("CALCULATED", JsonUtils.parseMap(jdbc.queryForObject(
+        calcFacade.executeCalculateInLockedTx(entRel, "BLK_E", "TASK_PERIOD", null, true, null);
+        assertEquals("CALCULATED", JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT VALUE_STATE_JSON FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID=? AND RECORD_KEY='E1'", String.class, entRel)).get("ACC_NET_VAL"));
     }
 
@@ -384,7 +393,7 @@ class DetailBlockControlAndSingleExportTest {
     @Test
     @SuppressWarnings("unchecked")
     void blankAbsentFieldDoesNotWriteClearedNullKeyOrBumpDataRev() {
-        Map<String, Object> tmpl = templates.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "W1_02_BLANK_ABSENT",
                 "tmplName", "空白缺省字段不写状态测试",
                 "scopeType", "COMMON",
@@ -396,34 +405,34 @@ class DetailBlockControlAndSingleExportTest {
                 Map.of("fieldKey", "FK_NO", "fieldCode", "contractNo", "fieldName", "合同号", "dataType", "TEXT", "editable", true),
                 Map.of("fieldKey", "FK_AMT", "fieldCode", "revenueAmt", "fieldName", "收入", "dataType", "NUMBER", "editable", true)
         ));
-        Map<String, Object> saved = templates.saveDraft(ver, Map.of("blocks", blks));
-        templates.publishDraft(ver, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-02-BLANK");
-        Map<String, Object> mat = bindings.registerNewMaterial(1001L, "W1-02-BLANK", "空白不写状态资料", "", ver, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(ver, Map.of("blocks", blks));
+        templatePublishService.publishDraft(ver, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-02-BLANK");
+        Map<String, Object> mat = bindingUseCase.registerNewMaterial(1001L, "W1-02-BLANK", "空白不写状态资料", "", ver, List.of("ORG_EAST"), false);
         long relGid = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
                 Long.class, mat.get("sourceIndexGid"));
 
-        fill.saveGeneratedBlockData(relGid, "BLK_B", Map.of("rows", List.of(Map.of(
-                "recordKey", "R1", "values", Map.of("contractNo", "C-1")))));
+        fillDataFacade.saveGeneratedBlockData(relGid, "BLK_B", Map.of("rows", List.of(Map.of(
+                "recordKey", "R1", "values", Map.of("contractNo", "C-1")))), ChangeOrigin.FORMULA_CALC);
         Integer revBefore = jdbc.queryForObject(
                 "SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID=?", Integer.class, relGid);
 
-        Map<String, Object> res = fill.saveBlockData(relGid, "BLK_B", Map.of("rows", List.of(Map.of(
+        Map<String, Object> res = saveBlockUseCase.saveBlockData(relGid, "BLK_B", Map.of("rows", List.of(Map.of(
                 "recordKey", "R1", "values", Map.of("contractNo", "C-1", "revenueAmt", "   ")))));
         assertEquals(false, res.get("changed"));
         assertEquals(revBefore, jdbc.queryForObject(
                 "SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID=?", Integer.class, relGid));
         Map<String, Object> rowDb = jdbc.queryForMap(
                 "SELECT DATA_JSON, VALUE_STATE_JSON FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID=? AND RECORD_KEY='R1'", relGid);
-        assertEquals(Map.of("contractNo", "C-1"), JsonUtils.parseMap(rowDb.get("DATA_JSON")));
-        assertEquals(Map.of("contractNo", "FETCHED"), JsonUtils.parseMap(rowDb.get("VALUE_STATE_JSON")));
+        assertEquals(Map.of("contractNo", "C-1"), JsonCodec.parseMap(rowDb.get("DATA_JSON")));
+        assertEquals(Map.of("contractNo", "FETCHED"), JsonCodec.parseMap(rowDb.get("VALUE_STATE_JSON")));
     }
 
     // 覆盖规则：FIX-W1-03 —— NO_BUSINESS 拦截空明细行 + 禁止纯空明细行 + BOOLEAN 解析与非法拦截
     @Test
     @SuppressWarnings("unchecked")
     void noBusinessBlocksEmptyDetailRowsAndBooleanParsingRejectsInvalidText() {
-        Map<String, Object> tmpl = templates.createTemplate(Map.of(
+        Map<String, Object> tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "W1_03_GUARD",
                 "tmplName", "空明细与布尔守卫测试",
                 "scopeType", "COMMON",
@@ -450,34 +459,34 @@ class DetailBlockControlAndSingleExportTest {
                 Map.of("fieldKey", "FK_D_NAME", "fieldCode", "name", "fieldName", "名称", "dataType", "TEXT", "editable", true),
                 Map.of("fieldKey", "FK_D_FLG", "fieldCode", "flag", "fieldName", "是否启用", "dataType", "BOOLEAN", "editable", true)
         ));
-        Map<String, Object> saved = templates.saveDraft(ver, Map.of("blocks", blks));
-        templates.publishDraft(ver, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-03");
-        Map<String, Object> mat = bindings.registerNewMaterial(1001L, "W1-03-MAT", "W1-03资料", "", ver, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(ver, Map.of("blocks", blks));
+        templatePublishService.publishDraft(ver, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-03");
+        Map<String, Object> mat = bindingUseCase.registerNewMaterial(1001L, "W1-03-MAT", "W1-03资料", "", ver, List.of("ORG_EAST"), false);
         long relGid = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
                 Long.class, mat.get("sourceIndexGid"));
 
         // 1. NO_BUSINESS 后向 DTL_JSON 与 ENTITY 提交 [{"values": {}}] 必须拦截，且 hasAnyBusinessData 保持 false
-        fill.setBusinessState(relGid, "NO_BUSINESS", null);
-        BizException dtlNoBiz = assertThrows(BizException.class, () -> fill.saveBlockData(relGid, "BLK_DTL",
+        instanceStateUseCase.setBusinessState(relGid, "NO_BUSINESS", null);
+        BizException dtlNoBiz = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(relGid, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of())))));
         assertEquals("FORBIDDEN", dtlNoBiz.getCode());
-        BizException entNoBiz = assertThrows(BizException.class, () -> fill.saveBlockData(relGid, "BLK_ENT",
+        BizException entNoBiz = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(relGid, "BLK_ENT",
                 Map.of("rows", List.of(Map.of("values", Map.of())))));
         assertEquals("FORBIDDEN", entNoBiz.getCode());
-        assertFalse(fill.hasAnyBusinessData(relGid));
+        assertFalse(fillDataFacade.hasAnyBusinessData(relGid));
 
         // 撤销 NO_BUSINESS 后，直接插入纯空明细行仍应被拒绝
-        fill.setBusinessState(relGid, "HAS_DATA", null);
-        BizException emptyDtl = assertThrows(BizException.class, () -> fill.saveBlockData(relGid, "BLK_DTL",
+        instanceStateUseCase.setBusinessState(relGid, "HAS_DATA", null);
+        BizException emptyDtl = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(relGid, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of())))));
         assertEquals("VALIDATION_ERROR", emptyDtl.getCode());
-        BizException emptyEnt = assertThrows(BizException.class, () -> fill.saveBlockData(relGid, "BLK_ENT",
+        BizException emptyEnt = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(relGid, "BLK_ENT",
                 Map.of("rows", List.of(Map.of("values", Map.of())))));
         assertEquals("VALIDATION_ERROR", emptyEnt.getCode());
 
         // 2. BOOLEAN 字段："1"、"是"、1 在维度块与 DTL_JSON 块回读均为 true；"abc" 拒绝
-        fill.saveBlockData(relGid, "BLK_DIM", Map.of("rows", List.of(
+        saveBlockUseCase.saveBlockData(relGid, "BLK_DIM", Map.of("rows", List.of(
                 Map.of("itemKey", "I1", "values", Map.of("flag", "1")),
                 Map.of("itemKey", "I2", "values", Map.of("flag", "是")),
                 Map.of("itemKey", "I3", "values", Map.of("flag", 1))
@@ -487,7 +496,7 @@ class DetailBlockControlAndSingleExportTest {
             assertEquals(Boolean.TRUE, ((Map<?, ?>) r.get("values")).get("flag"));
         }
 
-        fill.saveBlockData(relGid, "BLK_DTL", Map.of("rows", List.of(
+        saveBlockUseCase.saveBlockData(relGid, "BLK_DTL", Map.of("rows", List.of(
                 Map.of("recordKey", "B1", "values", Map.of("name", "一", "flag", "1")),
                 Map.of("recordKey", "B2", "values", Map.of("name", "二", "flag", "是")),
                 Map.of("recordKey", "B3", "values", Map.of("name", "三", "flag", 1))
@@ -498,10 +507,10 @@ class DetailBlockControlAndSingleExportTest {
             assertEquals(Boolean.TRUE, ((Map<?, ?>) r.get("values")).get("flag"));
         }
 
-        BizException badDimBool = assertThrows(BizException.class, () -> fill.saveBlockData(relGid, "BLK_DIM",
+        BizException badDimBool = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(relGid, "BLK_DIM",
                 Map.of("rows", List.of(Map.of("itemKey", "I1", "values", Map.of("flag", "abc"))))));
         assertEquals("VALIDATION_ERROR", badDimBool.getCode());
-        BizException badDtlBool = assertThrows(BizException.class, () -> fill.saveBlockData(relGid, "BLK_DTL",
+        BizException badDtlBool = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(relGid, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("recordKey", "B1", "values", Map.of("flag", "abc"))))));
         assertEquals("VALIDATION_ERROR", badDtlBool.getCode());
     }

@@ -1,11 +1,13 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -30,12 +32,14 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 @Transactional
 class TitlePrintAreaTest {
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
     @Autowired JdbcTemplate jdbc;
-    @Autowired ExcelService excel;
+    @Autowired ExportWorkbookUseCase exportWorkbookUseCase;
 
     private long rel;
 
@@ -43,7 +47,7 @@ class TitlePrintAreaTest {
     @SuppressWarnings("unchecked")
     void prepare() {
         UserContext.set(users.loadUserByUsername("admin"));
-        var template = templates.createTemplate(Map.of(
+        var template = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR021TITLE",
                 "tmplName", "CR021标题跨度",
                 "scopeType", "COMMON",
@@ -69,9 +73,9 @@ class TitlePrintAreaTest {
                     "instructions", ""));
         }
         long version = ((Number) template.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(version, Map.of("blocks", blocks));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-CR021TITLE");
-        var material = bindings.registerNewMaterial(1001L, "CR021TITLE-MAT", "CR021标题资料", "", version,
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-CR021TITLE");
+        var material = bindingUseCase.registerNewMaterial(1001L, "CR021TITLE-MAT", "CR021标题资料", "", version,
                 List.of("ORG_EAST"), false);
         rel = jdbc.queryForObject("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT "
                 + "WHERE DATA_VERSION_GID=2001 AND SOURCE_INDEX_GID=? AND SOURCE_COMP_ID='ORG_EAST'",
@@ -91,8 +95,8 @@ class TitlePrintAreaTest {
     // @feature excel-io @rule AT19
     @Test
     void firstBlockSingleColumnKeepsTitleUnmergedWhilePrintAreaCoversWideBlock() throws Exception {
-        fill.saveBlockData(rel, "B", Map.of("rows", List.of(Map.of("values", Map.of("f0", "宽块数据")))));
-        byte[] bytes = excel.exportMaterial(rel, "TASK_PERIOD", "STANDARD");
+        saveBlockUseCase.saveBlockData(rel, "B", Map.of("rows", List.of(Map.of("values", Map.of("f0", "宽块数据")))));
+        byte[] bytes = exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = wb.getSheetAt(0);
             assertNotNull(sheet.getRow(0));

@@ -1,12 +1,12 @@
 package com.pipeline.report;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.template.EntityCatalogSyncService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.module.template.application.EntityCatalogSyncService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,8 +49,8 @@ class Cr016EntityCatalogSyncTest {
     private static final String FIXTURE = "src/test/resources/entity-catalogs/sync-fixture.json";
 
     @Autowired EntityCatalogSyncService syncService;
-    @Autowired TemplateService templates;
-    @Autowired MenuAuthAdapter users;
+    @Autowired TemplateExcelImportService templateExcelImportService;
+    @Autowired MenuAuthPort users;
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
@@ -159,7 +159,7 @@ class Cr016EntityCatalogSyncTest {
     @SuppressWarnings("unchecked")
     void deprecatedColumnIsKeptButForcedHidden() {
         syncService.sync();
-        Map<String, Object> contract = JsonUtils.parseMap(jdbc.queryForObject(
+        Map<String, Object> contract = JsonCodec.parseMap(jdbc.queryForObject(
                 "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_CODE = 'ENTITY_SOFT_WARN'", String.class));
         Map<String, Object> deprecated = castList(contract.get("columns")).stream()
                 .filter(c -> "ACC_BOO_NAME".equals(c.get("code")))
@@ -201,10 +201,10 @@ class Cr016EntityCatalogSyncTest {
     @SuppressWarnings("unchecked")
     // @rule AT89
     void removedColumnStillReferencedIsRetained() throws Exception {
-        templates.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
 
         // 生成一份删掉 COST_RELA 的临时目录文件，模拟“文件删列”
-        Map<String, Object> root = JsonUtils.parseMap(new String(
+        Map<String, Object> root = JsonCodec.parseMap(new String(
                 getClass().getClassLoader().getResourceAsStream("entity-catalogs.json").readAllBytes(),
                 StandardCharsets.UTF_8));
         for (Map<String, Object> catalog : castList(root.get("catalogs"))) {
@@ -214,7 +214,7 @@ class Cr016EntityCatalogSyncTest {
         }
         Path temp = Path.of("target/cr016-no-cost-rela.json");
         Files.createDirectories(temp.getParent());
-        Files.writeString(temp, JsonUtils.toJson(root), StandardCharsets.UTF_8);
+        Files.writeString(temp, JsonCodec.toJson(root), StandardCharsets.UTF_8);
 
         Object original = ReflectionTestUtils.getField(syncService, "catalogPath");
         try {
@@ -228,7 +228,7 @@ class Cr016EntityCatalogSyncTest {
                             && w.contains("保留")),
                     "仍被模板引用的列应告警并保留: " + report.get("warnings"));
 
-            List<Map<String, Object>> columns = castList(JsonUtils.parseMap(jdbc.queryForObject(
+            List<Map<String, Object>> columns = castList(JsonCodec.parseMap(jdbc.queryForObject(
                             "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_CODE = 'ENTITY_ACCOUNT_SUBJECT'",
                             String.class))
                     .get("columns"));
@@ -242,7 +242,7 @@ class Cr016EntityCatalogSyncTest {
     @SuppressWarnings("unchecked")
     // @rule AT89
     void structuralErrorsAndGidChangeSkipEntryWithoutTouchingDatabase() throws Exception {
-        Map<String, Object> root = JsonUtils.parseMap(new String(
+        Map<String, Object> root = JsonCodec.parseMap(new String(
                 getClass().getClassLoader().getResourceAsStream("entity-catalogs.json").readAllBytes(),
                 StandardCharsets.UTF_8));
         List<Map<String, Object>> catalogs = castList(root.get("catalogs"));
@@ -250,7 +250,7 @@ class Cr016EntityCatalogSyncTest {
         catalogs.add(new LinkedHashMap<>(catalogs.get(2))); // 重复 resourceCode
         Path temp = Path.of("target/cr016-structure-errors.json");
         Files.createDirectories(temp.getParent());
-        Files.writeString(temp, JsonUtils.toJson(root), StandardCharsets.UTF_8);
+        Files.writeString(temp, JsonCodec.toJson(root), StandardCharsets.UTF_8);
 
         Object original = ReflectionTestUtils.getField(syncService, "catalogPath");
         try {

@@ -1,12 +1,15 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,10 +31,13 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class Cr006ScopeArchivalTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private JdbcTemplate jdbc;
 
@@ -50,13 +56,13 @@ class Cr006ScopeArchivalTest {
     @SuppressWarnings("unchecked")
     void removedUnitDisappearsFromMaterialListAndReturnsOnRejoin() {
         String code = "CR006_SCOPE_ARCHIVE";
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "移除编报单位用例", "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
         List<Map<String, Object>> blocks = List.of(detailBlock());
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        Map<String, Object> material = bindings.registerNewMaterial(1001L, code, "移除编报单位用例", "",
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> material = bindingUseCase.registerNewMaterial(1001L, code, "移除编报单位用例", "",
                 verGid, List.of("ORG_EAST", "ORG_NORTH"), false);
         long sourceIndexGid = ((Number) material.get("sourceIndexGid")).longValue();
         long bindingGid = jdbc.queryForObject(
@@ -64,24 +70,24 @@ class Cr006ScopeArchivalTest {
                 Long.class, sourceIndexGid);
         long northRel = relUnitGid(2001L, sourceIndexGid, "ORG_NORTH");
 
-        fill.saveBlockData(northRel, "BLK_DTL", Map.of("rows",
+        saveBlockUseCase.saveBlockData(northRel, "BLK_DTL", Map.of("rows",
                 List.of(Map.of("values", Map.of("contractNo", "N-1", "revenueAmt", "88")))));
         assertEquals(2, materialCount(code, List.of("ORG_EAST", "ORG_NORTH")));
 
         // 移除 ORG_NORTH：读取侧严格过滤，被移除单位不再出现在编制列表
-        bindings.updateBindingConfig(bindingGid, List.of("ORG_EAST"), null);
+        bindingUseCase.updateBindingConfig(bindingGid, List.of("ORG_EAST"), null);
         assertEquals(0, materialCount(code, List.of("ORG_NORTH")));
-        BizException writeEx = assertThrows(BizException.class, () -> fill.saveBlockData(northRel, "BLK_DTL",
+        BizException writeEx = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(northRel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "N-2", "revenueAmt", "99"))))));
         assertEquals("FORBIDDEN", writeEx.getCode());
 
         // 重新加入：历史数据原样回归且可继续写入
-        bindings.updateBindingConfig(bindingGid, List.of("ORG_EAST", "ORG_NORTH"), null);
+        bindingUseCase.updateBindingConfig(bindingGid, List.of("ORG_EAST", "ORG_NORTH"), null);
         assertEquals(2, materialCount(code, List.of("ORG_EAST", "ORG_NORTH")));
-        Map<String, Object> rows = fill.loadBlockRows(northRel, blocks.get(0), "TASK_PERIOD", 1, 20);
+        Map<String, Object> rows = fillDataFacade.loadBlockRows(northRel, blocks.get(0), "TASK_PERIOD", 1, 20);
         assertEquals(1, ((List<?>) rows.get("rows")).size());
         assertEquals("N-1", ((Map<String, Object>) ((List<Map<String, Object>>) rows.get("rows")).get(0).get("values")).get("contractNo"));
-        Map<String, Object> rewrite = fill.saveBlockData(northRel, "BLK_DTL",
+        Map<String, Object> rewrite = saveBlockUseCase.saveBlockData(northRel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "N-3", "revenueAmt", "77")))));
         assertEquals(true, rewrite.get("changed"));
     }
@@ -90,13 +96,13 @@ class Cr006ScopeArchivalTest {
     @Test
     void removingUnitUnderApprovalIsRejected() {
         String code = "CR006_SCOPE_APPROVING";
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "审批中移除用例", "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
         List<Map<String, Object>> blocks = List.of(detailBlock());
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        Map<String, Object> material = bindings.registerNewMaterial(1001L, code, "审批中移除用例", "",
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> material = bindingUseCase.registerNewMaterial(1001L, code, "审批中移除用例", "",
                 verGid, List.of("ORG_EAST", "ORG_NORTH"), false);
         long sourceIndexGid = ((Number) material.get("sourceIndexGid")).longValue();
         long bindingGid = jdbc.queryForObject(
@@ -109,7 +115,7 @@ class Cr006ScopeArchivalTest {
                 "WHERE ROUND_GID = (SELECT CURRENT_ROUND_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?)", northRel);
 
         BizException blocked = assertThrows(BizException.class, () ->
-                bindings.updateBindingConfig(bindingGid, List.of("ORG_EAST"), null));
+                bindingUseCase.updateBindingConfig(bindingGid, List.of("ORG_EAST"), null));
         assertEquals("VALIDATION_ERROR", blocked.getCode());
         assertTrue(blocked.getMessage().contains("请先撤回或退回该单位资料后再移出编报范围"), blocked.getMessage());
         assertTrue(blocked.getMessage().contains("ORG_NORTH"), blocked.getMessage());

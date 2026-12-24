@@ -1,6 +1,6 @@
 package com.pipeline.report.module.task.infra;
 
-import com.pipeline.report.common.JsonUtils;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -20,7 +20,7 @@ public class MigrationRepository {
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?)",
                 migrationGid, bindingGid, fromVersionGid, targetVersionGid, bindingRev,
                 state,
-                JsonUtils.toJson(scopeSnapshot), JsonUtils.toJson(diff), now, user, now, user
+                JsonCodec.toJson(scopeSnapshot), JsonCodec.toJson(diff), now, user, now, user
         );
     }
 

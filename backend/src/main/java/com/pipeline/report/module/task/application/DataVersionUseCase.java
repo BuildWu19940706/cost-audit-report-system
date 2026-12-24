@@ -1,8 +1,8 @@
 package com.pipeline.report.module.task.application;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.JsonUtils;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.shared.value.SnowflakeIdGenerator;
 import com.pipeline.report.kernel.audit.AuditTrailService;
@@ -25,7 +25,7 @@ public class DataVersionUseCase {
     private final TaskRepository tasks;
     private final DataVersionRepository versions;
     private final TaskBindingRepository links;
-    private final MenuAuthAdapter authAdapter;
+    private final MenuAuthPort authAdapter;
     private final SnowflakeIdGenerator idGenerator;
     private final AuditTrailService auditLogService;
     private final FetchProfileFacade fetchProfileService;
@@ -136,7 +136,7 @@ public class DataVersionUseCase {
             throw new BizException("NOT_FOUND", "来源数据版本不存在或不属于当前任务: " + fromVersionGid);
         }
 
-        String reqHash = JsonUtils.sha256(Map.of(
+        String reqHash = JsonCodec.sha256(Map.of(
                 "taskGid", taskGid,
                 "fromVersionGid", fromVersionGid,
                 "newCode", newCode != null ? newCode : "",
@@ -149,7 +149,7 @@ public class DataVersionUseCase {
             if (!reqHash.equals(replay.hash())) {
                 throw new BizException("IDEMPOTENT_CONFLICT", "版本复制幂等请求ID [" + reqId + "] 参数不一致，拒绝重放");
             }
-            return JsonUtils.parseMap(replay.resultJson());
+            return JsonCodec.parseMap(replay.resultJson());
         }
         if (fetchProfileGid != null) {
             fetchProfileService.requireEnabledName(fetchProfileGid, true);

@@ -1,7 +1,8 @@
 package com.pipeline.report.module.excel.application;
+import com.pipeline.report.adapter.port.OrgNode;
 
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService.StageRow;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
@@ -33,7 +34,7 @@ public class StageImportUseCase {
     private final TemplateFacade templates;
     private final FillDataFacade fillService;
     private final ExcelReadProjection projection;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final PeriodResolver periodResolver;
     private final ExecutionLedgerService ledger;
     private final TransactionTemplate transactions;
@@ -326,7 +327,7 @@ public class StageImportUseCase {
         if (!changedByUnit.isEmpty()) {
             CurrentUser curUser = UserContext.require();
             Map<String, String> allowedNames = new LinkedHashMap<>();
-            for (OrgAdapter.OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
+            for (OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
                 allowedNames.put(o.getCompId(), o.getCompName());
             }
             for (Map.Entry<Long, List<ChangedRow>> unitEntry : changedByUnit.entrySet()) {

@@ -1,6 +1,8 @@
 package com.pipeline.report.module.task.infra;
 
-import com.pipeline.report.common.BatchQuery;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+
+import com.pipeline.report.shared.jdbc.BatchQuery;
 import com.pipeline.report.shared.value.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -62,7 +64,7 @@ public class MaterialScopeRepository {
 
     public Map<Long, List<String>> byBinding(List<Object> ids) {
         Map<Long, List<String>> scopes = new HashMap<>();
-        BatchQuery.forEach(jdbcTemplate, """
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), """
                 SELECT BINDING_GID, SOURCE_COMP_ID FROM OOS_PC_RPT_MATERIAL_SCOPE
                 WHERE BINDING_GID IN (:ids) AND IS_ACTIVE = 1 ORDER BY BINDING_GID, SOURCE_COMP_ID
                 """, ids, Map.of(),

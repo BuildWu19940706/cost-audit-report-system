@@ -1,4 +1,7 @@
 package com.pipeline.report;
+import com.pipeline.report.kernel.asyncjob.AsyncTaskDispatcher;
+import com.pipeline.report.kernel.asyncjob.AsyncJobQueryService;
+import com.pipeline.report.kernel.asyncjob.AsyncJobRepository;
 
 import com.pipeline.report.kernel.asyncjob.*;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService.ExecutionSource;
@@ -8,7 +11,6 @@ import com.pipeline.report.kernel.execution.ExecutionLedgerService;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.kernel.guard.WritePolicy;
-import com.pipeline.report.module.job.AsyncJobService;
 import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
 import com.pipeline.report.shared.identity.UserContext;
@@ -108,7 +110,7 @@ class KernelAsyncAndRecoverySeamTest {
     @ActiveProfiles("local")
     class Jobs {
         @Autowired PlatformTransactionManager transactions;
-        @Autowired AsyncJobService jobs;
+        @Autowired AsyncJobQueryService asyncJobQueryService;
         @Autowired AsyncJobRepository repository;
         @Autowired AsyncTaskDispatcher dispatcher;
         @Autowired ExecutionLedgerService ledger;
@@ -126,7 +128,7 @@ class KernelAsyncAndRecoverySeamTest {
 
         @Test
         void progressIsVisibleToAnotherTransactionBeforeAndAfterBusinessRollback() {
-            long job = jobs.createJob(1L, null, "IMPORT", 1200, Map.of("execGid", 23L));
+            long job = repository.create(1L, null, "IMPORT", 1200, Map.of("execGid", 23L), UserContext.require()).jobGid();
             assertTrue(repository.start(job));
             AtomicLong nanos = new AtomicLong();
             ProgressReporter reporter = new ThrottledJobProgressReporter(job, repository, transactions, nanos::get);
@@ -134,21 +136,21 @@ class KernelAsyncAndRecoverySeamTest {
             poll.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 reporter.report(499, 1200, "写入");
-                assertEquals(0, jobs.getJob(job).get("processedRows"));
+                assertEquals(0, asyncJobQueryService.getJob(job).get("processedRows"));
                 reporter.report(500, 1200, "写入");
                 poll.executeWithoutResult(read -> {
-                    assertEquals(500, jobs.getJob(job).get("processedRows"));
-                    assertEquals(41, jobs.getJob(job).get("progressPct"));
+                    assertEquals(500, asyncJobQueryService.getJob(job).get("processedRows"));
+                    assertEquals(41, asyncJobQueryService.getJob(job).get("progressPct"));
                 });
                 nanos.set(1_000_000_000L);
                 reporter.report(600, 1200, "写入");
                 tx.setRollbackOnly();
             });
-            assertEquals(600, jobs.getJob(job).get("processedRows"));
-            assertEquals(50, jobs.getJob(job).get("progressPct"));
+            assertEquals(600, asyncJobQueryService.getJob(job).get("processedRows"));
+            assertEquals(50, asyncJobQueryService.getJob(job).get("progressPct"));
             reporter.report(1100, 1200, "写入");
             reporter.report(1200, 1200, "完成");
-            assertEquals(100, jobs.getJob(job).get("progressPct"));
+            assertEquals(100, asyncJobQueryService.getJob(job).get("progressPct"));
         }
 
         @Test
@@ -175,12 +177,12 @@ class KernelAsyncAndRecoverySeamTest {
                 return dispatcher.dispatch(1L, null, 82L, 5001, "rollback", handler).asyncJobGid();
             });
             assertTrue(queue.isEmpty());
-            assertCode("NOT_FOUND", () -> jobs.getJob(rolledBack));
+            assertCode("NOT_FOUND", () -> asyncJobQueryService.getJob(rolledBack));
 
             actor.setRoles(new HashSet<>(Set.of("FILL")));
             Long job = tx.execute(status -> {
                 var async = dispatcher.dispatch(1L, null, 83L, 5001, "large", handler);
-                assertEquals("PENDING", jobs.getJob(async.asyncJobGid()).get("jobState"));
+                assertEquals("PENDING", asyncJobQueryService.getJob(async.asyncJobGid()).get("jobState"));
                 assertTrue(queue.isEmpty());
                 actor.setUsername("changed");
                 actor.getRoles().clear();
@@ -191,8 +193,8 @@ class KernelAsyncAndRecoverySeamTest {
             queue.remove().run();
             assertNull(UserContext.get());
             UserContext.set(CurrentUser.builder().username("operator").build());
-            assertEquals("COMPLETED", jobs.getJob(job).get("jobState"));
-            assertEquals("large-operator-true", jobs.getJob(job).get("result"));
+            assertEquals("COMPLETED", asyncJobQueryService.getJob(job).get("jobState"));
+            assertEquals("large-operator-true", asyncJobQueryService.getJob(job).get("result"));
         }
 
         private long preview(String kind, String requestId, long target) {
@@ -215,15 +217,15 @@ class KernelAsyncAndRecoverySeamTest {
             long second = interrupted.dispatch(1L, null, previewed, 5002, "second", handler).asyncJobGid();
             assertTrue(repository.start(first));
             assertTrue(repository.start(second));
-            long pending = jobs.createJob(1L, null, "LEGACY", 1, Map.of("execGid", "invalid"));
+            long pending = repository.create(1L, null, "LEGACY", 1, Map.of("execGid", "invalid"), UserContext.require()).jobGid();
 
             recovery.recoverOrphanJobs();
-            assertEquals("COMPLETED", jobs.getJob(first).get("jobState"));
-            assertEquals(100, jobs.getJob(first).get("progressPct"));
-            assertEquals(5001, jobs.getJob(first).get("processedRows"));
-            assertEquals("FAILED", jobs.getJob(second).get("jobState"));
-            assertEquals("服务重启中断，请重新发起提交", jobs.getJob(second).get("errorMessage"));
-            assertEquals("FAILED", jobs.getJob(pending).get("jobState"));
+            assertEquals("COMPLETED", asyncJobQueryService.getJob(first).get("jobState"));
+            assertEquals(100, asyncJobQueryService.getJob(first).get("progressPct"));
+            assertEquals(5001, asyncJobQueryService.getJob(first).get("processedRows"));
+            assertEquals("FAILED", asyncJobQueryService.getJob(second).get("jobState"));
+            assertEquals("服务重启中断，请重新发起提交", asyncJobQueryService.getJob(second).get("errorMessage"));
+            assertEquals("FAILED", asyncJobQueryService.getJob(pending).get("jobState"));
             assertEquals("PREVIEWED", ledger.findExecutionState(previewed).orElseThrow());
         }
 
@@ -266,11 +268,11 @@ class KernelAsyncAndRecoverySeamTest {
                 }
                 public String execute(String command, ProgressReporter reporter) { return fail("禁止重放"); }
             };
-            long legacy = jobs.createJob(1L, null, handler.jobType(), 12, Map.of("oldId", Long.toString(exec)));
-            long standard = jobs.createJob(1L, null, handler.jobType(), 13, Map.of("execGid", exec));
+            long legacy = repository.create(1L, null, handler.jobType(), 12, Map.of("oldId", Long.toString(exec)), UserContext.require()).jobGid();
+            long standard = repository.create(1L, null, handler.jobType(), 13, Map.of("execGid", exec), UserContext.require()).jobGid();
             new AsyncJobRecoveryRunner(repository, ledger, List.of(handler)).recoverOrphanJobs();
-            assertEquals("COMPLETED", jobs.getJob(legacy).get("jobState"));
-            assertEquals("COMPLETED", jobs.getJob(standard).get("jobState"));
+            assertEquals("COMPLETED", asyncJobQueryService.getJob(legacy).get("jobState"));
+            assertEquals("COMPLETED", asyncJobQueryService.getJob(standard).get("jobState"));
         }
 
         @Test
@@ -284,12 +286,12 @@ class KernelAsyncAndRecoverySeamTest {
                 }
             };
             long job = dispatcher.dispatch(1L, null, 99L, 3, "new", handler).asyncJobGid();
-            long legacy = jobs.createJob(1L, null, "FETCH_COMMIT", 3, Map.of("execGid", 100L));
-            jobs.runAsync(legacy, com.pipeline.report.common.CurrentUser.fromShared(actor),
+            long legacy = repository.create(1L, null, "FETCH_COMMIT", 3, Map.of("execGid", 100L), UserContext.require()).jobGid();
+            dispatcher.runAsync(legacy, actor,
                     () -> Map.of("user", UserContext.require().getUsername()));
             await().pollInSameThread().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
-                assertEquals("new-operator", jobs.getJob(job).get("result"));
-                assertEquals(Map.of("user", "operator"), jobs.getJob(legacy).get("result"));
+                assertEquals("new-operator", asyncJobQueryService.getJob(job).get("result"));
+                assertEquals(Map.of("user", "operator"), asyncJobQueryService.getJob(legacy).get("result"));
             });
         }
     }

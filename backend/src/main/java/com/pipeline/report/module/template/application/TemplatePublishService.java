@@ -1,7 +1,7 @@
 package com.pipeline.report.module.template.application;
 
 import com.pipeline.report.adapter.port.MenuAuthPort;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.template.domain.DefinitionCanonicalizer;
 import com.pipeline.report.module.template.domain.FetchPlanValidator;
@@ -200,9 +200,9 @@ public class TemplatePublishService {
     }
 
     private void assertCheckPassed(List<ValidationIssue> issues) {
-        List<com.pipeline.report.common.ValidationIssue> blocking = issues.stream()
+        List<com.pipeline.report.shared.api.ValidationIssue> blocking = issues.stream()
                 .filter(ValidationIssue::isBlocking)
-                .map(TemplateDraftService::toCommonIssue)
+                .map(TemplateDraftService::toApiIssue)
                 .toList();
         if (!blocking.isEmpty()) {
             throw new BizException("VALIDATION_ERROR", "模板发布检查未通过，请解决阻断项后再发布", blocking);

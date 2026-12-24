@@ -1,6 +1,6 @@
 package com.pipeline.report.module.aggregate.domain;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.value.DecimalUtils;
 
 import java.math.BigDecimal;

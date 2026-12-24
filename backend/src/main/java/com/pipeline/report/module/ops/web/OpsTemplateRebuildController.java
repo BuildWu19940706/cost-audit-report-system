@@ -1,6 +1,8 @@
 package com.pipeline.report.module.ops.web;
 
-import com.pipeline.report.common.ApiResponse;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import com.pipeline.report.shared.api.ApiResponse;
 import com.pipeline.report.module.ops.application.OfflineTemplateRebuildService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -27,8 +29,10 @@ public class OpsTemplateRebuildController {
      * CR-012 一次性重建实体明细模板与 11 张资料绑定（仅离线维护窗口可用）。
      */
     @PostMapping("/rebuild-entity-templates")
-    public ApiResponse<Map<String, Object>> rebuildEntityTemplates(
+    public ApiResponse<RebuildReport> rebuildEntityTemplates(
             @RequestParam(defaultValue = "true") boolean dryRun) {
-        return ApiResponse.ok(dryRun ? rebuildService.dryRun() : rebuildService.execute());
+        return ApiResponse.ok(new RebuildReport(dryRun ? rebuildService.dryRun() : rebuildService.execute()));
     }
+
+    public record RebuildReport(@JsonValue Map<String, Object> fields) {}
 }

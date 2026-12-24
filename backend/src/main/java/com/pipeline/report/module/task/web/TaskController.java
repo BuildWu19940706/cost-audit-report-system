@@ -1,7 +1,7 @@
 package com.pipeline.report.module.task.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pipeline.report.common.ApiResponse;
+import com.pipeline.report.shared.api.ApiResponse;
 import com.pipeline.report.module.task.application.*;
 import com.pipeline.report.module.task.web.TaskDtos.*;
 import lombok.RequiredArgsConstructor;
@@ -139,7 +139,7 @@ public class TaskController {
     private Long parseRequiredLong(String val, String field) {
         Long parsed = parseOptionalLong(val, field);
         if (parsed == null) {
-            throw new com.pipeline.report.common.BizException("VALIDATION_ERROR", field + " 不能为空");
+            throw new com.pipeline.report.shared.error.BizException("VALIDATION_ERROR", field + " 不能为空");
         }
         return parsed;
     }
@@ -149,7 +149,7 @@ public class TaskController {
         try {
             return Long.parseLong(val.trim());
         } catch (NumberFormatException e) {
-            throw new com.pipeline.report.common.BizException("VALIDATION_ERROR", field + " 格式非法: " + val);
+            throw new com.pipeline.report.shared.error.BizException("VALIDATION_ERROR", field + " 格式非法: " + val);
         }
     }
 

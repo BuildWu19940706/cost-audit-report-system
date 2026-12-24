@@ -1,6 +1,7 @@
 package com.pipeline.report.bootstrap;
 
 import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.value.SnowflakeIdGenerator;
 import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +16,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
  */
 @Configuration
 public class JacksonAndAsyncConfig {
+
+    @Bean
+    public SnowflakeIdGenerator snowflakeIdGenerator() {
+        return new SnowflakeIdGenerator();
+    }
+
 
     @Bean
     public Jackson2ObjectMapperBuilderCustomizer longToStringCustomizer() {

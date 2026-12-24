@@ -1,6 +1,9 @@
 package com.pipeline.report.module.fill.application;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
 
-import com.pipeline.report.common.*;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.module.fill.facade.*;
@@ -22,9 +25,9 @@ public class InstanceStateUseCase {
     private final AuditLogService auditLogService;
     private final BlockDataReader data;
 
-    private WriteGuardService.InstanceContext lockedContext(long id, boolean includeParents, InstanceLockPolicy policy) {
+    private InstanceSnapshot lockedContext(long id, boolean includeParents, InstanceLockPolicy policy) {
         var locked = instances.lockInstances(List.of(id), includeParents, policy);
-        return new WriteGuardService.InstanceContext(locked.snapshot(id));
+        return locked.snapshot(id);
     }
 
     /**
@@ -34,12 +37,12 @@ public class InstanceStateUseCase {
     public Map<String, Object> reviewCopiedAggregation(Long relUnitGid) {
         var policy = InstanceLockPolicy.writable(relUnitGid, ChangeOrigin.MANUAL_FILL, null, null);
         var ctx = lockedContext(relUnitGid, false, policy);
-        Map<String, Object> bState = new LinkedHashMap<>(ctx.getBlockState());
+        Map<String, Object> bState = new LinkedHashMap<>(ctx.blockState());
         bState.put("_copiedAggregationReviewed", true);
         bState.put("_copiedAggregationReviewedAt", Instant.now().toString());
         bState.put("_copiedAggregationReviewedBy", UserContext.require().getUsername());
         repository.review(relUnitGid, bState, UserContext.require().getUsername());
-        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "COPIED_AGG_REVIEW", String.valueOf(relUnitGid),
+        auditLogService.record(ctx.taskGid(), relUnitGid, null, "COPIED_AGG_REVIEW", String.valueOf(relUnitGid),
                 null, null, null, Map.of("reviewed", true), "复核并沿用复制版本当前汇总值及人工调整");
         return Map.of("relUnitGid", relUnitGid, "copiedAggregationReviewed", true);
     }
@@ -59,14 +62,14 @@ public class InstanceStateUseCase {
         }
         String user = UserContext.require().getUsername();
         Timestamp now = Timestamp.from(Instant.now());
-        int newRev = ctx.getDataRev() + 1;
-        int updated = repository.businessState(relUnitGid, businessState, newRev, now, user, ctx.getDataRev());
+        int newRev = ctx.dataRev() + 1;
+        int updated = repository.businessState(relUnitGid, businessState, newRev, now, user, ctx.dataRev());
         if (updated == 0) {
             throw new BizException("REV_CONFLICT", "数据已被其他用户并发更新，请刷新重试", null, true);
         }
         instances.markDependentParentsStale(relUnitGid, user, now);
-        auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "BUSINESS_STATE", String.valueOf(relUnitGid),
-                null, null, Map.of("businessState", ctx.getBusinessState()), Map.of("businessState", businessState), "变更无业务声明");
+        auditLogService.record(ctx.taskGid(), relUnitGid, null, "BUSINESS_STATE", String.valueOf(relUnitGid),
+                null, null, Map.of("businessState", ctx.businessState()), Map.of("businessState", businessState), "变更无业务声明");
         return Map.of("relUnitGid", relUnitGid, "businessState", businessState, "dataRev", newRev);
     }
 
@@ -77,7 +80,7 @@ public class InstanceStateUseCase {
     public Map<String, Object> setSingleFreeze(Long relUnitGid, boolean freeze) {
         var policy = InstanceLockPolicy.active(freeze ? "VERSION_MANAGE" : "REOPEN_FROZEN");
         var ctx = lockedContext(relUnitGid, false, policy);
-        if (ctx.isQueryOnly()) {
+        if (ctx.queryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料仅支持只读查询与导出，不支持冻结或解冻操作");
         }
         String user = UserContext.require().getUsername();
@@ -85,16 +88,16 @@ public class InstanceStateUseCase {
 
         repository.freeze(relUnitGid, freeze, now, user);
         if (freeze) {
-            auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "SINGLE_FREEZE", String.valueOf(relUnitGid),
-                    null, null, Map.of("frozen", ctx.isEffectiveFrozen()), Map.of("frozen", true), "单表冻结");
-            return Map.of("relUnitGid", relUnitGid, "effectiveFrozen", true, "freezeOverride", false, "processNode", ctx.getProcessNode());
+            auditLogService.record(ctx.taskGid(), relUnitGid, null, "SINGLE_FREEZE", String.valueOf(relUnitGid),
+                    null, null, Map.of("frozen", ctx.effectiveFrozen()), Map.of("frozen", true), "单表冻结");
+            return Map.of("relUnitGid", relUnitGid, "effectiveFrozen", true, "freezeOverride", false, "processNode", ctx.processNode());
         } else {
             // 纯单表解冻：仅解除物理冻结锁，保留原审批节点与取数资格（已办结表仍保持 COMPLETED 只读）
-            auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "SINGLE_UNFREEZE", String.valueOf(relUnitGid),
-                    null, null, Map.of("frozen", ctx.isEffectiveFrozen(), "processNode", ctx.getProcessNode()),
-                    Map.of("frozen", false, "freezeOverride", true, "processNode", ctx.getProcessNode()),
+            auditLogService.record(ctx.taskGid(), relUnitGid, null, "SINGLE_UNFREEZE", String.valueOf(relUnitGid),
+                    null, null, Map.of("frozen", ctx.effectiveFrozen(), "processNode", ctx.processNode()),
+                    Map.of("frozen", false, "freezeOverride", true, "processNode", ctx.processNode()),
                     "单表解冻（纯物理锁解除，不改变审批节点与取数资格）");
-            return Map.of("relUnitGid", relUnitGid, "effectiveFrozen", false, "freezeOverride", true, "processNode", ctx.getProcessNode());
+            return Map.of("relUnitGid", relUnitGid, "effectiveFrozen", false, "freezeOverride", true, "processNode", ctx.processNode());
         }
     }
 }

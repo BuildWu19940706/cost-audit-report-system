@@ -1,15 +1,23 @@
 package com.pipeline.report;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
 
-import com.pipeline.report.adapter.ExternalFetchAdapter;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.fetch.FetchExecutionService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.FetchPageResponse;
+import com.pipeline.report.module.calc.application.CalculateUseCase;
+import com.pipeline.report.module.fetch.application.FetchPreviewUseCase;
+import com.pipeline.report.module.fetch.application.FetchCommitUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+
+import com.pipeline.report.adapter.port.ExternalFetchPort;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +55,7 @@ class Cr006DataIntegrityTest {
         }
     }
 
-    static class FakeExternalFetchAdapter implements ExternalFetchAdapter {
+    static class FakeExternalFetchAdapter implements ExternalFetchPort {
         private BiFunction<String, Integer, FetchPageResponse> handler = (code, pageNo) ->
                 FetchPageResponse.builder().success(true).sourceBatch("FAKE-EMPTY").pageNo(pageNo)
                         .totalPages(1).totalCount(0).hasMore(false).expectedFields(List.of()).rows(List.of()).build();
@@ -65,13 +73,18 @@ class Cr006DataIntegrityTest {
         }
     }
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
+    @Autowired private InstanceStateUseCase instanceStateUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private CalcAndValidateService calc;
-    @Autowired private FetchExecutionService fetch;
+    @Autowired private CalculateUseCase calculateUseCase;
+    @Autowired private FetchCommitUseCase fetchCommitUseCase;
+    @Autowired private FetchPreviewUseCase fetchPreviewUseCase;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private FakeExternalFetchAdapter fakeAdapter;
 
@@ -121,7 +134,7 @@ class Cr006DataIntegrityTest {
         )));
 
         long rel = createMaterial("CR006_CALC_SELF", List.of(block), List.of("ORG_HQ"));
-        fill.saveBlockData(rel, "BLK_CALC", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_CALC", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("itemKey", "IK_1", "values", Map.of("valA", "10")),
@@ -129,10 +142,10 @@ class Cr006DataIntegrityTest {
                 )
         ));
 
-        calc.executeCalculate(rel, "BLK_CALC", "TASK_PERIOD", null, false);
+        calculateUseCase.executeCalculate(rel, "BLK_CALC", "TASK_PERIOD", null, false, null);
 
         Map<String, Map<String, Object>> byItem = new LinkedHashMap<>();
-        for (Map<String, Object> row : (List<Map<String, Object>>) fill.loadBlockRows(rel, block, "TASK_PERIOD", 1, 100).get("rows")) {
+        for (Map<String, Object> row : (List<Map<String, Object>>) fillDataFacade.loadBlockRows(rel, block, "TASK_PERIOD", 1, 100).get("rows")) {
             byItem.put(String.valueOf(row.get("itemKey")), (Map<String, Object>) row.get("values"));
         }
         // 不含本行：IK_1 只合计 IK_2，IK_2 只合计 IK_1；若包含本行两侧都会是 40
@@ -144,26 +157,26 @@ class Cr006DataIntegrityTest {
     @Test
     void noBusinessDeclarationBlocksWritesOnEveryPath() {
         long rel = createMaterial("CR006_NO_BIZ", List.of(detailBlock("BLK_DTL")), List.of("ORG_EAST"));
-        fill.setBusinessState(rel, "NO_BUSINESS", null);
+        instanceStateUseCase.setBusinessState(rel, "NO_BUSINESS", null);
         Integer rev = revision(rel);
 
-        BizException manual = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_DTL",
+        BizException manual = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100"))))));
         assertEquals("FORBIDDEN", manual.getCode());
         assertEquals("当前资料已声明无相关业务，禁止写入数据；如需填报请先撤销声明", manual.getMessage());
 
         // 取数/计算/汇总/回导共用的系统写入入口同样拦截
-        BizException generated = assertThrows(BizException.class, () -> fill.saveGeneratedBlockData(rel, "BLK_DTL",
-                Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100"))))));
+        BizException generated = assertThrows(BizException.class, () -> fillDataFacade.saveGeneratedBlockData(rel, "BLK_DTL",
+                Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100")))), ChangeOrigin.FORMULA_CALC));
         assertEquals("FORBIDDEN", generated.getCode());
 
         // 零行保存放行且不产生变更
-        Map<String, Object> empty = fill.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of()));
+        Map<String, Object> empty = saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of()));
         assertEquals(false, empty.get("changed"));
         assertEquals(rev, revision(rel));
 
-        fill.setBusinessState(rel, "HAS_DATA", null);
-        Map<String, Object> saved = fill.saveBlockData(rel, "BLK_DTL",
+        instanceStateUseCase.setBusinessState(rel, "HAS_DATA", null);
+        Map<String, Object> saved = saveBlockUseCase.saveBlockData(rel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100")))));
         assertEquals(true, saved.get("changed"));
     }
@@ -192,27 +205,27 @@ class Cr006DataIntegrityTest {
 
         long rel = createMaterial("CR006_CELL_GUARD", List.of(fields), List.of("ORG_EAST"));
 
-        BizException readonly = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_DTL",
+        BizException readonly = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100"))))));
         assertEquals("READONLY_CELL", readonly.getCode());
 
-        BizException formula = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_DTL",
+        BizException formula = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "calcAmt", "999"))))));
         assertEquals("FORBIDDEN", formula.getCode());
 
         // 客户端回传 MANUAL_OVERRIDE 不能绕过单元格配置：未配置 allowManualOverride 仍拒绝
-        BizException forced = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_DTL",
+        BizException forced = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_DTL",
                 Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "calcAmt", "999"),
                         "valueStates", Map.of("calcAmt", "MANUAL_OVERRIDE"))))));
         assertEquals("FORBIDDEN", forced.getCode());
         assertTrue(forced.getMessage().contains("公式计算单元格"), forced.getMessage());
 
         // 同一请求经系统写入入口（取数/计算/汇总/回导）不得被拦截
-        Map<String, Object> generated = fill.saveGeneratedBlockData(rel, "BLK_DTL",
-                Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100")))));
+        Map<String, Object> generated = fillDataFacade.saveGeneratedBlockData(rel, "BLK_DTL",
+                Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100")))), ChangeOrigin.FORMULA_CALC);
         assertEquals(true, generated.get("changed"));
 
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) fill.loadBlockRows(rel, block, "TASK_PERIOD", 1, 20).get("rows");
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) fillDataFacade.loadBlockRows(rel, block, "TASK_PERIOD", 1, 20).get("rows");
         assertEquals(1, rows.size());
         assertEquals("100", ((Map<String, Object>) rows.get(0).get("values")).get("revenueAmt"));
     }
@@ -246,24 +259,24 @@ class Cr006DataIntegrityTest {
         )));
 
         long rel = createMaterial("CR006_ENT_GUARD", List.of(block), List.of("ORG_EAST"));
-        fill.saveGeneratedBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
+        fillDataFacade.saveGeneratedBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
                 "recordKey", "ENT_1",
-                "values", Map.of("ASSET_CODE", "A001", "ASSET_NAME", "资产一", "ACC_NET_VAL", "100.00")))));
+                "values", Map.of("ASSET_CODE", "A001", "ASSET_NAME", "资产一", "ACC_NET_VAL", "100.00")))), ChangeOrigin.FORMULA_CALC);
 
         // 物理列为 NUMERIC，前端回传整数 100：规范化后等于 100.00，不得抛 READONLY_CELL / FORBIDDEN
-        Map<String, Object> saved = fill.saveBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
+        Map<String, Object> saved = saveBlockUseCase.saveBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
                 "recordKey", "ENT_1",
                 "values", Map.of("ASSET_CODE", "A001", "ASSET_NAME", "资产二", "ACC_NET_VAL", 100)))));
         assertEquals(true, saved.get("changed"));
 
         // 前端按两位小数回传字符串 "100.00"（Excel 回导/金额格式化常见），与库内 100 等价，同样不得判为篡改
-        Map<String, Object> savedText = fill.saveBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
+        Map<String, Object> savedText = saveBlockUseCase.saveBlockData(rel, "BLK_ENT", Map.of("rows", List.of(Map.of(
                 "recordKey", "ENT_1",
                 "values", Map.of("ASSET_CODE", "A001", "ASSET_NAME", "资产三", "ACC_NET_VAL", "100.00")))));
         assertEquals(true, savedText.get("changed"));
 
         // 真正改写公式目标列仍被拒绝
-        BizException forbidden = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_ENT",
+        BizException forbidden = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_ENT",
                 Map.of("rows", List.of(Map.of("recordKey", "ENT_1", "values", Map.of("ACC_NET_VAL", "999"))))));
         assertEquals("FORBIDDEN", forbidden.getCode());
     }
@@ -273,16 +286,16 @@ class Cr006DataIntegrityTest {
     @SuppressWarnings("unchecked")
     void numericSourceKeyMatchesStringTargetKeyAndWritesCanonicalValue() {
         long rel = createMaterial("CR006_KEY_NUM", List.of(detailBlockWithFetchPlan("FIELD_UPDATE")), List.of("ORG_EAST"));
-        fill.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "1001", "revenueAmt", "10")))));
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "1001", "revenueAmt", "10")))));
 
         fakeAdapter.respondSinglePage(List.of("contractNo", "revenueAmt"),
                 List.of(Map.of("contractNo", 1001.0d, "revenueAmt", "150")));
-        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null);
         assertEquals(0, ((Number) preview.get("insertCount")).intValue());
         assertEquals(1, ((Number) preview.get("updateCount")).intValue());
 
-        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "CR006-KEY-NUM");
-        Map<String, Object> row = (Map<String, Object>) ((List<Map<String, Object>>) fill
+        fetchCommitUseCase.commitFetch(((Number) preview.get("execGid")).longValue(), "CR006-KEY-NUM");
+        Map<String, Object> row = (Map<String, Object>) ((List<Map<String, Object>>) fillDataFacade
                 .loadBlockRows(rel, detailBlock("BLK_DTL"), "TASK_PERIOD", 1, 20).get("rows")).get(0);
         Map<String, Object> values = (Map<String, Object>) row.get("values");
         assertEquals("1001", values.get("contractNo"));
@@ -293,12 +306,12 @@ class Cr006DataIntegrityTest {
     @Test
     void leadingZeroStringKeyIsNotTreatedAsNumber() {
         long rel = createMaterial("CR006_KEY_ZERO", List.of(detailBlockWithFetchPlan("FIELD_UPDATE")), List.of("ORG_EAST"));
-        fill.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "1001", "revenueAmt", "10")))));
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "1001", "revenueAmt", "10")))));
 
         fakeAdapter.respondSinglePage(List.of("contractNo", "revenueAmt"),
                 List.of(Map.of("contractNo", "01001", "revenueAmt", "150")));
         BizException ex = assertThrows(BizException.class, () ->
-                fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()));
+                fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null));
         assertEquals("VALIDATION_ERROR", ex.getCode());
         assertTrue(ex.getMessage().contains("01001"), ex.getMessage());
     }
@@ -307,11 +320,11 @@ class Cr006DataIntegrityTest {
     @Test
     void syncKeysDoesNotRebuildRowsWhenOnlyNumericRepresentationDiffers() {
         long rel = createMaterial("CR006_KEY_SYNC", List.of(detailBlockWithFetchPlan("SYNC_KEYS")), List.of("ORG_EAST"));
-        fill.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "1001", "revenueAmt", "10")))));
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of("rows", List.of(Map.of("values", Map.of("contractNo", "1001", "revenueAmt", "10")))));
 
         fakeAdapter.respondSinglePage(List.of("contractNo", "revenueAmt"),
                 List.of(Map.of("contractNo", 1001.0d, "revenueAmt", "10")));
-        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null);
         assertEquals(0, ((Number) preview.get("deleteCount")).intValue());
         assertEquals(0, ((Number) preview.get("insertCount")).intValue());
         assertEquals(1, ((Number) preview.get("updateCount")).intValue());
@@ -350,12 +363,12 @@ class Cr006DataIntegrityTest {
         )));
 
         long rel = createMaterial("CR006_DIM_CLEAR", List.of(block), List.of("ORG_EAST"));
-        fill.saveBlockData(rel, "BLK_DIM", Map.of("periodKey", "TASK_PERIOD",
+        saveBlockUseCase.saveBlockData(rel, "BLK_DIM", Map.of("periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1",
                         "values", Map.of("valA", "10"),
                         "valueStates", Map.of("valA", "MANUAL")))));
 
-        List<Map<String, Object>> before = (List<Map<String, Object>>) fill.loadBlockRows(rel, block, "TASK_PERIOD", 1, 100).get("rows");
+        List<Map<String, Object>> before = (List<Map<String, Object>>) fillDataFacade.loadBlockRows(rel, block, "TASK_PERIOD", 1, 100).get("rows");
         assertEquals(2, before.size());
         Map<String, Boolean> savedFlags = new LinkedHashMap<>();
         for (Map<String, Object> row : before) savedFlags.put(String.valueOf(row.get("itemKey")), (Boolean) row.get("saved"));
@@ -365,11 +378,11 @@ class Cr006DataIntegrityTest {
 
         fakeAdapter.respondSinglePage(List.of("itemCode", "valA"),
                 List.of(Map.of("itemCode", "01", "valA", "10")));
-        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DIM", "FP_1", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(rel, "BLK_DIM", "FP_1", "TASK_PERIOD", Map.of(), null);
         assertEquals(0, ((Number) preview.get("clearFieldCount")).intValue());
         assertEquals(0, ((Number) preview.get("insertCount")).intValue());
 
-        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "CR006-DIM-CLEAR");
+        fetchCommitUseCase.commitFetch(((Number) preview.get("execGid")).longValue(), "CR006-DIM-CLEAR");
         Integer rowCount = jdbc.queryForObject(
                 "SELECT COUNT(1) FROM OOS_PC_RPT_DIM_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = 'BLK_DIM'", Integer.class, rel);
         assertEquals(1, rowCount);
@@ -413,13 +426,13 @@ class Cr006DataIntegrityTest {
 
     @SuppressWarnings("unchecked")
     private long createMaterial(String code, List<Map<String, Object>> blocks, List<String> compIds) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "CR006用例_" + code, "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "CR006资料_" + code, "", verGid, compIds, false);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "CR006资料_" + code, "", verGid, compIds, false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, compIds);
         return ((List<Map<String, Object>>) listed.get("items")).stream()

@@ -2,7 +2,7 @@ package com.pipeline.report.module.template.application;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.pipeline.report.adapter.port.MenuAuthPort;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.template.domain.T1BlockMapper;
 import com.pipeline.report.module.template.infra.CatalogResourceRepository;

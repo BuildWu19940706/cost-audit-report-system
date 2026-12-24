@@ -1,7 +1,7 @@
 package com.pipeline.report;
 
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.module.calc.FormulaExpressionEngine;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.engine.formula.FormulaExpressionEngine;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

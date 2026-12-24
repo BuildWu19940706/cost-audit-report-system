@@ -1,6 +1,6 @@
 package com.pipeline.report.module.fetch.web;
 
-import com.pipeline.report.common.ApiResponse;
+import com.pipeline.report.shared.api.ApiResponse;
 import com.pipeline.report.module.fetch.application.FetchProfileUseCase;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -73,27 +73,47 @@ public class FetchProfileController {
 
     /** 查询取数方案详情及全部模板块路由明细。 */
     @GetMapping("/{profileGid}")
-    public ApiResponse<Map<String, Object>> getProfile(@PathVariable Long profileGid) {
-        return ApiResponse.ok(fetchProfileUseCase.getProfileDetail(profileGid));
+    public ApiResponse<ProfileDetail> getProfile(@PathVariable Long profileGid) {
+        return ApiResponse.ok(ProfileDetail.from(fetchProfileUseCase.getProfileDetail(profileGid)));
     }
 
     /** 新建取数方案及其模板块接口路由。 */
     @PostMapping
-    public ApiResponse<Map<String, Object>> createProfile(@RequestBody(required = false) SaveFetchProfileRequest req) {
-        return ApiResponse.ok(fetchProfileUseCase.createProfile(req != null ? req.toUseCaseMap() : Map.of()));
+    public ApiResponse<ProfileDetail> createProfile(@RequestBody(required = false) SaveFetchProfileRequest req) {
+        return ApiResponse.ok(ProfileDetail.from(fetchProfileUseCase.createProfile(req != null ? req.toUseCaseMap() : Map.of())));
     }
 
     /** 更新取数方案及路由明细。 */
     @PutMapping("/{profileGid}")
-    public ApiResponse<Map<String, Object>> updateProfile(
+    public ApiResponse<ProfileDetail> updateProfile(
             @PathVariable Long profileGid,
             @RequestBody(required = false) SaveFetchProfileRequest req) {
-        return ApiResponse.ok(fetchProfileUseCase.updateProfile(profileGid, req != null ? req.toUseCaseMap() : Map.of()));
+        return ApiResponse.ok(ProfileDetail.from(fetchProfileUseCase.updateProfile(profileGid, req != null ? req.toUseCaseMap() : Map.of())));
     }
 
     /** 删除未绑定数据版本的取数方案。 */
     @DeleteMapping("/{profileGid}")
-    public ApiResponse<Map<String, Object>> deleteProfile(@PathVariable Long profileGid) {
-        return ApiResponse.ok(fetchProfileUseCase.deleteProfile(profileGid));
+    public ApiResponse<ProfileDeletion> deleteProfile(@PathVariable Long profileGid) {
+        return ApiResponse.ok(ProfileDeletion.from(fetchProfileUseCase.deleteProfile(profileGid)));
+    }
+
+    public record ProfileDetail(Long profileGid, String profileCode, String profileName,
+                                String description, boolean enabled,
+                                String founder, List<?> items) {
+        static ProfileDetail from(Map<String, Object> data) {
+            return new ProfileDetail(
+                    (Long) data.get("profileGid"), (String) data.get("profileCode"),
+                    (String) data.get("profileName"),
+                    (String) data.get("description"),
+                    (boolean) data.get("enabled"),
+                    (String) data.get("founder"), (List<?>) data.get("items"));
+        }
+    }
+
+    public record ProfileDeletion(boolean deleted, Long profileGid) {
+        static ProfileDeletion from(Map<String, Object> data) {
+            return new ProfileDeletion(
+                    (boolean) data.get("deleted"), (Long) data.get("profileGid"));
+        }
     }
 }

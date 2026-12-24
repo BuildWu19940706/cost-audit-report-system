@@ -1,6 +1,6 @@
 package com.pipeline.report.module.aggregate.application;
 
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.kernel.guard.WriteGuardService;

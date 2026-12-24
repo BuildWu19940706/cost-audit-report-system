@@ -1,6 +1,6 @@
 package com.pipeline.report.module.fill.web;
 
-import com.pipeline.report.common.ApiResponse;
+import com.pipeline.report.shared.api.ApiResponse;
 import com.pipeline.report.module.fill.application.InstanceStateUseCase;
 import com.pipeline.report.module.fill.application.SaveBlockUseCase;
 import com.pipeline.report.module.fill.application.SaveMultiOrgUseCase;

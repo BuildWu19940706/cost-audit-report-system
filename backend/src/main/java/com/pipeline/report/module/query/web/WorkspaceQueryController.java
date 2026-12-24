@@ -1,7 +1,9 @@
 package com.pipeline.report.module.query.web;
 
-import com.pipeline.report.common.ApiResponse;
-import com.pipeline.report.common.JsonUtils;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import com.pipeline.report.shared.api.ApiResponse;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.module.query.application.QueryReportService;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
 import lombok.RequiredArgsConstructor;
@@ -33,34 +35,29 @@ public class WorkspaceQueryController {
     private final QueryReportService queryReportService;
 
     @GetMapping("/materials")
-    public ApiResponse<Map<String, Object>> listMaterials(
+    public ApiResponse<MaterialList> listMaterials(
             @RequestParam Long taskGid,
             @RequestParam Long dataVersionGid,
             @RequestParam(required = false) List<String> compIds,
             @RequestParam(defaultValue = "false") boolean excludeQuery) {
-        return ApiResponse.ok(workspaceQueryService.listMaterials(taskGid, dataVersionGid, compIds, excludeQuery));
+        return ApiResponse.ok(MaterialList.from(workspaceQueryService.listMaterials(taskGid, dataVersionGid, compIds, excludeQuery)));
     }
 
     /**
      * 查询类资料穿透后的只读查询接口（支持单单位、页内多单位、动态条件与分页）。
      */
     @PostMapping("/materials/{relUnitGid}/query")
-    @SuppressWarnings("unchecked")
-    public ApiResponse<Map<String, Object>> queryMaterial(
+    public ApiResponse<MaterialQueryResult> queryMaterial(
             @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        Map<String, Object> body = req != null ? req : Map.of();
-        String blockKey = body.get("blockKey") != null ? body.get("blockKey").toString() : null;
-        List<String> compIds = body.get("compIds") instanceof List<?> list
-                ? list.stream().map(Object::toString).toList() : null;
-        Map<String, Object> filters = (Map<String, Object>) body.getOrDefault("filters", Map.of());
-        int pageNum = body.get("pageNum") != null ? Integer.parseInt(body.get("pageNum").toString())
-                : (body.get("pageNo") != null ? Integer.parseInt(body.get("pageNo").toString())
-                : (body.get("page") != null ? Integer.parseInt(body.get("page").toString()) : 1));
-        int rawPageSize = body.get("pageSize") != null ? Integer.parseInt(body.get("pageSize").toString()) : 20;
+            @RequestBody(required = false) MaterialQueryRequest req) {
+        String blockKey = req == null ? null : req.blockKey();
+        List<String> compIds = req == null ? null : req.compIds();
+        Map<String, Object> filters = req == null || req.filters() == null ? Map.of() : req.filters();
+        int pageNum = req == null ? 1 : req.effectivePage();
+        int rawPageSize = req == null || req.pageSize() == null ? 20 : req.pageSize();
         int pageSize = Math.max(1, Math.min(rawPageSize, 500));
         // 对外查询接口固定 includeAllRows=false，全量行仅限服务端内部导出通道使用，防 OOM
-        return ApiResponse.ok(queryReportService.executeMaterialQuery(relUnitGid, blockKey, compIds, filters, pageNum, pageSize, false));
+        return ApiResponse.ok(new MaterialQueryResult(queryReportService.executeMaterialQuery(relUnitGid, blockKey, compIds, filters, pageNum, pageSize, false)));
     }
 
     /**
@@ -68,15 +65,12 @@ public class WorkspaceQueryController {
      */
     // @feature query-material
     @PostMapping("/materials/{relUnitGid}/query/export-csv")
-    @SuppressWarnings("unchecked")
     public ResponseEntity<StreamingResponseBody> exportQueryCsv(
             @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        Map<String, Object> body = req != null ? req : Map.of();
-        String blockKey = body.get("blockKey") != null ? body.get("blockKey").toString() : null;
-        List<String> compIds = body.get("compIds") instanceof List<?> list
-                ? list.stream().map(Object::toString).toList() : null;
-        Map<String, Object> filters = (Map<String, Object>) body.getOrDefault("filters", Map.of());
+            @RequestBody(required = false) MaterialQueryRequest req) {
+        String blockKey = req == null ? null : req.blockKey();
+        List<String> compIds = req == null ? null : req.compIds();
+        Map<String, Object> filters = req == null || req.filters() == null ? Map.of() : req.filters();
         Path temp = queryReportService.exportQueryCsvToTempFile(relUnitGid, blockKey, compIds, filters);
         String encoded = URLEncoder.encode("query_report_" + relUnitGid + ".csv", StandardCharsets.UTF_8);
         StreamingResponseBody stream = outputStream -> {
@@ -96,7 +90,7 @@ public class WorkspaceQueryController {
     }
 
     @GetMapping("/materials/{relUnitGid}")
-    public ApiResponse<Map<String, Object>> getMaterial(
+    public ApiResponse<MaterialDetail> getMaterial(
             @PathVariable Long relUnitGid,
             @RequestParam(required = false) String blockKey,
             @RequestParam(required = false) String periodKey,
@@ -105,18 +99,18 @@ public class WorkspaceQueryController {
             @RequestParam(defaultValue = "100") int pageSize) {
         int effPageNum = pageNum != null ? pageNum : (page != null ? page : 1);
         int safePageSize = Math.max(1, Math.min(pageSize, 10000));
-        return ApiResponse.ok(workspaceQueryService.getMaterialDetail(relUnitGid, blockKey, periodKey, effPageNum, safePageSize));
+        return ApiResponse.ok(new MaterialDetail(workspaceQueryService.getMaterialDetail(relUnitGid, blockKey, periodKey, effPageNum, safePageSize)));
     }
 
     @GetMapping("/materials/{relUnitGid}/all-blocks")
-    public ApiResponse<Map<String, Object>> getAllBlocks(
+    public ApiResponse<MaterialDetail> getAllBlocks(
             @PathVariable Long relUnitGid,
             @RequestParam(required = false) String periodKey) {
-        return ApiResponse.ok(workspaceQueryService.getAllBlocksPreview(relUnitGid, periodKey));
+        return ApiResponse.ok(new MaterialDetail(workspaceQueryService.getAllBlocksPreview(relUnitGid, periodKey)));
     }
 
     @GetMapping("/materials/{relUnitGid}/multi-org-data")
-    public ApiResponse<Map<String, Object>> getMultiOrgData(
+    public ApiResponse<MultiOrgPage> getMultiOrgData(
             @PathVariable Long relUnitGid,
             @RequestParam String blockKey,
             @RequestParam(required = false) String periodKey,
@@ -125,7 +119,41 @@ public class WorkspaceQueryController {
             @RequestParam(required = false) Integer pageSize,
             @RequestParam(required = false) String filtersJson) {
         Integer safePageSize = pageSize != null ? Math.max(1, Math.min(pageSize, 10000)) : null;
-        return ApiResponse.ok(workspaceQueryService.getMultiOrgBlockData(relUnitGid, blockKey, periodKey, compIds,
-                JsonUtils.parseFilters(filtersJson), pageNum, safePageSize));
+        return ApiResponse.ok(MultiOrgPage.from(workspaceQueryService.getMultiOrgBlockData(relUnitGid, blockKey, periodKey, compIds,
+                JsonCodec.parseFilters(filtersJson), pageNum, safePageSize)));
+    }
+
+    public record MaterialQueryRequest(String blockKey, List<String> compIds, Map<String, Object> filters,
+                                       Integer pageNum, Integer pageNo, Integer page, Integer pageSize) {
+        int effectivePage() {
+            if (pageNum != null) return pageNum;
+            if (pageNo != null) return pageNo;
+            return page == null ? 1 : page;
+        }
+    }
+
+    public record MaterialList(boolean multiCompReadOnly, List<?> selectedCompIds, List<?> items) {
+        static MaterialList from(Map<String, Object> data) {
+            return new MaterialList(
+                    (boolean) data.get("multiCompReadOnly"),
+                    (List<?>) data.get("selectedCompIds"),
+                    (List<?>) data.get("items"));
+        }
+    }
+
+    public record MaterialQueryResult(@JsonValue Map<String, Object> fields) {}
+
+    public record MaterialDetail(@JsonValue Map<String, Object> fields) {}
+
+    public record MultiOrgPage(boolean multiOrgReadOnly, List<?> selectedCompIds, int total,
+                               int pageNum, int pageSize, List<?> rows,
+                               Map<?,?> unitRevs) {
+        static MultiOrgPage from(Map<String, Object> data) {
+            return new MultiOrgPage(
+                    (boolean) data.get("multiOrgReadOnly"), (List<?>) data.get("selectedCompIds"),
+                    (int) data.get("total"), (int) data.get("pageNum"),
+                    (int) data.get("pageSize"), (List<?>) data.get("rows"),
+                    (Map<?,?>) data.get("unitRevs"));
+        }
     }
 }

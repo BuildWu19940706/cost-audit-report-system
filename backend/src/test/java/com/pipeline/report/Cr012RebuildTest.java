@@ -1,12 +1,12 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.ops.application.OfflineTemplateRebuildService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,11 +38,11 @@ class Cr012RebuildTest {
     private static final List<String> CODES = List.of(
             "S04", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S26", "S27");
 
-    @Autowired TemplateService templates;
+    @Autowired TemplateExcelImportService templateExcelImportService;
     @Autowired OfflineTemplateRebuildService rebuild;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
-    @Autowired MenuAuthAdapter users;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
+    @Autowired MenuAuthPort users;
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
@@ -59,7 +59,7 @@ class Cr012RebuildTest {
     @SuppressWarnings("unchecked")
     void dryRunDoesNotWriteAndExecuteRestoresElevenMaterials() throws Exception {
         // @rule AT85
-        templates.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
         bindEleven();
 
         int templatesBefore = count("SELECT COUNT(1) FROM OOS_PC_RPT_TEMPLATE");
@@ -115,7 +115,7 @@ class Cr012RebuildTest {
     @Test
     void guardFailureAbortsWithoutDeletingAnything() {
         // @rule AT85
-        templates.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
         bindEleven();
         // 在实体块写入一行，守卫“0 行”不满足
         Long relGid = jdbc.queryForObject(
@@ -128,7 +128,7 @@ class Cr012RebuildTest {
                 "SELECT BLOCK_KEY FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = " +
                         "(SELECT TMPL_VERSION_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?) " +
                         "AND STORAGE_MODE = 'ENTITY'", String.class, relGid);
-        fill.saveBlockData(relGid, blockKey, Map.of("periodKey", "TASK_PERIOD",
+        saveBlockUseCase.saveBlockData(relGid, blockKey, Map.of("periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("DOCUMENT_NO", "GUARD-1")))));
 
         int templatesBefore = count("SELECT COUNT(1) FROM OOS_PC_RPT_TEMPLATE");
@@ -149,14 +149,14 @@ class Cr012RebuildTest {
                     "SELECT v.TMPL_VERSION_GID FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t " +
                             "ON t.TMPL_GID = v.TMPL_GID WHERE t.TMPL_CODE = ? AND v.VERSION_STATE = 'PUBLISHED' " +
                             "ORDER BY v.VERSION_NO DESC LIMIT 1", Long.class, PREFIX + suffix);
-            Map<String, Object> reg = bindings.registerNewMaterial(1001L, "CR012-RB-" + suffix, "重建资料" + suffix,
+            Map<String, Object> reg = bindingUseCase.registerNewMaterial(1001L, "CR012-RB-" + suffix, "重建资料" + suffix,
                     "重建资料" + suffix, verGid, List.of("ORG_EAST"), true, true);
             Long bindingGid = ((Number) reg.get("bindingGid")).longValue();
-            bindings.updateBindingConfig(bindingGid, List.of("ORG_EAST"), true, true, true);
+            bindingUseCase.updateBindingConfig(bindingGid, List.of("ORG_EAST"), true, true, true);
             String blockKey = jdbc.queryForObject(
                     "SELECT BLOCK_KEY FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ? AND STORAGE_MODE = 'ENTITY'",
                     String.class, verGid);
-            bindings.updateDisplayOrder(bindingGid, List.of(blockKey));
+            bindingUseCase.updateDisplayOrder(bindingGid, List.of(blockKey));
         }
     }
 

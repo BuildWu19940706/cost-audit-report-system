@@ -1,7 +1,9 @@
 package com.pipeline.report.module.template.infra;
 
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+
 import com.pipeline.report.shared.value.GidCodec;
-import com.pipeline.report.common.BatchQuery;
+import com.pipeline.report.shared.jdbc.BatchQuery;
 import com.pipeline.report.module.template.facade.TemplateFacade.BindingSummary;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -246,7 +248,7 @@ public class TemplateRepository {
     public Map<Long, BindingSummary> bindingSummaries(List<Long> versions) {
         Map<Long, List<String>> names = new HashMap<>();
         Set<Long> fillVersions = new HashSet<>();
-        BatchQuery.forEach(jdbcTemplate, """
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), """
                 SELECT TMPL_VERSION_GID, BLOCK_NAME, TABLE_TYPE FROM OOS_PC_RPT_TMPL_BLOCK
                 WHERE TMPL_VERSION_GID IN (:ids) ORDER BY TMPL_VERSION_GID, SORT_NO
                 """, versions, Map.of(), rs -> {
@@ -255,7 +257,7 @@ public class TemplateRepository {
             if (!"QUERY".equals(rs.getString("TABLE_TYPE"))) fillVersions.add(version);
         });
         Map<Long, BindingSummary> result = new HashMap<>();
-        BatchQuery.forEach(jdbcTemplate, """
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), """
                 SELECT v.TMPL_VERSION_GID, v.TMPL_GID, v.VERSION_NO, t.TMPL_CODE, t.TMPL_NAME,
                        t.LATEST_VERSION_GID, lv.VERSION_NO AS LATEST_VER_NO
                 FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t ON v.TMPL_GID = t.TMPL_GID

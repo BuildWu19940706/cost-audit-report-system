@@ -1,6 +1,6 @@
 package com.pipeline.report.module.task.infra;
 
-import com.pipeline.report.common.JsonUtils;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import com.pipeline.report.module.task.facade.TaskFacade;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -73,7 +73,7 @@ public class TaskBindingRepository {
     public void updatePolicy(Map<String, Object> policy, Timestamp now, String user, Long bindingGid) {
         jdbcTemplate.update(
                 "UPDATE OOS_PC_RPT_TASK_BINDING SET SOURCE_POLICY_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE BINDING_GID = ?",
-                JsonUtils.toJson(policy), now, user, bindingGid
+                JsonCodec.toJson(policy), now, user, bindingGid
         );
     }
 
@@ -131,7 +131,7 @@ public class TaskBindingRepository {
                     m.put("bindingState", rs.getString("BINDING_STATE"));
                     m.put("requireValidation", rs.getInt("REQUIRE_VALIDATION") == 1);
                     m.put("allowProxyFill", rs.getObject("ALLOW_PROXY_FILL") == null || rs.getInt("ALLOW_PROXY_FILL") == 1);
-                    m.put("sourcePolicy", JsonUtils.parseMap(rs.getString("SOURCE_POLICY_JSON")));
+                    m.put("sourcePolicy", JsonCodec.parseMap(rs.getString("SOURCE_POLICY_JSON")));
                     m.put("isComAnn", rs.getObject("IS_COM_ANN") != null && rs.getInt("IS_COM_ANN") == 1);
                     return m;
                 },

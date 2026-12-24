@@ -1,7 +1,13 @@
 package com.pipeline.report.module.fill.application;
+import com.pipeline.report.adapter.port.OrgNode;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.kernel.guard.WriteGuardService;
+import com.pipeline.report.shared.identity.CurrentUser;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
 
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.*;
+import com.pipeline.report.adapter.port.OrgPort;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.kernel.period.PeriodResolver;
 import com.pipeline.report.module.fill.facade.*;
@@ -18,7 +24,7 @@ import java.util.*;
 public class SaveMultiOrgUseCase {
     private final WriteGuardService writeGuard;
     private final TemplateFacade templates;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final PeriodResolver periodResolver;
     private final FillInstanceFacade instances;
     private final SaveBlockUseCase single;
@@ -29,8 +35,8 @@ public class SaveMultiOrgUseCase {
     // @feature fill-workspace @rule AT73
     @SuppressWarnings("unchecked")
     public Map<String, Object> saveMultiOrgBlockData(Long relUnitGid, String blockKey, Map<String, Object> req) {
-        WriteGuardService.InstanceContext rootCtx = writeGuard.requireReadable(relUnitGid);
-        var blocks = templates.getVersionDefinition(rootCtx.getTmplVersionGid()).blocks();
+        InstanceSnapshot rootCtx = writeGuard.requireReadable(relUnitGid);
+        var blocks = templates.getVersionDefinition(rootCtx.tmplVersionGid()).blocks();
         Map<String, Object> block = blocks.stream()
                 .filter(b -> blockKey.equals(b.get("blockKey")))
                 .findFirst()
@@ -44,11 +50,11 @@ public class SaveMultiOrgUseCase {
 
         CurrentUser curUser = UserContext.require();
         Map<String, String> allowedNames = new LinkedHashMap<>();
-        for (OrgAdapter.OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
+        for (OrgNode o : orgAdapter.listSelfAndDescendants(curUser.getCompId())) {
             allowedNames.put(o.getCompId(), o.getCompName());
         }
 
-        String periodKey = periodResolver.normalizeForWrite(rootCtx.getRelUnitGid(),
+        String periodKey = periodResolver.normalizeForWrite(rootCtx.relUnitGid(),
                 req.get("periodKey") != null ? req.get("periodKey").toString() : null);
         List<Map<String, Object>> units = req.get("units") instanceof List<?> list
                 ? (List<Map<String, Object>>) list : List.of();
@@ -67,22 +73,22 @@ public class SaveMultiOrgUseCase {
                     : List.of();
             if (uRows.isEmpty() && uDelKeys.isEmpty()) continue;
 
-            WriteGuardService.InstanceContext unitCtx = writeGuard.loadContext(targetUnitGid);
-            if (!Objects.equals(unitCtx.getTaskGid(), rootCtx.getTaskGid())
-                    || !Objects.equals(unitCtx.getDataVersionGid(), rootCtx.getDataVersionGid())
-                    || !Objects.equals(unitCtx.getSourceIndexGid(), rootCtx.getSourceIndexGid())) {
+            InstanceSnapshot unitCtx = writeGuard.loadFreshSnapshot(targetUnitGid);
+            if (!Objects.equals(unitCtx.taskGid(), rootCtx.taskGid())
+                    || !Objects.equals(unitCtx.dataVersionGid(), rootCtx.dataVersionGid())
+                    || !Objects.equals(unitCtx.sourceIndexGid(), rootCtx.sourceIndexGid())) {
                 throw new BizException("CONTEXT_MISMATCH", "目标单位实例不属于当前监审任务或资料版本: " + targetUnitGid);
             }
-            if (!allowedNames.containsKey(unitCtx.getSourceCompId())) {
-                throw new BizException("FORBIDDEN", "无权修改非管辖单位数据: " + unitCtx.getSourceCompId());
+            if (!allowedNames.containsKey(unitCtx.sourceCompId())) {
+                throw new BizException("FORBIDDEN", "无权修改非管辖单位数据: " + unitCtx.sourceCompId());
             }
-            String compName = allowedNames.getOrDefault(unitCtx.getSourceCompId(), unitCtx.getSourceCompId());
+            String compName = allowedNames.getOrDefault(unitCtx.sourceCompId(), unitCtx.sourceCompId());
             Integer expDataRev = unitReq.get("expectedDataRev") != null ? Integer.parseInt(unitReq.get("expectedDataRev").toString()) : null;
             Integer expBindingRev = unitReq.get("expectedBindingRev") != null ? Integer.parseInt(unitReq.get("expectedBindingRev").toString()) : null;
             try {
-                var checked = writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", expDataRev, expBindingRev, true);
-                dataRevs.put(targetUnitGid, checked.getDataRev());
-                bindingRevs.put(targetUnitGid, checked.getBindingRev());
+                var checked = writeGuard.requireWritable(targetUnitGid, "REPORT_FILL", ChangeOrigin.MANUAL_FILL, expDataRev, expBindingRev);
+                dataRevs.put(targetUnitGid, checked.dataRev());
+                bindingRevs.put(targetUnitGid, checked.bindingRev());
             } catch (BizException ex) {
                 throw new BizException(ex.getCode(),
                         "单位「" + compName + "」保存失败：" + ex.getMessage(),

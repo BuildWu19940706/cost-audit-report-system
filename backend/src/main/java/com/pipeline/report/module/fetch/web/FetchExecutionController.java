@@ -1,7 +1,9 @@
 package com.pipeline.report.module.fetch.web;
 
-import com.pipeline.report.common.ApiResponse;
-import com.pipeline.report.common.BizException;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import com.pipeline.report.shared.api.ApiResponse;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.module.fetch.application.BatchFetchUseCase;
 import com.pipeline.report.module.fetch.application.BatchFetchUseCase.BatchFetchItem;
 import com.pipeline.report.module.fetch.application.FetchCommitUseCase;
@@ -57,7 +59,7 @@ public class FetchExecutionController {
     /** 预检并暂存外部接口取数结果（AT79：规则缺省回退默认规则或方案锁定规则；明细直存按阈值自动同步/异步提交）。 */
     // @feature fetch @rule AT84
     @PostMapping("/materials/{relUnitGid}/fetch/preview")
-    public ApiResponse<Map<String, Object>> previewFetch(
+    public ApiResponse<FetchPreview> previewFetch(
             @PathVariable Long relUnitGid,
             @RequestBody(required = false) PreviewFetchRequest req) {
         if (req == null || req.blockKey() == null || req.blockKey().isBlank()) {
@@ -75,7 +77,7 @@ public class FetchExecutionController {
         // CR-010 K23：维度块预览后确认；明细块直存经 AsyncTaskDispatcher 按阈值自动分流同步/异步
         boolean directCommit = Boolean.TRUE.equals(req.directCommit()) && "DETAIL".equals(preview.get("tableType"));
         if (!directCommit) {
-            return ApiResponse.ok(preview);
+            return ApiResponse.ok(new FetchPreview(preview));
         }
         long execGid = ((Number) preview.get("execGid")).longValue();
         long taskGid = ((Number) preview.get("taskGid")).longValue();
@@ -89,33 +91,15 @@ public class FetchExecutionController {
         } else {
             preview.put("saveResult", outcome.saveResult());
         }
-        return ApiResponse.ok(preview);
-    }
-
-    /** 兼容既有 Java 测试直接调用控制器方法（非 HTTP 路由端点）。 */
-    @Deprecated
-    @SuppressWarnings("unchecked")
-    public ApiResponse<Map<String, Object>> previewFetch(Long relUnitGid, Map<String, Object> req) {
-        if (req == null) {
-            return previewFetch(relUnitGid, (PreviewFetchRequest) null);
-        }
-        return previewFetch(relUnitGid, new PreviewFetchRequest(
-                req.get("blockKey") != null ? req.get("blockKey").toString() : null,
-                req.get("planKey") != null ? req.get("planKey").toString() : null,
-                req.get("periodKey") != null ? req.get("periodKey").toString() : null,
-                req.get("params") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of(),
-                req.get("resourceCode") != null ? req.get("resourceCode").toString() : null,
-                req.get("directCommit") instanceof Boolean b ? b : Boolean.FALSE,
-                req.get("requestId") != null ? req.get("requestId").toString() : null
-        ));
+        return ApiResponse.ok(new FetchPreview(preview));
     }
 
     @PostMapping("/executions/{execGid}/commit")
-    public ApiResponse<Map<String, Object>> commitFetch(
+    public ApiResponse<FetchCommitResult> commitFetch(
             @PathVariable Long execGid,
             @RequestBody(required = false) CommitFetchRequest req) {
         String requestId = req != null ? req.requestId() : null;
-        return ApiResponse.ok(fetchCommitUseCase.commitFetch(execGid, requestId));
+        return ApiResponse.ok(FetchCommitResult.from(fetchCommitUseCase.commitFetch(execGid, requestId)));
     }
 
     /**
@@ -123,7 +107,7 @@ public class FetchExecutionController {
      */
     // @feature fetch @rule AT84
     @PostMapping("/materials/batch-fetch")
-    public ApiResponse<Map<String, Object>> batchFetch(@RequestBody(required = false) BatchFetchRequest req) {
+    public ApiResponse<BatchFetchResult> batchFetch(@RequestBody(required = false) BatchFetchRequest req) {
         String defaultPeriodKey = req != null ? req.periodKey() : null;
         List<BatchFetchItem> items = req == null || req.items() == null
                 ? List.of()
@@ -139,6 +123,25 @@ public class FetchExecutionController {
                         it.params()
                 ))
                 .toList();
-        return ApiResponse.ok(batchFetchUseCase.executeBatch(defaultPeriodKey, items));
+        return ApiResponse.ok(BatchFetchResult.from(batchFetchUseCase.executeBatch(defaultPeriodKey, items)));
+    }
+
+    public record FetchPreview(@JsonValue Map<String, Object> fields) {}
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record FetchCommitResult(Long execGid, String status, Boolean idempotent, Object saveResult) {
+        static FetchCommitResult from(Map<String, Object> data) {
+            return new FetchCommitResult(
+                    (Long) data.get("execGid"), (String) data.get("status"),
+                    (Boolean) data.get("idempotent"), data.get("saveResult"));
+        }
+    }
+
+    public record BatchFetchResult(int total, int successCount, List<?> results) {
+        static BatchFetchResult from(Map<String, Object> data) {
+            return new BatchFetchResult(
+                    (int) data.get("total"), (int) data.get("successCount"),
+                    (List<?>) data.get("results"));
+        }
     }
 }

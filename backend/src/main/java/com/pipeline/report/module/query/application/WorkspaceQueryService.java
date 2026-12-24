@@ -1,11 +1,14 @@
 package com.pipeline.report.module.query.application;
+import com.pipeline.report.adapter.port.OrgNode;
+import com.pipeline.report.kernel.guard.WritePolicy;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
 
-import com.pipeline.report.adapter.OrgAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.CurrentUser;
-import com.pipeline.report.common.DecimalUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.common.WriteGuardService;
+import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.CurrentUser;
+import com.pipeline.report.shared.value.DecimalUtils;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.kernel.period.MaterialPeriod;
 import com.pipeline.report.kernel.period.PeriodResolver;
 import com.pipeline.report.module.approval.facade.ApprovalFacade;
@@ -35,7 +38,7 @@ public class WorkspaceQueryService {
     private final WriteGuardService writeGuard;
     private final TemplateFacade templateFacade;
     private final ApprovalFacade approvalFacade;
-    private final OrgAdapter orgAdapter;
+    private final OrgPort orgAdapter;
     private final PeriodResolver periodResolver;
 
     /**
@@ -116,7 +119,7 @@ public class WorkspaceQueryService {
         if (targetComps.size() == 1) {
             String selectedComp = targetComps.get(0);
             List<String> strictDescendants = orgAdapter.listSelfAndDescendants(selectedComp).stream()
-                    .map(OrgAdapter.OrgNode::getCompId)
+                    .map(OrgNode::getCompId)
                     .filter(cid -> !cid.equals(selectedComp) && scope.allowedIds().contains(cid))
                     .toList();
             if (!strictDescendants.isEmpty()) {
@@ -217,13 +220,13 @@ public class WorkspaceQueryService {
     // @feature fill-workspace @rule AT67
     @SuppressWarnings("unchecked")
     public Map<String, Object> getMaterialDetail(Long relUnitGid, String blockKey, String periodKey, int page, int pageSize) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
-        Map<String, Object> tmplDef = templateFacade.getVersionDefinition(ctx.getTmplVersionGid()).toLegacyMap();
+        InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
+        Map<String, Object> tmplDef = templateFacade.getVersionDefinition(ctx.tmplVersionGid()).toLegacyMap();
         List<Map<String, Object>> blocks = new ArrayList<>((List<Map<String, Object>>) tmplDef.get("blocks"));
 
         // AT67：应用绑定级纯展示页签排序
-        if (ctx.getBindingGid() != null) {
-            Map<String, Object> policy = projection.findBindingSourcePolicy(ctx.getBindingGid());
+        if (ctx.bindingGid() != null) {
+            Map<String, Object> policy = projection.findBindingSourcePolicy(ctx.bindingGid());
             if (policy.get("displayBlockOrder") instanceof List<?> orderList && !orderList.isEmpty()) {
                 Map<String, Integer> orderIdx = new HashMap<>();
                 for (int i = 0; i < orderList.size(); i++) {
@@ -242,7 +245,7 @@ public class WorkspaceQueryService {
 
         MaterialPeriod periodContext = periodResolver.resolve(relUnitGid);
         String effPeriod = periodResolver.normalize(periodContext, periodKey, false);
-        boolean queryOnly = ctx.isQueryOnly();
+        boolean queryOnly = ctx.queryOnly();
         Map<String, Object> blockRows = (!queryOnly && activeBlock != null)
                 ? projection.loadBlockRows(relUnitGid, activeBlock, effPeriod, page, pageSize)
                 : Map.of("rows", List.of(), "total", 0);
@@ -250,42 +253,42 @@ public class WorkspaceQueryService {
         ApprovalQualification qual = queryOnly
                 ? new ApprovalQualification(false, "只读查询", null, null)
                 : approvalFacade.evaluateQualification(relUnitGid);
-        String materialName = projection.findMaterialName(ctx.getSourceIndexGid());
-        OrgAdapter.OrgNode org = orgAdapter.getOrg(ctx.getSourceCompId());
+        String materialName = projection.findMaterialName(ctx.sourceIndexGid());
+        OrgNode org = orgAdapter.getOrg(ctx.sourceCompId());
 
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("relUnitGid", ctx.getRelUnitGid());
-        res.put("taskGid", ctx.getTaskGid());
-        res.put("dataVersionGid", ctx.getDataVersionGid());
-        res.put("sourceIndexGid", ctx.getSourceIndexGid());
+        res.put("relUnitGid", ctx.relUnitGid());
+        res.put("taskGid", ctx.taskGid());
+        res.put("dataVersionGid", ctx.dataVersionGid());
+        res.put("sourceIndexGid", ctx.sourceIndexGid());
         res.put("materialName", materialName);
-        res.put("sourceCompId", ctx.getSourceCompId());
+        res.put("sourceCompId", ctx.sourceCompId());
         res.put("sourceCompName", org.getCompName());
-        res.put("tmplVersionGid", ctx.getTmplVersionGid());
+        res.put("tmplVersionGid", ctx.tmplVersionGid());
         res.put("queryOnly", queryOnly);
-        res.put("bindingGid", ctx.getBindingGid());
-        res.put("bindingRev", ctx.getBindingRev());
-        res.put("dataRev", ctx.getDataRev());
-        res.put("processNode", queryOnly ? "QUERY_ONLY" : ctx.getProcessNode());
-        boolean fillNode = "MGMT_FILL".equals(ctx.getProcessNode()) || "LEGAL_FILL".equals(ctx.getProcessNode());
-        res.put("latestReject", !queryOnly && fillNode ? projection.findLatestReject(relUnitGid, ctx.getProcessNode()) : null);
-        res.put("reportBasis", queryOnly ? null : ctx.getReportBasis());
-        res.put("roundRev", ctx.getRoundRev());
-        res.put("effectiveFrozen", !queryOnly && ctx.isEffectiveFrozen());
-        res.put("versionFrozen", ctx.isVersionFrozen());
-        res.put("instanceFrozen", !queryOnly && ctx.isInstanceFrozen());
-        res.put("freezeOverride", !queryOnly && ctx.isFreezeOverride());
-        res.put("requireValidation", !queryOnly && ctx.isRequireValidation());
-        res.put("allowProxyFill", ctx.isAllowProxyFill());
-        res.put("delegatedFill", !UserContext.require().getCompId().equals(ctx.getSourceCompId()));
-        res.put("businessState", ctx.getBusinessState());
+        res.put("bindingGid", ctx.bindingGid());
+        res.put("bindingRev", ctx.bindingRev());
+        res.put("dataRev", ctx.dataRev());
+        res.put("processNode", queryOnly ? "QUERY_ONLY" : ctx.processNode());
+        boolean fillNode = "MGMT_FILL".equals(ctx.processNode()) || "LEGAL_FILL".equals(ctx.processNode());
+        res.put("latestReject", !queryOnly && fillNode ? projection.findLatestReject(relUnitGid, ctx.processNode()) : null);
+        res.put("reportBasis", queryOnly ? null : ctx.reportBasis());
+        res.put("roundRev", ctx.roundRev());
+        res.put("effectiveFrozen", !queryOnly && ctx.effectiveFrozen());
+        res.put("versionFrozen", ctx.versionFrozen());
+        res.put("instanceFrozen", !queryOnly && ctx.instanceFrozen());
+        res.put("freezeOverride", !queryOnly && ctx.freezeOverride());
+        res.put("requireValidation", !queryOnly && ctx.requireValidation());
+        res.put("allowProxyFill", ctx.allowProxyFill());
+        res.put("delegatedFill", !UserContext.require().getCompId().equals(ctx.sourceCompId()));
+        res.put("businessState", ctx.businessState());
         res.put("qualified", qual.qualified());
         res.put("qualificationReason", qual.reason());
-        res.put("writable", !queryOnly && !ctx.isEffectiveFrozen() && WriteGuardService.WRITABLE_NODES.contains(ctx.getProcessNode()));
+        res.put("writable", !queryOnly && !ctx.effectiveFrozen() && WritePolicy.WRITABLE_NODES.contains(ctx.processNode()));
 
         // CR-004 / AT79：附带当前监审数据版本在各数据块上的强制锁定取数路由
         Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
-        Map<String, Map<String, Object>> lockedFetchRoutes = projection.findLockedFetchRoutes(ctx.getDataVersionGid(), tmplGid);
+        Map<String, Map<String, Object>> lockedFetchRoutes = projection.findLockedFetchRoutes(ctx.dataVersionGid(), tmplGid);
         for (Map<String, Object> b : blocks) {
             String bk = String.valueOf(b.get("blockKey"));
             if (lockedFetchRoutes.containsKey(bk)) {
@@ -293,9 +296,9 @@ public class WorkspaceQueryService {
             }
         }
         res.put("lockedFetchRoutes", lockedFetchRoutes);
-        res.put("blockStates", effectiveBlockStates(ctx.getBlockState(), blocks, effPeriod,
+        res.put("blockStates", effectiveBlockStates(ctx.blockState(), blocks, effPeriod,
                 periodResolver.defaultPeriod(periodContext)));
-        res.put("periodBlockStates", ctx.getBlockState());
+        res.put("periodBlockStates", ctx.blockState());
         res.put("template", tmplDef);
         res.put("activeBlockKey", activeBlockKey);
         res.put("periodKey", effPeriod);
@@ -314,7 +317,7 @@ public class WorkspaceQueryService {
         CurrentUser curUser = UserContext.require();
         ManageableScope scope = projection.resolveManageableScope(curUser.getCompId());
         res.put("siblingInstances", projection.findSiblingInstances(
-                ctx.getTaskGid(), ctx.getDataVersionGid(), ctx.getSourceIndexGid(), scope.compNameMap(), curUser.getCompId()));
+                ctx.taskGid(), ctx.dataVersionGid(), ctx.sourceIndexGid(), scope.compNameMap(), curUser.getCompId()));
 
         // 最近取数时间（F-07）与复制汇总复核状态（F-09）
         if (!queryOnly) {
@@ -323,7 +326,7 @@ public class WorkspaceQueryService {
             if (copyMeta.isPresent()) {
                 res.put("copiedFromRelUnitGid", copyMeta.get().copiedFromRelUnitGid());
                 res.put("copiedFromVersionName", copyMeta.get().copiedFromVersionName());
-                res.put("copiedAggregationReviewed", Boolean.TRUE.equals(ctx.getBlockState().get("_copiedAggregationReviewed")));
+                res.put("copiedAggregationReviewed", Boolean.TRUE.equals(ctx.blockState().get("_copiedAggregationReviewed")));
             }
         }
         return res;
@@ -363,7 +366,7 @@ public class WorkspaceQueryService {
     // @feature fill-workspace @rule AT68
     public Map<String, Object> getMultiOrgBlockData(Long relUnitGid, String blockKey, String periodKey, List<String> compIds,
                                                     Map<String, Object> filters, Integer pageNum, Integer pageSize) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
         List<String> targets = selectedCompanies(ctx, compIds);
         List<Map<String, Object>> rows = loadMultiOrgFilteredRows(ctx, blockKey, periodKey, targets, filters);
         int page = pageNum == null ? 1 : Math.max(1, pageNum);
@@ -371,7 +374,7 @@ public class WorkspaceQueryService {
         int start = (int) Math.min(rows.size(), (long) (page - 1) * size);
         int end = start + Math.min(size, rows.size() - start);
         Map<String, Map<String, Object>> unitRevs = projection.findUnitRevs(
-                ctx.getTaskGid(), ctx.getDataVersionGid(), ctx.getSourceIndexGid(), targets);
+                ctx.taskGid(), ctx.dataVersionGid(), ctx.sourceIndexGid(), targets);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("multiOrgReadOnly", targets.size() > 1);
@@ -393,19 +396,19 @@ public class WorkspaceQueryService {
     // @feature fill-workspace @rule AT68
     public List<Map<String, Object>> loadMultiOrgFilteredRows(Long relUnitGid, String blockKey, String periodKey,
                                                               List<String> compIds, Map<String, Object> filters) {
-        WriteGuardService.InstanceContext ctx = writeGuard.requireReadable(relUnitGid);
+        InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
         return loadMultiOrgFilteredRows(ctx, blockKey, periodKey, selectedCompanies(ctx, compIds), filters);
     }
 
-    private List<String> selectedCompanies(WriteGuardService.InstanceContext ctx, List<String> compIds) {
-        if (compIds == null || compIds.isEmpty()) return List.of(ctx.getSourceCompId());
+    private List<String> selectedCompanies(InstanceSnapshot ctx, List<String> compIds) {
+        if (compIds == null || compIds.isEmpty()) return List.of(ctx.sourceCompId());
         return compIds.stream().distinct().toList();
     }
 
     @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> loadMultiOrgFilteredRows(WriteGuardService.InstanceContext ctx, String blockKey,
+    private List<Map<String, Object>> loadMultiOrgFilteredRows(InstanceSnapshot ctx, String blockKey,
                                                                String periodKey, List<String> targetComps, Map<String, Object> filters) {
-        Map<String, Object> tmplDef = templateFacade.getVersionDefinition(ctx.getTmplVersionGid()).toLegacyMap();
+        Map<String, Object> tmplDef = templateFacade.getVersionDefinition(ctx.tmplVersionGid()).toLegacyMap();
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) tmplDef.get("blocks");
         Map<String, Object> block = blocks.stream()
                 .filter(b -> blockKey.equals(b.get("blockKey")))
@@ -415,12 +418,12 @@ public class WorkspaceQueryService {
         ManageableScope scope = projection.resolveManageableScope(curUser.getCompId());
         projection.verifyManageable(curUser.getCompId(), targetComps, scope.allowedIds());
 
-        String effPeriod = periodResolver.normalize(periodResolver.resolve(ctx.getRelUnitGid()), periodKey, false);
+        String effPeriod = periodResolver.normalize(periodResolver.resolve(ctx.relUnitGid()), periodKey, false);
         List<Map<String, Object>> mergedRows = new ArrayList<>();
         List<Map<String, Object>> fields = (List<Map<String, Object>>) block.getOrDefault("fields", List.of());
         for (String cid : targetComps) {
             Optional<Long> relOpt = projection.findRelUnitGidByComp(
-                    ctx.getTaskGid(), ctx.getDataVersionGid(), ctx.getSourceIndexGid(), cid);
+                    ctx.taskGid(), ctx.dataVersionGid(), ctx.sourceIndexGid(), cid);
             if (relOpt.isEmpty()) continue;
             long targetRelGid = relOpt.get();
             Map<String, Object> loaded = projection.loadBlockRows(targetRelGid, block, effPeriod, 1, Integer.MAX_VALUE);

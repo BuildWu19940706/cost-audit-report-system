@@ -1,7 +1,12 @@
 package com.pipeline.report.module.calc.application;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.kernel.guard.WritePolicy;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
+import com.pipeline.report.kernel.guard.WriteGuardService;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
 
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.ValidationIssue;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.api.ValidationIssue;
 import com.pipeline.report.kernel.guard.*;
 import com.pipeline.report.kernel.period.*;
 import com.pipeline.report.module.calc.infra.CalcSnapshotLoader.*;

@@ -1,14 +1,20 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
 
-import com.pipeline.report.adapter.ExternalFetchAdapter;
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fetch.FetchExecutionService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.FetchPageResponse;
+import com.pipeline.report.module.fetch.application.FetchPreviewUseCase;
+import com.pipeline.report.module.fetch.application.FetchCommitUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+
+import com.pipeline.report.adapter.port.ExternalFetchPort;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +48,7 @@ class FetchExecutionSeamTest {
         }
     }
 
-    static class FakeExternalFetchAdapter implements ExternalFetchAdapter {
+    static class FakeExternalFetchAdapter implements ExternalFetchPort {
         private BiFunction<String, Integer, FetchPageResponse> handler = (code, pageNo) ->
                 FetchPageResponse.builder()
                         .success(true)
@@ -78,12 +84,16 @@ class FetchExecutionSeamTest {
         }
     }
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private FetchExecutionService fetch;
+    @Autowired private FetchCommitUseCase fetchCommitUseCase;
+    @Autowired private FetchPreviewUseCase fetchPreviewUseCase;
     @Autowired private FakeExternalFetchAdapter fakeFetchAdapter;
     @Autowired private JdbcTemplate jdbc;
 
@@ -104,7 +114,7 @@ class FetchExecutionSeamTest {
         long relUnitGid = createDetailMaterial("FETCH_AT50", "CLEAR_FIELDS_WRITE", "KEEP", List.of("contractNo"));
 
         // 预置旧记录 A、B，均含未映射的手工备注列
-        fill.saveBlockData(relUnitGid, "BLK_DTL", Map.of(
+        saveBlockUseCase.saveBlockData(relUnitGid, "BLK_DTL", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100", "remark", "A手工备注")),
@@ -121,13 +131,13 @@ class FetchExecutionSeamTest {
                 )
         );
 
-        Map<String, Object> preview = fetch.previewFetch(relUnitGid, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(relUnitGid, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null);
         assertEquals(1, ((Number) preview.get("updateCount")).intValue());
         assertEquals(1, ((Number) preview.get("clearFieldCount")).intValue());
         assertEquals(1, ((Number) preview.get("insertCount")).intValue());
         assertEquals(0, ((Number) preview.get("deleteCount")).intValue());
 
-        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "AT50-COMMIT");
+        fetchCommitUseCase.commitFetch(((Number) preview.get("execGid")).longValue(), "AT50-COMMIT");
 
         Map<String, Map<String, Object>> byContract = loadDetailValuesByKey(relUnitGid, "TASK_PERIOD", "contractNo");
         assertEquals(Set.of("A", "B", "C"), byContract.keySet());
@@ -150,11 +160,11 @@ class FetchExecutionSeamTest {
         long clearRel = createDetailMaterial("FETCH_EMPTY_CLR", "SYNC_KEYS", "CLEAR_SCOPE", List.of("contractNo"), "ROW_PERIOD");
 
         for (long rel : List.of(keepRel, errRel, clearRel)) {
-            fill.saveBlockData(rel, "BLK_DTL", Map.of(
+            saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of(
                     "periodKey", "YEAR:2025",
                     "rows", List.of(Map.of("values", Map.of("contractNo", "C-2025", "revenueAmt", "500")))
             ));
-            fill.saveBlockData(rel, "BLK_DTL", Map.of(
+            saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of(
                     "periodKey", "YEAR:2024",
                     "rows", List.of(Map.of("values", Map.of("contractNo", "C-2024", "revenueAmt", "400")))
             ));
@@ -165,22 +175,22 @@ class FetchExecutionSeamTest {
 
         // 1. ERROR 策略：中止并抛 EMPTY_RESULT，2025 与 2024 原数据均完整保留
         BizException errEx = assertThrows(BizException.class,
-                () -> fetch.previewFetch(errRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of()));
+                () -> fetchPreviewUseCase.previewFetch(errRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of(), null));
         assertEquals("EMPTY_RESULT", errEx.getCode());
         assertEquals(Set.of("C-2025"), loadDetailValuesByKey(errRel, "YEAR:2025", "contractNo").keySet());
         assertEquals(Set.of("C-2024"), loadDetailValuesByKey(errRel, "YEAR:2024", "contractNo").keySet());
 
         // 2. KEEP 策略：允许提交但不删除任何记录
-        Map<String, Object> keepPreview = fetch.previewFetch(keepRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of());
+        Map<String, Object> keepPreview = fetchPreviewUseCase.previewFetch(keepRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of(), null);
         assertEquals(0, ((Number) keepPreview.get("deleteCount")).intValue());
-        fetch.commitFetch(((Number) keepPreview.get("execGid")).longValue(), "AT53-KEEP");
+        fetchCommitUseCase.commitFetch(((Number) keepPreview.get("execGid")).longValue(), "AT53-KEEP");
         assertEquals(Set.of("C-2025"), loadDetailValuesByKey(keepRel, "YEAR:2025", "contractNo").keySet());
         assertEquals(Set.of("C-2024"), loadDetailValuesByKey(keepRel, "YEAR:2024", "contractNo").keySet());
 
         // 3. CLEAR_SCOPE 策略：仅清空目标期间 YEAR:2025，其他期间 YEAR:2024 必须完整保留（AT57/DQ02）
-        Map<String, Object> clearPreview = fetch.previewFetch(clearRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of());
+        Map<String, Object> clearPreview = fetchPreviewUseCase.previewFetch(clearRel, "BLK_DTL", "FP_1", "YEAR:2025", Map.of(), null);
         assertEquals(1, ((Number) clearPreview.get("deleteCount")).intValue());
-        fetch.commitFetch(((Number) clearPreview.get("execGid")).longValue(), "AT53-CLEAR");
+        fetchCommitUseCase.commitFetch(((Number) clearPreview.get("execGid")).longValue(), "AT53-CLEAR");
         assertTrue(loadDetailValuesByKey(clearRel, "YEAR:2025", "contractNo").isEmpty());
         assertEquals("400", loadDetailValuesByKey(clearRel, "YEAR:2024", "contractNo").get("C-2024").get("revenueAmt"));
     }
@@ -195,7 +205,7 @@ class FetchExecutionSeamTest {
             for (String policy : policies) {
                 String code = "FETCH_MTX_" + (++seq);
                 long rel = createDetailMaterial(code, strategy, policy, List.of("contractNo"));
-                fill.saveBlockData(rel, "BLK_DTL", Map.of(
+                saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of(
                         "periodKey", "TASK_PERIOD",
                         "rows", List.of(
                                 Map.of("values", Map.of("contractNo", "A", "revenueAmt", "100", "remark", "A人工备注")),
@@ -208,20 +218,20 @@ class FetchExecutionSeamTest {
 
                 if ("ERROR".equals(policy)) {
                     BizException errEx = assertThrows(BizException.class,
-                            () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()), label);
+                            () -> fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null), label);
                     assertEquals("EMPTY_RESULT", errEx.getCode(), label);
                     assertEmptySetRowsIntact(rel, label);
                     continue;
                 }
 
-                Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+                Map<String, Object> preview = fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null);
                 // 规格 §8.1：清空结果字段后写入遇成功空集保留原数据；其余写入策略的 CLEAR_SCOPE 才删除目标范围
                 boolean shouldDelete = "CLEAR_SCOPE".equals(policy) && !"CLEAR_FIELDS_WRITE".equals(strategy);
                 if ("CLEAR_SCOPE".equals(policy) && "CLEAR_FIELDS_WRITE".equals(strategy)) {
                     assertEquals("KEEP", preview.get("emptyPolicyApplied"), label + "：应按保留原值执行");
                 }
                 assertEquals(shouldDelete ? 2 : 0, ((Number) preview.get("deleteCount")).intValue(), label);
-                fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "MTX-" + code);
+                fetchCommitUseCase.commitFetch(((Number) preview.get("execGid")).longValue(), "MTX-" + code);
 
                 if (shouldDelete) {
                     assertTrue(loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo").isEmpty(),
@@ -246,7 +256,7 @@ class FetchExecutionSeamTest {
     @Test
     void dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult() {
         long rel = createDimensionMaterial("FETCH_DIM_EMPTY");
-        fill.saveBlockData(rel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("costAmt", "777", "remark", "维度人工备注")))
         ));
@@ -255,7 +265,7 @@ class FetchExecutionSeamTest {
         // 删除记录类策略与空集删除范围策略在维度块上必须被拒绝，原数据不动（T09 / R63）
         for (String planKey : List.of("FP_CLR_SCOPE", "FP_DATA", "FP_SYNC")) {
             BizException ex = assertThrows(BizException.class,
-                    () -> fetch.previewFetch(rel, "BLK_DIM", planKey, "TASK_PERIOD", Map.of()), planKey);
+                    () -> fetchPreviewUseCase.previewFetch(rel, "BLK_DIM", planKey, "TASK_PERIOD", Map.of(), null), planKey);
             assertEquals("VALIDATION_ERROR", ex.getCode(), planKey);
             Map<String, Map<String, Object>> items = loadDimensionRows(rel);
             assertEquals("777", items.get("IK_1").get("costAmt"), planKey + "：维度值不得被删除");
@@ -263,9 +273,9 @@ class FetchExecutionSeamTest {
         }
 
         // 清空结果字段后写入遇成功空集：保留维度项目及其值
-        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DIM", "FP_KEEP", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(rel, "BLK_DIM", "FP_KEEP", "TASK_PERIOD", Map.of(), null);
         assertEquals(0, ((Number) preview.get("deleteCount")).intValue());
-        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "DIM-EMPTY");
+        fetchCommitUseCase.commitFetch(((Number) preview.get("execGid")).longValue(), "DIM-EMPTY");
         Map<String, Map<String, Object>> items = loadDimensionRows(rel);
         assertEquals(Set.of("IK_1"), items.keySet());
         assertEquals("777", items.get("IK_1").get("costAmt"));
@@ -277,7 +287,7 @@ class FetchExecutionSeamTest {
     void fetchRejectsFailureMissingFieldIncompletePaginationAndDistinguishesNullBlankFromZeroFalse() {
         long rel = createDetailMaterialWithFlag("FETCH_AT54_59", "FIELD_UPDATE", "CLEAR_SCOPE", List.of("contractNo"));
 
-        fill.saveBlockData(rel, "BLK_DTL", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("values", Map.of("contractNo", "K1", "revenueAmt", "100", "activeFlag", true, "remark", "旧说明1")),
@@ -286,10 +296,10 @@ class FetchExecutionSeamTest {
         ));
 
         // 1. AT54-A：接口明确失败（即使空集策略为 CLEAR_SCOPE，绝不可误当空集清空原数据）
-        fakeFetchAdapter.respondWith((code, pageNo) -> ExternalFetchAdapter.FetchPageResponse.builder()
+        fakeFetchAdapter.respondWith((code, pageNo) -> FetchPageResponse.builder()
                 .success(false).errorMessage("中台超时").pageNo(pageNo).rows(List.of()).build());
         BizException failEx = assertThrows(BizException.class,
-                () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()));
+                () -> fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null));
         assertEquals("FETCH_FAILED", failEx.getCode());
         assertEquals(Set.of("K1", "K2"), loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo").keySet());
 
@@ -299,11 +309,11 @@ class FetchExecutionSeamTest {
                 List.of(Map.of("contractNo", "K1", "revenueAmt", "88"))
         );
         BizException missingEx = assertThrows(BizException.class,
-                () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()));
+                () -> fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null));
         assertEquals("MISSING_FIELD", missingEx.getCode());
 
         // 3. AT54-C：分页不全（声明 totalPages=2 且 totalCount=2，但第 1 页仅返回 1 条即提前 hasMore=false）
-        fakeFetchAdapter.respondWith((code, pageNo) -> ExternalFetchAdapter.FetchPageResponse.builder()
+        fakeFetchAdapter.respondWith((code, pageNo) -> FetchPageResponse.builder()
                 .success(true)
                 .sourceBatch("INCOMPLETE-BATCH")
                 .pageNo(pageNo)
@@ -314,7 +324,7 @@ class FetchExecutionSeamTest {
                 .rows(List.of(Map.of("contractNo", "K1", "revenueAmt", "88", "activeFlag", true, "remark", "部分页")))
                 .build());
         BizException incompleteEx = assertThrows(BizException.class,
-                () -> fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of()));
+                () -> fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null));
         assertEquals("FETCH_INCOMPLETE", incompleteEx.getCode());
         assertEquals("100", loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo").get("K1").get("revenueAmt"));
 
@@ -335,8 +345,8 @@ class FetchExecutionSeamTest {
                 List.of("contractNo", "revenueAmt", "activeFlag", "remark"),
                 List.of(k1Row, k2Row)
         );
-        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
-        fetch.commitFetch(((Number) preview.get("execGid")).longValue(), "AT59-COMMIT");
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null);
+        fetchCommitUseCase.commitFetch(((Number) preview.get("execGid")).longValue(), "AT59-COMMIT");
 
         Map<String, Map<String, Object>> after = loadDetailValuesByKey(rel, "TASK_PERIOD", "contractNo");
         assertNull(after.get("K1").get("revenueAmt"));
@@ -354,7 +364,7 @@ class FetchExecutionSeamTest {
         long rel = createCompositeKeyMaterial("FETCH_AT58_11");
 
         // 预置两条相同 contractNo 但不同 costCenter 的记录
-        fill.saveBlockData(rel, "BLK_DTL", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("values", Map.of("contractNo", "HT-01", "costCenter", "CC-A", "revenueAmt", "100")),
@@ -370,11 +380,11 @@ class FetchExecutionSeamTest {
                         Map.of("contractNo", "HT-01", "costCenter", "CC-C", "revenueAmt", "350")
                 )
         );
-        Map<String, Object> preview1 = fetch.previewFetch(rel, "BLK_DTL", "FP_COMP", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview1 = fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_COMP", "TASK_PERIOD", Map.of(), null);
         assertEquals(1, ((Number) preview1.get("updateCount")).intValue());
         assertEquals(1, ((Number) preview1.get("insertCount")).intValue());
         assertEquals(1, ((Number) preview1.get("deleteCount")).intValue());
-        fetch.commitFetch(((Number) preview1.get("execGid")).longValue(), "AT58-COMMIT");
+        fetchCommitUseCase.commitFetch(((Number) preview1.get("execGid")).longValue(), "AT58-COMMIT");
 
         Map<String, String> afterSync = loadCompositeAmounts(rel);
         assertEquals(Map.of("HT-01|CC-A", "180", "HT-01|CC-C", "350"), afterSync);
@@ -384,15 +394,15 @@ class FetchExecutionSeamTest {
                 List.of("contractNo", "costCenter", "revenueAmt"),
                 List.of(Map.of("contractNo", "HT-01", "costCenter", "CC-A", "revenueAmt", "999"))
         );
-        Map<String, Object> stalePreview = fetch.previewFetch(rel, "BLK_DTL", "FP_COMP", "TASK_PERIOD", Map.of());
+        Map<String, Object> stalePreview = fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_COMP", "TASK_PERIOD", Map.of(), null);
         long staleExecGid = ((Number) stalePreview.get("execGid")).longValue();
 
-        fill.saveBlockData(rel, "BLK_DTL", Map.of(
+        saveBlockUseCase.saveBlockData(rel, "BLK_DTL", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("contractNo", "HT-99", "costCenter", "CC-X", "revenueAmt", "777")))
         ));
 
-        BizException conflictEx = assertThrows(BizException.class, () -> fetch.commitFetch(staleExecGid, "AT11-STALE"));
+        BizException conflictEx = assertThrows(BizException.class, () -> fetchCommitUseCase.commitFetch(staleExecGid, "AT11-STALE"));
         assertEquals("REV_CONFLICT", conflictEx.getCode());
         Map<String, String> afterConflict = loadCompositeAmounts(rel);
         assertEquals("180", afterConflict.get("HT-01|CC-A"));
@@ -401,7 +411,7 @@ class FetchExecutionSeamTest {
 
     @SuppressWarnings("unchecked")
     private long createCompositeKeyMaterial(String code) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "复合主键取数测试_" + code,
                 "scopeType", "COMMON",
@@ -434,9 +444,9 @@ class FetchExecutionSeamTest {
                         Map.of("sourceField", "revenueAmt", "targetField", "revenueAmt")
                 )
         )));
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "复合主键资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "复合主键资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
@@ -460,7 +470,7 @@ class FetchExecutionSeamTest {
 
     @SuppressWarnings("unchecked")
     private long createDetailMaterialWithFlag(String code, String writeStrategy, String emptyPolicy, List<String> keyFields) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "取数异常与空值测试_" + code,
                 "scopeType", "COMMON",
@@ -495,9 +505,9 @@ class FetchExecutionSeamTest {
                         Map.of("sourceField", "remark", "targetField", "remark")
                 )
         )));
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
@@ -509,7 +519,7 @@ class FetchExecutionSeamTest {
 
     @SuppressWarnings("unchecked")
     private long createDimensionMaterial(String code) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "维度取数空集测试_" + code,
                 "scopeType", "COMMON",
@@ -549,9 +559,9 @@ class FetchExecutionSeamTest {
                         "resourceGid", 8202L, "writeStrategy", "SYNC_KEYS", "emptyPolicy", "KEEP",
                         "keyFields", List.of("itemCode"), "mappings", mappings)
         ));
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "维度取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "维度取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST"));
         return ((List<Map<String, Object>>) listed.get("items")).stream()
@@ -578,7 +588,7 @@ class FetchExecutionSeamTest {
 
     @SuppressWarnings("unchecked")
     private long createDetailMaterial(String code, String writeStrategy, String emptyPolicy, List<String> keyFields, String periodMode) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code,
                 "tmplName", "取数边界测试_" + code,
                 "scopeType", "COMMON",
@@ -610,9 +620,9 @@ class FetchExecutionSeamTest {
                         Map.of("sourceField", "revenueAmt", "targetField", "revenueAmt")
                 )
         )));
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "取数资料_" + code, "", verGid, List.of("ORG_EAST"), false);
         // AT57/DQ02：跨期间隔离用例需要资料按周期分份，才允许 YEAR:2024 / YEAR:2025 共存
         if ("ROW_PERIOD".equals(periodMode)) {
             jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE TASK_GID = 1001 AND COST_MONITOR_ID = ?", code);
@@ -651,9 +661,9 @@ class FetchExecutionSeamTest {
                         Map.of("contractNo", "C-BIG", "revenueAmt", new java.math.BigDecimal("123456789012345678.95"))
                 )
         );
-        Map<String, Object> preview = fetch.previewFetch(dtlRel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(dtlRel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null);
         long execGid = ((Number) preview.get("execGid")).longValue();
-        Map<String, Object> committed = fetch.commitFetch(execGid, "CMT-W1-06-BD");
+        Map<String, Object> committed = fetchCommitUseCase.commitFetch(execGid, "CMT-W1-06-BD");
         assertEquals("COMMITTED", committed.get("status"));
 
         Map<String, Map<String, Object>> rows = loadDetailValuesByKey(dtlRel, "TASK_PERIOD", "contractNo");
@@ -662,7 +672,7 @@ class FetchExecutionSeamTest {
                 "超过 15 位有效数字的大金额经 preview -> stage -> commit 必须精度零丢失");
 
         // 2. ENTITY 实体表含 NUMERIC(18,2) 旧行，空集触发 CLEAR_SCOPE 删行不误报 STAGE_CORRUPTED
-        Map<String, Object> entTmpl = templates.createTemplate(Map.of(
+        Map<String, Object> entTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "FCH_W1_06_ENT",
                 "tmplName", "实体取数清空测试",
                 "scopeType", "COMMON",
@@ -682,21 +692,21 @@ class FetchExecutionSeamTest {
                         Map.of("sourceField", "oriVal", "targetField", "ACC_ASSE_ORI_VAL")
                 )
         )));
-        Map<String, Object> entSaved = templates.saveDraft(entVer, Map.of("blocks", entBlocks));
-        templates.publishDraft(entVer, ((Number) entSaved.get("draftRev")).intValue(), "PUB-W1-06-ENT");
-        bindings.registerNewMaterial(1001L, "FCH_W1_06_ENT", "实体空集资料", "", entVer, List.of("ORG_EAST"), false);
+        Map<String, Object> entSaved = templateDraftService.saveDraft(entVer, Map.of("blocks", entBlocks));
+        templatePublishService.publishDraft(entVer, ((Number) entSaved.get("draftRev")).intValue(), "PUB-W1-06-ENT");
+        bindingUseCase.registerNewMaterial(1001L, "FCH_W1_06_ENT", "实体空集资料", "", entVer, List.of("ORG_EAST"), false);
         long entRel = ((List<Map<String, Object>>) workspaceQuery.listMaterials(1001L, 2001L, List.of("ORG_EAST")).get("items")).stream()
                 .filter(i -> "FCH_W1_06_ENT".equals(i.get("costMonitorId")))
                 .map(i -> ((Number) i.get("relUnitGid")).longValue()).findFirst().orElseThrow();
 
-        fill.saveBlockData(entRel, "BLK_ENT", Map.of("rows", List.of(Map.of("values", Map.of(
+        saveBlockUseCase.saveBlockData(entRel, "BLK_ENT", Map.of("rows", List.of(Map.of("values", Map.of(
                 "ASSET_CODE", "AST-CLR-1", "ASSET_NAME", "待删资产", "ACC_ASSE_ORI_VAL", "888.00")))));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(1) FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID = ?", Integer.class, entRel));
 
         fakeFetchAdapter.respondSinglePage(List.of("assetCode", "oriVal"), List.of());
-        Map<String, Object> entPreview = fetch.previewFetch(entRel, "BLK_ENT", "FP_ENT_CLR", "TASK_PERIOD", Map.of());
+        Map<String, Object> entPreview = fetchPreviewUseCase.previewFetch(entRel, "BLK_ENT", "FP_ENT_CLR", "TASK_PERIOD", Map.of(), null);
         assertEquals(1, ((Number) entPreview.get("deleteCount")).intValue());
-        Map<String, Object> entCommit = fetch.commitFetch(((Number) entPreview.get("execGid")).longValue(), "CMT-W1-06-ENT");
+        Map<String, Object> entCommit = fetchCommitUseCase.commitFetch(((Number) entPreview.get("execGid")).longValue(), "CMT-W1-06-ENT");
         assertEquals("COMMITTED", entCommit.get("status"));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(1) FROM OOS_PC_SPEC_ASSET_CARD WHERE REL_UNIT_GID = ?", Integer.class, entRel));
     }
@@ -708,17 +718,17 @@ class FetchExecutionSeamTest {
         fakeFetchAdapter.respondSinglePage(List.of("contractNo", "revenueAmt"), List.of(
                 Map.of("contractNo", "A", "revenueAmt", "100")
         ));
-        Map<String, Object> preview = fetch.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of());
+        Map<String, Object> preview = fetchPreviewUseCase.previewFetch(rel, "BLK_DTL", "FP_1", "TASK_PERIOD", Map.of(), null);
         long execGid = ((Number) preview.get("execGid")).longValue();
 
         jdbc.update("UPDATE OOS_PC_RPT_EXEC_STAGE SET PAYLOAD_JSON = '{}' WHERE EXEC_GID = ?", execGid);
-        BizException rowMismatch = assertThrows(BizException.class, () -> fetch.commitFetch(execGid, "BAD-ROW-HASH"));
+        BizException rowMismatch = assertThrows(BizException.class, () -> fetchCommitUseCase.commitFetch(execGid, "BAD-ROW-HASH"));
         assertEquals("STAGE_CORRUPTED", rowMismatch.getCode());
 
         jdbc.update("UPDATE OOS_PC_RPT_EXEC_STAGE SET PAYLOAD_HASH = ? WHERE EXEC_GID = ?",
-                com.pipeline.report.common.JsonUtils.sha256("{}"), execGid);
-        BizException batchMismatch = assertThrows(BizException.class, () -> fetch.commitFetch(execGid, "BAD-BATCH-HASH"));
+                com.pipeline.report.shared.jdbc.JsonCodec.sha256("{}"), execGid);
+        BizException batchMismatch = assertThrows(BizException.class, () -> fetchCommitUseCase.commitFetch(execGid, "BAD-BATCH-HASH"));
         assertEquals("STAGE_CORRUPTED", batchMismatch.getCode());
-        assertFalse(fill.hasAnyBusinessData(rel));
+        assertFalse(fillDataFacade.hasAnyBusinessData(rel));
     }
 }

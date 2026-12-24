@@ -1,7 +1,9 @@
 package com.pipeline.report;
 
-import com.pipeline.report.adapter.ExternalFetchAdapter;
-import com.pipeline.report.common.JsonUtils;
+import com.pipeline.report.adapter.port.FetchPageResponse;
+
+import com.pipeline.report.adapter.port.ExternalFetchPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class FetchContractInventoryTest {
 
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private ExternalFetchAdapter adapter;
+    @Autowired private ExternalFetchPort adapter;
 
     @SuppressWarnings("unchecked")
     @Test
@@ -42,13 +44,13 @@ class FetchContractInventoryTest {
         String contractJson = jdbc.queryForObject(
                 "SELECT CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE RESOURCE_CODE = 'IF_MID_BASIC_INDICATORS_AUDIT'",
                 String.class);
-        Map<String, Object> contract = JsonUtils.parseMap(contractJson);
+        Map<String, Object> contract = JsonCodec.parseMap(contractJson);
         assertEquals("DIMENSION", contract.get("mode"));
         assertEquals(List.of("compCode", "year"), contract.get("params"));
         assertEquals(List.of("itemCode", "itemName", "val2023", "val2024", "val2025", "remark"),
                 contract.get("returnFields"));
 
-        ExternalFetchAdapter.FetchPageResponse response = adapter.fetchPage(
+        FetchPageResponse response = adapter.fetchPage(
                 "IF_MID_BASIC_INDICATORS_AUDIT", Map.of("compCode", "1001", "year", "2025"), 1, 200);
         assertTrue(response.isSuccess());
         assertFalse(response.getRows().isEmpty());
@@ -66,12 +68,12 @@ class FetchContractInventoryTest {
 
         for (Map<String, Object> resource : resources) {
             String code = String.valueOf(resource.get("RESOURCE_CODE"));
-            Map<String, Object> contract = JsonUtils.parseMap(resource.get("CONTRACT_JSON"));
+            Map<String, Object> contract = JsonCodec.parseMap(resource.get("CONTRACT_JSON"));
             Object rawFields = contract.get("returnFields");
             assertTrue(rawFields instanceof List<?> fields && !fields.isEmpty(), code + " 契约缺少 returnFields");
             List<String> fields = ((List<?>) rawFields).stream().map(String::valueOf).toList();
 
-            ExternalFetchAdapter.FetchPageResponse response = adapter.fetchPage(
+            FetchPageResponse response = adapter.fetchPage(
                     code, Map.of("compCode", "1001", "year", "2025"), 1, 200);
             assertTrue(response.isSuccess(), code);
             assertFalse(response.getRows().isEmpty(), code + " Mock 未返回数据");

@@ -1,15 +1,18 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.aggregate.application.AggregateResults;
+import com.pipeline.report.module.aggregate.application.ExecuteAggregateUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.approval.application.ApprovalUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.aggregate.UnitAggregationService;
-import com.pipeline.report.module.approval.ApprovalService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.fill.facade.FillInstanceFacade;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,13 +38,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class AggregateAtomicRollbackG4Test {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private ApprovalService approval;
-    @Autowired private UnitAggregationService aggregation;
+    @Autowired private ApprovalFacade approvalFacade;
+    @Autowired private ApprovalUseCase approvalUseCase;
+    @Autowired private ExecuteAggregateUseCase executeAggregateUseCase;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
@@ -74,7 +80,7 @@ class AggregateAtomicRollbackG4Test {
             return call.callRealMethod();
         }).when(organizations).detectAncestorDescendantConflicts(anyList());
         transactions.executeWithoutResult(status -> {
-            aggregation.executeAggregate(hq, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST"), false, "G4-OUTER");
+            AggregateResults.asMap(executeAggregateUseCase.executeAggregate(hq, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST"), false, "G4-OUTER"));
             assertTrue(guard.loadFreshSnapshot(hq).dataRev() > before.dataRev());
             status.setRollbackOnly();
         });
@@ -115,8 +121,8 @@ class AggregateAtomicRollbackG4Test {
         }).when(calc).executeCalculateInLockedTx(eq(hq), eq("BLK_DIM"), anyString(),
                 eq("RECALCULATE"), eq(false), nullable(Integer.class));
 
-        assertSame(failure, assertThrows(IllegalStateException.class, () -> aggregation.executeAggregate(
-                hq, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST"), false, "G4-FAIL")));
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hq, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST"), false, "G4-FAIL"))));
         assertEquals(rows, loadBlockRows(hq, "BLK_DIM"));
         assertEquals(before, guard.loadFreshSnapshot(hq));
         assertEquals(targetQualification, qualifications.evaluateQualification(hq));
@@ -134,7 +140,7 @@ class AggregateAtomicRollbackG4Test {
         var ids = fixture("G4_INCOMPLETE");
         long hq = ids.get("ORG_HQ");
         var selected = List.of("ORG_EAST", "ORG_NORTH");
-        var result = aggregation.executeAggregate(hq, "BLK_DIM", "TASK_PERIOD", selected, true, "G4-INC");
+        var result = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(hq, "BLK_DIM", "TASK_PERIOD", selected, true, "G4-INC"));
         assertEquals(false, result.get("complete"));
         var snapshot = guard.loadFreshSnapshot(hq);
         var state = (Map<?, ?>) snapshot.blockState().get("BLK_DIM");
@@ -142,13 +148,13 @@ class AggregateAtomicRollbackG4Test {
         assertEquals(result.get("execGid").toString(), state.get("lastAggExecGid"));
         assertEquals(false, state.get("dependencyStale"));
         assertEquals(1, ((List<?>) state.get("missingSources")).size());
-        var replay = aggregation.executeAggregate(hq, "BLK_DIM", "TASK_PERIOD", selected, true, "G4-INC");
+        var replay = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(hq, "BLK_DIM", "TASK_PERIOD", selected, true, "G4-INC"));
         assertEquals(true, replay.get("idempotent"));
         assertEquals(result.get("execGid"), replay.get("execGid"));
         assertEquals(snapshot, guard.loadFreshSnapshot(hq));
         assertEquals(2, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM OOS_PC_RPT_EXEC_SOURCE WHERE EXEC_GID=?", Integer.class, result.get("execGid")));
-        var ex = assertThrows(BizException.class, () -> approval.submit(hq, "MANAGEMENT", null, true, "G4-SUB"));
+        var ex = assertThrows(BizException.class, () -> approvalUseCase.submit(hq, "MANAGEMENT", null, "G4-SUB"));
         assertEquals("SOURCE_INCOMPLETE", ex.getCode());
     }
 
@@ -159,8 +165,8 @@ class AggregateAtomicRollbackG4Test {
         long hq = ids.get("ORG_HQ");
         var before = guard.loadFreshSnapshot(hq);
         beforeLocks(() -> save(ids.get("ORG_NORTH"), "9"));
-        var ex = assertThrows(BizException.class, () -> aggregation.executeAggregate(hq, "BLK_DIM",
-                "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), true, "G4-STALE"));
+        var ex = assertThrows(BizException.class, () -> AggregateResults.asMap(executeAggregateUseCase.executeAggregate(hq, "BLK_DIM",
+                "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), true, "G4-STALE")));
         assertEquals("REV_CONFLICT", ex.getCode());
         assertEquals(before, guard.loadFreshSnapshot(hq));
     }
@@ -174,8 +180,8 @@ class AggregateAtomicRollbackG4Test {
         int rev = guard.loadFreshSnapshot(north).dataRev();
         assertFalse(qualifications.evaluateQualification(north).qualified());
         beforeLocks(() -> qualifyByMgmtReview(north, "north_filler", "north_reviewer", "G4-N"));
-        var result = aggregation.executeAggregate(ids.get("ORG_HQ"), "BLK_DIM", "TASK_PERIOD",
-                List.of("ORG_EAST", "ORG_NORTH"), false, "G4-LATEST");
+        var result = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(ids.get("ORG_HQ"), "BLK_DIM", "TASK_PERIOD",
+                List.of("ORG_EAST", "ORG_NORTH"), false, "G4-LATEST"));
         assertEquals(rev, guard.loadFreshSnapshot(north).dataRev());
         assertEquals(2, result.get("includedCount"));
         assertEquals(true, result.get("complete"));
@@ -198,7 +204,7 @@ class AggregateAtomicRollbackG4Test {
     }
 
     private void save(long id, String amount) {
-        fill.saveBlockData(id, "BLK_DIM", Map.of("periodKey", "TASK_PERIOD",
+        saveBlockUseCase.saveBlockData(id, "BLK_DIM", Map.of("periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("itemKey", "IK_BASE", "values", Map.of("costAmt", amount)))));
     }
 
@@ -246,25 +252,25 @@ class AggregateAtomicRollbackG4Test {
 
     private void qualifyByMgmtReview(long relUnitGid, String filler, String reviewer, String reqPrefix) {
         login(filler);
-        approval.submit(relUnitGid, "MANAGEMENT", null, fill.hasAnyBusinessData(relUnitGid), reqPrefix + "-SUB");
-        approval.review(relUnitGid, "PASS", "管理初审通过", "MGMT_AUDIT", reqPrefix + "-AUD");
+        approvalUseCase.submit(relUnitGid, "MANAGEMENT", null, reqPrefix + "-SUB");
+        approvalUseCase.review(relUnitGid, "PASS", "管理初审通过", "MGMT_AUDIT", reqPrefix + "-AUD");
         login(reviewer);
-        approval.review(relUnitGid, "PASS", "管理复核通过", "MGMT_REVIEW", reqPrefix + "-REV");
-        assertTrue(approval.evaluateQualification(relUnitGid).isQualified());
+        approvalUseCase.review(relUnitGid, "PASS", "管理复核通过", "MGMT_REVIEW", reqPrefix + "-REV");
+        assertTrue(approvalFacade.evaluateQualification(relUnitGid).qualified());
         login("admin");
     }
 
     @SuppressWarnings("unchecked")
     private Map<String, Long> createAndBind(String code, List<Map<String, Object>> blocks, List<String> compIds) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "汇总边界测试_" + code, "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"), "blocks", blocks
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "汇总资料_" + code, "", verGid, compIds, false);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "汇总资料_" + code, "", verGid, compIds, false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, compIds);
         Map<String, Long> relByComp = new LinkedHashMap<>();

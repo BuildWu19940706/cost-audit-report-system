@@ -1,4 +1,5 @@
 package com.pipeline.report.architecture;
+import com.pipeline.report.adapter.port.ExternalFetchPort;
 
 import com.pipeline.report.module.approval.ApprovalOriginFixture;
 import com.pipeline.report.module.approval.ApprovalServiceFixture;
@@ -28,7 +29,6 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,8 +57,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 后端架构红线守护（ARCH-01 ~ ARCH-08）。
  *
- * <p>Wave 0 采用 {@link FreezingArchRule} 冻结存量基线：首次运行把当前全部存量违规写入
- * {@code archunit_store/}（“已冻结存量放行”），此后任何“新增”违规立即红灯。Wave 3 结束前清零冻结豁免。</p>
  *
  * <p>本类还包含对自定义谓词/条件的反例单测：验证违规跨模块访问 / 浮点使用被精准拦截，合法访问放行。</p>
  */
@@ -119,6 +117,15 @@ class ArchitectureGuardTest {
                     }
                     boolean isFacade = "facade".equals(targetLayer) || targetLayer.startsWith("facade.");
                     Set<String> allowed = ALLOWED_MODULE_FACADES.getOrDefault(originMod, Set.of());
+                    // ADR-0004 仅离线重建可调用模板和绑定的应用服务，ARCH-06 同时校验 Profile。
+                    if ("com.pipeline.report.module.ops.application.OfflineTemplateRebuildService"
+                            .equals(dep.getOriginClass().getName())
+                            && allowed.contains(targetMod) && "application".equals(targetLayer)
+                            && dep.getOriginClass().isAnnotatedWith(Profile.class)
+                            && Arrays.equals(dep.getOriginClass().getAnnotationOfType(Profile.class).value(),
+                                             new String[]{"ops"})) {
+                        return false;
+                    }
                     return !(isFacade && allowed.contains(targetMod));
                 }
             };
@@ -250,75 +257,70 @@ class ArchitectureGuardTest {
                     .or(JavaClass.Predicates.resideInAPackage("..adapter.mock.."));
 
     // ---------------------------------------------------------------------
-    // ARCH 规则（FreezingArchRule 冻结存量基线）
+    // ARCH 规则
     // ---------------------------------------------------------------------
 
-    private static final ArchRule ARCH_01_SHARED = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_01_SHARED =
             noClasses().that().resideInAPackage("..shared..")
                     .should().dependOnClassesThat().resideInAnyPackage("..adapter..", "..engine..", "..kernel..", "..module..")
                     .orShould().dependOnClassesThat(JavaClass.Predicates.assignableTo(JdbcTemplate.class))
-                    .allowEmptyShould(true)
-                    .as("ARCH-01 shared layer must be pure"));
+                    .as("ARCH-01 shared layer must be pure");
 
-    private static final ArchRule ARCH_01_PORT = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_01_PORT =
             classes().that().resideInAPackage("..adapter.port..")
                     .should().onlyDependOnClassesThat().resideInAnyPackage(
                             "java..", "com.pipeline.report.shared..", "com.pipeline.report.adapter.port..")
-                    .allowEmptyShould(true)
-                    .as("ARCH-01 adapter.port layer must only depend on shared and JDK"));
+                    .as("ARCH-01 adapter.port layer must only depend on shared and JDK");
 
-    private static final ArchRule ARCH_02 = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_02 =
             noClasses().that().resideInAnyPackage("..engine..", "..module..domain..")
                     .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "java.sql..", "javax.sql..", "org.apache.poi..")
-                    .orShould().dependOnClassesThat(name("com.pipeline.report.common.UserContext"))
+                    .orShould().dependOnClassesThat(name("com.pipeline.report.shared.identity.UserContext"))
                     .orShould().dependOnClassesThat(JavaClass.Predicates.simpleNameEndingWith("Repository"))
-                    .allowEmptyShould(true)
-                    .as("ARCH-02 engine and module domain layers must be framework-free"));
+                    .as("ARCH-02 engine and module domain layers must be framework-free");
 
-    private static final ArchRule ARCH_03 = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_03 =
             slices().matching("com.pipeline.report.module.(*)..").should().beFreeOfCycles()
-                    .as("ARCH-03 business modules must form a DAG without cycles"));
+                    .as("ARCH-03 business modules must form a DAG without cycles");
 
-    private static final ArchRule ARCH_04 = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_04 =
             classes().that().resideInAPackage("..module..")
                     .should(RESPECT_CROSS_MODULE_BOUNDARY)
-                    .as("ARCH-04 cross-module access must follow facade allowlist"));
+                    .as("ARCH-04 cross-module access must follow facade allowlist");
 
-    private static final ArchRule ARCH_05_CLASS = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_05_CLASS =
             noClasses().that().areAnnotatedWith(RestController.class)
                     .should().beAnnotatedWith(Transactional.class)
                     .orShould().dependOnClassesThat(CONTROLLER_FORBIDDEN_DEPENDENCY)
-                    .as("ARCH-05 controllers must be free of SQL, transactions and mock adapters"));
+                    .as("ARCH-05 controllers must be free of SQL, transactions and mock adapters");
 
-    private static final ArchRule ARCH_05_METHOD = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_05_METHOD =
             methods().that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
                     .should().notBeAnnotatedWith(Transactional.class)
-                    .as("ARCH-05 controller methods must not be @Transactional"));
+                    .as("ARCH-05 controller methods must not be @Transactional");
 
-    private static final ArchRule ARCH_06_MOCK = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_06_MOCK =
             classes().that().resideInAPackage("..adapter.mock..")
                     .and().areMetaAnnotatedWith(Component.class)
                     .should(hasProfileExactly(new LinkedHashSet<>(Arrays.asList("local", "demo"))))
-                    .allowEmptyShould(true)
-                    .as("ARCH-06 adapter.mock must declare @Profile({local,demo})"));
+                    .as("ARCH-06 adapter.mock must declare @Profile({local,demo})");
 
-    private static final ArchRule ARCH_06_OPS = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_06_OPS =
             classes().that().resideInAPackage("..module.ops..")
                     .and().areMetaAnnotatedWith(Component.class)
                     .should(hasProfileExactly(Set.of("ops")))
-                    .allowEmptyShould(true)
-                    .as("ARCH-06 module.ops must declare @Profile(ops)"));
+                    .as("ARCH-06 module.ops must declare @Profile(ops)");
 
-    private static final ArchRule ARCH_07_FIELD = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_07_FIELD =
             fields().that(new DescribedPredicate<JavaField>("声明于浮点管控域") {
                 @Override
                 public boolean test(JavaField field) {
                     return FLOAT_CLASS_SCOPE.test(field.getOwner());
                 }
             }).should(FIELD_USES_FLOATING_POINT)
-                    .as("ARCH-07 fields must not use double/Double"));
+                    .as("ARCH-07 fields must not use double/Double");
 
-    private static final ArchRule ARCH_07_CODE_UNIT = FreezingArchRule.freeze(
+    private static final ArchRule ARCH_07_CODE_UNIT =
             codeUnits().that(new DescribedPredicate<JavaCodeUnit>("声明于浮点管控域且非白名单方法") {
                 @Override
                 public boolean test(JavaCodeUnit codeUnit) {
@@ -329,10 +331,10 @@ class ArchitectureGuardTest {
                     return !FLOAT_WHITELISTED_METHODS.contains(key);
                 }
             }).should(CODE_UNIT_USES_FLOATING_POINT)
-                    .as("ARCH-07 code units must not use floating point"));
+                    .as("ARCH-07 code units must not use floating point");
 
     // ---------------------------------------------------------------------
-    // 冻结基线校验（每条规则独立方法，便于定位）
+    // 硬规则校验（每条规则独立方法，便于定位）
     // ---------------------------------------------------------------------
 
     @Test

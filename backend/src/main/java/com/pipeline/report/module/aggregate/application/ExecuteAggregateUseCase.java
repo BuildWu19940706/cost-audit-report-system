@@ -1,7 +1,7 @@
 package com.pipeline.report.module.aggregate.application;
 
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.ValidationIssue;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.api.ValidationIssue;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService.ExecutionSource;

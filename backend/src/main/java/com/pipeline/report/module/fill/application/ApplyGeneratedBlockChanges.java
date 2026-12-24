@@ -1,7 +1,8 @@
 package com.pipeline.report.module.fill.application;
+import com.pipeline.report.module.fill.facade.FillInstanceFacade;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.kernel.guard.ChangeOrigin;
 import com.pipeline.report.module.fill.domain.BlockMigration;
@@ -24,7 +25,7 @@ public class ApplyGeneratedBlockChanges implements FillDataFacade {
     private final DtlDataRepository details;
     private final EntityDataRepository entities;
     private final AuditLogService audit;
-    private final MenuAuthAdapter auth;
+    private final MenuAuthPort auth;
     private final SaveBlockUseCase single;
     private final BlockDataReader reader;
 

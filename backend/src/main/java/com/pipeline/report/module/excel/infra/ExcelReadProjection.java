@@ -1,6 +1,8 @@
 package com.pipeline.report.module.excel.infra;
 
-import com.pipeline.report.common.BatchQuery;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+
+import com.pipeline.report.shared.jdbc.BatchQuery;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,7 +30,7 @@ public class ExcelReadProjection {
 
     public Set<String> existingKeys(long targetUnitGid, String bk, String periodKey, List<String> changedKeys) {
         Set<String> existingKeys = new HashSet<>();
-        BatchQuery.forEach(jdbcTemplate,
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate),
                 "SELECT RECORD_KEY FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND PERIOD_KEY = :period AND RECORD_KEY IN (:ids)",
                 changedKeys,
                 Map.of("rel", targetUnitGid, "block", bk, "period", periodKey),

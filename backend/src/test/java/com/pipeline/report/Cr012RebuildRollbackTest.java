@@ -1,11 +1,11 @@
 package com.pipeline.report;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.ops.application.OfflineTemplateRebuildService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,10 @@ class Cr012RebuildRollbackTest {
     private static final List<String> CODES = List.of(
             "S04", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S26", "S27");
 
-    @Autowired TemplateService templates;
+    @Autowired TemplateExcelImportService templateExcelImportService;
     @Autowired OfflineTemplateRebuildService rebuild;
-    @Autowired TaskBindingService bindings;
-    @Autowired MenuAuthAdapter users;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired MenuAuthPort users;
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
@@ -53,13 +53,13 @@ class Cr012RebuildRollbackTest {
     @Test
     void failureDuringReimportRollsBackAllDeletions() {
         // @rule AT85
-        templates.importT1Templates(true);
+        templateExcelImportService.importT1Templates(true);
         for (String suffix : CODES) {
             Long verGid = jdbc.queryForObject(
                     "SELECT v.TMPL_VERSION_GID FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t " +
                             "ON t.TMPL_GID = v.TMPL_GID WHERE t.TMPL_CODE = ? AND v.VERSION_STATE = 'PUBLISHED' " +
                             "ORDER BY v.VERSION_NO DESC LIMIT 1", Long.class, PREFIX + suffix);
-            bindings.registerNewMaterial(1001L, "CR012-RB-" + suffix, "重建资料" + suffix, "", verGid,
+            bindingUseCase.registerNewMaterial(1001L, "CR012-RB-" + suffix, "重建资料" + suffix, "", verGid,
                     List.of("ORG_EAST"), false);
         }
         assertEquals(35, count("SELECT COUNT(1) FROM OOS_PC_RPT_TEMPLATE"));

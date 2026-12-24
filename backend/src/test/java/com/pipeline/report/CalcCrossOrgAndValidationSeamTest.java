@@ -1,15 +1,19 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.calc.application.ValidationSourcePreviewUseCase;
+import com.pipeline.report.module.calc.facade.CalcFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.approval.application.ApprovalUseCase;
+import com.pipeline.report.module.approval.facade.ApprovalFacade;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.common.ValidationIssue;
-import com.pipeline.report.module.approval.ApprovalService;
-import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.api.ValidationIssue;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,13 +34,17 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class CalcCrossOrgAndValidationSeamTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private ApprovalService approval;
-    @Autowired private CalcAndValidateService calc;
+    @Autowired private ApprovalFacade approvalFacade;
+    @Autowired private ApprovalUseCase approvalUseCase;
+    @Autowired private CalcFacade calcFacade;
+    @Autowired private ValidationSourcePreviewUseCase validationSourcePreviewUseCase;
 
     @BeforeEach
     void loginAdmin() {
@@ -70,23 +78,23 @@ class CalcCrossOrgAndValidationSeamTest {
                 List.of("ORG_EAST", "ORG_NORTH", "ORG_EAST_A", "ORG_EAST_B"));
 
         // ORG_EAST 不填数据；ORG_EAST_A 填 100，ORG_EAST_B 填 50，ORG_NORTH 填 200
-        fill.saveBlockData(dtlMat.relByComp().get("ORG_EAST_A"), "BLK_DTL_EXT", Map.of(
+        saveBlockUseCase.saveBlockData(dtlMat.relByComp().get("ORG_EAST_A"), "BLK_DTL_EXT", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("recordKey", "REC_EA_1", "values", Map.of("contractNo", "C-EA-1", "amount", "100")))
         ));
-        fill.saveBlockData(dtlMat.relByComp().get("ORG_EAST_B"), "BLK_DTL_EXT", Map.of(
+        saveBlockUseCase.saveBlockData(dtlMat.relByComp().get("ORG_EAST_B"), "BLK_DTL_EXT", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("recordKey", "REC_EB_1", "values", Map.of("contractNo", "C-EB-1", "amount", "50")))
         ));
         long northDtlRel = dtlMat.relByComp().get("ORG_NORTH");
-        fill.saveBlockData(northDtlRel, "BLK_DTL_EXT", Map.of(
+        saveBlockUseCase.saveBlockData(northDtlRel, "BLK_DTL_EXT", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("recordKey", "REC_N_1", "values", Map.of("contractNo", "C-N-1", "amount", "200")))
         ));
 
         // 将 ORG_NORTH 提报到 LEGAL_AUDIT（法人审核中，尚未通过），验证不会被误判为已审核
         login("north_filler");
-        approval.submit(northDtlRel, "LEGAL", null, true, "AT75-SUB-N");
+        approvalUseCase.submit(northDtlRel, "LEGAL", null, "AT75-SUB-N");
         login("admin");
 
         // 2. 创建总部维度表，分别按 DIRECT_CHILDREN 与 LEAF_DESCENDANTS 穿透汇总外部明细表
@@ -151,7 +159,7 @@ class CalcCrossOrgAndValidationSeamTest {
         CreatedMaterial hqMat = createAndBind("AT75_HQ_SUM", List.of(dimBlock), List.of("ORG_HQ"));
         long hqRel = hqMat.relByComp().get("ORG_HQ");
 
-        Map<String, Object> calcRes = calc.executeCalculate(hqRel, null, "TASK_PERIOD", null, true);
+        Map<String, Object> calcRes = calcFacade.executeCalculateInLockedTx(hqRel, null, "TASK_PERIOD", null, true, null);
         Map<String, Object> vals = (Map<String, Object>) loadBlockRows(hqRel, "BLK_HQ_SUM").get(0).get("values");
         // DIRECT_CHILDREN 仅含 ORG_EAST(0) + ORG_NORTH(200) = 200，绝不跳级穿透 ORG_EAST_A/B
         assertEquals("200", vals.get("directSum"));
@@ -166,11 +174,11 @@ class CalcCrossOrgAndValidationSeamTest {
 
         // ORG_NORTH 法人审核通过后，不再出现在未审核清单中（admin 具备 AUDITOR 岗位）
         login("admin");
-        approval.review(northDtlRel, "PASS", "法人审核通过", "LEGAL_AUDIT", "AT75-PASS-N");
-        assertTrue(approval.evaluateQualification(northDtlRel).isQualified());
+        approvalUseCase.review(northDtlRel, "PASS", "法人审核通过", "LEGAL_AUDIT", "AT75-PASS-N");
+        assertTrue(approvalFacade.evaluateQualification(northDtlRel).qualified());
 
         login("admin");
-        Map<String, Object> calcResAfter = calc.executeCalculate(hqRel, null, "TASK_PERIOD", null, true);
+        Map<String, Object> calcResAfter = calcFacade.executeCalculateInLockedTx(hqRel, null, "TASK_PERIOD", null, true, null);
         List<Map<String, Object>> unverifiedAfter = (List<Map<String, Object>>) calcResAfter.get("unverifiedChildren");
         assertFalse(unverifiedAfter.stream().anyMatch(u -> "ORG_NORTH".equals(u.get("compId"))),
                 "已通过审批取得取数资格的下级单位不应再提示未审核");
@@ -215,7 +223,7 @@ class CalcCrossOrgAndValidationSeamTest {
 
         CreatedMaterial mat = createAndBind("AT76_TXT_IF", List.of(dimBlock), List.of("ORG_EAST"));
         long eastRel = mat.relByComp().get("ORG_EAST");
-        fill.saveBlockData(eastRel, "BLK_TXT_IF", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_TXT_IF", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("itemKey", "IK_1", "values", Map.of("bizType", "管道", "baseAmt", "100")),
@@ -223,7 +231,7 @@ class CalcCrossOrgAndValidationSeamTest {
                 )
         ));
 
-        calc.executeCalculate(eastRel, null, "TASK_PERIOD", null, true);
+        calcFacade.executeCalculateInLockedTx(eastRel, null, "TASK_PERIOD", null, true, null);
         Map<String, String> outByItem = new HashMap<>();
         for (Map<String, Object> r : loadBlockRows(eastRel, "BLK_TXT_IF")) {
             Map<String, Object> v = (Map<String, Object>) r.get("values");
@@ -277,7 +285,7 @@ class CalcCrossOrgAndValidationSeamTest {
 
         CreatedMaterial mat = createAndBind("AT77_78_VAL", List.of(dimBlock), List.of("ORG_HQ"));
         long hqRel = mat.relByComp().get("ORG_HQ");
-        fill.saveBlockData(hqRel, "BLK_VAL", Map.of(
+        saveBlockUseCase.saveBlockData(hqRel, "BLK_VAL", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("itemKey", "IK_1", "values", Map.of("valA", "100.04")),
@@ -285,7 +293,7 @@ class CalcCrossOrgAndValidationSeamTest {
                 )
         ));
 
-        Map<String, Object> valRes = calc.validateMaterial(hqRel, "TASK_PERIOD");
+        Map<String, Object> valRes = calcFacade.executeValidate(hqRel, "TASK_PERIOD");
         assertEquals(false, valRes.get("passed"));
         List<ValidationIssue> issues = (List<ValidationIssue>) valRes.get("issues");
         Set<String> failedRuleKeys = new HashSet<>();
@@ -302,7 +310,7 @@ class CalcCrossOrgAndValidationSeamTest {
 
         // AT78：溯源预览分页验证（page=2, pageSize=1）
         Map<String, Object> src = sumIssue.getSources().get(0);
-        Map<String, Object> preview = calc.previewValidationSource(hqRel, Map.of(
+        Map<String, Object> preview = validationSourcePreviewUseCase.previewValidationSource(hqRel, Map.of(
                 "periodKey", "TASK_PERIOD",
                 "sourceKind", src.get("sourceKind"),
                 "orgScope", src.get("orgScope"),
@@ -319,7 +327,7 @@ class CalcCrossOrgAndValidationSeamTest {
         // AT78：无权下级用户（east_filler）越权查看总部（ORG_HQ）溯源数据应被 FORBIDDEN 拦截
         login("east_filler");
         BizException authEx = assertThrows(BizException.class, () ->
-                calc.previewValidationSource(hqRel, Map.of("sourceBlockKey", "BLK_VAL", "page", 1, "pageSize", 10)));
+                validationSourcePreviewUseCase.previewValidationSource(hqRel, Map.of("sourceBlockKey", "BLK_VAL", "page", 1, "pageSize", 10)));
         assertEquals("FORBIDDEN", authEx.getCode());
     }
 
@@ -338,16 +346,16 @@ class CalcCrossOrgAndValidationSeamTest {
 
     @SuppressWarnings("unchecked")
     private CreatedMaterial createAndBind(String code, List<Map<String, Object>> blocks, List<String> compIds) {
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "CR004集成测试_" + code, "scopeType", "COMMON"
         ));
         long tmplGid = ((Number) created.get("tmplGid")).longValue();
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
                 "expectedDraftRev", created.get("draftRev"), "blocks", blocks
         ));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "资料_" + code, "", verGid, compIds, false);
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "资料_" + code, "", verGid, compIds, false);
 
         Map<String, Object> listed = workspaceQuery.listMaterials(1001L, 2001L, compIds);
         Map<String, Long> relByComp = new LinkedHashMap<>();

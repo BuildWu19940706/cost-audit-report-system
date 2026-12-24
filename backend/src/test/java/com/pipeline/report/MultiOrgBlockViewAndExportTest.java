@@ -1,12 +1,14 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.apache.poi.ss.usermodel.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,10 +38,12 @@ class MultiOrgBlockViewAndExportTest {
             {"kind":"合同","name":"abc","amount_min":9007199254740992.1,"amount_max":9007199254740992.2}
             """;
     @Autowired MockMvc mvc;
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired JdbcTemplate jdbc;
     private long east, north;
@@ -49,7 +53,7 @@ class MultiOrgBlockViewAndExportTest {
     @SuppressWarnings("unchecked")
     void prepare() {
         UserContext.set(users.loadUserByUsername("admin"));
-        var template = templates.createTemplate(Map.of("tmplCode", "MULTI_BLOCK", "tmplName", "合同台账", "scopeType", "COMMON",
+        var template = templateCatalogService.createTemplate(Map.of("tmplCode", "MULTI_BLOCK", "tmplName", "合同台账", "scopeType", "COMMON",
                 "blocks", List.of(block("B"), block("A"))));
         var blocks = (List<Map<String, Object>>) template.get("blocks");
         for (var block : blocks) {
@@ -59,21 +63,21 @@ class MultiOrgBlockViewAndExportTest {
                     field(key, "amount", "金额", "RANGE")));
         }
         long version = ((Number) template.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(version, Map.of("blocks", blocks));
-        templates.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-MULTI");
-        var material = bindings.registerNewMaterial(1001L, "MULTI-MAT", "合同资料", "", version, List.of(EAST, NORTH), false);
+        var saved = templateDraftService.saveDraft(version, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(version, ((Number) saved.get("draftRev")).intValue(), "PUB-MULTI");
+        var material = bindingUseCase.registerNewMaterial(1001L, "MULTI-MAT", "合同资料", "", version, List.of(EAST, NORTH), false);
         String sql = "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?";
         east = jdbc.queryForObject(sql, Long.class, material.get("sourceIndexGid"), EAST);
         north = jdbc.queryForObject(sql, Long.class, material.get("sourceIndexGid"), NORTH);
         url = "/api/v1/materials/" + east;
-        fill.saveBlockData(east, "B", Map.of("rows", List.of(
+        saveBlockUseCase.saveBlockData(east, "B", Map.of("rows", List.of(
                 row("AbC-华东", "合同", "9007199254740992.1"), row("abc-类别不同", "合同附件", "9007199254740992.1"),
                 row("其他名称", "合同", "9007199254740992.1"), row("abc-偏小", "合同", "9007199254740992.09"))));
-        fill.saveBlockData(north, "B", Map.of("rows", List.of(
+        saveBlockUseCase.saveBlockData(north, "B", Map.of("rows", List.of(
                 row("ABC-华北", "合同", "9007199254740992.2"), row("abc-偏大", "合同", "9007199254740992.21"),
                 row("abc-无数值", "合同", "待核"), row("abc-空", "合同", ""))));
-        fill.saveBlockData(east, "A", Map.of("rows", List.of(row("主单位单选块", "合同", "1"))));
-        fill.saveBlockData(north, "A", Map.of("rows", List.of(row("其他单位单选块", "合同", "2"))));
+        saveBlockUseCase.saveBlockData(east, "A", Map.of("rows", List.of(row("主单位单选块", "合同", "1"))));
+        saveBlockUseCase.saveBlockData(north, "A", Map.of("rows", List.of(row("其他单位单选块", "合同", "2"))));
     }
 
     private Map<String, Object> block(String key) {
@@ -182,7 +186,7 @@ class MultiOrgBlockViewAndExportTest {
         assertTrue(wb.isSheetHidden(wb.getSheetIndex(sheet)));
         StringBuilder json = new StringBuilder();
         sheet.forEach(r -> json.append(r.getCell(0).getStringCellValue()));
-        return JsonUtils.parseMap(json.toString());
+        return JsonCodec.parseMap(json.toString());
     }
 
     @SuppressWarnings("unchecked")

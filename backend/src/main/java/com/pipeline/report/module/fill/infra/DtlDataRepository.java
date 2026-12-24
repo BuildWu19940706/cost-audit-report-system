@@ -1,6 +1,13 @@
 package com.pipeline.report.module.fill.infra;
 
-import com.pipeline.report.common.*;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import com.pipeline.report.kernel.guard.InstanceSnapshot;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.value.SnowflakeIdGenerator;
+import com.pipeline.report.shared.jdbc.BatchQuery;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.fill.domain.BlockMigration;
 import lombok.RequiredArgsConstructor;
@@ -45,9 +52,9 @@ public class DtlDataRepository {
                     m.put("sortNo", rs.getInt("SORT_NO"));
                     m.put("rowRev", rs.getInt("ROW_REV"));
                     m.put("saved", true);
-                    m.put("values", JsonUtils.parseMap(rs.getString("DATA_JSON")));
-                    m.put("valueStates", JsonUtils.parseMap(rs.getString("VALUE_STATE_JSON")));
-                    m.put("lineage", JsonUtils.parseMap(rs.getString("LINEAGE_JSON")));
+                    m.put("values", JsonCodec.parseMap(rs.getString("DATA_JSON")));
+                    m.put("valueStates", JsonCodec.parseMap(rs.getString("VALUE_STATE_JSON")));
+                    m.put("lineage", JsonCodec.parseMap(rs.getString("LINEAGE_JSON")));
                     return m;
                 },
                 relUnitGid, bk, periodKey, pageSize, offset);
@@ -57,7 +64,7 @@ public class DtlDataRepository {
     public Map<String, Integer> lockRevisions(Long relUnitGid, Map<String, Object> block, String periodKey, Set<String> requestedKeys) {
         String table = "OOS_PC_RPT_DTL_DATA";
         Map<String, Integer> existing = new HashMap<>();
-        BatchQuery.forEach(jdbcTemplate, "SELECT RECORD_KEY, ROW_REV FROM " + table +
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), "SELECT RECORD_KEY, ROW_REV FROM " + table +
                         " WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND PERIOD_KEY = :period" +
                         " AND RECORD_KEY IN (:ids) ORDER BY RECORD_KEY FOR UPDATE",
                 requestedKeys, Map.of("rel", relUnitGid, "block", block.get("blockKey"), "period", periodKey),
@@ -67,11 +74,11 @@ public class DtlDataRepository {
 
     // @feature fill-workspace @rule AT09
     @SuppressWarnings("unchecked")
-    public int[] save(WriteGuardService.InstanceContext ctx, Map<String, Object> block, String periodKey,
+    public int[] save(InstanceSnapshot ctx, Map<String, Object> block, String periodKey,
                       List<Map<String, Object>> rows, List<String> deleteRecordKeys, String user, Timestamp now,
                       Map<String, Map<String, Object>> fieldByCode, Set<String> formulaTargets, boolean manualSave) {
         String blockKey = String.valueOf(block.get("blockKey"));
-        long relUnitGid = ctx.getRelUnitGid();
+        long relUnitGid = ctx.relUnitGid();
         int upsertedCount = 0;
         int deletedCount = 0;
         for (String delKey : deleteRecordKeys) {
@@ -80,7 +87,7 @@ public class DtlDataRepository {
                     relUnitGid, blockKey, periodKey, delKey);
             if (del > 0) {
                 deletedCount += del;
-                auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_DELETE", delKey, blockKey, null, null, null, "删除明细行", periodKey);
+                auditLogService.record(ctx.taskGid(), relUnitGid, null, "DTL_DELETE", delKey, blockKey, null, null, null, "删除明细行", periodKey);
             }
         }
         Integer maxSort = jdbcTemplate.queryForObject(
@@ -93,7 +100,7 @@ public class DtlDataRepository {
         }).toList();
         record DetailRow(long id, int revision, String dataJson, String statesJson) {}
         Map<String, DetailRow> existing = new HashMap<>();
-        BatchQuery.forEach(jdbcTemplate, """
+        BatchQuery.forEach(new NamedParameterJdbcTemplate(jdbcTemplate), """
                 SELECT RECORD_KEY, DTL_DATA_GID, ROW_REV, DATA_JSON, VALUE_STATE_JSON FROM OOS_PC_RPT_DTL_DATA
                 WHERE REL_UNIT_GID = :rel AND BLOCK_KEY = :block AND PERIOD_KEY = :period AND RECORD_KEY IN (:ids)
                 """, recordKeys, Map.of("rel", relUnitGid, "block", blockKey, "period", periodKey),
@@ -108,8 +115,8 @@ public class DtlDataRepository {
             Map<String, Object> incomingStates = new LinkedHashMap<>((Map<String, Object>) r.getOrDefault("valueStates", Map.of()));
             boolean forceState = Boolean.TRUE.equals(r.get("forceState"));
             DetailRow row = existing.get(recKey);
-            Map<String, Object> oldData = row == null ? Map.of() : JsonUtils.parseMap(row.dataJson());
-            Map<String, Object> oldStates = row == null ? Map.of() : JsonUtils.parseMap(row.statesJson());
+            Map<String, Object> oldData = row == null ? Map.of() : JsonCodec.parseMap(row.dataJson());
+            Map<String, Object> oldStates = row == null ? Map.of() : JsonCodec.parseMap(row.statesJson());
             if (manualSave) {
                 // 明细块单元格写保护仅在人工保存生效；取数/计算/汇总/回导按各自规则写入（CR-006 4.5）
                 incomingStates = protect(fieldByCode, null, null, oldData, oldStates,
@@ -124,8 +131,8 @@ public class DtlDataRepository {
                 long id = idGenerator.nextId();
                 var cleanInsertData = change.values();
                 var rowStates = change.states();
-                String dataJson = JsonUtils.toJson(cleanInsertData);
-                String statesJson = JsonUtils.toJson(rowStates);
+                String dataJson = JsonCodec.toJson(cleanInsertData);
+                String statesJson = JsonCodec.toJson(rowStates);
                 inserts.add(new Object[]{id, relUnitGid, blockKey, recKey, periodKey, sortIdx++,
                         dataJson, statesJson, now, user, now, user});
                 existing.put(recKey, new DetailRow(id, 1, dataJson, statesJson));
@@ -135,11 +142,11 @@ public class DtlDataRepository {
                     pendingKeys.clear();
                 }
                 upsertedCount++;
-                auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, null, cleanInsertData, "明细填报新增", periodKey);
+                auditLogService.record(ctx.taskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, null, cleanInsertData, "明细填报新增", periodKey);
             } else if (change.operation() == Operation.UPDATE) {
                 var merged = change.values();
-                String mergedJson = JsonUtils.toJson(merged);
-                String mergedStatesJson = JsonUtils.toJson(change.states());
+                String mergedJson = JsonCodec.toJson(merged);
+                String mergedStatesJson = JsonCodec.toJson(change.states());
                 // 同一请求重复编辑刚新增的行时，先落库以保留逐行乐观锁和审计顺序。
                 if (pendingKeys.contains(recKey)) {
                     insertDetailRows(inserts);
@@ -164,7 +171,7 @@ public class DtlDataRepository {
                 }
                 existing.put(recKey, new DetailRow(row.id(), change.rowRev(), mergedJson, mergedStatesJson));
                 upsertedCount++;
-                auditLogService.record(ctx.getTaskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, oldData, merged, "明细填报修改", periodKey);
+                auditLogService.record(ctx.taskGid(), relUnitGid, null, "DTL_SAVE", recKey, blockKey, null, oldData, merged, "明细填报修改", periodKey);
             }
         }
         insertDetailRows(inserts);
@@ -225,9 +232,9 @@ public class DtlDataRepository {
         String actor = UserContext.require().getUsername();
         List<Object[]> batch = new ArrayList<>();
         for (var row : rows) {
-            var values = JsonUtils.parseMapExact(row.get("DATA_JSON"));
-            var states = JsonUtils.parseMapExact(row.get("VALUE_STATE_JSON"));
-            var lineage = JsonUtils.parseMapExact(row.get("LINEAGE_JSON"));
+            var values = JsonCodec.parseMapExact(row.get("DATA_JSON"));
+            var states = JsonCodec.parseMapExact(row.get("VALUE_STATE_JSON"));
+            var lineage = JsonCodec.parseMapExact(row.get("LINEAGE_JSON"));
             var data = migration.remap(values, true);
             var flags = migration.remap(states, false);
             var sources = migration.remap(lineage, false);
@@ -235,7 +242,7 @@ public class DtlDataRepository {
             changed.add(Objects.toString(row.get("PERIOD_KEY"), ""));
             if (task != null) auditLogService.record(task, id, null, "MIGRATE_ROW", String.valueOf(row.get("RECORD_KEY")),
                     key, null, values, data, "模板换版兼容迁移");
-            batch.add(new Object[]{JsonUtils.toJson(data), JsonUtils.toJson(flags), JsonUtils.toJson(sources),
+            batch.add(new Object[]{JsonCodec.toJson(data), JsonCodec.toJson(flags), JsonCodec.toJson(sources),
                     now, actor, row.get("DTL_DATA_GID")});
         }
         jdbcTemplate.batchUpdate("""

@@ -1,12 +1,17 @@
 package com.pipeline.report;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.excel.application.StageImportUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.excel.application.CommitImportUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fill.MaterialFillService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -37,11 +42,15 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class Cr006ExcelImportGuardTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
-    @Autowired private ExcelService excel;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private FillDataFacade fillDataFacade;
+    @Autowired private CommitImportUseCase commitImportUseCase;
+    @Autowired private ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired private StageImportUseCase stageImportUseCase;
     @Autowired private JdbcTemplate jdbc;
 
     private long rel;
@@ -52,21 +61,21 @@ class Cr006ExcelImportGuardTest {
     void setUp() {
         UserContext.set(users.loadUserByUsername("admin"));
         String code = "CR006_EXCEL_" + (++seq);
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "回导收口", "scopeType", "COMMON"));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
         block = detailBlock();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", List.of(block)));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        Map<String, Object> material = bindings.registerNewMaterial(
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        Map<String, Object> material = bindingUseCase.registerNewMaterial(
                 1001L, code, "回导收口", "", verGid, List.of("ORG_EAST"), false);
         long sourceIndexGid = ((Number) material.get("sourceIndexGid")).longValue();
         rel = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = 'ORG_EAST'",
                 Long.class, sourceIndexGid);
         // 系统写入路径：只读列由取数/计算产生，不经人工保存即可落库
-        fill.saveGeneratedBlockData(rel, "BLK_DTL", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(Map.of(
-                "values", Map.of("contractNo", "C1", "amount", "100", "fetchedAmt", "55", "note", "secret")))));
+        fillDataFacade.saveGeneratedBlockData(rel, "BLK_DTL", Map.of("periodKey", "TASK_PERIOD", "rows", List.of(Map.of(
+                "values", Map.of("contractNo", "C1", "amount", "100", "fetchedAmt", "55", "note", "secret")))), ChangeOrigin.FORMULA_CALC);
     }
 
     @AfterEach
@@ -78,7 +87,7 @@ class Cr006ExcelImportGuardTest {
     void missingImportModeIsRejected() {
         byte[] file = export();
         BizException ex = assertThrows(BizException.class,
-                () -> excel.previewImport(rel, file, " ", List.of(), "BLK_DTL"));
+                () -> stageImportUseCase.previewImport(rel, file, " ", List.of(), "BLK_DTL", null));
         assertEquals("VALIDATION_ERROR", ex.getCode());
         assertTrue(ex.getMessage().contains("必须显式指定回导模式"), ex.getMessage());
     }
@@ -87,7 +96,7 @@ class Cr006ExcelImportGuardTest {
     void periodMismatchIsRejected() {
         byte[] file = rewriteMeta(export(), json -> json.replace("\"periodKey\":\"YEAR:2025\"", "\"periodKey\":\"2025-01\""));
         BizException ex = assertThrows(BizException.class,
-                () -> excel.previewImport(rel, file, "SYNC_KEYS", List.of(), "BLK_DTL"));
+                () -> stageImportUseCase.previewImport(rel, file, "SYNC_KEYS", List.of(), "BLK_DTL", null));
         assertEquals("CONTEXT_MISMATCH", ex.getCode());
         assertTrue(ex.getMessage().contains("2025-01"), ex.getMessage());
     }
@@ -96,7 +105,7 @@ class Cr006ExcelImportGuardTest {
     void invalidTemplateVersionMetadataYieldsValidationError() {
         byte[] file = rewriteMeta(export(), json -> json.replaceFirst("\"tmplVersionGid\":\"[^\"]*\"", "\"tmplVersionGid\":\"abc\""));
         BizException ex = assertThrows(BizException.class,
-                () -> excel.previewImport(rel, file, "SYNC_KEYS", List.of(), "BLK_DTL"));
+                () -> stageImportUseCase.previewImport(rel, file, "SYNC_KEYS", List.of(), "BLK_DTL", null));
         assertEquals("VALIDATION_ERROR", ex.getCode());
         assertTrue(ex.getMessage().contains("身份元数据缺少或非法模板版本号"), ex.getMessage());
     }
@@ -107,7 +116,7 @@ class Cr006ExcelImportGuardTest {
         byte[] file = export();
         file = editRowCells(file, "C1", Map.of("amount", "200", "fetchedAmt", "999"));
 
-        Map<String, Object> preview = excel.previewImport(rel, file, "REPLACE_PERIOD", List.of(), "BLK_DTL");
+        Map<String, Object> preview = stageImportUseCase.previewImport(rel, file, "REPLACE_PERIOD", List.of(), "BLK_DTL", null);
         List<Map<String, Object>> cleared = (List<Map<String, Object>>) preview.get("clearedFields");
         assertNotNull(cleared);
         assertEquals(1, cleared.size());
@@ -116,9 +125,9 @@ class Cr006ExcelImportGuardTest {
         assertNotNull(ignored);
         assertTrue(ignored.stream().anyMatch(f -> "fetchedAmt".equals(f.get("fieldCode"))));
 
-        excel.commitImport(((Number) preview.get("execGid")).longValue());
+        commitImportUseCase.commitImport(((Number) preview.get("execGid")).longValue());
 
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) fill
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) fillDataFacade
                 .loadBlockRows(rel, block, "TASK_PERIOD", 1, 20).get("rows");
         assertEquals(1, rows.size());
         Map<String, Object> vals = (Map<String, Object>) rows.get(0).get("values");
@@ -171,7 +180,7 @@ class Cr006ExcelImportGuardTest {
     }
 
     private byte[] export() {
-        return excel.exportMaterial(rel, "TASK_PERIOD", "STANDARD", "BLK_DTL", List.of(), Map.of(), true);
+        return exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "STANDARD", "BLK_DTL", List.of(), Map.of(), true, false);
     }
 
     private byte[] rewriteMeta(byte[] src, UnaryOperator<String> transform) {

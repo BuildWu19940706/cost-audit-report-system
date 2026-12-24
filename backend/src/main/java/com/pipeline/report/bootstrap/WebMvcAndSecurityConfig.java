@@ -1,11 +1,10 @@
 package com.pipeline.report.bootstrap;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.adapter.port.ExternalFetchPort;
 import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.adapter.port.ExternalFetchPort;
 import com.pipeline.report.adapter.port.OrgPort;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,7 +38,7 @@ public class WebMvcAndSecurityConfig implements WebMvcConfigurer {
     private final ObjectProvider<OrgPort> orgPortProvider;
     private final ObjectProvider<MenuAuthPort> menuAuthPortProvider;
     private final ObjectProvider<ExternalFetchPort> externalFetchPortProvider;
-    private final ObjectProvider<MenuAuthAdapter> menuAuthAdapterProvider;
+    private final ObjectProvider<MenuAuthPort> menuAuthAdapterProvider;
 
     @Value("${report.security.allow-demo-fallback:false}")
     private boolean allowDemoFallback;
@@ -118,9 +117,9 @@ public class WebMvcAndSecurityConfig implements WebMvcConfigurer {
                         }
                         username = "admin";
                     }
-                    MenuAuthAdapter authAdapter = menuAuthAdapterProvider.getIfAvailable();
+                    MenuAuthPort authAdapter = menuAuthAdapterProvider.getIfAvailable();
                     if (authAdapter == null) {
-                        throw new IllegalStateException("演示/本地模式缺少 MenuAuthAdapter 实现");
+                        throw new IllegalStateException("演示/本地模式缺少 MenuAuthPort 实现");
                     }
                     UserContext.set(authAdapter.loadUserByUsername(username));
                 } else {

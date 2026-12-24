@@ -1,20 +1,33 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.InstanceStateUseCase;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.aggregate.application.AggregateResults;
+import com.pipeline.report.module.aggregate.application.AggregatePreviewUseCase;
+import com.pipeline.report.module.aggregate.application.AggregateCandidateUseCase;
+import com.pipeline.report.module.aggregate.application.ExecuteAggregateUseCase;
+import com.pipeline.report.module.calc.facade.CalcFacade;
+import com.pipeline.report.module.calc.application.CalculateUseCase;
+import com.pipeline.report.module.fetch.application.FetchPreviewUseCase;
+import com.pipeline.report.module.fetch.application.FetchCommitUseCase;
+import com.pipeline.report.module.excel.application.StageImportUseCase;
+import com.pipeline.report.module.excel.application.ExportWorkbookUseCase;
+import com.pipeline.report.module.excel.application.CommitImportUseCase;
+import com.pipeline.report.module.task.application.DataVersionUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.task.application.RebindMigrationUseCase;
+import com.pipeline.report.module.approval.application.ApprovalUseCase;
+import com.pipeline.report.module.approval.facade.ApprovalFacade;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateExcelImportService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.aggregate.UnitAggregationService;
-import com.pipeline.report.module.approval.ApprovalService;
-import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.excel.ExcelService;
-import com.pipeline.report.module.fetch.FetchExecutionService;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.query.QueryReportService;
-import com.pipeline.report.module.task.TaskAndVersionService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.HeaderAssembler;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.module.query.application.QueryReportService;
+import com.pipeline.report.engine.grid.HeaderAssembler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,17 +43,29 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class ReportSystemAcceptanceTest {
 
-    @Autowired private MenuAuthAdapter authAdapter;
-    @Autowired private TemplateService templateService;
-    @Autowired private TaskAndVersionService taskAndVersionService;
-    @Autowired private TaskBindingService taskBindingService;
-    @Autowired private MaterialFillService fillService;
+    @Autowired private MenuAuthPort authAdapter;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplateExcelImportService templateExcelImportService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private DataVersionUseCase dataVersionUseCase;
+    @Autowired private RebindMigrationUseCase rebindMigrationUseCase;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
+    @Autowired private InstanceStateUseCase instanceStateUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
-    @Autowired private ApprovalService approvalService;
-    @Autowired private CalcAndValidateService calcService;
-    @Autowired private FetchExecutionService fetchService;
-    @Autowired private UnitAggregationService aggregationService;
-    @Autowired private ExcelService excelService;
+    @Autowired private ApprovalFacade approvalFacade;
+    @Autowired private ApprovalUseCase approvalUseCase;
+    @Autowired private CalculateUseCase calculateUseCase;
+    @Autowired private CalcFacade calcFacade;
+    @Autowired private FetchCommitUseCase fetchCommitUseCase;
+    @Autowired private FetchPreviewUseCase fetchPreviewUseCase;
+    @Autowired private ExecuteAggregateUseCase executeAggregateUseCase;
+    @Autowired private AggregateCandidateUseCase aggregateCandidateUseCase;
+    @Autowired private AggregatePreviewUseCase aggregatePreviewUseCase;
+    @Autowired private CommitImportUseCase commitImportUseCase;
+    @Autowired private ExportWorkbookUseCase exportWorkbookUseCase;
+    @Autowired private StageImportUseCase stageImportUseCase;
     @Autowired private QueryReportService queryReportService;
 
     @BeforeEach
@@ -63,21 +88,21 @@ class ReportSystemAcceptanceTest {
                 Map.of("fieldKey", "F4", "fieldName", "收入", "headerPath", "管输业务/2024年", "visible", true, "exportable", true)
         );
         HeaderAssembler.AssembledHeader pageHeader = HeaderAssembler.assemble(fields, false);
-        assertEquals(3, pageHeader.getDepth());
-        assertEquals(5, pageHeader.getLeafTitles().size());
-        assertEquals(3, pageHeader.getGroupLevels().get(0).get(0).getColSpan()); // 管输业务跨3列
+        assertEquals(3, pageHeader.depth());
+        assertEquals(5, pageHeader.leafTitles().size());
+        assertEquals(3, pageHeader.groupLevels().get(0).get(0).colSpan()); // 管输业务跨3列
 
         // AT27：导出排除 F3 后，管输业务跨度应自动重算为 2 列
         HeaderAssembler.AssembledHeader exportHeader = HeaderAssembler.assemble(fields, true);
-        assertEquals(4, exportHeader.getLeafTitles().size());
-        assertEquals(2, exportHeader.getGroupLevels().get(0).get(0).getColSpan());
+        assertEquals(4, exportHeader.leafTitles().size());
+        assertEquals(2, exportHeader.groupLevels().get(0).get(0).colSpan());
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void testEndToEndCoreLifecycle_AT01_to_AT67() {
         // 1. 创建多数据块模板（A块维度表 + B块公共JSON明细，覆盖 AT01 / AT02 / AT21 / AT23）
-        Map<String, Object> created = templateService.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "E2E_MULTI_T1",
                 "tmplName", "端到端验收多块模板",
                 "scopeType", "COMMON"
@@ -145,17 +170,17 @@ class ReportSystemAcceptanceTest {
                 )
         )));
 
-        Map<String, Object> savedV1 = templateService.saveDraft(ver1Gid, Map.of(
+        Map<String, Object> savedV1 = templateDraftService.saveDraft(ver1Gid, Map.of(
                 "expectedDraftRev", created.get("draftRev"),
                 "blocks", List.of(dimBlock, dtlBlock)
         ));
-        templateService.publishDraft(ver1Gid, ((Number) savedV1.get("draftRev")).intValue(), "PUB-E2E-V1");
+        templatePublishService.publishDraft(ver1Gid, ((Number) savedV1.get("draftRev")).intValue(), "PUB-E2E-V1");
 
         // AT24：已发布历史版本禁止直接保存改写
-        assertThrows(BizException.class, () -> templateService.saveDraft(ver1Gid, Map.of("blocks", List.of(dimBlock))));
+        assertThrows(BizException.class, () -> templateDraftService.saveDraft(ver1Gid, Map.of("blocks", List.of(dimBlock))));
 
         // 2. 报送设置首次绑定（强制最新已发布版）并初始化 HQ / EAST / NORTH / EAST_A 实例
-        Map<String, Object> bindRes = taskBindingService.createInitialBinding(
+        Map<String, Object> bindRes = bindingUseCase.createInitialBinding(
                 1001L, 3001L, ver1Gid, List.of("ORG_HQ", "ORG_EAST", "ORG_NORTH", "ORG_EAST_A"), false);
         Long bindingGid = ((Number) bindRes.get("bindingGid")).longValue();
 
@@ -174,24 +199,24 @@ class ReportSystemAcceptanceTest {
 
         // 3. AT62：全部下级均未合格时，首次汇总报错且不生成空草稿
         assertThrows(BizException.class, () ->
-                aggregationService.executeAggregate(hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), true, null));
+                AggregateResults.asMap(executeAggregateUseCase.executeAggregate(hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), true, null)));
 
         // 4. AT63：同次选择上下级混选（华东分公司 + 华东南京作业区）必须拦截
         assertThrows(BizException.class, () ->
-                aggregationService.previewAggregate(hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_EAST_A")));
+                aggregatePreviewUseCase.previewAggregate(hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_EAST_A")));
 
         // 5. 空表未声明无业务不能直接提报（用户确认规则）
-        assertThrows(BizException.class, () -> approvalService.submit(eastRel, "MANAGEMENT", null, false, null));
+        assertThrows(BizException.class, () -> approvalUseCase.submit(eastRel, "MANAGEMENT", null, null));
 
         // 6. 上级管理员代填下级单位（华东分公司）数据 + 计算 + 接口取数（SYNC_KEYS）
-        fillService.saveBlockData(eastRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(
                         Map.of("itemKey", "IK_1", "values", Map.of("assetAmt", "100", "liabAmt", "50", "internalNote", "保密原值", "remark", "华东备注")),
                         Map.of("itemKey", "IK_2", "values", Map.of("assetAmt", "0", "liabAmt", "10"))
                 )
         ));
-        calcService.executeCalculate(eastRel, "BLK_DIM", "TASK_PERIOD", null, false);
+        calculateUseCase.executeCalculate(eastRel, "BLK_DIM", "TASK_PERIOD", null, false, null);
 
         // AT08：校验 IK_1 资产负债率 = 0.5，IK_2 分母为 0 结果为空
         Map<String, Object> eastDetail = workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
@@ -200,56 +225,56 @@ class ReportSystemAcceptanceTest {
         assertNull(((Map<String, Object>) eastDimRows.get(1).get("values")).get("ratio"));
 
         // 接口取数测试（B块明细 SYNC_KEYS）
-        Map<String, Object> fetchPre = fetchService.previewFetch(eastRel, "BLK_DTL", "FP_TRUST", "TASK_PERIOD", Map.of());
+        Map<String, Object> fetchPre = fetchPreviewUseCase.previewFetch(eastRel, "BLK_DTL", "FP_TRUST", "TASK_PERIOD", Map.of(), null);
         assertEquals(3, ((Number) fetchPre.get("insertCount")).intValue());
-        fetchService.commitFetch(((Number) fetchPre.get("execGid")).longValue(), null);
+        fetchCommitUseCase.commitFetch(((Number) fetchPre.get("execGid")).longValue(), null);
 
         // AT20 / AT44：原版式 Excel 导出并原样回导，验证不导出列 internalNote 不被隐式清空
-        byte[] xlsx = excelService.exportOriginalLayout(eastRel, "TASK_PERIOD");
+        byte[] xlsx = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
         assertTrue(xlsx.length > 0);
-        Map<String, Object> impPre = excelService.previewImport(eastRel, xlsx, "SYNC_KEYS", List.of("contractNo"));
-        excelService.commitImport(((Number) impPre.get("execGid")).longValue());
+        Map<String, Object> impPre = stageImportUseCase.previewImport(eastRel, xlsx, "SYNC_KEYS", List.of("contractNo"), null, null);
+        commitImportUseCase.commitImport(((Number) impPre.get("execGid")).longValue());
         Map<String, Object> eastAfterImp = workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> rowsAfterImp = (List<Map<String, Object>>) ((Map<String, Object>) eastAfterImp.get("data")).get("rows");
         assertEquals("保密原值", ((Map<String, Object>) rowsAfterImp.get(0).get("values")).get("internalNote"));
 
         // 7. 华东整表提报 -> 管理审核 -> 管理复核（切换复核人满足三岗互斥）取得有效取数资格
         UserContext.set(authAdapter.loadUserByUsername("east_filler"));
-        approvalService.submit(eastRel, "MANAGEMENT", null, true, "SUB-EAST-1");
+        approvalUseCase.submit(eastRel, "MANAGEMENT", null, "SUB-EAST-1");
         // AT18：审核中禁止写入任何块
-        assertThrows(BizException.class, () -> fillService.saveBlockData(eastRel, "BLK_DIM", Map.of("rows", List.of())));
-        approvalService.review(eastRel, "PASS", "管理审核通过", "MGMT_AUDIT", "REV-EAST-1");
+        assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(eastRel, "BLK_DIM", Map.of("rows", List.of())));
+        approvalUseCase.review(eastRel, "PASS", "管理审核通过", "MGMT_AUDIT", "REV-EAST-1");
         UserContext.set(authAdapter.loadUserByUsername("east_reviewer"));
-        approvalService.review(eastRel, "PASS", "管理复核通过", "MGMT_REVIEW", "REV-EAST-2");
-        assertTrue(approvalService.evaluateQualification(eastRel).isQualified());
+        approvalUseCase.review(eastRel, "PASS", "管理复核通过", "MGMT_REVIEW", "REV-EAST-2");
+        assertTrue(approvalFacade.evaluateQualification(eastRel).qualified());
 
         // AT67：同绑定版本纯展示页签排序调整，沿用原审批与有效取数资格
         UserContext.set(authAdapter.loadUserByUsername("admin"));
-        taskBindingService.updateDisplayOrder(bindingGid, List.of("BLK_DTL", "BLK_DIM"));
-        assertTrue(approvalService.evaluateQualification(eastRel).isQualified());
+        bindingUseCase.updateDisplayOrder(bindingGid, List.of("BLK_DTL", "BLK_DIM"));
+        assertTrue(approvalFacade.evaluateQualification(eastRel).qualified());
 
         // 8. AT12：华东已合格、华北未提报，总部生成不完整草稿，不能提报
-        fillService.saveBlockData(hqRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(hqRel, "BLK_DIM", Map.of(
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("remark", "总部自填备注")))
         ));
-        Map<String, Object> incAgg = aggregationService.executeAggregate(
-                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), true, "AGG-INC-1");
+        Map<String, Object> incAgg = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), true, "AGG-INC-1"));
         assertFalse(Boolean.TRUE.equals(incAgg.get("complete")));
-        assertThrows(BizException.class, () -> approvalService.submit(hqRel, "MANAGEMENT", null, true, "SUB-HQ-FAIL"));
+        assertThrows(BizException.class, () -> approvalUseCase.submit(hqRel, "MANAGEMENT", null, "SUB-HQ-FAIL"));
 
         // 9. 华北填报并管理复核通过，总部重汇总完成完整汇总并重算比率（AT46 / AT47：目标备注保留）
         UserContext.set(authAdapter.loadUserByUsername("north_filler"));
-        fillService.saveBlockData(northRel, "BLK_DIM", Map.of(
+        saveBlockUseCase.saveBlockData(northRel, "BLK_DIM", Map.of(
                 "rows", List.of(Map.of("itemKey", "IK_1", "values", Map.of("assetAmt", "300", "liabAmt", "60", "remark", "华北备注")))
         ));
-        approvalService.submit(northRel, "MANAGEMENT", null, true, "SUB-N-1");
-        approvalService.review(northRel, "PASS", "通过", "MGMT_AUDIT", "REV-N-1");
+        approvalUseCase.submit(northRel, "MANAGEMENT", null, "SUB-N-1");
+        approvalUseCase.review(northRel, "PASS", "通过", "MGMT_AUDIT", "REV-N-1");
         UserContext.set(authAdapter.loadUserByUsername("north_reviewer"));
-        approvalService.review(northRel, "PASS", "通过", "MGMT_REVIEW", "REV-N-2");
+        approvalUseCase.review(northRel, "PASS", "通过", "MGMT_REVIEW", "REV-N-2");
 
         UserContext.set(authAdapter.loadUserByUsername("admin"));
-        Map<String, Object> fullAgg = aggregationService.executeAggregate(
-                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-FULL-1");
+        Map<String, Object> fullAgg = AggregateResults.asMap(executeAggregateUseCase.executeAggregate(
+                hqRel, "BLK_DIM", "TASK_PERIOD", List.of("ORG_EAST", "ORG_NORTH"), false, "AGG-FULL-1"));
         assertTrue(Boolean.TRUE.equals(fullAgg.get("complete")));
         Map<String, Object> hqDetail = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> hqRows = (List<Map<String, Object>>) ((Map<String, Object>) hqDetail.get("data")).get("rows");
@@ -261,48 +286,48 @@ class ReportSystemAcceptanceTest {
 
         // 10. AT22 & AT64：华东在法人填报改 B 块明细 -> 华东整表原资格失效；总部提示待更新但保留原值且仍可提报
         UserContext.set(authAdapter.loadUserByUsername("east_filler"));
-        fillService.saveBlockData(eastRel, "BLK_DTL", Map.of(
+        saveBlockUseCase.saveBlockData(eastRel, "BLK_DTL", Map.of(
                 "rows", List.of(Map.of("values", Map.of("contractNo", "NEW-01", "revenueAmt", "99")))
         ));
-        assertFalse(approvalService.evaluateQualification(eastRel).isQualified());
+        assertFalse(approvalFacade.evaluateQualification(eastRel).qualified());
 
         UserContext.set(authAdapter.loadUserByUsername("admin"));
         Map<String, Object> hqAfterChildEdit = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         Map<String, Object> hqBlkState = (Map<String, Object>) ((Map<String, Object>) hqAfterChildEdit.get("blockStates")).get("BLK_DIM");
         assertTrue(Boolean.TRUE.equals(hqBlkState.get("dependencyStale"))); // AT64 待更新
         // 单凭待更新不阻断总部提报
-        approvalService.submit(hqRel, "MANAGEMENT", null, true, "SUB-HQ-OK");
+        approvalUseCase.submit(hqRel, "MANAGEMENT", null, "SUB-HQ-OK");
 
         // 11. AT16：复制数据版本 D2，保留业务值且新版本为草稿无资格
-        Map<String, Object> d2 = taskAndVersionService.copyDataVersion(1001L, 2001L, "D2", "D2-上报版", "测试复制", "COPY-D2");
+        Map<String, Object> d2 = dataVersionUseCase.copyDataVersion(1001L, 2001L, "D2", "D2-上报版", "测试复制", "COPY-D2");
         assertTrue(((Number) d2.get("copiedInstances")).intValue() >= 4);
 
         // 12. AT66 + 冻结阻断换版 + AT61 换版重置草稿
-        taskAndVersionService.setVersionFreeze(2001L, true);
+        dataVersionUseCase.setVersionFreeze(2001L, true);
         // 冻结后总部表不可写，但单独重开仅解冻本表
-        fillService.setSingleFreeze(hqRel, false);
+        instanceStateUseCase.setSingleFreeze(hqRel, false);
         assertFalse((Boolean) workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 10).get("effectiveFrozen"));
         assertTrue((Boolean) workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 10).get("effectiveFrozen"));
 
         // 发布模板 V2（字段改码 assetAmt -> totalAssetAmt，稳定 fieldKey FK_ASSET 不变）
-        Map<String, Object> draftV2 = templateService.createDraftFromPublished(tmplGid, ver1Gid);
+        Map<String, Object> draftV2 = templateDraftService.createDraftFromPublished(tmplGid, ver1Gid);
         Long ver2Gid = ((Number) draftV2.get("tmplVersionGid")).longValue();
         List<Map<String, Object>> v2Blocks = (List<Map<String, Object>>) draftV2.get("blocks");
         for (Map<String, Object> f : (List<Map<String, Object>>) v2Blocks.get(0).get("fields")) {
             if ("FK_ASSET".equals(f.get("fieldKey"))) f.put("fieldCode", "totalAssetAmt");
         }
-        Map<String, Object> savedV2 = templateService.saveDraft(ver2Gid, Map.of("blocks", v2Blocks));
-        templateService.publishDraft(ver2Gid, ((Number) savedV2.get("draftRev")).intValue(), "PUB-E2E-V2");
+        Map<String, Object> savedV2 = templateDraftService.saveDraft(ver2Gid, Map.of("blocks", v2Blocks));
+        templatePublishService.publishDraft(ver2Gid, ((Number) savedV2.get("draftRev")).intValue(), "PUB-E2E-V2");
 
         // 存在冻结实例时换版预检必须阻断（用户确认规则）
-        Map<String, Object> blockedPreview = taskBindingService.previewRebind(bindingGid, ver2Gid);
+        Map<String, Object> blockedPreview = rebindMigrationUseCase.previewRebind(bindingGid, ver2Gid);
         assertFalse(Boolean.TRUE.equals(blockedPreview.get("canAdopt")));
 
         // 解冻 D1 后重新预检并确认换版 -> 各实例按稳定身份保留兼容值并重置为草稿 DRAFT（AT61）
-        taskAndVersionService.setVersionFreeze(2001L, false);
-        Map<String, Object> okPreview = taskBindingService.previewRebind(bindingGid, ver2Gid);
+        dataVersionUseCase.setVersionFreeze(2001L, false);
+        Map<String, Object> okPreview = rebindMigrationUseCase.previewRebind(bindingGid, ver2Gid);
         assertTrue(Boolean.TRUE.equals(okPreview.get("canAdopt")));
-        taskBindingService.adoptMigration(bindingGid, ((Number) okPreview.get("migrationGid")).longValue(), "MIG-V2");
+        rebindMigrationUseCase.adoptMigration(bindingGid, ((Number) okPreview.get("migrationGid")).longValue(), "MIG-V2");
 
         Map<String, Object> hqAfterV2 = workspaceQuery.getMaterialDetail(hqRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         assertEquals("DRAFT", hqAfterV2.get("processNode"));
@@ -310,7 +335,7 @@ class ReportSystemAcceptanceTest {
         assertEquals("400", ((Map<String, Object>) hqV2Rows.get(0).get("values")).get("totalAssetAmt"));
 
         // 13. 验证一键导入交接包 35 张真实 T1 成本调查表模板配置（含 36 个数据块；表4-13/S29 已废弃）
-        Map<String, Object> t1Res = templateService.importT1Templates(true);
+        Map<String, Object> t1Res = templateExcelImportService.importT1Templates(true);
         assertEquals(35, ((Number) t1Res.get("imported")).intValue());
     }
 
@@ -318,7 +343,7 @@ class ReportSystemAcceptanceTest {
     @SuppressWarnings("unchecked")
     void testQueryMaterialDrilldownAndIsolation() {
         // 1. 默认任务自动预置 Q-01 查询资料，在报送设置与数据编制列表可见，但在 excludeQuery=true（审核中心）中自动过滤
-        List<Map<String, Object>> bindings = taskBindingService.listTaskBindings(1001L);
+        List<Map<String, Object>> bindings = bindingUseCase.listTaskBindings(1001L);
         Map<String, Object> q01Binding = bindings.stream()
                 .filter(b -> "Q-01".equals(b.get("costMonitorId")))
                 .findFirst().orElseThrow();
@@ -354,65 +379,65 @@ class ReportSystemAcceptanceTest {
                 northQryRel, null, List.of("ORG_EAST", "ORG_NORTH"), Map.of(), 1, 50);
         assertTrue(Boolean.TRUE.equals(multiRes.get("multiOrgMode")));
         assertEquals(6, ((Number) multiRes.get("total")).intValue());
-        byte[] singleXlsx = excelService.exportQueryReport(northQryRel, null, null, Map.of(), 1, 20);
-        byte[] multiXlsx = excelService.exportQueryReport(northQryRel, null, List.of("ORG_EAST", "ORG_NORTH"), Map.of(), 1, 50);
+        byte[] singleXlsx = exportWorkbookUseCase.exportQueryReport(northQryRel, null, null, Map.of(), 1, 20);
+        byte[] multiXlsx = exportWorkbookUseCase.exportQueryReport(northQryRel, null, List.of("ORG_EAST", "ORG_NORTH"), Map.of(), 1, 50);
         assertTrue(singleXlsx.length > 0);
         assertTrue(multiXlsx.length > 0);
 
         // 5. 写/提报/审核/撤回/冻结/校验/汇总操作全部被后端拦截
-        assertThrows(BizException.class, () -> fillService.saveBlockData(northQryRel, "BLK_QRY", Map.of("rows", List.of())));
-        assertThrows(BizException.class, () -> fillService.setBusinessState(northQryRel, "NO_BUSINESS", null));
-        assertThrows(BizException.class, () -> fillService.setSingleFreeze(northQryRel, true));
-        assertThrows(BizException.class, () -> approvalService.submit(northQryRel, "MANAGEMENT", null, true, null));
-        assertThrows(BizException.class, () -> approvalService.review(northQryRel, "PASS", "ok", null, null));
-        assertThrows(BizException.class, () -> approvalService.withdraw(northQryRel, null));
-        assertThrows(BizException.class, () -> calcService.validateMaterial(northQryRel, "TASK_PERIOD"));
-        assertThrows(BizException.class, () -> aggregationService.listAggregationCandidates(northQryRel, "BLK_QRY"));
+        assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(northQryRel, "BLK_QRY", Map.of("rows", List.of())));
+        assertThrows(BizException.class, () -> instanceStateUseCase.setBusinessState(northQryRel, "NO_BUSINESS", null));
+        assertThrows(BizException.class, () -> instanceStateUseCase.setSingleFreeze(northQryRel, true));
+        assertThrows(BizException.class, () -> approvalUseCase.submit(northQryRel, "MANAGEMENT", null, null));
+        assertThrows(BizException.class, () -> approvalUseCase.review(northQryRel, "PASS", "ok", null, null));
+        assertThrows(BizException.class, () -> approvalUseCase.withdraw(northQryRel, null));
+        assertThrows(BizException.class, () -> calcFacade.executeValidate(northQryRel, "TASK_PERIOD"));
+        assertThrows(BizException.class, () -> aggregateCandidateUseCase.listAggregationCandidates(northQryRel, "BLK_QRY"));
 
         // 6. 报送设置手动登记新的查询资料 + 禁止混装模板 + 禁止跨类换版 + 同类查询模板轻量换版
-        Long defaultQueryVerGid = templateService.ensureDefaultQueryTemplate();
-        Map<String, Object> regRes = taskBindingService.registerNewMaterial(
+        Long defaultQueryVerGid = templateCatalogService.ensureDefaultQueryTemplate();
+        Map<String, Object> regRes = bindingUseCase.registerNewMaterial(
                 1001L, "Q-02", "自定义受托运维收入查询", "", defaultQueryVerGid, List.of("ORG_HQ", "ORG_EAST"), true);
         assertTrue(Boolean.TRUE.equals(regRes.get("queryOnly")));
         Long q02BindingGid = ((Number) regRes.get("bindingGid")).longValue();
 
         // 创建一个新版本 V2 的查询模板，验证同类换版（即便 D1 已冻结也允许查询类轻量换版）
         Long qTmplGid = ((Number) q01Binding.get("tmplGid")).longValue();
-        Map<String, Object> qDraftV2 = templateService.createDraftFromPublished(qTmplGid, defaultQueryVerGid);
+        Map<String, Object> qDraftV2 = templateDraftService.createDraftFromPublished(qTmplGid, defaultQueryVerGid);
         Long qVer2Gid = ((Number) qDraftV2.get("tmplVersionGid")).longValue();
-        Map<String, Object> savedQV2 = templateService.saveDraft(qVer2Gid, Map.of("blocks", qDraftV2.get("blocks")));
-        templateService.publishDraft(qVer2Gid, ((Number) savedQV2.get("draftRev")).intValue(), "PUB-QRY-V2");
+        Map<String, Object> savedQV2 = templateDraftService.saveDraft(qVer2Gid, Map.of("blocks", qDraftV2.get("blocks")));
+        templatePublishService.publishDraft(qVer2Gid, ((Number) savedQV2.get("draftRev")).intValue(), "PUB-QRY-V2");
 
-        taskAndVersionService.setVersionFreeze(2001L, true);
+        dataVersionUseCase.setVersionFreeze(2001L, true);
         try {
-            Map<String, Object> qPre = taskBindingService.previewRebind(q02BindingGid, qVer2Gid);
+            Map<String, Object> qPre = rebindMigrationUseCase.previewRebind(q02BindingGid, qVer2Gid);
             assertTrue(Boolean.TRUE.equals(qPre.get("canAdopt")));
             assertTrue(Boolean.TRUE.equals(qPre.get("queryOnly")));
-            Map<String, Object> qAdopt = taskBindingService.adoptMigration(q02BindingGid, ((Number) qPre.get("migrationGid")).longValue(), "MIG-Q-V2");
+            Map<String, Object> qAdopt = rebindMigrationUseCase.adoptMigration(q02BindingGid, ((Number) qPre.get("migrationGid")).longValue(), "MIG-Q-V2");
             assertTrue(Boolean.TRUE.equals(qAdopt.get("queryOnly")));
             assertEquals("COMMITTED", qAdopt.get("status"));
         } finally {
-            taskAndVersionService.setVersionFreeze(2001L, false);
+            dataVersionUseCase.setVersionFreeze(2001L, false);
         }
 
         // 创建一个普通填报模板，验证跨类换版（查询类 -> 填报类）被严格拦截
-        Map<String, Object> fillTmpl = templateService.createTemplate(Map.of(
+        Map<String, Object> fillTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "FILL_ONLY_TEST", "tmplName", "填报隔离测试表", "scopeType", "COMMON"));
         Long fillVerGid = ((Number) fillTmpl.get("tmplVersionGid")).longValue();
-        Map<String, Object> savedFill = templateService.saveDraft(fillVerGid, Map.of(
+        Map<String, Object> savedFill = templateDraftService.saveDraft(fillVerGid, Map.of(
                 "blocks", List.of(Map.of(
                         "blockKey", "BLK_F1", "blockName", "填报块", "tableType", "DETAIL", "storageMode", "DTL_JSON",
                         "fields", List.of(Map.of("fieldKey", "FF1", "fieldCode", "name", "fieldName", "名称", "dataType", "TEXT", "visible", true, "exportable", true))
                 ))
         ));
-        templateService.publishDraft(fillVerGid, ((Number) savedFill.get("draftRev")).intValue(), "PUB-FILL-ISO");
-        assertThrows(BizException.class, () -> taskBindingService.previewRebind(q02BindingGid, fillVerGid));
+        templatePublishService.publishDraft(fillVerGid, ((Number) savedFill.get("draftRev")).intValue(), "PUB-FILL-ISO");
+        assertThrows(BizException.class, () -> rebindMigrationUseCase.previewRebind(q02BindingGid, fillVerGid));
 
         // 验证禁止在同一模板混装 QUERY 与 DETAIL 数据块
-        Map<String, Object> mixTmpl = templateService.createTemplate(Map.of(
+        Map<String, Object> mixTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "MIX_FORBID_TEST", "tmplName", "混装拦截测试表", "scopeType", "COMMON"));
         Long mixVerGid = ((Number) mixTmpl.get("tmplVersionGid")).longValue();
-        Map<String, Object> savedMix = templateService.saveDraft(mixVerGid, Map.of(
+        Map<String, Object> savedMix = templateDraftService.saveDraft(mixVerGid, Map.of(
                 "blocks", List.of(
                         Map.of("blockKey", "B_D", "blockName", "明细", "tableType", "DETAIL", "storageMode", "DTL_JSON",
                                 "fields", List.of(Map.of("fieldKey", "M1", "fieldCode", "f1", "fieldName", "字段1", "dataType", "TEXT"))),
@@ -420,6 +445,6 @@ class ReportSystemAcceptanceTest {
                                 "fields", List.of(Map.of("fieldKey", "M2", "fieldCode", "f2", "fieldName", "字段2", "dataType", "TEXT")))
                 )
         ));
-        assertThrows(BizException.class, () -> templateService.publishDraft(mixVerGid, ((Number) savedMix.get("draftRev")).intValue(), "PUB-MIX-FAIL"));
+        assertThrows(BizException.class, () -> templatePublishService.publishDraft(mixVerGid, ((Number) savedMix.get("draftRev")).intValue(), "PUB-MIX-FAIL"));
     }
 }

@@ -1,13 +1,14 @@
 package com.pipeline.report;
+import com.pipeline.report.module.fill.application.SaveBlockUseCase;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.HeaderAssembler;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.engine.grid.HeaderAssembler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,10 +26,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class TemplateValidateSeamTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
-    @Autowired private MaterialFillService fill;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private BindingUseCase bindingUseCase;
+    @Autowired private SaveBlockUseCase saveBlockUseCase;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
@@ -47,7 +49,7 @@ class TemplateValidateSeamTest {
     @SuppressWarnings("unchecked")
     void entityPhysicalConstraintsTemplateCopyAndDuplicateLeafReorderingWorkAsSpecified() {
         // 1. AT35 / AT37：实体明细表物理文本长度与数值精度约束拦截
-        Map<String, Object> entityTmpl = templates.createTemplate(Map.of(
+        Map<String, Object> entityTmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "TV_ENTITY_CONSTR",
                 "tmplName", "实体物理约束测试表",
                 "scopeType", "COMMON",
@@ -70,13 +72,13 @@ class TemplateValidateSeamTest {
         int maxCodeLen = ((Number) codeField.get("maxLength")).intValue();
         int amtScale = ((Number) amtField.get("scale")).intValue();
 
-        templates.publishDraft(entVerGid, ((Number) entityTmpl.get("draftRev")).intValue(), "PUB-TV-ENT");
-        bindings.registerNewMaterial(1001L, "TV-ENT-01", "实体约束资料", "", entVerGid, List.of("ORG_EAST"), false);
+        templatePublishService.publishDraft(entVerGid, ((Number) entityTmpl.get("draftRev")).intValue(), "PUB-TV-ENT");
+        bindingUseCase.registerNewMaterial(1001L, "TV-ENT-01", "实体约束资料", "", entVerGid, List.of("ORG_EAST"), false);
         long rel = findRelUnitGid("TV-ENT-01", "ORG_EAST");
 
         // 超长文本拦截
         String overLongCode = "A".repeat(maxCodeLen + 5);
-        BizException lenEx = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_ENT", Map.of(
+        BizException lenEx = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_ENT", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("ASSET_CODE", overLongCode, "ASSET_NAME", "压气站")))
         )));
@@ -84,14 +86,14 @@ class TemplateValidateSeamTest {
 
         // 超小数位拦截
         String overScaleAmt = "10." + "1".repeat(amtScale + 2);
-        BizException scaleEx = assertThrows(BizException.class, () -> fill.saveBlockData(rel, "BLK_ENT", Map.of(
+        BizException scaleEx = assertThrows(BizException.class, () -> saveBlockUseCase.saveBlockData(rel, "BLK_ENT", Map.of(
                 "periodKey", "TASK_PERIOD",
                 "rows", List.of(Map.of("values", Map.of("ASSET_CODE", "OK-01", "ASSET_NAME", "压气站", "ACC_ASSE_ORI_VAL", overScaleAmt)))
         )));
         assertEquals("TYPE_CONSTRAINT", scaleEx.getCode());
 
         // 2. M02：模板复制完整继承结构且独立于原模板
-        Map<String, Object> copied = templates.createTemplate(Map.of(
+        Map<String, Object> copied = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "TV_ENTITY_COPY",
                 "tmplName", "实体物理约束副本",
                 "scopeType", "COMMON",
@@ -110,16 +112,16 @@ class TemplateValidateSeamTest {
                 Map.of("fieldKey", "FK_2023_REV", "fieldName", "收入", "headerPath", "2024年", "visible", true, "exportable", true)
         );
         HeaderAssembler.AssembledHeader assembled = HeaderAssembler.assemble(reordered, false);
-        assertEquals(3, assembled.getGroupLevels().get(0).size()); // 两个不连续的 "2024年" 不合并
-        assertEquals(List.of("收入", "备注", "收入"), assembled.getLeafTitles());
-        assertEquals(List.of("FK_2024_REV", "FK_OTHER", "FK_2023_REV"), assembled.getLeafFieldKeys());
+        assertEquals(3, assembled.groupLevels().get(0).size()); // 两个不连续的 "2024年" 不合并
+        assertEquals(List.of("收入", "备注", "收入"), assembled.leafTitles());
+        assertEquals(List.of("FK_2024_REV", "FK_OTHER", "FK_2023_REV"), assembled.leafFieldKeys());
     }
 
     // 覆盖规则：FIX-W1-08 —— 复制已发布模板保留新模板编码/名称/manifest 且不递增草稿修订号
     @Test
     @SuppressWarnings("unchecked")
     void copyFromPublishedPreservesNewTemplateNameAndCode() {
-        Map<String, Object> src = templates.createTemplate(Map.of(
+        Map<String, Object> src = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "TV_SRC_PUB",
                 "tmplName", "源已发布模板",
                 "reportTitle", "源表标题",
@@ -128,9 +130,9 @@ class TemplateValidateSeamTest {
                 "scopeType", "COMMON"
         ));
         long srcVerGid = ((Number) src.get("tmplVersionGid")).longValue();
-        templates.publishDraft(srcVerGid, ((Number) src.get("draftRev")).intValue(), "PUB-TV-SRC");
+        templatePublishService.publishDraft(srcVerGid, ((Number) src.get("draftRev")).intValue(), "PUB-TV-SRC");
 
-        Map<String, Object> copied = templates.createTemplate(Map.of(
+        Map<String, Object> copied = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "TV_NEW_COPY",
                 "tmplName", "新复制模板名称",
                 "scopeType", "COMMON",
@@ -153,7 +155,7 @@ class TemplateValidateSeamTest {
                 Integer.class, String.valueOf(copiedVerGid)), "复制内容不应额外写 TEMPLATE_SAVE 审计");
 
         // 显式传空串 instructions="" 应按调用方意图清空，不被源模板覆盖
-        Map<String, Object> clearedCopy = templates.createTemplate(Map.of(
+        Map<String, Object> clearedCopy = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "TV_NEW_COPY_EMPTY_INSTR",
                 "tmplName", "显式清空说明复制模板",
                 "reportTitle", "自定义标题",

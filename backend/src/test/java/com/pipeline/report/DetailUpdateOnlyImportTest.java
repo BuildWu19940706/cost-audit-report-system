@@ -1,12 +1,15 @@
 package com.pipeline.report;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.module.fill.facade.FillDataFacade;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplateDraftService;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.JsonUtils;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.jdbc.JsonCodec;
+import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
 import org.apache.poi.ss.usermodel.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,10 +39,12 @@ class DetailUpdateOnlyImportTest {
     private static final String NORTH = "ORG_NORTH";
 
     @Autowired MockMvc mvc;
-    @Autowired MenuAuthAdapter users;
-    @Autowired TemplateService templates;
-    @Autowired TaskBindingService bindings;
-    @Autowired MaterialFillService fill;
+    @Autowired MenuAuthPort users;
+    @Autowired TemplateCatalogService templateCatalogService;
+    @Autowired TemplatePublishService templatePublishService;
+    @Autowired TemplateDraftService templateDraftService;
+    @Autowired BindingUseCase bindingUseCase;
+    @Autowired FillDataFacade fillDataFacade;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired JdbcTemplate jdbc;
 
@@ -51,7 +56,7 @@ class DetailUpdateOnlyImportTest {
     @SuppressWarnings("unchecked")
     void prepare() {
         UserContext.set(users.loadUserByUsername("admin"));
-        var template = templates.createTemplate(Map.of(
+        var template = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "UPD_ONLY_TMPL",
                 "tmplName", "覆盖更新台账",
                 "scopeType", "COMMON",
@@ -80,23 +85,23 @@ class DetailUpdateOnlyImportTest {
             ));
         }
         long verGid = ((Number) template.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-UPD-ONLY");
-        var mat = bindings.registerNewMaterial(1001L, "UPD-MAT", "覆盖资料", "", verGid, List.of(EAST, NORTH), false);
+        var saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-UPD-ONLY");
+        var mat = bindingUseCase.registerNewMaterial(1001L, "UPD-MAT", "覆盖资料", "", verGid, List.of(EAST, NORTH), false);
         String sql = "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?";
         relUnitGid = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), EAST);
         northUnitGid = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), NORTH);
         url = "/api/v1/materials/" + relUnitGid;
-        fill.saveGeneratedBlockData(relUnitGid, "U", Map.of("rows", List.of(
+        fillDataFacade.saveGeneratedBlockData(relUnitGid, "U", Map.of("rows", List.of(
                 Map.of("values", Map.of("code", "A-01", "remark", "旧备注1", "secret", "内部1")),
                 Map.of("values", Map.of("code", "A-02", "remark", "旧备注2", "secret", "内部2"))
-        )));
-        fill.saveGeneratedBlockData(northUnitGid, "U", Map.of("rows", List.of(
+        )), ChangeOrigin.FORMULA_CALC);
+        fillDataFacade.saveGeneratedBlockData(northUnitGid, "U", Map.of("rows", List.of(
                 Map.of("values", Map.of("code", "N-01", "remark", "华北旧备注", "secret", "华北内部"))
-        )));
-        fill.saveGeneratedBlockData(relUnitGid, "F", Map.of("rows", List.of(
+        )), ChangeOrigin.FORMULA_CALC);
+        fillDataFacade.saveGeneratedBlockData(relUnitGid, "F", Map.of("rows", List.of(
                 Map.of("values", Map.of("code", "F-01", "remark", "旧F1", "secret", "内部F1"))
-        )));
+        )), ChangeOrigin.FORMULA_CALC);
     }
 
     private Map<String, Object> field(String blk, String code, String name, boolean editable, boolean exportable) {
@@ -160,7 +165,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(jsonPath("$.data.updateCount").value(1))
                 .andExpect(jsonPath("$.data.deleteCount").value(0))
                 .andReturn().getResponse().getContentAsString();
-        long execGid = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(previewJson).get("data")).get("execGid")));
+        long execGid = Long.parseLong(String.valueOf(((Map<?, ?>) JsonCodec.parseMap(previewJson).get("data")).get("execGid")));
 
         mvc.perform(post("/api/v1/import-executions/" + execGid + "/commit"))
                 .andExpect(status().isOk());
@@ -288,7 +293,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.insertCount").value(1))
                 .andReturn().getResponse().getContentAsString();
-        long execGid = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(previewJson).get("data")).get("execGid")));
+        long execGid = Long.parseLong(String.valueOf(((Map<?, ?>) JsonCodec.parseMap(previewJson).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + execGid + "/commit"))
                 .andExpect(status().isOk());
 
@@ -349,7 +354,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(jsonPath("$.data.unchangedCount").value(2))
                 .andExpect(jsonPath("$.data.affectedUnitCount").value(1))
                 .andReturn().getResponse().getContentAsString();
-        long execGid = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(previewJson).get("data")).get("execGid")));
+        long execGid = Long.parseLong(String.valueOf(((Map<?, ?>) JsonCodec.parseMap(previewJson).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + execGid + "/commit"))
                 .andExpect(status().isOk());
 
@@ -386,7 +391,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(jsonPath("$.data.unchangedCount").value(1))
                 .andExpect(jsonPath("$.data.affectedUnitCount").value(2))
                 .andReturn().getResponse().getContentAsString();
-        long execBoth = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(previewBoth).get("data")).get("execGid")));
+        long execBoth = Long.parseLong(String.valueOf(((Map<?, ?>) JsonCodec.parseMap(previewBoth).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + execBoth + "/commit"))
                 .andExpect(status().isOk());
 
@@ -441,23 +446,23 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.unitRevs").isMap())
                 .andReturn().getResponse().getContentAsString();
-        Map<String, Object> multiData = (Map<String, Object>) JsonUtils.parseMap(multiJson).get("data");
+        Map<String, Object> multiData = (Map<String, Object>) JsonCodec.parseMap(multiJson).get("data");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) multiData.get("rows");
         Map<String, Object> unitRevs = (Map<String, Object>) multiData.get("unitRevs");
         String eastRecKey = String.valueOf(rows.get(0).get("recordKey"));
 
         // 为华北补 2 条数据用于测试跨单位修改与删除
         UserContext.set(users.loadUserByUsername("admin"));
-        fill.saveGeneratedBlockData(northUnitGid, "F", Map.of("rows", List.of(
+        fillDataFacade.saveGeneratedBlockData(northUnitGid, "F", Map.of("rows", List.of(
                 Map.of("values", Map.of("code", "NF-01", "remark", "华北F1", "secret", "s1")),
                 Map.of("values", Map.of("code", "NF-02", "remark", "华北F2", "secret", "s2"))
-        )));
+        )), ChangeOrigin.FORMULA_CALC);
         String multiJson2 = mvc.perform(get(url + "/multi-org-data")
                         .param("blockKey", "F")
                         .param("compIds", EAST, NORTH))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        Map<String, Object> multiData2 = (Map<String, Object>) JsonUtils.parseMap(multiJson2).get("data");
+        Map<String, Object> multiData2 = (Map<String, Object>) JsonCodec.parseMap(multiJson2).get("data");
         List<Map<String, Object>> rows2 = (List<Map<String, Object>>) multiData2.get("rows");
         Map<String, Object> revs2 = (Map<String, Object>) multiData2.get("unitRevs");
         String northKey1 = rows2.stream().filter(r -> String.valueOf(northUnitGid).equals(String.valueOf(r.get("relUnitGid")))).findFirst().orElseThrow().get("recordKey").toString();
@@ -473,7 +478,7 @@ class DetailUpdateOnlyImportTest {
         );
         mvc.perform(patch(url + "/blocks/F/multi-org-save")
                         .contentType("application/json")
-                        .content(JsonUtils.toJson(insertAttempt)))
+                        .content(JsonCodec.toJson(insertAttempt)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(containsString("新增")));
 
@@ -492,7 +497,7 @@ class DetailUpdateOnlyImportTest {
         );
         mvc.perform(patch(url + "/blocks/F/multi-org-save")
                         .contentType("application/json")
-                        .content(JsonUtils.toJson(mixedFrozenReq)))
+                        .content(JsonCodec.toJson(mixedFrozenReq)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(containsString("冻结")));
 
@@ -516,7 +521,7 @@ class DetailUpdateOnlyImportTest {
         );
         mvc.perform(patch(url + "/blocks/F/multi-org-save")
                         .contentType("application/json")
-                        .content(JsonUtils.toJson(validMultiSave)))
+                        .content(JsonCodec.toJson(validMultiSave)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.affectedUnits").value(2))
                 .andExpect(jsonPath("$.data.upsertedCount").value(2))
@@ -551,7 +556,7 @@ class DetailUpdateOnlyImportTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.updateCount").value(1))
                 .andReturn().getResponse().getContentAsString();
-        long fpExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(fp).get("data")).get("execGid")));
+        long fpExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonCodec.parseMap(fp).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + fpExec + "/commit")).andExpect(status().isOk());
     }
 
@@ -560,7 +565,7 @@ class DetailUpdateOnlyImportTest {
     @SuppressWarnings("unchecked")
     void allDetailImportModesProtectCalcAndReadonlyColumnsFromTampering() throws Exception {
         UserContext.set(users.loadUserByUsername("admin"));
-        var tmpl = templates.createTemplate(Map.of(
+        var tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "W1_04_EXCEL_GUARD",
                 "tmplName", "Excel写保护全模式测试",
                 "scopeType", "COMMON",
@@ -584,20 +589,20 @@ class DetailUpdateOnlyImportTest {
                 "config", Map.of()
         )));
         long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-04");
-        var mat = bindings.registerNewMaterial(1001L, "W1-04-MAT", "W1-04资料", "", verGid, List.of(EAST, NORTH), false);
+        var saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-04");
+        var mat = bindingUseCase.registerNewMaterial(1001L, "W1-04-MAT", "W1-04资料", "", verGid, List.of(EAST, NORTH), false);
         String sql = "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?";
         long eastRel = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), EAST);
         long northRel = jdbc.queryForObject(sql, Long.class, mat.get("sourceIndexGid"), NORTH);
         String matUrl = "/api/v1/materials/" + eastRel;
 
-        fill.saveGeneratedBlockData(eastRel, "G", Map.of("rows", List.of(
+        fillDataFacade.saveGeneratedBlockData(eastRel, "G", Map.of("rows", List.of(
                 Map.of("values", Map.of("roCode", "RO-ORIG", "bizKey", "K-1", "inAmt", "10", "calcAmt", "100"))
-        )));
-        fill.saveGeneratedBlockData(northRel, "G", Map.of("rows", List.of(
+        )), ChangeOrigin.FORMULA_CALC);
+        fillDataFacade.saveGeneratedBlockData(northRel, "G", Map.of("rows", List.of(
                 Map.of("values", Map.of("roCode", "RO-N1", "bizKey", "K-N", "inAmt", "20", "calcAmt", "200"))
-        )));
+        )), ChangeOrigin.FORMULA_CALC);
 
         // 1) 多单位导出后仅篡改公式列 calcAmt，不应破坏 editableRowHash（updateCount == 0）
         byte[] multiExport = mvc.perform(post(matUrl + "/export")
@@ -628,7 +633,7 @@ class DetailUpdateOnlyImportTest {
                         .file(new MockMultipartFile("file", "u.xlsx", "application/octet-stream", tamperedExisting))
                         .param("detailImportMode", "UPDATE_ONLY").param("targetBlockKey", "G"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        long updExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(updPrev).get("data")).get("execGid")));
+        long updExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonCodec.parseMap(updPrev).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + updExec + "/commit")).andExpect(status().isOk());
         UserContext.set(users.loadUserByUsername("admin"));
         Map<String, Object> afterUpd = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
@@ -641,7 +646,7 @@ class DetailUpdateOnlyImportTest {
                         .file(new MockMultipartFile("file", "r.xlsx", "application/octet-stream", tamperedExisting))
                         .param("detailImportMode", "REPLACE_PERIOD").param("targetBlockKey", "G"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        long repExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonUtils.parseMap(repPrev).get("data")).get("execGid")));
+        long repExec = Long.parseLong(String.valueOf(((Map<?, ?>) JsonCodec.parseMap(repPrev).get("data")).get("execGid")));
         mvc.perform(post("/api/v1/import-executions/" + repExec + "/commit")).andExpect(status().isOk());
         UserContext.set(users.loadUserByUsername("admin"));
         Map<String, Object> afterRep = (Map<String, Object>) ((List<Map<String, Object>>) ((Map<?, ?>) workspaceQuery.getMaterialDetail(eastRel, "G", "TASK_PERIOD", 1, 20).get("data")).get("rows")).get(0).get("values");
@@ -665,7 +670,7 @@ class DetailUpdateOnlyImportTest {
                         .file(new MockMultipartFile("file", "s.xlsx", "application/octet-stream", syncWithNewRow))
                         .param("detailImportMode", "SYNC_KEYS").param("keyFields", "bizKey").param("targetBlockKey", "G"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        Map<String, Object> syncData = (Map<String, Object>) JsonUtils.parseMap(syncPrev).get("data");
+        Map<String, Object> syncData = (Map<String, Object>) JsonCodec.parseMap(syncPrev).get("data");
         List<Map<String, Object>> syncIgnored = (List<Map<String, Object>>) syncData.get("ignoredFields");
         assertNotNull(syncIgnored);
         assertTrue(syncIgnored.stream().anyMatch(f -> "calcAmt".equals(f.get("fieldCode"))));
@@ -698,7 +703,7 @@ class DetailUpdateOnlyImportTest {
                         .file(new MockMultipartFile("file", "a.xlsx", "application/octet-stream", appendRow))
                         .param("detailImportMode", "APPEND").param("targetBlockKey", "G"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        Map<String, Object> appData = (Map<String, Object>) JsonUtils.parseMap(appPrev).get("data");
+        Map<String, Object> appData = (Map<String, Object>) JsonCodec.parseMap(appPrev).get("data");
         List<Map<String, Object>> appIgnored = (List<Map<String, Object>>) appData.get("ignoredFields");
         assertNotNull(appIgnored);
         assertTrue(appIgnored.stream().anyMatch(f -> "calcAmt".equals(f.get("fieldCode"))));
@@ -720,7 +725,7 @@ class DetailUpdateOnlyImportTest {
     @SuppressWarnings("unchecked")
     void dimensionFixedTextInNumberColumnExportsWithoutCrashInBothModes() throws Exception {
         UserContext.set(users.loadUserByUsername("admin"));
-        var tmpl = templates.createTemplate(Map.of(
+        var tmpl = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "W1_05_FIXED_DASH",
                 "tmplName", "数值列固定文本导出测试",
                 "scopeType", "COMMON",
@@ -737,9 +742,9 @@ class DetailUpdateOnlyImportTest {
                         "cellConfig", Map.of("FK_AMT", Map.of("kind", "FIXED_TEXT", "defaultValue", "—")))
         ));
         long verGid = ((Number) tmpl.get("tmplVersionGid")).longValue();
-        var saved = templates.saveDraft(verGid, Map.of("blocks", blocks));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-05");
-        var mat = bindings.registerNewMaterial(1001L, "W1-05-MAT", "固定文本导出资料", "", verGid, List.of(EAST), false);
+        var saved = templateDraftService.saveDraft(verGid, Map.of("blocks", blocks));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-W1-05");
+        var mat = bindingUseCase.registerNewMaterial(1001L, "W1-05-MAT", "固定文本导出资料", "", verGid, List.of(EAST), false);
         long dimRel = jdbc.queryForObject(
                 "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE DATA_VERSION_GID = 2001 AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
                 Long.class, mat.get("sourceIndexGid"), EAST);
@@ -788,6 +793,6 @@ class DetailUpdateOnlyImportTest {
         assertNotNull(metaSheet);
         StringBuilder sb = new StringBuilder();
         metaSheet.forEach(r -> sb.append(r.getCell(0).getStringCellValue()));
-        return JsonUtils.parseMap(sb.toString());
+        return JsonCodec.parseMap(sb.toString());
     }
 }

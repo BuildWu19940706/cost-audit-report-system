@@ -1,10 +1,12 @@
 package com.pipeline.report;
+import com.pipeline.report.module.task.application.BindingUseCase;
+import com.pipeline.report.module.template.application.TemplatePublishService;
+import com.pipeline.report.module.template.application.TemplateCatalogService;
+import com.pipeline.report.module.template.application.TemplateDraftService;
 
-import com.pipeline.report.adapter.MenuAuthAdapter;
-import com.pipeline.report.common.BizException;
-import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.shared.identity.UserContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,9 +29,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("local")
 class Cr008TemplateDeleteTest {
 
-    @Autowired private MenuAuthAdapter users;
-    @Autowired private TemplateService templates;
-    @Autowired private TaskBindingService bindings;
+    @Autowired private MenuAuthPort users;
+    @Autowired private TemplateDraftService templateDraftService;
+    @Autowired private TemplateCatalogService templateCatalogService;
+    @Autowired private TemplatePublishService templatePublishService;
+    @Autowired private BindingUseCase bindingUseCase;
     @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
@@ -46,18 +50,18 @@ class Cr008TemplateDeleteTest {
     @Test
     void unreferencedTemplateIsDeletedWithVersionsAndBlocks() {
         // M33 / AT82
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR008_DEL_FREE", "tmplName", "可删模板", "scopeType", "COMMON"));
         long tmplGid = ((Number) created.get("tmplGid")).longValue();
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-CR008-FREE");
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-CR008-FREE");
 
-        Map<String, Object> row = templates.listTemplates(null, null, null, null).stream()
+        Map<String, Object> row = templateCatalogService.listTemplates(null, null, null, null).stream()
                 .filter(t -> "CR008_DEL_FREE".equals(t.get("tmplCode"))).findFirst().orElseThrow();
         assertEquals(Boolean.TRUE, row.get("deletable"), "未被引用的模板应标记为可删除");
 
-        Map<String, Object> deleted = templates.deleteTemplate(tmplGid);
+        Map<String, Object> deleted = templateCatalogService.deleteTemplate(tmplGid);
         assertEquals(Boolean.TRUE, deleted.get("deleted"));
         assertEquals(0, count("SELECT COUNT(1) FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_GID = ?", tmplGid));
         assertEquals(0, count("SELECT COUNT(1) FROM OOS_PC_RPT_TMPL_VERSION WHERE TMPL_GID = ?", tmplGid));
@@ -74,15 +78,15 @@ class Cr008TemplateDeleteTest {
     void boundTemplateIsRejected() {
         // M33 / AT82
         String code = "CR008_DEL_BOUND";
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", code, "tmplName", "绑定中模板", "scopeType", "COMMON"));
         long tmplGid = ((Number) created.get("tmplGid")).longValue();
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        Map<String, Object> saved = templates.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
-        templates.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
-        bindings.registerNewMaterial(1001L, code, "绑定中资料名称", "", verGid, List.of("ORG_EAST"), false);
+        Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
+        templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-" + code);
+        bindingUseCase.registerNewMaterial(1001L, code, "绑定中资料名称", "", verGid, List.of("ORG_EAST"), false);
 
-        BizException ex = assertThrows(BizException.class, () -> templates.deleteTemplate(tmplGid));
+        BizException ex = assertThrows(BizException.class, () -> templateCatalogService.deleteTemplate(tmplGid));
         assertEquals("TMPL_REFERENCED", ex.getCode());
         assertTrue(ex.getMessage().contains("绑定采用"), ex.getMessage());
         // CR-008：拒绝删除时必须提示具体引用方，便于定位要解除哪条绑定
@@ -94,23 +98,23 @@ class Cr008TemplateDeleteTest {
     @Test
     void fetchProfileReferencedTemplateIsRejected() {
         // M33 / AT82
-        Map<String, Object> created = templates.createTemplate(Map.of(
+        Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR008_DEL_PROFILE", "tmplName", "取数方案引用模板", "scopeType", "COMMON"));
         long tmplGid = ((Number) created.get("tmplGid")).longValue();
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
-        templates.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
+        templateDraftService.saveDraft(verGid, Map.of("blocks", List.of(presetBlock())));
         jdbc.update("INSERT INTO OOS_PC_RPT_FETCH_PROFILE (PROFILE_GID, PROFILE_CODE, PROFILE_NAME) VALUES (?, ?, ?)",
                 880011L, "CR008_PROFILE", "2025 年度取数方案");
         jdbc.update("INSERT INTO OOS_PC_RPT_FETCH_PROFILE_ITEM " +
                         "(PROFILE_ITEM_GID, PROFILE_GID, TMPL_GID, BLOCK_KEY, PLAN_KEY) VALUES (?, ?, ?, ?, ?)",
                 880012L, 880011L, tmplGid, "BLK_MAIN", "FP_CR008");
 
-        Map<String, Object> row = templates.listTemplates(null, null, null, null).stream()
+        Map<String, Object> row = templateCatalogService.listTemplates(null, null, null, null).stream()
                 .filter(t -> "CR008_DEL_PROFILE".equals(t.get("tmplCode"))).findFirst().orElseThrow();
         assertEquals(Boolean.FALSE, row.get("deletable"));
         assertEquals(1, row.get("fetchProfileRefCount"));
 
-        BizException ex = assertThrows(BizException.class, () -> templates.deleteTemplate(tmplGid));
+        BizException ex = assertThrows(BizException.class, () -> templateCatalogService.deleteTemplate(tmplGid));
         assertEquals("TMPL_REFERENCED", ex.getCode());
         assertTrue(ex.getMessage().contains("取数方案"), ex.getMessage());
         assertTrue(ex.getMessage().contains("2025 年度取数方案"), ex.getMessage());
@@ -121,13 +125,13 @@ class Cr008TemplateDeleteTest {
     @Test
     void externallyReferencedTemplateIsRejected() {
         // M33 / AT82
-        Map<String, Object> target = templates.createTemplate(Map.of(
+        Map<String, Object> target = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR008_DEL_REF", "tmplName", "被引用模板", "scopeType", "COMMON"));
         long targetGid = ((Number) target.get("tmplGid")).longValue();
         long targetVer = ((Number) target.get("tmplVersionGid")).longValue();
-        templates.saveDraft(targetVer, Map.of("blocks", List.of(presetBlock())));
+        templateDraftService.saveDraft(targetVer, Map.of("blocks", List.of(presetBlock())));
 
-        Map<String, Object> consumer = templates.createTemplate(Map.of(
+        Map<String, Object> consumer = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR008_DEL_CONSUMER", "tmplName", "引用方模板", "scopeType", "COMMON"));
         long consumerVer = ((Number) consumer.get("tmplVersionGid")).longValue();
         Map<String, Object> block = presetBlock();
@@ -142,9 +146,9 @@ class Cr008TemplateDeleteTest {
                         "sourceTmplGid", String.valueOf(targetGid), "sourceTmplName", "被引用模板",
                         "sourceBlockKey", "BLK_MAIN", "fieldCode", "val", "aggMode", "SUM"))),
                 "config", Map.of("scale", 2))));
-        templates.saveDraft(consumerVer, Map.of("blocks", List.of(block)));
+        templateDraftService.saveDraft(consumerVer, Map.of("blocks", List.of(block)));
 
-        BizException ex = assertThrows(BizException.class, () -> templates.deleteTemplate(targetGid));
+        BizException ex = assertThrows(BizException.class, () -> templateCatalogService.deleteTemplate(targetGid));
         assertEquals("TMPL_REFERENCED", ex.getCode());
         assertTrue(ex.getMessage().contains("外部来源"), ex.getMessage());
         // CR-008：提示具体引用方模板，便于调整引用方规则
@@ -158,7 +162,7 @@ class Cr008TemplateDeleteTest {
         // M03 / AT82
         jdbc.update("DELETE FROM OOS_PC_RPT_CUSTOM_TYPE");
 
-        List<Map<String, Object>> types = templates.listCustomTypes();
+        List<Map<String, Object>> types = templateCatalogService.listCustomTypes();
 
         assertEquals(6, types.size());
         assertTrue(types.stream().anyMatch(t -> "DIMENSION".equals(t.get("typeCode"))));
@@ -174,15 +178,15 @@ class Cr008TemplateDeleteTest {
     @Test
     void externalReferenceIsCountedOnceAcrossVersions() {
         // M33 / AT82
-        Map<String, Object> target = templates.createTemplate(Map.of(
+        Map<String, Object> target = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "CR008_DEL_DEDUP", "tmplName", "去重目标模板", "scopeType", "COMMON"));
         long targetGid = ((Number) target.get("tmplGid")).longValue();
         long targetVer = ((Number) target.get("tmplVersionGid")).longValue();
-        Map<String, Object> targetSaved = templates.saveDraft(targetVer, Map.of("blocks", List.of(presetBlock())));
-        templates.publishDraft(targetVer, ((Number) targetSaved.get("draftRev")).intValue(), "PUB-CR008-DEDUP");
+        Map<String, Object> targetSaved = templateDraftService.saveDraft(targetVer, Map.of("blocks", List.of(presetBlock())));
+        templatePublishService.publishDraft(targetVer, ((Number) targetSaved.get("draftRev")).intValue(), "PUB-CR008-DEDUP");
 
         String consumerCode = "CR008_DEL_DEDUP_CONSUMER";
-        Map<String, Object> consumer = templates.createTemplate(Map.of(
+        Map<String, Object> consumer = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", consumerCode, "tmplName", "去重引用方", "scopeType", "COMMON"));
         long consumerGid = ((Number) consumer.get("tmplGid")).longValue();
         long consumerVer = ((Number) consumer.get("tmplVersionGid")).longValue();
@@ -198,16 +202,16 @@ class Cr008TemplateDeleteTest {
                         "sourceTmplGid", String.valueOf(targetGid), "sourceTmplName", "去重目标模板",
                         "sourceBlockKey", "BLK_MAIN", "fieldCode", "val", "aggMode", "SUM"))),
                 "config", Map.of("scale", 2))));
-        Map<String, Object> consumerSaved = templates.saveDraft(consumerVer, Map.of("blocks", List.of(block)));
-        templates.publishDraft(consumerVer, ((Number) consumerSaved.get("draftRev")).intValue(), "PUB-" + consumerCode);
+        Map<String, Object> consumerSaved = templateDraftService.saveDraft(consumerVer, Map.of("blocks", List.of(block)));
+        templatePublishService.publishDraft(consumerVer, ((Number) consumerSaved.get("draftRev")).intValue(), "PUB-" + consumerCode);
         // 发布后派生调整草稿会整版本复制规则，同一逻辑规则此时在草稿与已发布版本各存一份
-        templates.createDraftFromPublished(consumerGid, consumerVer);
+        templateDraftService.createDraftFromPublished(consumerGid, consumerVer);
 
-        Map<String, Object> row = templates.listTemplates(null, null, null, null).stream()
+        Map<String, Object> row = templateCatalogService.listTemplates(null, null, null, null).stream()
                 .filter(t -> "CR008_DEL_DEDUP".equals(t.get("tmplCode"))).findFirst().orElseThrow();
         assertEquals(1, row.get("externalRefCount"), "同一规则的多版本副本不应重复计数");
 
-        BizException ex = assertThrows(BizException.class, () -> templates.deleteTemplate(targetGid));
+        BizException ex = assertThrows(BizException.class, () -> templateCatalogService.deleteTemplate(targetGid));
         assertEquals("TMPL_REFERENCED", ex.getCode());
         // 引用方只提示一次，不因多版本副本重复列出
         assertEquals(1, ex.getMessage().split("去重引用方", -1).length - 1, ex.getMessage());
@@ -223,7 +227,7 @@ class Cr008TemplateDeleteTest {
                         "VALUES (?, ?, ?, ?, ?, ?, 1)",
                 990011L, "LEGACY_BUILTIN", "历史遗留内置类型", "DETAIL", "DTL_JSON", "旧库残留");
 
-        List<Map<String, Object>> types = templates.listCustomTypes();
+        List<Map<String, Object>> types = templateCatalogService.listCustomTypes();
 
         assertEquals(1, types.stream().filter(t -> "DIMENSION".equals(t.get("typeCode"))).count(),
                 "缺失的内置编码必须补齐且不重复");
