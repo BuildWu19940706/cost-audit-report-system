@@ -2,6 +2,10 @@
 id: data-version
 title: 监审数据版本管理与取数方案绑定
 files:
+  - frontend/src/domains/task/api.ts
+  - frontend/src/domains/task/index.ts
+  - frontend/src/domains/task/types.ts
+  - frontend/src/domains/task/views/DataVersionView.vue
   - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
   - frontend/src/views/task/DataVersionView.vue
@@ -9,6 +13,8 @@ rules: [V01, V02, V03, AT79, AT16, AT18]
 ---
 
 # 监审数据版本管理与取数方案绑定
+
+T25 前端迁移。数据版本视图通过 taskApi 复制、冻结和绑定取数方案，通过 fetchApi 读取方案列表。
 
 `TaskController#freezeVersion` 和 `TaskController#unfreezeVersion` 均调用 `TaskAndVersionService#setVersionFreeze`。单表操作见[审批卡](approval.md)。
 

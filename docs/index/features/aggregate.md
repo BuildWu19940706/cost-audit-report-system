@@ -20,7 +20,8 @@ files:
   - backend/src/test/java/com/pipeline/report/AggregateAtomicRollbackG4Test.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - frontend/src/utils/aggregatePreview.ts
-  - frontend/src/utils/aggregatePreview.test.ts
+  - frontend/src/shared/utils/aggregatePreview.ts
+  - frontend/src/shared/utils/aggregatePreview.test.ts
   - backend/src/test/java/com/pipeline/report/Cr006ScopeArchivalTest.java
 rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, H01, H02, H03, H04, H05, H06, H07, H08, H09, H10, R59, R60]
 ---
@@ -59,7 +60,7 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 - 易错点：实例表 `OOS_PC_SOURCE_IND_REL_UNIT` 没有 `BINDING_GID` 列，绑定必须按 `(TASK_GID, SOURCE_INDEX_GID)` 解析；漏掉该关联会让已移除单位继续出现在汇总候选中。
 
 ## 预检逐单位状态展示（H06）
-- `frontend/src/utils/aggregatePreview.ts#aggregatePreviewRows` 为纯函数，把预检响应映射为 `{compId, compName, status}[]`，供弹窗限高紧凑表格展示单位与状态；不修改入参、不推断金额。
+- `frontend/src/shared/utils/aggregatePreview.ts#aggregatePreviewRows` 为纯函数，把预检响应映射为 `{compId, compName, status}[]`，供弹窗限高紧凑表格展示单位与状态；不修改入参、不推断金额。
 - `eligibleSources`：优先读取 `businessState`（缺失时兼容旧字段 `status`），只认 `NO_BUSINESS`（显示“已声明无相关业务”）与 `HAS_DATA`（显示“正常数据”），其余一律显示“状态未知”。
 - `missingSources`：直接显示服务端 `reason` 原文。
 - `null`、`undefined`、空对象（含无来源数组）返回 `[]`。

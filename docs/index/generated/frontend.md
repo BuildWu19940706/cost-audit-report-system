@@ -36,6 +36,25 @@
 
 - 函数：`leafLabel`、`isFixedCol`、`colWidth`、`activateCell`、`finishEdit`、`onTab`、`onPaste`、`onEditorKey`、`displayOf`、`fixedAttrVal`、`normalizeBool`、`enumOptionsOf`、`datePickerType`、`dateValueFormat`、`inputPlaceholder`、`cellIssue`、`cellTitle`、`cellClass`、`onUpdate`
 
+### frontend/src/domains/approval/api.ts
+
+- 函数：`list`
+
+### frontend/src/domains/approval/views/ApprovalCenterView.vue
+
+- 引用组件：`ApprovalHistoryTimeline ← ../components/ApprovalHistoryTimeline.vue`
+- 函数：`isPendingNode`、`nodeBadgeClass`、`resetFilters`、`clearSelection`、`loadList`、`onSelChange`、`quickPass`、`batchPass`、`openInlineReview`、`submitModalReview`、`openHistory`
+- 计算属性：`pendingCount`、`completedCount`、`qualifiedCount`、`compNameOptions`、`hasExtraFilter`、`displayRows`、`tableMaxHeight`、`historyModalTitle`
+
+### frontend/src/domains/fetch/utils/fetchMapping.ts
+
+- 函数：`readText`、`resolveContractFields`、`usedSourceFields`、`sourceFieldIssue`、`unmappedContractFields`、`buildSameNameMappings`、`repairSourceFieldsByName`、`removeInvalidMappings`、`collectMappingIssues`
+
+### frontend/src/domains/fetch/views/FetchProfileView.vue
+
+- 函数：`blockOptionLabel`、`loadAll`、`openEditor`、`addRouteRow`、`onPickBlock`、`ruleOptionsFor`、`ruleInterfaceLabel`、`ruleInvalid`、`saveProfile`、`removeProfile`
+- 计算属性：`filteredProfiles`、`routableBlocks`、`emptyCandidateTip`
+
 ### frontend/src/domains/fill/api.ts
 
 - 函数：`listMaterials`、`getMaterialDetail`、`getAllBlocksPreview`、`getMultiOrgData`、`saveBlock`、`saveMultiOrgBlock`、`calculateMaterial`、`validateMaterial`、`previewValidationSource`、`setBusinessState`、`freezeMaterial`、`unfreezeMaterial`、`reopenMaterial`、`reviewCopiedAggregation`、`submitMaterial`、`withdrawMaterial`、`getApprovalHistory`、`batchSubmitMaterials`、`previewFetch`、`commitFetch`、`batchFetchMaterials`、`getAggregateCandidates`、`previewAggregate`、`executeAggregate`、`exportMaterialExcel`、`exportMergedExcel`、`previewImportExcel`、`commitImportExcel`
@@ -153,6 +172,30 @@
 - 函数：`resolveState`、`resetLogFilters`、`jobBadgeClass`、`errorText`、`loadLogs`、`loadJobs`、`openDiff`、`formatJson`、`exportLogs`
 - 计算属性：`hasLogFilter`
 
+### frontend/src/domains/query/api.ts
+
+- 函数：`csv`
+
+### frontend/src/domains/query/components/QueryMaterialPanel.vue
+
+- 函数：`enumOptions`、`modePlaceholder`、`initFromDetail`、`queryRequest`、`executeQuery`、`resetFilters`、`onSwitchBlock`、`onSingleOrgChange`、`onMultiOrgChange`、`exportExcel`、`exportCsv`
+- 计算属性：`queryBlocks`、`activeBlock`、`allowMultiOrg`、`multiOrgMode`、`queryableFields`、`exportAllFlag`
+
+### frontend/src/domains/task/views/BindingSettingView.vue
+
+- 函数：`resetFilters`、`isQueryTemplateObj`、`isQueryVersionGid`、`templateTypeLabel`、`focusNewMatCode`、`resetNewMatValidation`、`loadData`、`onNewTemplateChange`、`openNewMaterial`、`submitNewMaterial`、`openBind`、`submitInitialBind`、`toggleValidation`、`toggleProxyFill`、`toggleIsComAnn`、`openRebind`、`runPreview`、`confirmAdopt`、`openScopeEdit`、`saveScopeEdit`
+- 计算属性：`publishedTemplates`、`boundCount`、`unboundCount`、`upgradableCount`、`queryOnlyCount`、`hasFilter`、`filteredBindings`、`bindFormIsQuery`、`newMatIsQuery`、`rebindCandidateTemplates`
+
+### frontend/src/domains/task/views/DataVersionView.vue
+
+- 函数：`resetFilters`、`focusCalVersionInput`、`resetCopyValidation`、`openCopy`、`loadList`、`bindFetchProfile`、`setFreeze`、`doCopy`
+- 计算属性：`activeVersionCount`、`frozenVersionCount`、`totalInstanceCount`、`hasFilter`、`filteredVersions`
+
+### frontend/src/domains/task/views/TaskOrgView.vue
+
+- 函数：`resetScopeFilter`、`filterOrgNode`、`loadAll`、`confirmLockToggle`、`toggleScope`
+- 计算属性：`activeTask`、`publishedScopeCount`、`unpublishedScopeCount`、`lockedScopeCount`、`hasScopeFilter`、`filteredScopes`
+
 ### frontend/src/main.ts
 
 - 引用组件：`App ← ./App.vue`
@@ -218,6 +261,10 @@
 
 - 计算属性：`resolvedLabel`、`resolvedType`
 
+### frontend/src/shared/utils/aggregatePreview.ts
+
+- 函数：`aggregatePreviewRows`
+
 ### frontend/src/shared/utils/confirmAction.ts
 
 - 函数：`confirmAction`
@@ -266,10 +313,6 @@
 
 - 函数：`setUnsaved`、`confirmDiscardIfDirty`、`loadSession`、`loadDataVersions`、`refreshOrgTree`、`ensureDesignerMetaLoaded`、`refreshTemplateCount`、`switchUser`
 
-### frontend/src/utils/aggregatePreview.ts
-
-- 函数：`aggregatePreviewRows`
-
 ### frontend/src/utils/confirmAction.ts
 
 - 函数：`confirmAction`
@@ -277,10 +320,6 @@
 ### frontend/src/utils/csvExportIntegrity.ts
 
 - 函数：`describeCsvPageMismatch`、`isCsvPageConsistent`、`collectAllDetailRows`
-
-### frontend/src/utils/fetchMapping.ts
-
-- 函数：`readText`、`resolveContractFields`、`usedSourceFields`、`sourceFieldIssue`、`unmappedContractFields`、`buildSameNameMappings`、`repairSourceFieldsByName`、`removeInvalidMappings`、`collectMappingIssues`
 
 ### frontend/src/utils/headerTree.ts
 
@@ -290,38 +329,9 @@
 
 - 函数：`nodeLabel`、`roundStateLabel`、`roundStateTagType`、`actionTypeLabel`、`actionTypeTagType`、`reportBasisLabel`、`tableTypeLabel`、`storageModeLabel`、`versionStateLabel`、`severityLabel`、`severityTagType`、`dataTypeLabel`、`queryModeLabel`、`writeStrategyLabel`、`emptyPolicyLabel`、`auditObjectTypeLabel`、`jobTypeLabel`、`jobStateLabel`、`jobStateTagType`
 
-### frontend/src/views/approval/ApprovalCenterView.vue
-
-- 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
-- 函数：`isPendingNode`、`nodeBadgeClass`、`resetFilters`、`clearSelection`、`loadList`、`onSelChange`、`quickPass`、`batchPass`、`openInlineReview`、`submitModalReview`、`openHistory`
-- 计算属性：`pendingCount`、`completedCount`、`qualifiedCount`、`compNameOptions`、`hasExtraFilter`、`displayRows`、`tableMaxHeight`、`historyModalTitle`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadList` | GET | `/materials?${params.toString()}` | `WorkspaceQueryController#listMaterials` |
-| `quickPass` | POST | `/materials/${row.relUnitGid}/review` | `ApprovalController#review` |
-| `batchPass` | POST | `/materials/batch-review` | `ApprovalController#batchReview` |
-| `openInlineReview` | GET | `/materials/${row.relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` |
-| `submitModalReview` | POST | `/materials/${reviewData.value.relUnitGid}/review` | `ApprovalController#review` |
-| `openHistory` | GET | `/materials/${row.relUnitGid}/approval-history` | `ApprovalController#approvalHistory` |
-
 ### frontend/src/views/audit/AuditLogView.vue
 
 - 引用组件：`AuditLogView ← ../../domains/job/views/AuditLogView.vue`
-
-### frontend/src/views/fetch/FetchProfileView.vue
-
-- 函数：`blockOptionLabel`、`loadAll`、`openEditor`、`addRouteRow`、`onPickBlock`、`ruleOptionsFor`、`ruleInterfaceLabel`、`ruleInvalid`、`saveProfile`、`removeProfile`
-- 计算属性：`filteredProfiles`、`routableBlocks`、`emptyCandidateTip`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadAll` | GET | `/fetch-profiles` | `FetchProfileController#listProfiles` |
-| `loadAll` | GET | `/fetch-profiles/template-blocks` | `FetchProfileController#listTemplateBlockCandidates` |
-| `openEditor` | GET | `/fetch-profiles/${row.profileGid}` | `FetchProfileController#getProfile` |
-| `saveProfile` | PUT | `/fetch-profiles/${editingGid.value}` | `FetchProfileController#updateProfile` |
-| `saveProfile` | POST | `/fetch-profiles` | `FetchProfileController#createProfile` |
-| `removeProfile` | DELETE | `/fetch-profiles/${row.profileGid}` | `FetchProfileController#deleteProfile` |
 
 ### frontend/src/views/fill/DataCompileView.vue
 
@@ -330,59 +340,6 @@
 ### frontend/src/views/fill/MaterialWorkspaceView.vue
 
 - 引用组件：`MaterialWorkspaceView ← ../../domains/fill/views/MaterialWorkspaceView.vue`
-
-### frontend/src/views/fill/QueryMaterialPanel.vue
-
-- 引用组件：`DynamicReportTable ← ../../components/DynamicReportTable.vue`
-- 函数：`enumOptions`、`modePlaceholder`、`initFromDetail`、`queryRequest`、`executeQuery`、`resetFilters`、`onSwitchBlock`、`onSingleOrgChange`、`onMultiOrgChange`、`exportExcel`、`exportCsv`
-- 计算属性：`queryBlocks`、`activeBlock`、`allowMultiOrg`、`multiOrgMode`、`queryableFields`、`exportAllFlag`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `exportExcel` | POST | `/materials/${props.detail.relUnitGid}/query/export` | `ExcelController#exportQueryExcel` |
-| `exportCsv` | POST | `/materials/${props.detail.relUnitGid}/query/export-csv` | `WorkspaceQueryController#exportQueryCsv` |
-
-### frontend/src/views/task/BindingSettingView.vue
-
-- 函数：`resetFilters`、`isQueryTemplateObj`、`isQueryVersionGid`、`templateTypeLabel`、`focusNewMatCode`、`resetNewMatValidation`、`loadData`、`onNewTemplateChange`、`openNewMaterial`、`submitNewMaterial`、`openBind`、`submitInitialBind`、`toggleValidation`、`toggleProxyFill`、`toggleIsComAnn`、`openRebind`、`runPreview`、`confirmAdopt`、`openScopeEdit`、`saveScopeEdit`
-- 计算属性：`publishedTemplates`、`boundCount`、`unboundCount`、`upgradableCount`、`queryOnlyCount`、`hasFilter`、`filteredBindings`、`bindFormIsQuery`、`newMatIsQuery`、`rebindCandidateTemplates`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadData` | GET | `/tasks/${session.activeTaskGid}/bindings` | `TaskController#listBindings` |
-| `loadData` | GET | `/templates` | `TemplateCatalogController#list` |
-| `loadData` | GET | `/tasks/${session.activeTaskGid}/scopes` | `TaskController#listScopes` |
-| `submitNewMaterial` | POST | `/tasks/${session.activeTaskGid}/materials` | `TaskController#registerMaterial` |
-| `submitInitialBind` | POST | `/tasks/${session.activeTaskGid}/bindings` | `TaskController#createBinding` |
-| `toggleValidation` | PATCH | `/bindings/${row.bindingGid}` | `TaskController#updateBinding` |
-| `toggleProxyFill` | PATCH | `/bindings/${row.bindingGid}` | `TaskController#updateBinding` |
-| `toggleIsComAnn` | PATCH | `/bindings/${row.bindingGid}` | `TaskController#updateBinding` |
-| `runPreview` | POST | `/bindings/${currentRow.value.bindingGid}/preview` | `TaskController#previewRebind` |
-| `confirmAdopt` | POST | `/bindings/${currentRow.value.bindingGid}/adopt` | `TaskController#adoptRebind` |
-| `saveScopeEdit` | PATCH | `/bindings/${currentRow.value.bindingGid}` | `TaskController#updateBinding` |
-
-### frontend/src/views/task/DataVersionView.vue
-
-- 函数：`resetFilters`、`focusCalVersionInput`、`resetCopyValidation`、`openCopy`、`loadList`、`bindFetchProfile`、`setFreeze`、`doCopy`
-- 计算属性：`activeVersionCount`、`frozenVersionCount`、`totalInstanceCount`、`hasFilter`、`filteredVersions`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadList` | GET | `/fetch-profiles` | `FetchProfileController#listProfiles` |
-| `bindFetchProfile` | PATCH | `/data-versions/${row.dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` |
-| `setFreeze` | POST | `/data-versions/${row.dataVersionGid}/${freeze ? 'freeze' : 'unfreeze'}` | `TaskController#freezeVersion` |
-| `setFreeze` | POST | `/data-versions/${row.dataVersionGid}/${freeze ? 'freeze' : 'unfreeze'}` | `TaskController#unfreezeVersion` |
-| `doCopy` | POST | `/tasks/${session.activeTaskGid}/data-versions/copy` | `TaskController#copyDataVersion` |
-
-### frontend/src/views/task/TaskOrgView.vue
-
-- 函数：`resetScopeFilter`、`filterOrgNode`、`loadAll`、`confirmLockToggle`、`toggleScope`
-- 计算属性：`activeTask`、`publishedScopeCount`、`unpublishedScopeCount`、`lockedScopeCount`、`hasScopeFilter`、`filteredScopes`
-
-| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
-|---|---|---|---|
-| `loadAll` | GET | `/tasks/${session.activeTaskGid}/scopes` | `TaskController#listScopes` |
-| `toggleScope` | PATCH | `/tasks/${session.activeTaskGid}/scopes/${row.sourceCompId}` | `TaskController#updateScope` |
 
 ### frontend/src/views/template/PublishCenterView.vue
 
