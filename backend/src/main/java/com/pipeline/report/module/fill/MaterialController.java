@@ -33,6 +33,8 @@ import java.util.*;
 public class MaterialController {
 
     private final MaterialFillService fillService;
+    // 保留旧构造签名直至 T14 拆完 MaterialController，避免触发 archunit_store 构造函数签名漂移
+    @SuppressWarnings("unused")
     private final ApprovalService approvalService;
     private final CalcAndValidateService calcService;
     private final FetchExecutionService fetchService;
@@ -145,14 +147,6 @@ public class MaterialController {
         return ApiResponse.ok(aggregationService.listAggregationCandidates(relUnitGid, blockKey));
     }
 
-    @PostMapping("/materials/{relUnitGid}/reopen")
-    public ApiResponse<Map<String, Object>> reopen(
-            @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        String reason = req != null && req.get("reason") != null ? req.get("reason").toString() : null;
-        return ApiResponse.ok(fillService.reopenCompleted(relUnitGid, reason));
-    }
-
     @PostMapping("/materials/{relUnitGid}/calculate")
     public ApiResponse<Map<String, Object>> calculate(
             @PathVariable Long relUnitGid,
@@ -251,93 +245,6 @@ public class MaterialController {
         boolean allowIncomplete = Boolean.TRUE.equals(req.get("allowIncomplete"));
         String requestId = req.get("requestId") != null ? req.get("requestId").toString() : null;
         return ApiResponse.ok(aggregationService.executeAggregate(relUnitGid, blockKey, periodKey, compIds, allowIncomplete, requestId));
-    }
-
-    @PostMapping("/materials/{relUnitGid}/submit")
-    public ApiResponse<Map<String, Object>> submit(
-            @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        String basis = req != null && req.get("reportBasis") != null ? req.get("reportBasis").toString() : "MANAGEMENT";
-        Integer expRev = req != null && req.get("expectedDataRev") != null ? Integer.parseInt(req.get("expectedDataRev").toString()) : null;
-        String reqId = req != null && req.get("requestId") != null ? req.get("requestId").toString() : null;
-        // 兼容参数不参与判定，整表是否有数据由提报事务持锁复核。
-        return ApiResponse.ok(approvalService.submit(relUnitGid, basis, expRev, false, reqId));
-    }
-
-    @PostMapping("/materials/{relUnitGid}/review")
-    public ApiResponse<Map<String, Object>> review(
-            @PathVariable Long relUnitGid,
-            @RequestBody Map<String, Object> req) {
-        String actionType = req.get("actionType").toString();
-        String reason = req.get("reason") != null ? req.get("reason").toString() : null;
-        String expectedNode = req.get("expectedNode") != null ? req.get("expectedNode").toString() : null;
-        String requestId = req.get("requestId") != null ? req.get("requestId").toString() : null;
-        return ApiResponse.ok(approvalService.review(relUnitGid, actionType, reason, expectedNode, requestId));
-    }
-
-    @PostMapping("/materials/{relUnitGid}/withdraw")
-    public ApiResponse<Map<String, Object>> withdraw(
-            @PathVariable Long relUnitGid,
-            @RequestBody(required = false) Map<String, Object> req) {
-        String requestId = req != null && req.get("requestId") != null ? req.get("requestId").toString() : null;
-        return ApiResponse.ok(approvalService.withdraw(relUnitGid, requestId));
-    }
-
-    @GetMapping("/materials/{relUnitGid}/approval-history")
-    public ApiResponse<List<Map<String, Object>>> approvalHistory(@PathVariable Long relUnitGid) {
-        return ApiResponse.ok(approvalService.listApprovalHistory(relUnitGid));
-    }
-
-    /**
-     * 批量提报 / 批量审核（A13 / Q15：按资料去重，逐实例独立原子提交，返回成功与失败逐项明细）。
-     */
-    @PostMapping("/materials/batch-review")
-    @SuppressWarnings("unchecked")
-    public ApiResponse<Map<String, Object>> batchReview(@RequestBody Map<String, Object> req) {
-        List<Object> rawIds = (List<Object>) req.getOrDefault("relUnitGids", List.of());
-        String actionType = req.get("actionType").toString();
-        String reason = req.get("reason") != null ? req.get("reason").toString() : null;
-        Set<Long> uniqueIds = new LinkedHashSet<>();
-        for (Object o : rawIds) uniqueIds.add(Long.parseLong(o.toString()));
-
-        List<Map<String, Object>> succeeded = new ArrayList<>();
-        List<Map<String, Object>> failed = new ArrayList<>();
-        for (Long id : uniqueIds) {
-            try {
-                succeeded.add(approvalService.review(id, actionType, reason, null, null));
-            } catch (BizException be) {
-                failed.add(Map.of("relUnitGid", id, "code", be.getCode(), "message", be.getMessage()));
-            }
-        }
-        return ApiResponse.ok(Map.of("total", uniqueIds.size(), "succeeded", succeeded, "failed", failed));
-    }
-
-    /**
-     * 批量整表提报（F-02：逐资料原子提报，返回成功/失败逐项明细）。
-     */
-    @PostMapping("/materials/batch-submit")
-    @SuppressWarnings("unchecked")
-    public ApiResponse<Map<String, Object>> batchSubmit(@RequestBody Map<String, Object> req) {
-        List<Object> rawIds = (List<Object>) req.getOrDefault("relUnitGids", List.of());
-        String basis = req.get("reportBasis") != null ? req.get("reportBasis").toString() : "MANAGEMENT";
-        Set<Long> uniqueIds = new LinkedHashSet<>();
-        for (Object o : rawIds) uniqueIds.add(Long.parseLong(o.toString()));
-
-        List<Map<String, Object>> results = new ArrayList<>();
-        int ok = 0;
-        for (Long id : uniqueIds) {
-            try {
-                approvalService.submit(id, basis, null, false, null);
-                results.add(Map.of("relUnitGid", id, "success", true, "message", "整张资料提报成功"));
-                ok++;
-            } catch (BizException be) {
-                results.add(Map.of("relUnitGid", id, "success", false, "message", be.getMessage()));
-            } catch (Exception ex) {
-                log.error("Batch submit failed for relUnitGid={}", id, ex);
-                results.add(Map.of("relUnitGid", id, "success", false, "message", "提报发生内部异常，请联系管理员"));
-            }
-        }
-        return ApiResponse.ok(Map.of("total", uniqueIds.size(), "successCount", ok, "failCount", uniqueIds.size() - ok, "results", results));
     }
 
     /**

@@ -4,8 +4,8 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.approval.ApprovalService;
+import com.pipeline.report.module.approval.web.ApprovalController;
 import com.pipeline.report.module.calc.CalcAndValidateService;
-import com.pipeline.report.module.fill.MaterialController;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
@@ -32,7 +32,7 @@ class ApprovalSeamTest {
     @Autowired private MaterialFillService fill;
     @Autowired private ApprovalService approval;
     @Autowired private CalcAndValidateService calc;
-    @Autowired private MaterialController materialController;
+    @Autowired private ApprovalController approvalController;
 
     @BeforeEach
     void loginAdmin() {
@@ -227,7 +227,7 @@ class ApprovalSeamTest {
         ));
 
         // 1. 批量提报（含重复 ID）：去重后 total=2，华东成功进入 MGMT_AUDIT，华北失败留在 DRAFT
-        Map<String, Object> batchSub = materialController.batchSubmit(Map.of(
+        Map<String, Object> batchSub = approvalController.batchSubmit(Map.of(
                 "relUnitGids", List.of(eastRel, eastRel, northRel),
                 "reportBasis", "MANAGEMENT"
         )).getData();
@@ -238,7 +238,7 @@ class ApprovalSeamTest {
         assertEquals("DRAFT", fill.getMaterialDetail(northRel, "BLK_A", "TASK_PERIOD", 1, 10).get("processNode"));
 
         // 2. 批量审核（PASS）：华东成功推进至 MGMT_REVIEW，华北因处于 DRAFT 报 NODE_READONLY 且不回滚华东
-        Map<String, Object> batchRev = materialController.batchReview(Map.of(
+        Map<String, Object> batchRev = approvalController.batchReview(Map.of(
                 "relUnitGids", List.of(eastRel, northRel),
                 "actionType", "PASS",
                 "reason", "批量管理初审"

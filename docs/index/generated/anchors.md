@@ -26,6 +26,36 @@
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` | `submit` | AT65 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `ApprovalUseCase` | A01 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `batchReview` | A13 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `batchSubmit` | A13 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `evaluateQualifications` | AT14 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `listApprovalHistory` | A01 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `review` | A05 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `submit` | AT65 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java` | `withdraw` | A13 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ReopenMaterialUseCase.java` | `ReopenMaterialUseCase` | A12 |
+| `backend/src/main/java/com/pipeline/report/module/approval/application/ReopenMaterialUseCase.java` | `reopenCompleted` | A12 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` | `ApprovalStateMachine` | A01 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` | `countsTowardReviewExclusion` | A06 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` | `resolveReviewTransition` | A05 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` | `resolveSubmitTransition` | A04 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` | `resolveWithdrawTransition` | A13 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` | `validateReopenTransition` | A12 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/ApprovalStateMachine.java` | `validateThreeRoleExclusion` | A06 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/QualificationEvaluator.java` | `QualificationEvaluator` | AT14 |
+| `backend/src/main/java/com/pipeline/report/module/approval/domain/QualificationEvaluator.java` | `evaluate` | A09 |
+| `backend/src/main/java/com/pipeline/report/module/approval/facade/ApprovalFacade.java` | `ApprovalFacade` | A09 |
+| `backend/src/main/java/com/pipeline/report/module/approval/infra/ApprovalActionRepository.java` | `ApprovalActionRepository` | A09 |
+| `backend/src/main/java/com/pipeline/report/module/approval/infra/ApprovalRoundRepository.java` | `ApprovalRoundRepository` | A01 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `ApprovalController` | A01 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `approvalHistory` | A01 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `batchReview` | A13 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `batchSubmit` | A13 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `reopen` | A12 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `review` | A05 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `submit` | AT65 |
+| `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `withdraw` | A13 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `submissionMustIgnoreStaleHasDataAfterLastRowDeletion` | AT65 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `submitWaitsForInFlightDeletionBeforeLookingForBusinessData` | AT65 |
 

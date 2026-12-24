@@ -54,3 +54,5 @@ T12 同步说明　查询和 CSV 导出仍由 `MaterialController` 提供。填�
 <!-- Wave 0 门禁基线同步：完成 P0-02 受控流式 CSV 导出端点登记与关联工作台视图 TS noImplicitReturns 校准。 -->
 
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
+
+<!-- Wave 2 T13 同步：关联共享入口 MaterialController 已迁出 7 个审批端点至 ApprovalController，本域业务规则无变更。 -->

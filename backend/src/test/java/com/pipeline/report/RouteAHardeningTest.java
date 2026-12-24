@@ -3,6 +3,7 @@ package com.pipeline.report;
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.approval.ApprovalService;
+import com.pipeline.report.module.approval.application.ReopenMaterialUseCase;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.excel.ExcelService;
 import com.pipeline.report.module.fill.MaterialController;
@@ -56,6 +57,7 @@ class RouteAHardeningTest {
     @Autowired private MaterialFillService fillService;
     @Autowired private MaterialController materialController;
     @Autowired private ApprovalService approvalService;
+    @Autowired private ReopenMaterialUseCase reopenMaterialUseCase;
     @Autowired private CalcAndValidateService calcService;
     @Autowired private ExcelService excelService;
     @Autowired private JobAndAuditController jobAndAuditController;
@@ -353,10 +355,10 @@ class RouteAHardeningTest {
             )));
 
             // 已办结重开：缺少原因拦截
-            assertThrows(BizException.class, () -> fillService.reopenCompleted(eastRel, "  "));
+            assertThrows(BizException.class, () -> reopenMaterialUseCase.reopenCompleted(eastRel, "  "));
 
             // 已办结重开（带原因）：立即退回 DRAFT、旧轮次 INVALIDATED、取数资格失效、且整版本冻结下自动带 FREEZE_OVERRIDE=1 可改数
-            Map<String, Object> reopenRes = fillService.reopenCompleted(eastRel, "资产原值口径核减需重报");
+            Map<String, Object> reopenRes = reopenMaterialUseCase.reopenCompleted(eastRel, "资产原值口径核减需重报");
             assertEquals("DRAFT", reopenRes.get("processNode"));
             assertEquals(true, reopenRes.get("freezeOverride"));
             assertFalse(approvalService.evaluateQualification(eastRel).isQualified());

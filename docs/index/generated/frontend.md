@@ -95,11 +95,11 @@
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
 | `loadList` | GET | `/materials?${params.toString()}` | `MaterialController#listMaterials` |
-| `quickPass` | POST | `/materials/${row.relUnitGid}/review` | `MaterialController#review` |
-| `batchPass` | POST | `/materials/batch-review` | `MaterialController#batchReview` |
+| `quickPass` | POST | `/materials/${row.relUnitGid}/review` | `ApprovalController#review` |
+| `batchPass` | POST | `/materials/batch-review` | `ApprovalController#batchReview` |
 | `openInlineReview` | GET | `/materials/${row.relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` |
-| `submitModalReview` | POST | `/materials/${reviewData.value.relUnitGid}/review` | `MaterialController#review` |
-| `openHistory` | GET | `/materials/${row.relUnitGid}/approval-history` | `MaterialController#approvalHistory` |
+| `submitModalReview` | POST | `/materials/${reviewData.value.relUnitGid}/review` | `ApprovalController#review` |
+| `openHistory` | GET | `/materials/${row.relUnitGid}/approval-history` | `ApprovalController#approvalHistory` |
 
 ### frontend/src/views/audit/AuditLogView.vue
 
@@ -137,8 +137,8 @@
 | `exportMerged` | POST | `/materials/export-merged` | `ExcelController#exportMerged` |
 | `freezeSingle` | POST | `/materials/${row.relUnitGid}/freeze` | `MaterialFillController#freeze` |
 | `unfreezeSingle` | POST | `/materials/${row.relUnitGid}/unfreeze` | `MaterialFillController#unfreeze` |
-| `reopenCompletedSingle` | POST | `/materials/${row.relUnitGid}/reopen` | `MaterialController#reopen` |
-| `confirmBatchSubmit` | POST | `/materials/batch-submit` | `MaterialController#batchSubmit` |
+| `reopenCompletedSingle` | POST | `/materials/${row.relUnitGid}/reopen` | `ApprovalController#reopen` |
+| `confirmBatchSubmit` | POST | `/materials/batch-submit` | `ApprovalController#batchSubmit` |
 | `confirmBatchFetch` | POST | `/materials/batch-fetch` | `MaterialController#batchFetch` |
 | `openGroupPreview` | GET | `/materials/${target.relUnitGid}/all-blocks` | `MaterialController#getAllBlocks` |
 
@@ -162,10 +162,10 @@
 | `toggleNoBusiness` | POST | `/materials/${relUnitGid.value}/business-state` | `MaterialFillController#setBusinessState` |
 | `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#freeze` |
 | `toggleFreeze` | POST | `/materials/${relUnitGid.value}/${freeze ? 'freeze' : 'unfreeze'}` | `MaterialFillController#unfreeze` |
-| `reopenCompletedMaterial` | POST | `/materials/${relUnitGid.value}/reopen` | `MaterialController#reopen` |
+| `reopenCompletedMaterial` | POST | `/materials/${relUnitGid.value}/reopen` | `ApprovalController#reopen` |
 | `reviewCopiedAgg` | POST | `/materials/${relUnitGid.value}/review-copied-aggregation` | `MaterialFillController#reviewCopiedAggregation` |
-| `doSubmit` | POST | `/materials/${relUnitGid.value}/submit` | `MaterialController#submit` |
-| `doWithdraw` | POST | `/materials/${relUnitGid.value}/withdraw` | `MaterialController#withdraw` |
+| `doSubmit` | POST | `/materials/${relUnitGid.value}/submit` | `ApprovalController#submit` |
+| `doWithdraw` | POST | `/materials/${relUnitGid.value}/withdraw` | `ApprovalController#withdraw` |
 | `runFetchPreview` | POST | `/materials/${relUnitGid.value}/fetch/preview` | `MaterialController#previewFetch` |
 | `commitFetch` | POST | `/executions/${fetchPreview.value.execGid}/commit` | `MaterialController#commitFetch` |
 | `openAggDialog` | GET | `/materials/${relUnitGid.value}/aggregate/candidates` | `MaterialController#listAggregateCandidates` |
@@ -176,7 +176,7 @@
 | `exportCsv` | GET | `/materials/${snapshot.relUnitGid}` | `MaterialController#getMaterial` |
 | `onFileSelect` | POST | `/materials/${relUnitGid.value}/import/preview?${qs.toString()}` | `ExcelController#previewImport` |
 | `commitImport` | POST | `/import-executions/${importPreview.value.execGid}/commit` | `ExcelController#commitImport` |
-| `openHistory` | GET | `/materials/${relUnitGid.value}/approval-history` | `MaterialController#approvalHistory` |
+| `openHistory` | GET | `/materials/${relUnitGid.value}/approval-history` | `ApprovalController#approvalHistory` |
 
 ### frontend/src/views/fill/QueryMaterialPanel.vue
 
