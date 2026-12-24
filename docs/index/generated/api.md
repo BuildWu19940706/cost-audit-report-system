@@ -112,12 +112,12 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| GET | `/api/v1/auth/me` | `MetaQueryController#me` | `authAdapter.listAllUsers`<br>`orgAdapter.getOrg`<br>`orgAdapter.listSelfAndDescendants` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
-| GET | `/api/v1/meta/enums` | `MetaQueryController#listEnums` | — | `frontend/src/stores/session.ts#loadSession` |
-| GET | `/api/v1/meta/system-fields` | `MetaQueryController#listSystemFields` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+| GET | `/api/v1/auth/me` | `MetaQueryController#me` | `authAdapter.listAllUsers`<br>`orgAdapter.getOrg`<br>`orgAdapter.listSelfAndDescendants` | `frontend/src/stores/auth.store.ts#loadMe`<br>`frontend/src/stores/auth.store.ts#refreshOrgTree` |
+| GET | `/api/v1/meta/enums` | `MetaQueryController#listEnums` | — | `frontend/src/stores/meta.store.ts#loadEnums` |
+| GET | `/api/v1/meta/system-fields` | `MetaQueryController#listSystemFields` | — | `frontend/src/stores/meta.store.ts#ensureDesignerMetaLoaded` |
 | GET | `/api/v1/orgs/manageable` | `MetaQueryController#manageableOrgs` | `orgAdapter.listSelfAndDescendants` | — |
-| GET | `/api/v1/orgs/tree` | `MetaQueryController#orgTree` | `orgAdapter.listAllActiveOrgs` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshOrgTree` |
-| GET | `/api/v1/resources` | `MetaQueryController#listResources` | — | `frontend/src/stores/session.ts#ensureDesignerMetaLoaded` |
+| GET | `/api/v1/orgs/tree` | `MetaQueryController#orgTree` | `orgAdapter.listAllActiveOrgs` | `frontend/src/stores/auth.store.ts#loadOrgTree`<br>`frontend/src/stores/auth.store.ts#refreshOrgTree` |
+| GET | `/api/v1/resources` | `MetaQueryController#listResources` | — | `frontend/src/stores/meta.store.ts#ensureDesignerMetaLoaded` |
 
 ## OpsTemplateRebuildController
 
@@ -149,10 +149,10 @@
 | PATCH | `/api/v1/data-versions/{dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` | `taskAndVersionService.bindFetchProfile` | `frontend/src/views/task/DataVersionView.vue#bindFetchProfile` |
 | POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
 | POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
-| GET | `/api/v1/tasks` | `TaskController#listTasks` | `taskAndVersionService.listTasks` | `frontend/src/stores/session.ts#loadSession` |
+| GET | `/api/v1/tasks` | `TaskController#listTasks` | `taskAndVersionService.listTasks` | `frontend/src/stores/context.store.ts#loadTasks` |
 | GET | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#listBindings` | `taskBindingService.listTaskBindings` | `frontend/src/views/task/BindingSettingView.vue#loadData` |
 | POST | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#createBinding` | `taskBindingService.createInitialBinding` | `frontend/src/views/task/BindingSettingView.vue#submitInitialBind` |
-| GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | `taskAndVersionService.listDataVersions` | `frontend/src/stores/session.ts#loadDataVersions` |
+| GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | `taskAndVersionService.listDataVersions` | `frontend/src/stores/context.store.ts#loadDataVersions` |
 | POST | `/api/v1/tasks/{taskGid}/data-versions/copy` | `TaskController#copyDataVersion` | `taskAndVersionService.copyDataVersion` | `frontend/src/views/task/DataVersionView.vue#doCopy` |
 | POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` | `taskBindingService.registerNewMaterial` | `frontend/src/views/task/BindingSettingView.vue#submitNewMaterial` |
 | GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` | `taskAndVersionService.listTaskScopes` | `frontend/src/views/task/BindingSettingView.vue#loadData`<br>`frontend/src/views/task/TaskOrgView.vue#loadAll` |
@@ -166,7 +166,7 @@
 |---|---|---|---|---|
 | GET | `/api/v1/templates` | `TemplateCatalogController#list` | `catalogService.listTemplates` | `frontend/src/views/task/BindingSettingView.vue#loadData`<br>`frontend/src/views/template/TemplateCenterView.vue#loadTemplates`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#loadVersion` |
 | POST | `/api/v1/templates` | `TemplateCatalogController#create` | `catalogService.createTemplate` | `frontend/src/views/template/TemplateCenterView.vue#submitCreate` |
-| GET | `/api/v1/templates/count` | `TemplateCatalogController#count` | `catalogService.countTemplates` | `frontend/src/stores/session.ts#loadSession`<br>`frontend/src/stores/session.ts#refreshTemplateCount` |
+| GET | `/api/v1/templates/count` | `TemplateCatalogController#count` | `catalogService.countTemplates` | `frontend/src/stores/meta.store.ts#refreshTemplateCount` |
 | GET | `/api/v1/templates/publish-overview` | `TemplateCatalogController#publishOverview` | `catalogService.getPublishOverview` | `frontend/src/views/template/PublishCenterView.vue#loadOverview` |
 | GET | `/api/v1/templates/types` | `TemplateCatalogController#listTypes` | `catalogService.listCustomTypes` | `frontend/src/views/template/TemplateCenterView.vue#loadReportTypes` |
 | POST | `/api/v1/templates/types` | `TemplateCatalogController#createType` | `catalogService.createCustomType` | `frontend/src/views/template/TemplateCenterView.vue#addReportType` |

@@ -44,23 +44,74 @@
 
 - 函数：`isDynamicImportError`
 
-### frontend/src/stores/session.ts
+### frontend/src/shared/http/download.ts
 
-- 函数：`setUnsaved`、`confirmDiscardIfDirty`、`loadSession`、`loadDataVersions`、`refreshOrgTree`、`ensureDesignerMetaLoaded`、`refreshTemplateCount`、`switchUser`
+- 函数：`readHeader`、`sanitizeFilename`、`parseContentDispositionFilename`、`isJsonContentType`、`resolveBlobResponse`、`triggerBrowserDownload`、`downloadFile`
+
+### frontend/src/shared/http/http.ts
+
+- 函数：`registerAuthHeaderProvider`、`registerErrorNotifier`、`readRuntimeEnv`、`isDemoAuthFallbackAllowed`、`resolveAuthHeaderUser`、`isRecord`、`extractIssues`、`normalizeApiError`、`normalizeAxiosError`、`isApiEnvelope`、`notifyIfRegistered`、`unwrapResponse`、`httpRequest`、`httpGet`、`httpPost`、`httpPut`、`httpPatch`、`httpDelete`
+
+### frontend/src/shared/types/index.ts
+
+- 函数：`isApiError`
+
+### frontend/src/shared/ui/JobProgressBar.vue
+
+- 引用组件：`StatusBadge ← ./StatusBadge.vue`
+- 计算属性：`clampedPercentage`、`progressStatus`、`resolvedJobType`、`rowCounterText`
+
+### frontend/src/shared/ui/StatusBadge.vue
+
+- 计算属性：`resolvedLabel`、`resolvedType`
+
+### frontend/src/shared/utils/confirmAction.ts
+
+- 函数：`confirmAction`
+
+### frontend/src/shared/utils/decimalFormat.ts
+
+- 函数：`parseSignedInt`、`normalizeScale`、`stripLeadingZeros`、`isAllZeros`、`addOneToDigitString`、`roundHalfUp`、`groupThousands`、`formatDecimalString`
+
+### frontend/src/shared/utils/labels.ts
+
+- 函数：`nodeLabel`、`nodeTagType`、`roundStateLabel`、`roundStateTagType`、`actionTypeLabel`、`actionTypeTagType`、`reportBasisLabel`、`tableTypeLabel`、`storageModeLabel`、`versionStateLabel`、`versionStateTagType`、`severityLabel`、`severityTagType`、`dataTypeLabel`、`queryModeLabel`、`writeStrategyLabel`、`emptyPolicyLabel`、`auditObjectTypeLabel`、`jobTypeLabel`、`jobStateLabel`、`jobStateTagType`
+
+### frontend/src/stores/auth.store.ts
+
+- 函数：`readInitialUsername`、`loadMe`、`loadOrgTree`、`loadAuth`、`refreshOrgTree`、`setCurrentUsername`、`switchUser`
 
 | 所在函数 | HTTP | 请求路径 | 后端处理方法 |
 |---|---|---|---|
-| `loadSession` | GET | `/auth/me` | `MetaQueryController#me` |
-| `loadSession` | GET | `/tasks` | `TaskController#listTasks` |
-| `loadSession` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
-| `loadSession` | GET | `/meta/enums` | `MetaQueryController#listEnums` |
-| `loadSession` | GET | `/templates/count` | `TemplateCatalogController#count` |
-| `loadDataVersions` | GET | `/tasks/${this.activeTaskGid}/data-versions` | `TaskController#listDataVersions` |
+| `loadMe` | GET | `/auth/me` | `MetaQueryController#me` |
+| `loadOrgTree` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
 | `refreshOrgTree` | GET | `/auth/me` | `MetaQueryController#me` |
 | `refreshOrgTree` | GET | `/orgs/tree` | `MetaQueryController#orgTree` |
+
+### frontend/src/stores/context.store.ts
+
+- 函数：`readStorage`、`resolveDirtyLabel`、`setUnsaved`、`registerDirtyGuard`、`unregisterDirtyGuard`、`confirmLeaveIfDirty`、`setActiveTaskGid`、`setActiveDataVersionGid`、`loadTasks`、`loadDataVersions`
+- 计算属性：`hasDirtyState`
+
+| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
+|---|---|---|---|
+| `loadTasks` | GET | `/tasks` | `TaskController#listTasks` |
+| `loadDataVersions` | GET | `/tasks/${activeTaskGid.value}/data-versions` | `TaskController#listDataVersions` |
+
+### frontend/src/stores/meta.store.ts
+
+- 函数：`loadEnums`、`refreshTemplateCount`、`loadBaseMeta`、`ensureDesignerMetaLoaded`、`resetDesignerMeta`
+
+| 所在函数 | HTTP | 请求路径 | 后端处理方法 |
+|---|---|---|---|
+| `loadEnums` | GET | `/meta/enums` | `MetaQueryController#listEnums` |
+| `refreshTemplateCount` | GET | `/templates/count` | `TemplateCatalogController#count` |
 | `ensureDesignerMetaLoaded` | GET | `/meta/system-fields` | `MetaQueryController#listSystemFields` |
 | `ensureDesignerMetaLoaded` | GET | `/resources` | `MetaQueryController#listResources` |
-| `refreshTemplateCount` | GET | `/templates/count` | `TemplateCatalogController#count` |
+
+### frontend/src/stores/session.ts
+
+- 函数：`setUnsaved`、`confirmDiscardIfDirty`、`loadSession`、`loadDataVersions`、`refreshOrgTree`、`ensureDesignerMetaLoaded`、`refreshTemplateCount`、`switchUser`
 
 ### frontend/src/utils/aggregatePreview.ts
 
