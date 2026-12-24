@@ -1,6 +1,7 @@
 package com.pipeline.report.module.template.application;
 
 import com.pipeline.report.adapter.port.MenuAuthPort;
+import com.pipeline.report.common.BizException;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.module.template.domain.DefinitionCanonicalizer;
 import com.pipeline.report.module.template.domain.FetchPlanValidator;
@@ -10,7 +11,6 @@ import com.pipeline.report.module.template.domain.ValidationIssue;
 import com.pipeline.report.module.template.infra.TemplateDefinitionRepository;
 import com.pipeline.report.module.template.infra.TemplateRepository;
 import com.pipeline.report.module.template.infra.TemplateVersionRepository;
-import com.pipeline.report.common.BizException;
 import com.pipeline.report.shared.identity.UserContext;
 import com.pipeline.report.shared.jdbc.JsonCodec;
 import lombok.RequiredArgsConstructor;
@@ -25,11 +25,11 @@ import java.util.*;
  * 模板两段式防竞态发布应用服务（M18 / F02 / AT02 / AT24）：
  * <ol>
  *   <li><b>阶段 A（事务外）</b>：菜单鉴权 → 同 {@code requestId} 幂等快路径 → 预加载上下文并运行纯内存
- *       {@link TemplateCheckEngine} 全量校验与已绑定取数方案路由校验；</li>
- *   <li><b>阶段 B（{@link TransactionTemplate} 短事务）</b>：{@code SELECT ... FOR UPDATE} 锁定版本行 →
- *       复核幂等请求与 {@code DRAFT_REV} 未漂移 → 复核外部依赖版本与已绑定取数方案路由 →
- *       计算基于 {@link DefinitionCanonicalizer} + {@link JsonCodec} 的 {@code BigDecimal} 确定性定义哈希 →
- *       CAS 更新为 {@code PUBLISHED} 并推进主档最新指针与写审计日志。</li>
+ *       {@link TemplateCheckEngine} 全量校验，同时采集全部外部依赖（含传递依赖）版本集合与已绑定取数方案完整路由签名快照；</li>
+ *   <li><b>阶段 B（{@link TransactionTemplate} 短事务）</b>：将 {@code 本版本 TMPL_VERSION_GID ∪ 外部依赖 TMPL_VERSION_GID}
+ *       去重并按升序一次性 {@code SELECT ... FOR UPDATE} 加行锁（防互引成环与死锁）→ 锁后重验幂等、{@code DRAFT_REV}、
+ *       外部依赖版本/传递边与取数方案路由签名均未发生并发漂移 → 计算基于 {@link DefinitionCanonicalizer} + {@link JsonCodec}
+ *       的 {@code BigDecimal} 确定性定义哈希 → CAS 更新为 {@code PUBLISHED} 并推进主档指针与写审计日志。</li>
  * </ol>
  */
 // @feature template-publish @rule M18
@@ -53,11 +53,19 @@ public class TemplatePublishService {
      */
     // @feature template-publish @rule AT02
     public Map<String, Object> publishDraft(Long tmplVersionGid, Integer expectedDraftRev, String requestId) {
+        return publishDraftWithHook(tmplVersionGid, expectedDraftRev, requestId, null);
+    }
+
+    /**
+     * 两段式发布核心实现；{@code afterPrecheckHook} 仅用于接缝测试在阶段 A 校验通过后、阶段 B 持锁前注入并发交错。
+     */
+    public Map<String, Object> publishDraftWithHook(Long tmplVersionGid, Integer expectedDraftRev,
+                                                    String requestId, Runnable afterPrecheckHook) {
         authPort.requireMenu("TEMPLATE_PUBLISH");
         String user = UserContext.require().getUsername();
         String reqId = (requestId != null && !requestId.isBlank()) ? requestId : ("PUB-" + UUID.randomUUID());
 
-        // 阶段 A（事务外）：版本初查、幂等快路径与全量纯内存校验
+        // 阶段 A（事务外）：版本初查、幂等快路径、全量纯内存校验与依赖/路由快照采集
         TemplateVersionRepository.VersionLockRow initialVer = versionRepository.findVersionStateRow(tmplVersionGid)
                 .orElseThrow(() -> new BizException("NOT_FOUND", "模板版本不存在: " + tmplVersionGid));
         long tmplGid = initialVer.tmplGid();
@@ -82,16 +90,34 @@ public class TemplatePublishService {
         Map<String, Object> precheckDetail = draftService.getVersionDetail(tmplVersionGid);
         TemplateCheckContext precheckCtx = draftService.buildCheckContext(precheckDetail, false);
         assertCheckPassed(checkEngine.check(precheckCtx));
-        assertRoutedFetchPlansPresent(tmplVersionGid, tmplGid);
+        String precheckRouteSignature = verifyAndSnapshotRoutedFetchPlans(tmplVersionGid, tmplGid);
 
-        // 记录阶段 A 时点引用的外部模板已发布版本号，供阶段 B 持锁后核查并发漂移
+        // 收集本版本涉及的全部外部依赖（含传递依赖）的模板→最新已发布版本映射与传递边
         Map<Long, Long> precheckExtVersions = new LinkedHashMap<>();
         precheckCtx.externalTemplates().forEach((extGid, snap) -> precheckExtVersions.put(extGid, snap.latestVersionGid()));
+        Map<Long, Set<Long>> precheckExtEdges = precheckCtx.externalTemplateEdges();
 
-        // 阶段 B（短事务）：FOR UPDATE 锁版本行、重验 DRAFT_REV / 外部依赖 / 取数路由、CAS 发布
+        // 构造待加行锁的全部版本 GID 集合（本版本 ∪ 外部依赖版本），后续按升序一次性 FOR UPDATE
+        Set<Long> versionGidsToLock = new LinkedHashSet<>();
+        versionGidsToLock.add(tmplVersionGid);
+        for (Long extVerGid : precheckExtVersions.values()) {
+            if (extVerGid != null) {
+                versionGidsToLock.add(extVerGid);
+            }
+        }
+
+        if (afterPrecheckHook != null) {
+            afterPrecheckHook.run();
+        }
+
+        // 阶段 B（短事务）：升序锁本版本及全部外部依赖版本行 → 锁后二次复验 → 计算 BigDecimal 哈希并 CAS 发布
         Long publishedVerGid = transactionTemplate.execute(status -> {
-            TemplateVersionRepository.VersionLockRow locked = versionRepository.lockVersionForUpdate(tmplVersionGid)
-                    .orElseThrow(() -> new BizException("NOT_FOUND", "模板版本不存在: " + tmplVersionGid));
+            Map<Long, TemplateVersionRepository.VersionLockRow> lockedRows =
+                    versionRepository.lockVersionsForUpdateInOrder(versionGidsToLock);
+            TemplateVersionRepository.VersionLockRow locked = lockedRows.get(tmplVersionGid);
+            if (locked == null) {
+                throw new BizException("NOT_FOUND", "模板版本不存在: " + tmplVersionGid);
+            }
 
             // 锁后重查同 requestId 幂等记录（处理多线程并发携带同一 requestId 发布）
             Optional<TemplateVersionRepository.PublishedRequestRecord> lockedIdemp =
@@ -107,18 +133,33 @@ public class TemplatePublishService {
                 throw new BizException("REV_CONFLICT", "模板草稿在发布校验期间被并发修改，请刷新后重试", null, true);
             }
 
-            // 锁后重验外部依赖模板版本是否发生并发漂移
+            // 锁后重验外部依赖版本（含传递依赖）处于合法已发布态且未发生并发漂移或互引成环
             if (!precheckExtVersions.isEmpty()) {
+                for (Map.Entry<Long, Long> entry : precheckExtVersions.entrySet()) {
+                    Long extVerGid = entry.getValue();
+                    if (extVerGid == null) continue;
+                    TemplateVersionRepository.VersionLockRow extLocked = lockedRows.get(extVerGid);
+                    if (extLocked == null || !"PUBLISHED".equals(extLocked.versionState())) {
+                        throw new BizException("REV_CONFLICT", "外部依赖模板版本状态已变更，请刷新后重新校验并发布", null, true);
+                    }
+                }
                 Map<Long, Long> currentExtVersions = templateRepository.findLatestVersionGids(precheckExtVersions.keySet());
                 if (!precheckExtVersions.equals(currentExtVersions)) {
-                    Map<String, Object> freshDetail = draftService.getVersionDetail(tmplVersionGid);
-                    TemplateCheckContext freshCtx = draftService.buildCheckContext(freshDetail, false);
-                    assertCheckPassed(checkEngine.check(freshCtx));
+                    throw new BizException("REV_CONFLICT", "外部依赖模板已发布新版本，请刷新后重新校验并发布", null, true);
+                }
+                for (Map.Entry<Long, Set<Long>> edgeEntry : precheckExtEdges.entrySet()) {
+                    Set<Long> currentTargets = definitionRepository.findPublishedExternalTargets(edgeEntry.getKey());
+                    if (!Objects.equals(edgeEntry.getValue(), currentTargets)) {
+                        throw new BizException("REV_CONFLICT", "外部依赖模板的传递引用关系发生并发变更，请刷新后重试", null, true);
+                    }
                 }
             }
 
-            // 锁后重验已绑定取数方案路由未发生漂移
-            assertRoutedFetchPlansPresent(tmplVersionGid, tmplGid);
+            // 锁后重验已绑定取数方案路由存在性及其完整路由签名快照未发生并发漂移
+            String lockedRouteSignature = verifyAndSnapshotRoutedFetchPlans(tmplVersionGid, tmplGid);
+            if (!Objects.equals(precheckRouteSignature, lockedRouteSignature)) {
+                throw new BizException("REV_CONFLICT", "已绑定取数方案路由或接口资源状态在发布期间发生变更，请刷新后重新校验并发布", null, true);
+            }
 
             Map<String, Object> snapshot = draftService.getVersionDetail(tmplVersionGid);
             String defHash = computeDefinitionHash(snapshot);
@@ -159,35 +200,58 @@ public class TemplatePublishService {
                 .map(TemplateDraftService::toCommonIssue)
                 .toList();
         if (!blocking.isEmpty()) {
-            throw new com.pipeline.report.common.BizException(
-                    "VALIDATION_ERROR", "模板发布检查未通过，请解决阻断项后再发布", blocking);
+            throw new BizException("VALIDATION_ERROR", "模板发布检查未通过，请解决阻断项后再发布", blocking);
         }
     }
 
-    private void assertRoutedFetchPlansPresent(Long verGid, Long tmplGid) {
+    /**
+     * 校验已绑定取数方案路由的目标数据块/规则均存在，并产出包含路由项、目标取数规则策略、映射与接口资源启用态的确定性签名快照。
+     */
+    private String verifyAndSnapshotRoutedFetchPlans(Long verGid, Long tmplGid) {
         List<TemplateCheckContext.RoutedFetchPlanRef> refs = definitionRepository.findRoutedFetchPlansByTemplate(tmplGid);
-        if (refs.isEmpty()) return;
+        List<TemplateDefinitionRepository.FetchPlanRouteDetail> routeDetails =
+                definitionRepository.listFetchPlanRouteDetails(verGid);
 
-        // 构造目标版本当前存在的块与取数规则集合，复用纯领域 FetchPlanValidator
-        List<Map<String, String>> planRows = definitionRepository.listFetchPlanKeys(verGid);
-        Map<String, Set<String>> planKeysByBlock = new LinkedHashMap<>();
-        for (TemplateCheckContext.RoutedFetchPlanRef ref : refs) {
-            if (ref.blockKey() != null && definitionRepository.existsBlock(verGid, ref.blockKey())) {
-                planKeysByBlock.computeIfAbsent(ref.blockKey(), k -> new LinkedHashSet<>());
+        if (!refs.isEmpty()) {
+            Map<String, Set<String>> planKeysByBlock = new LinkedHashMap<>();
+            for (TemplateCheckContext.RoutedFetchPlanRef ref : refs) {
+                if (ref.blockKey() != null && definitionRepository.existsBlock(verGid, ref.blockKey())) {
+                    planKeysByBlock.computeIfAbsent(ref.blockKey(), k -> new LinkedHashSet<>());
+                }
+            }
+            for (TemplateDefinitionRepository.FetchPlanRouteDetail d : routeDetails) {
+                planKeysByBlock.computeIfAbsent(d.blockKey(), k -> new LinkedHashSet<>()).add(d.planKey());
+            }
+
+            List<ValidationIssue> missingIssues = fetchPlanValidator.validateRoutedPlans(planKeysByBlock, refs);
+            if (!missingIssues.isEmpty()) {
+                List<String> missingMsgs = missingIssues.stream().map(ValidationIssue::message).toList();
+                throw new BizException("FETCH_PLAN_MISSING",
+                        "模板发布被阻断：取数方案路由引用的规则在待发布版本中不存在 "
+                                + TemplateDraftService.summarizeRefs(missingMsgs)
+                                + "；请保留同名规则，或先在取数方案中调整路由后再发布");
             }
         }
-        for (Map<String, String> row : planRows) {
-            planKeysByBlock.computeIfAbsent(row.get("blockKey"), k -> new LinkedHashSet<>()).add(row.get("planKey"));
-        }
 
-        List<ValidationIssue> missingIssues = fetchPlanValidator.validateRoutedPlans(planKeysByBlock, refs);
-        if (!missingIssues.isEmpty()) {
-            List<String> missingMsgs = missingIssues.stream().map(ValidationIssue::message).toList();
-            throw new BizException("FETCH_PLAN_MISSING",
-                    "模板发布被阻断：取数方案路由引用的规则在待发布版本中不存在 "
-                            + TemplateDraftService.summarizeRefs(missingMsgs)
-                            + "；请保留同名规则，或先在取数方案中调整路由后再发布");
-        }
+        Map<String, Object> sigPayload = new LinkedHashMap<>();
+        sigPayload.put("routedRefs", refs.stream().map(r -> Map.of(
+                "profileGid", r.profileGid() != null ? r.profileGid() : -1L,
+                "blockKey", r.blockKey() != null ? r.blockKey() : "",
+                "planKey", r.planKey() != null ? r.planKey() : ""
+        )).toList());
+        sigPayload.put("planDetails", routeDetails.stream().map(d -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("blockKey", d.blockKey());
+            m.put("planKey", d.planKey());
+            m.put("resourceGid", d.resourceGid());
+            m.put("resourceCode", d.resourceCode());
+            m.put("resourceEnabled", d.resourceEnabled());
+            m.put("writeStrategy", d.writeStrategy());
+            m.put("emptyPolicy", d.emptyPolicy());
+            m.put("mappingsJson", d.mappingsJson());
+            return m;
+        }).toList());
+        return JsonCodec.sha256(DefinitionCanonicalizer.canonicalize(sigPayload));
     }
 
     private Map<String, Object> verifyAndReplayIdempotent(

@@ -106,7 +106,7 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 - 空集策略与写入策略组合：`CLEAR_FIELDS_WRITE + CLEAR_SCOPE` 仍可保存，设计器提示"规格 §8.1 遇成功空集保留原数据"，运行时按 KEEP 执行（CR-018）；不要在保存期拦截该组合。
 - 规则列表提供「默认」单选：同块有规则时必须有且仅有一条默认规则（`FETCH_PLAN.IS_DEFAULT`），未显式指定时保存自动取第一条；编码为空、同块编码重复或存在多条默认直接拒绝（`VALIDATION_ERROR` / `DUPLICATE_KEY`）。
 - `TemplateDraftService#ensureReferencedRuleKeysKept`：保存草稿前比对旧规则编码，被取数方案引用的 `(模板, 块, 规则编码)` 消失（改名或删除均表现为旧编码消失）→ `FETCH_PLAN_REFERENCED` 并列出引用方案，需先在取数方案中改选规则。
-- `TemplatePublishService#assertRoutedFetchPlansPresent`（复用 `FetchPlanValidator#validateRoutedPlans`）：发布前校验方案引用的数据块与规则在待发布版本存在，缺失 → `FETCH_PLAN_MISSING` 硬阻断，避免"最新已发布版取不到数"。
+- `TemplatePublishService#verifyAndSnapshotRoutedFetchPlans`（复用 `FetchPlanValidator#validateRoutedPlans`）：发布前校验方案引用的数据块与规则在待发布版本存在并生成路由签名快照，缺失 → `FETCH_PLAN_MISSING` 硬阻断，锁后路由漂移 → `REV_CONFLICT` 拒止，避免"最新已发布版取不到数"。
 
 ## 来源变量期间选项（CR-010）
 

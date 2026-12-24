@@ -9,6 +9,7 @@ import com.pipeline.report.module.template.domain.DefinitionCanonicalizer;
 import com.pipeline.report.module.template.domain.TemplateCheckContext;
 import com.pipeline.report.module.template.domain.TemplateCheckEngine;
 import com.pipeline.report.module.template.domain.ValidationIssue;
+import com.pipeline.report.module.template.facade.EntityCatalogMeta;
 import com.pipeline.report.module.template.facade.TemplateDefinition;
 import com.pipeline.report.module.template.facade.TemplateFacade;
 import com.pipeline.report.shared.error.BizException;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
@@ -45,6 +47,7 @@ class TemplateValidateAndPublishSeamTest {
     @Autowired private TemplateDraftService draftService;
     @Autowired private TemplatePublishService publishService;
     @Autowired private TemplateFacade templateFacade;
+    @Autowired private JdbcTemplate jdbc;
 
     private final TemplateCheckEngine checkEngine = new TemplateCheckEngine();
 
@@ -286,12 +289,128 @@ class TemplateValidateAndPublishSeamTest {
                 publishService.publishDraft(verGid, rev2 + 99, sameReqId));
         assertEquals("DUPLICATE_KEY", dupEx.getCode());
 
-        // TemplateFacade 不可变快照读取验证
+        // TemplateFacade 深不可变快照验证：顶层与嵌套 Map/List 均不可变
         TemplateDefinition def = templateFacade.getVersionDefinition(verGid);
         assertEquals("PUBLISHED", def.versionState());
         assertTrue(def.isPublished());
         assertFalse(templateFacade.isQueryOnlyVersion(verGid));
+        assertThrows(UnsupportedOperationException.class, () -> def.manifest().put("tamper", "x"));
         assertThrows(UnsupportedOperationException.class, () -> def.blocks().clear());
-        assertFalse(templateFacade.listEntityDataCatalogs().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> def.blocks().get(0).put("blockName", "篡改"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> nestedFields = (List<Map<String, Object>>) def.blocks().get(0).get("fields");
+        assertThrows(UnsupportedOperationException.class, () -> nestedFields.add(Map.of()));
+        assertThrows(UnsupportedOperationException.class, () -> nestedFields.get(0).put("fieldName", "篡改"));
+
+        List<EntityCatalogMeta> catalogs = templateFacade.listEntityDataCatalogs();
+        assertFalse(catalogs.isEmpty());
+        EntityCatalogMeta firstCat = catalogs.get(0);
+        assertThrows(UnsupportedOperationException.class, () -> firstCat.columns().clear());
+        if (!firstCat.columns().isEmpty()) {
+            assertThrows(UnsupportedOperationException.class, () -> firstCat.columns().get(0).put("name", "篡改"));
+        }
+    }
+
+    // 4. 真实双线程交错：阶段 A 预检通过后、阶段 B 持锁提交前并发改稿提升 DRAFT_REV 触发 REV_CONFLICT 拒止
+    @Test
+    void interleavedConcurrentDraftEditAfterPrecheckRejectsPublishWithRevConflict() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> created = catalogService.createTemplate(Map.of(
+                "tmplCode", "T10_RACE_" + suffix,
+                "tmplName", "T10 阶段间并发改稿测试",
+                "scopeType", "COMMON"
+        ));
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        int rev1 = ((Number) created.get("draftRev")).intValue();
+
+        ExecutorService otherEditor = Executors.newSingleThreadExecutor();
+        try {
+            BizException ex = assertThrows(BizException.class, () ->
+                    publishService.publishDraftWithHook(verGid, rev1, "REQ-RACE-" + suffix, () -> {
+                        // 在阶段 A 全量校验通过后、阶段 B 进入短事务锁行前，另一线程提交草稿修改
+                        Future<?> editFuture = otherEditor.submit(() -> {
+                            UserContext.set(users.loadUserByUsername("admin"));
+                            try {
+                                draftService.saveDraft(verGid, Map.of(
+                                        "expectedDraftRev", rev1,
+                                        "manifest", Map.of("tmplCode", "T10_RACE_" + suffix, "tmplName", "并发修改后的名称")
+                                ));
+                            } finally {
+                                UserContext.clear();
+                            }
+                        });
+                        try {
+                            editFuture.get(10, TimeUnit.SECONDS);
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    }));
+            assertEquals("REV_CONFLICT", ex.getCode());
+            assertTrue(ex.isRetryable());
+
+            // 确认版本仍停留在 DRAFT 且 DRAFT_REV 已推进为 rev1 + 1
+            TemplateDefinition after = templateFacade.getVersionDefinition(verGid);
+            assertEquals("DRAFT", after.versionState());
+            assertEquals(rev1 + 1, after.draftRev());
+        } finally {
+            otherEditor.shutdownNow();
+        }
+    }
+
+    // 5. 预检通过后取数方案路由并发漂移触发发布拒止（锁后二次复验）
+    @Test
+    void fetchProfileRouteDriftAfterPrecheckRejectsPublish() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> created = catalogService.createTemplate(Map.of(
+                "tmplCode", "T10_ROUTE_" + suffix,
+                "tmplName", "T10 取数路由漂移测试",
+                "scopeType", "COMMON"
+        ));
+        long tmplGid = ((Number) created.get("tmplGid")).longValue();
+        long verGid = ((Number) created.get("tmplVersionGid")).longValue();
+        int rev1 = ((Number) created.get("draftRev")).intValue();
+
+        // 保存一条有效取数规则 PLAN_A
+        Map<String, Object> saved = draftService.saveDraft(verGid, Map.of(
+                "expectedDraftRev", rev1,
+                "blocks", List.of(Map.of(
+                        "blockKey", "BLK_MAIN",
+                        "blockName", "主块",
+                        "tableType", "DIMENSION",
+                        "storageMode", "DIM_JSON",
+                        "fields", List.of(
+                                Map.of("fieldKey", "FK_CODE", "fieldCode", "itemCode", "fieldName", "项目编码", "dataType", "TEXT", "role", "ITEM_CODE"),
+                                Map.of("fieldKey", "FK_AMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER")
+                        ),
+                        "items", List.of(Map.of("itemKey", "IK_1", "itemCode", "I1", "itemName", "项目一")),
+                        "fetchPlans", List.of(Map.of("planKey", "PLAN_A", "planName", "默认规则", "resourceGid", 8201L, "isDefault", true))
+                ))
+        ));
+        int rev2 = ((Number) saved.get("draftRev")).intValue();
+
+        long profileGid = Math.abs(UUID.randomUUID().getMostSignificantBits());
+        long itemGid = profileGid + 1;
+        java.sql.Timestamp now = java.sql.Timestamp.from(java.time.Instant.now());
+
+        // 在阶段 A 预检通过后、阶段 B 持锁前，并发新增一条绑定路由（签名漂移）
+        BizException driftEx = assertThrows(BizException.class, () ->
+                publishService.publishDraftWithHook(verGid, rev2, "REQ-DRIFT-" + suffix, () -> {
+                    jdbc.update(
+                            "INSERT INTO OOS_PC_RPT_FETCH_PROFILE (PROFILE_GID, PROFILE_CODE, PROFILE_NAME, DESCRIPTION, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                            "VALUES (?, ?, ?, '', ?, 'admin', ?, 'admin')",
+                            profileGid, "PF_" + suffix, "并发漂移方案", now, now);
+                    jdbc.update(
+                            "INSERT INTO OOS_PC_RPT_FETCH_PROFILE_ITEM (PROFILE_ITEM_GID, PROFILE_GID, TMPL_GID, BLOCK_KEY, PLAN_KEY, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                            "VALUES (?, ?, ?, 'BLK_MAIN', 'PLAN_A', ?, 'admin', ?, 'admin')",
+                            itemGid, profileGid, tmplGid, now, now);
+                }));
+        assertEquals("REV_CONFLICT", driftEx.getCode());
+        assertTrue(driftEx.isRetryable());
+
+        // 若路由指向版本中不存在的规则 PLAN_MISSING，则以 FETCH_PLAN_MISSING 阻断发布
+        jdbc.update("UPDATE OOS_PC_RPT_FETCH_PROFILE_ITEM SET PLAN_KEY = 'PLAN_MISSING' WHERE PROFILE_ITEM_GID = ?", itemGid);
+        BizException missingEx = assertThrows(BizException.class, () ->
+                publishService.publishDraft(verGid, rev2, "REQ-MISS-" + suffix));
+        assertEquals("FETCH_PLAN_MISSING", missingEx.getCode());
     }
 }

@@ -1670,14 +1670,15 @@
 
 ### TemplatePublishService
 
-`backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java` · class · @Service · 6 个方法
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplatePublishService.java` · class · @Service · 7 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `publishDraft` | public | — | `auditLogService.record`, `draftService.buildCheckContext`, `draftService.getVersionDetail` |
+| `publishDraft` | public | — | — |
+| `publishDraftWithHook` | public | — | `auditLogService.record`, `draftService.buildCheckContext`, `draftService.getVersionDetail` |
 | `computeDefinitionHash` | public | — | — |
 | `assertCheckPassed` | private | — | — |
-| `assertRoutedFetchPlansPresent` | private | — | — |
+| `verifyAndSnapshotRoutedFetchPlans` | private | — | — |
 | `verifyAndReplayIdempotent` | private | — | `draftService.getVersionDetail` |
 | `verifyIdempotentGid` | private | — | — |
 
@@ -1771,11 +1772,13 @@
 
 ### EntityCatalogMeta
 
-`backend/src/main/java/com/pipeline/report/module/template/facade/EntityCatalogMeta.java` · record · 1 个方法
+`backend/src/main/java/com/pipeline/report/module/template/facade/EntityCatalogMeta.java` · record · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `toLegacyMap` | public | — | — |
+| `deepFreeze` | package | — | — |
+| `deepUnfreeze` | package | — | — |
 
 ### TemplateDefinition
 
@@ -1809,13 +1812,20 @@
 
 ### TemplateDefinitionRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` · class · @Repository · 48 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` · class · @Repository · 66 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `BlockMeta` | public | — | — |
 | `PresetBlockRow` | public | — | — |
 | `EnabledResourceCatalog` | public | — | — |
+| `PreparedVersionBlocks` | public | — | — |
+| `PreparedBlock` | public | — | — |
+| `PreparedField` | public | — | — |
+| `PreparedDimItem` | public | — | — |
+| `PreparedRule` | public | — | — |
+| `PreparedFetchPlan` | public | — | — |
+| `FetchPlanRouteDetail` | public | — | — |
 | `listBlockMetaByVersions` | public | OOS_PC_RPT_TMPL_BLOCK | — |
 | `countFieldsByVersions` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
 | `countBindingsByTemplates` | public | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION | — |
@@ -1826,6 +1836,7 @@
 | `findFetchProfileReferrersForPlan` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
 | `findRoutedFetchPlansByTemplate` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM | — |
 | `listFetchPlanKeys` | public | OOS_PC_RPT_FETCH_PLAN | — |
+| `listFetchPlanRouteDetails` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
 | `existsBlock` | public | OOS_PC_RPT_TMPL_BLOCK | — |
 | `existsFetchPlan` | public | OOS_PC_RPT_FETCH_PLAN | — |
 | `findExternalTemplateRefs` | public | OOS_PC_RPT_RULE, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
@@ -1841,7 +1852,17 @@
 | `loadRules` | public | OOS_PC_RPT_RULE | — |
 | `loadFetchPlans` | public | OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RESOURCE | — |
 | `deleteVersionContent` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DIM_ITEM, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_FETCH_PLAN, OOS_PC_RPT_RULE, OOS_PC_RPT_TMPL_BLOCK | — |
+| `prepareVersionBlocks` | public | — | — |
+| `replaceVersionBlocks` | public | OOS_PC_RPT_TMPL_BLOCK | — |
 | `writeVersionBlocks` | public | — | — |
+| `prepareBlockFields` | private | — | — |
+| `prepareDimItems` | private | — | — |
+| `prepareRules` | private | — | — |
+| `prepareFetchPlans` | private | — | — |
+| `insertPreparedFields` | private | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
+| `insertPreparedDimItems` | private | OOS_PC_RPT_DIM_ITEM | — |
+| `insertPreparedRules` | private | OOS_PC_RPT_RULE | — |
+| `insertPreparedFetchPlans` | private | OOS_PC_RPT_FETCH_PLAN | — |
 | `insertBlock` | public | OOS_PC_RPT_TMPL_BLOCK | — |
 | `saveBlockFields` | public | OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD | — |
 | `saveDimItems` | public | OOS_PC_RPT_DIM_ITEM | — |
@@ -1884,7 +1905,7 @@
 
 ### TemplateVersionRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateVersionRepository.java` · class · @Repository · 22 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateVersionRepository.java` · class · @Repository · 23 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1896,6 +1917,7 @@
 | `findVersionDetailHeader` | public | OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION | — |
 | `findVersionStateRow` | public | OOS_PC_RPT_TMPL_VERSION | — |
 | `lockVersionForUpdate` | public | OOS_PC_RPT_TMPL_VERSION | — |
+| `lockVersionsForUpdateInOrder` | public | — | — |
 | `findPublishedByRequestId` | public | OOS_PC_RPT_TMPL_VERSION | — |
 | `findVersionState` | public | OOS_PC_RPT_TMPL_VERSION | — |
 | `findLatestDraftGid` | public | OOS_PC_RPT_TMPL_VERSION | — |

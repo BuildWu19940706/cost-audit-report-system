@@ -159,6 +159,22 @@ public class TemplateVersionRepository {
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
 
+    /**
+     * 按 {@code TMPL_VERSION_GID} 升序去重加行锁（兼容 H2 与 openGauss），
+     * 消除本版本与外部依赖版本并发发布时的互引成环与死锁风险。
+     */
+    public Map<Long, VersionLockRow> lockVersionsForUpdateInOrder(Collection<Long> versionGids) {
+        if (versionGids == null || versionGids.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> sorted = versionGids.stream().filter(Objects::nonNull).distinct().sorted().toList();
+        Map<Long, VersionLockRow> locked = new LinkedHashMap<>();
+        for (Long gid : sorted) {
+            lockVersionForUpdate(gid).ifPresent(row -> locked.put(gid, row));
+        }
+        return locked;
+    }
+
     public Optional<PublishedRequestRecord> findPublishedByRequestId(Long tmplGid, String requestId) {
         List<PublishedRequestRecord> rows = jdbcTemplate.query(
                 "SELECT TMPL_VERSION_GID, PUBLISH_REQUEST_HASH FROM OOS_PC_RPT_TMPL_VERSION " +

@@ -42,7 +42,7 @@ rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 ## 规则、落点与易错点
 
 - `TemplateDraftService#createDraftFromPublished` 校验起点版本已发布且归属本模板。区分模板主键 `tmplGid` 和版本主键 `tmplVersionGid`。
-- `TemplateDraftService#checkDraft` 供设计或发布角色预检，经纯内存 `TemplateCheckEngine` 检查重复计算目标与跨块循环依赖；`TemplatePublishService#publishDraft` 采用两段式防竞态发布：事务外执行全量校验与幂等快路径，短事务内 `SELECT ... FOR UPDATE` 锁版本行并重验 `DRAFT_REV`、外部模板依赖版本与已绑定取数方案路由，同 `requestId` 幂等回放、异参拒绝，通过 `DefinitionCanonicalizer` + `JsonCodec` 计算基于 `BigDecimal` 的确定性定义哈希并 CAS 更新为 `PUBLISHED`。
+- `TemplateDraftService#checkDraft` 供设计或发布角色预检，经纯内存 `TemplateCheckEngine` 检查重复计算目标与跨块循环依赖；`TemplatePublishService#publishDraft` 采用两段式防竞态发布：事务外执行全量校验、外部传递依赖与取数方案路由签名快照采集及幂等快路径，短事务内按 `TMPL_VERSION_GID` 升序 `SELECT ... FOR UPDATE` 锁定本版本与全部外部依赖版本行（`TemplateVersionRepository#lockVersionsForUpdateInOrder`）并重验 `DRAFT_REV`、外部依赖版本/传递边与路由签名快照，同 `requestId` 幂等回放、异参拒绝，通过 `DefinitionCanonicalizer` + `JsonCodec` 计算基于 `BigDecimal` 的确定性定义哈希并 CAS 更新为 `PUBLISHED`。
 - `TemplateDraftService#copyVersionContent` 直接写入块/字段/固定项目/规则/取数方案，不递增 `DRAFT_REV`、不额外写 `TEMPLATE_SAVE` 审计；跨模板复制（`TemplateCatalogService#createTemplate`）传入新 `overrideManifest` 保留新模板 `tmplCode`/`tmplName`/`reportTitle`，未传 `unitInfo`/`instructions` 时继承源模板值，显式传入空串则按输入生效；同模板派生草稿（`createDraftFromPublished`）沿用源 manifest。
 - `OOS_PC_RPT_TMPL_VERSION` 保存历史，`OOS_PC_RPT_TEMPLATE.LATEST_VERSION_GID` 指向最新版。旧绑定保持原版本。
 

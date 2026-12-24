@@ -246,6 +246,8 @@
 | `backend/src/main/java/com/pipeline/report/module/template/facade/TemplateFacade.java` | `TemplateFacade` | M18 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/CustomTypeRepository.java` | `CustomTypeRepository` | M03 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `TemplateDefinitionRepository` | M03 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `prepareVersionBlocks` | AT88 |
+| `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` | `replaceVersionBlocks` | AT88 |
 | `backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` | `TemplateRepository` | M01 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `TemplateCatalogController` | M01 |
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateCatalogController.java` | `deleteTemplate` | M33 |

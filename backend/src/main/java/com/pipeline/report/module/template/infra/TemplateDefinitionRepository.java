@@ -39,6 +39,44 @@ public class TemplateDefinitionRepository {
                                  String blockConfig, String aggConfig) {}
     public record EnabledResourceCatalog(Set<String> validEnumCodes, Set<String> validResourceCodes) {}
 
+    /** 事务外预规范化装配完成的整版写库载荷：短事务内仅执行确定性 SQL 落库。 */
+    public record PreparedVersionBlocks(List<PreparedBlock> blocks) {}
+
+    public record PreparedBlock(
+            String blockKey, String blockName, String tableType, String storageMode,
+            String businessType, Long resourceGid, int sortNo,
+            String blockConfigJson, String aggConfigJson, String layoutJson,
+            List<PreparedField> fields,
+            List<PreparedDimItem> dimItems,
+            List<PreparedRule> rules,
+            List<PreparedFetchPlan> fetchPlans
+    ) {}
+
+    public record PreparedField(
+            String fieldKey, String fieldCode, String fieldName, String dataType,
+            int sortNo, String roleOrStoragePath, String physicalSchemaJson, String fieldConfigJson
+    ) {}
+
+    public record PreparedDimItem(
+            String itemKey, String itemCode, int sortNo, String itemAttrJson, String cellConfigJson
+    ) {}
+
+    public record PreparedRule(
+            String ruleKey, String ruleName, String rulePurpose, String targetJson,
+            String expressionJson, String inputsJson, String ruleConfigJson, String aggMode, int sortNo
+    ) {}
+
+    public record PreparedFetchPlan(
+            String planKey, String planName, Long resourceGid, String writeStrategy, String emptyPolicy,
+            String paramsJson, String matchFieldsJson, String mappingsJson, String scopeJson,
+            String planConfigJson, int isDefault
+    ) {}
+
+    public record FetchPlanRouteDetail(
+            String blockKey, String planKey, Long resourceGid, String resourceCode,
+            boolean resourceEnabled, String writeStrategy, String emptyPolicy, String mappingsJson
+    ) {}
+
     public Map<Long, List<BlockMeta>> listBlockMetaByVersions(Collection<?> versionGids) {
         Map<Long, List<BlockMeta>> blocksByVersion = new HashMap<>();
         BatchQuery.forEach(namedJdbcTemplate,
@@ -148,6 +186,25 @@ public class TemplateDefinitionRepository {
                 "SELECT BLOCK_KEY, PLAN_KEY FROM OOS_PC_RPT_FETCH_PLAN WHERE TMPL_VERSION_GID = ?",
                 (rs, i) -> Map.of("blockKey", rs.getString("BLOCK_KEY"), "planKey", rs.getString("PLAN_KEY")),
                 verGid);
+    }
+
+    /** 读取指定版本全部取数规则的路由关键指纹（含关联接口资源启用态、策略与映射）。 */
+    public List<FetchPlanRouteDetail> listFetchPlanRouteDetails(Long verGid) {
+        return jdbcTemplate.query(
+                "SELECT p.BLOCK_KEY, p.PLAN_KEY, p.RESOURCE_GID, r.RESOURCE_CODE, r.IS_ENABLED, " +
+                "p.WRITE_STRATEGY, p.EMPTY_POLICY, p.MAPPINGS_JSON " +
+                "FROM OOS_PC_RPT_FETCH_PLAN p LEFT JOIN OOS_PC_RPT_RESOURCE r ON p.RESOURCE_GID = r.RESOURCE_GID " +
+                "WHERE p.TMPL_VERSION_GID = ? ORDER BY p.BLOCK_KEY, p.PLAN_KEY",
+                (rs, i) -> new FetchPlanRouteDetail(
+                        rs.getString("BLOCK_KEY"),
+                        rs.getString("PLAN_KEY"),
+                        rs.getObject("RESOURCE_GID") != null ? rs.getLong("RESOURCE_GID") : null,
+                        rs.getString("RESOURCE_CODE"),
+                        rs.getObject("IS_ENABLED") != null && rs.getInt("IS_ENABLED") == 1,
+                        rs.getString("WRITE_STRATEGY"),
+                        rs.getString("EMPTY_POLICY"),
+                        rs.getString("MAPPINGS_JSON")
+                ), verGid);
     }
 
     public boolean existsBlock(Long verGid, String blockKey) {
@@ -484,10 +541,14 @@ public class TemplateDefinitionRepository {
         jdbcTemplate.update("DELETE FROM OOS_PC_RPT_TMPL_BLOCK WHERE TMPL_VERSION_GID = ?", tmplVersionGid);
     }
 
+    /**
+     * 事务外规范化装配：完成实体目录对齐、字段/项目/规则/取数规则校验与全部 JSON 序列化，
+     * 产出确定性 {@link PreparedVersionBlocks}，供短事务纯 SQL 落库使用。
+     */
+    // @feature template-designer @rule AT88
     @SuppressWarnings("unchecked")
-    public void writeVersionBlocks(Long tmplVersionGid, List<Map<String, Object>> blocks, String user, Timestamp now) {
-        deleteVersionContent(tmplVersionGid);
-
+    public PreparedVersionBlocks prepareVersionBlocks(List<Map<String, Object>> blocks) {
+        List<PreparedBlock> preparedBlocks = new ArrayList<>(blocks.size());
         int sortNo = 1;
         for (Map<String, Object> b : blocks) {
             String blockKey = b.get("blockKey") != null && !b.get("blockKey").toString().isBlank()
@@ -528,21 +589,272 @@ public class TemplateDefinitionRepository {
             boolean isPresetBlk = b.get("reportInfo") instanceof Map<?, ?> rm && Boolean.TRUE.equals(rm.get("presetTable"));
             aggCfg.put("forbidden", isPresetBlk);
 
-            insertBlock(tmplVersionGid, blockKey, blockName, tableType, storageMode, businessType,
-                    resourceGid, sortNo++, blkCfg, aggCfg, b.getOrDefault("layout", Map.of()), user, now);
+            List<Map<String, Object>> rawFields = (List<Map<String, Object>>) b.getOrDefault("fields", List.of());
+            List<PreparedField> preparedFields = prepareBlockFields(tableType, storageMode, resourceGid, businessType, rawFields);
 
-            List<Map<String, Object>> fields = (List<Map<String, Object>>) b.getOrDefault("fields", List.of());
-            saveBlockFields(tmplVersionGid, blockKey, tableType, storageMode, resourceGid, businessType, fields, user, now);
+            List<PreparedDimItem> preparedItems = "DIMENSION".equals(tableType)
+                    ? prepareDimItems((List<Map<String, Object>>) b.getOrDefault("items", List.of()))
+                    : List.of();
+            List<PreparedRule> preparedRules = prepareRules((List<Map<String, Object>>) b.getOrDefault("rules", List.of()));
+            List<PreparedFetchPlan> preparedPlans = prepareFetchPlans(
+                    blockKey, (List<Map<String, Object>>) b.getOrDefault("fetchPlans", List.of()));
 
-            if ("DIMENSION".equals(tableType)) {
-                List<Map<String, Object>> items = (List<Map<String, Object>>) b.getOrDefault("items", List.of());
-                saveDimItems(tmplVersionGid, blockKey, items, user, now);
+            preparedBlocks.add(new PreparedBlock(
+                    blockKey, blockName, tableType, storageMode, businessType, resourceGid, sortNo++,
+                    JsonCodec.toJson(blkCfg),
+                    JsonCodec.toJson(aggCfg),
+                    JsonCodec.toJson(b.getOrDefault("layout", Map.of())),
+                    preparedFields, preparedItems, preparedRules, preparedPlans
+            ));
+        }
+        return new PreparedVersionBlocks(List.copyOf(preparedBlocks));
+    }
+
+    /**
+     * 短事务纯 SQL 落库：仅基于事务外预装配好的 {@link PreparedVersionBlocks} 执行确定性
+     * {@code DELETE} 与 {@code INSERT}，不在持锁事务内执行规范化、实体目录查询或 JSON 序列化。
+     */
+    // @feature template-designer @rule AT88
+    public void replaceVersionBlocks(Long tmplVersionGid, PreparedVersionBlocks prepared, String user, Timestamp now) {
+        deleteVersionContent(tmplVersionGid);
+        for (PreparedBlock pb : prepared.blocks()) {
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_TMPL_BLOCK (TMPL_BLOCK_GID, TMPL_VERSION_GID, BLOCK_KEY, BLOCK_NAME, " +
+                    "TABLE_TYPE, STORAGE_MODE, BUSINESS_TYPE, RESOURCE_GID, SORT_NO, BLOCK_CONFIG_JSON, " +
+                    "AGG_CONFIG_JSON, LAYOUT_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    idGenerator.nextId(), tmplVersionGid, pb.blockKey(), pb.blockName(), pb.tableType(),
+                    pb.storageMode(), pb.businessType(), pb.resourceGid(), pb.sortNo(),
+                    pb.blockConfigJson(), pb.aggConfigJson(), pb.layoutJson(), now, user, now, user);
+
+            insertPreparedFields(tmplVersionGid, pb, user, now);
+            insertPreparedDimItems(tmplVersionGid, pb, user, now);
+            insertPreparedRules(tmplVersionGid, pb, user, now);
+            insertPreparedFetchPlans(tmplVersionGid, pb, user, now);
+        }
+    }
+
+    public void writeVersionBlocks(Long tmplVersionGid, List<Map<String, Object>> blocks, String user, Timestamp now) {
+        replaceVersionBlocks(tmplVersionGid, prepareVersionBlocks(blocks), user, now);
+    }
+
+    private List<PreparedField> prepareBlockFields(String tableType, String storageMode, Long resourceGid,
+                                                   String businessType, List<Map<String, Object>> fields) {
+        if ("ENTITY".equals(storageMode)) {
+            fields = normalizeEntityFields(resourceGid, businessType, fields);
+        }
+        List<PreparedField> out = new ArrayList<>(fields.size());
+        int sortNo = 1;
+        for (Map<String, Object> f : fields) {
+            String fieldKey = f.get("fieldKey") != null && !f.get("fieldKey").toString().isBlank()
+                    ? f.get("fieldKey").toString() : ("FK_" + UUID.randomUUID().toString().substring(0, 8));
+            String fieldCode = reqString(f, "fieldCode", "字段编码不能为空");
+            String fieldName = f.get("fieldName") != null ? f.get("fieldName").toString() : fieldCode;
+            String dataType = f.get("dataType") != null ? f.get("dataType").toString() : "TEXT";
+
+            Map<String, Object> constraint = new LinkedHashMap<>();
+            if (f.get("maxLength") != null) constraint.put("maxLength", f.get("maxLength"));
+            if (f.get("precision") != null) constraint.put("precision", f.get("precision"));
+            if (f.get("scale") != null) constraint.put("scale", f.get("scale"));
+            if (f.get("saveScale") != null) constraint.put("saveScale", f.get("saveScale"));
+            if (f.get("dictCode") != null) constraint.put("dictCode", f.get("dictCode"));
+            if (f.get("enumCode") != null) constraint.put("enumCode", f.get("enumCode"));
+            if (f.get("required") != null) constraint.put("required", f.get("required"));
+            if (f.get("defaultValue") != null) constraint.put("defaultValue", f.get("defaultValue"));
+            if (f.get("role") != null) constraint.put("role", f.get("role"));
+            if (f.get("minValue") != null) constraint.put("minValue", f.get("minValue"));
+            if (f.get("maxValue") != null) constraint.put("maxValue", f.get("maxValue"));
+            if (f.get("dateFormat") != null) constraint.put("dateFormat", f.get("dateFormat"));
+            if (f.get("defaultPurpose") != null) constraint.put("defaultPurpose", f.get("defaultPurpose"));
+            if (f.get("fixedItem") != null) constraint.put("fixedItem", f.get("fixedItem"));
+
+            Map<String, Object> display = new LinkedHashMap<>();
+            display.put("headerPath", f.getOrDefault("headerPath", ""));
+            display.put("visible", f.getOrDefault("visible", true));
+            display.put("editable", f.getOrDefault("editable", !Boolean.TRUE.equals(f.get("readonly"))));
+            display.put("readonly", f.getOrDefault("readonly", Boolean.FALSE.equals(f.get("editable"))));
+            display.put("exportable", f.getOrDefault("exportable", true));
+            display.put("queryable", f.getOrDefault("queryable", false));
+            display.put("queryMode", normalizeQueryMode(f.get("queryMode")));
+            display.put("displayFormat", f.getOrDefault("displayFormat", "PLAIN"));
+            display.put("displayScale", f.getOrDefault("displayScale", 2));
+            display.put("unit", f.getOrDefault("unit", ""));
+            display.put("formulaOverridable", f.getOrDefault("formulaOverridable", false));
+
+            Map<String, Object> fieldConfig = new LinkedHashMap<>();
+            fieldConfig.putAll(constraint);
+            fieldConfig.putAll(display);
+
+            String roleOrPath = "DIMENSION".equals(tableType)
+                    ? (f.get("role") != null ? f.get("role").toString() : "DATA")
+                    : ("DTL_JSON".equals(storageMode) ? null
+                    : (f.get("storagePath") != null ? f.get("storagePath").toString() : fieldCode));
+
+            out.add(new PreparedField(
+                    fieldKey, fieldCode, fieldName, dataType, sortNo++, roleOrPath,
+                    JsonCodec.toJson(constraint), JsonCodec.toJson(fieldConfig)
+            ));
+        }
+        return List.copyOf(out);
+    }
+
+    private List<PreparedDimItem> prepareDimItems(List<Map<String, Object>> items) {
+        List<PreparedDimItem> out = new ArrayList<>(items.size());
+        int sortNo = 1;
+        for (Map<String, Object> it : items) {
+            String itemKey = it.get("itemKey") != null && !it.get("itemKey").toString().isBlank()
+                    ? it.get("itemKey").toString() : ("IK_" + UUID.randomUUID().toString().substring(0, 8));
+            String itemCode = reqString(it, "itemCode", "项目编码不能为空");
+            Map<String, Object> attrs = new LinkedHashMap<>();
+            if (it.get("attrs") instanceof Map<?, ?> m) {
+                m.forEach((k, v) -> attrs.put(String.valueOf(k), v));
             }
-            List<Map<String, Object>> rules = (List<Map<String, Object>>) b.getOrDefault("rules", List.of());
-            saveRules(tmplVersionGid, blockKey, rules, user, now);
+            if (it.get("itemName") != null) {
+                attrs.put("itemName", it.get("itemName"));
+            }
+            attrs.remove("itemCode");
+            out.add(new PreparedDimItem(
+                    itemKey, itemCode, sortNo++,
+                    JsonCodec.toJson(attrs),
+                    JsonCodec.toJson(it.getOrDefault("cellConfig", Map.of()))
+            ));
+        }
+        return List.copyOf(out);
+    }
 
-            List<Map<String, Object>> plans = (List<Map<String, Object>>) b.getOrDefault("fetchPlans", List.of());
-            saveFetchPlans(tmplVersionGid, blockKey, plans, user, now);
+    private List<PreparedRule> prepareRules(List<Map<String, Object>> rules) {
+        List<PreparedRule> out = new ArrayList<>(rules.size());
+        int sortNo = 1;
+        for (Map<String, Object> r : rules) {
+            String ruleKey = r.get("ruleKey") != null && !r.get("ruleKey").toString().isBlank()
+                    ? r.get("ruleKey").toString() : ("RK_" + UUID.randomUUID().toString().substring(0, 8));
+            out.add(new PreparedRule(
+                    ruleKey,
+                    String.valueOf(r.getOrDefault("ruleName", ruleKey)),
+                    String.valueOf(r.getOrDefault("rulePurpose", "CALC")),
+                    JsonCodec.toJson(r.getOrDefault("target", Map.of())),
+                    JsonCodec.toJson(r.getOrDefault("expression", Map.of())),
+                    JsonCodec.toJson(r.getOrDefault("sourceFilters", List.of())),
+                    JsonCodec.toJson(r.getOrDefault("config", Map.of())),
+                    String.valueOf(r.getOrDefault("aggPhase", "RECALCULATE")),
+                    sortNo++
+            ));
+        }
+        return List.copyOf(out);
+    }
+
+    private List<PreparedFetchPlan> prepareFetchPlans(String blockKey, List<Map<String, Object>> plans) {
+        if (plans.isEmpty()) return List.of();
+        Set<String> seenKeys = new LinkedHashSet<>();
+        Set<String> defaultKeys = new LinkedHashSet<>();
+        for (Map<String, Object> p : plans) {
+            String planKey = p.get("planKey") != null ? p.get("planKey").toString().trim() : "";
+            if (planKey.isBlank()) {
+                throw new BizException("VALIDATION_ERROR", "取数规则编码不能为空（数据块 " + blockKey + "）");
+            }
+            if (!seenKeys.add(planKey)) {
+                throw new BizException("DUPLICATE_KEY", "同一数据块内取数规则编码重复: " + planKey);
+            }
+            Object flag = p.get("isDefault");
+            boolean isDefault = flag instanceof Boolean b ? b
+                    : flag != null && ("1".equals(flag.toString().trim()) || "true".equalsIgnoreCase(flag.toString().trim()));
+            if (isDefault) defaultKeys.add(planKey);
+        }
+        if (defaultKeys.isEmpty()) {
+            defaultKeys.add(plans.get(0).get("planKey").toString().trim());
+        } else if (defaultKeys.size() > 1) {
+            throw new BizException("VALIDATION_ERROR", "同一数据块只能设置一条默认取数规则（数据块 " + blockKey + "）");
+        }
+
+        List<PreparedFetchPlan> out = new ArrayList<>(plans.size());
+        for (Map<String, Object> p : plans) {
+            String planKey = p.get("planKey").toString().trim();
+            Long resourceGid = p.get("resourceGid") != null && !p.get("resourceGid").toString().isBlank()
+                    ? Long.parseLong(p.get("resourceGid").toString()) : 8201L;
+            Map<String, Object> planCfg = new LinkedHashMap<>();
+            planCfg.put("sourceType", p.getOrDefault("sourceType", "MID_API"));
+            planCfg.put("pageSize", p.getOrDefault("pageSize", 500));
+            planCfg.put("paramMappings", p.getOrDefault("paramMappings", List.of()));
+            Map<String, Object> scopeObj = new LinkedHashMap<>();
+            scopeObj.put("scopeMode", p.getOrDefault("scopeMode", "ALL"));
+            scopeObj.put("scopeFilters", p.getOrDefault("scopeFilters", List.of()));
+            out.add(new PreparedFetchPlan(
+                    planKey,
+                    String.valueOf(p.getOrDefault("planName", planKey)),
+                    resourceGid,
+                    String.valueOf(p.getOrDefault("writeStrategy", "FIELD_UPDATE")),
+                    String.valueOf(p.getOrDefault("emptyPolicy", "KEEP")),
+                    JsonCodec.toJson(p.getOrDefault("params", Map.of())),
+                    JsonCodec.toJson(p.getOrDefault("keyFields", List.of())),
+                    JsonCodec.toJson(p.getOrDefault("mappings", List.of())),
+                    JsonCodec.toJson(scopeObj),
+                    JsonCodec.toJson(planCfg),
+                    defaultKeys.contains(planKey) ? 1 : 0
+            ));
+        }
+        return List.copyOf(out);
+    }
+
+    private void insertPreparedFields(Long verGid, PreparedBlock pb, String user, Timestamp now) {
+        for (PreparedField f : pb.fields()) {
+            if ("DIMENSION".equals(pb.tableType())) {
+                jdbcTemplate.update(
+                        "INSERT INTO OOS_PC_RPT_DIM_FIELD (DIM_FIELD_GID, TMPL_VERSION_GID, BLOCK_KEY, FIELD_KEY, " +
+                        "FIELD_CODE, FIELD_NAME, DATA_TYPE, SORT_NO, FIELD_CONFIG_JSON, FIELD_ROLE, " +
+                        "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        idGenerator.nextId(), verGid, pb.blockKey(), f.fieldKey(), f.fieldCode(), f.fieldName(),
+                        f.dataType(), f.sortNo(), f.fieldConfigJson(), f.roleOrStoragePath(), now, user, now, user);
+            } else if ("DTL_JSON".equals(pb.storageMode())) {
+                jdbcTemplate.update(
+                        "INSERT INTO OOS_PC_RPT_DTL_FIELD (DTL_FIELD_GID, TMPL_VERSION_GID, BLOCK_KEY, FIELD_KEY, " +
+                        "FIELD_CODE, FIELD_NAME, DATA_TYPE, SORT_NO, FIELD_CONFIG_JSON, " +
+                        "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        idGenerator.nextId(), verGid, pb.blockKey(), f.fieldKey(), f.fieldCode(), f.fieldName(),
+                        f.dataType(), f.sortNo(), f.fieldConfigJson(), now, user, now, user);
+            } else {
+                jdbcTemplate.update(
+                        "INSERT INTO OOS_PC_RPT_BOUND_FIELD (BOUND_FIELD_GID, TMPL_VERSION_GID, BLOCK_KEY, FIELD_KEY, " +
+                        "FIELD_CODE, FIELD_NAME, DATA_TYPE, STORAGE_PATH, SORT_NO, PHYSICAL_SCHEMA_JSON, FIELD_CONFIG_JSON, " +
+                        "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        idGenerator.nextId(), verGid, pb.blockKey(), f.fieldKey(), f.fieldCode(), f.fieldName(),
+                        f.dataType(), f.roleOrStoragePath(), f.sortNo(), f.physicalSchemaJson(), f.fieldConfigJson(),
+                        now, user, now, user);
+            }
+        }
+    }
+
+    private void insertPreparedDimItems(Long verGid, PreparedBlock pb, String user, Timestamp now) {
+        for (PreparedDimItem it : pb.dimItems()) {
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_DIM_ITEM (DIM_ITEM_GID, TMPL_VERSION_GID, BLOCK_KEY, ITEM_KEY, ITEM_CODE, " +
+                    "SORT_NO, ITEM_ATTR_JSON, CELL_CONFIG_JSON, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    idGenerator.nextId(), verGid, pb.blockKey(), it.itemKey(), it.itemCode(), it.sortNo(),
+                    it.itemAttrJson(), it.cellConfigJson(), now, user, now, user);
+        }
+    }
+
+    private void insertPreparedRules(Long verGid, PreparedBlock pb, String user, Timestamp now) {
+        for (PreparedRule r : pb.rules()) {
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_RULE (RULE_GID, TMPL_VERSION_GID, BLOCK_KEY, RULE_KEY, RULE_NAME, RULE_PURPOSE, " +
+                    "TARGET_JSON, EXPRESSION_JSON, INPUTS_JSON, RULE_CONFIG_JSON, AGGREGATION_MODE, SORT_NO, " +
+                    "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    idGenerator.nextId(), verGid, pb.blockKey(), r.ruleKey(), r.ruleName(), r.rulePurpose(),
+                    r.targetJson(), r.expressionJson(), r.inputsJson(), r.ruleConfigJson(), r.aggMode(), r.sortNo(),
+                    now, user, now, user);
+        }
+    }
+
+    private void insertPreparedFetchPlans(Long verGid, PreparedBlock pb, String user, Timestamp now) {
+        for (PreparedFetchPlan p : pb.fetchPlans()) {
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_FETCH_PLAN (FETCH_PLAN_GID, TMPL_VERSION_GID, BLOCK_KEY, PLAN_KEY, PLAN_NAME, " +
+                    "RESOURCE_GID, WRITE_STRATEGY, EMPTY_POLICY, PARAMS_JSON, MATCH_FIELDS_JSON, MAPPINGS_JSON, SCOPE_JSON, " +
+                    "PLAN_CONFIG_JSON, IS_DEFAULT, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    idGenerator.nextId(), verGid, pb.blockKey(), p.planKey(), p.planName(), p.resourceGid(),
+                    p.writeStrategy(), p.emptyPolicy(), p.paramsJson(), p.matchFieldsJson(), p.mappingsJson(),
+                    p.scopeJson(), p.planConfigJson(), p.isDefault(), now, user, now, user);
         }
     }
 

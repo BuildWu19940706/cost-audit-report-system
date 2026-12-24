@@ -169,14 +169,18 @@ public class TemplateDraftService {
                 ? mm.get("tmplName").toString().trim() : null;
 
         List<Map<String, Object>> blocks = (List<Map<String, Object>>) req.get("blocks");
+        TemplateDefinitionRepository.PreparedVersionBlocks preparedBlocks = null;
         if (blocks != null) {
             if (blocks.isEmpty()) {
                 throw new BizException("VALIDATION_ERROR", "模板至少需要保留一个数据块");
             }
             ensureRuleKeysUniquePerBlock(blocks);
+            // 事务外完成块/字段/固定项/规则/取数规则全部规范化与 JSON 序列化（含实体目录只读对齐）
+            preparedBlocks = definitionRepository.prepareVersionBlocks(blocks);
         }
+        final TemplateDefinitionRepository.PreparedVersionBlocks finalPreparedBlocks = preparedBlocks;
 
-        // 阶段 B（短事务）：FOR UPDATE 锁版本行、校验 DRAFT_REV 与被引用取数规则、原子写库
+        // 阶段 B（短事务）：FOR UPDATE 锁版本行、校验 DRAFT_REV 与被引用取数规则、纯 SQL 落库
         transactionTemplate.executeWithoutResult(status -> {
             TemplateVersionRepository.VersionLockRow verRow = versionRepository.lockVersionForUpdate(tmplVersionGid)
                     .orElseThrow(() -> new BizException("NOT_FOUND", "模板版本不存在: " + tmplVersionGid));
@@ -206,9 +210,9 @@ public class TemplateDraftService {
                 }
             }
 
-            if (blocks != null) {
+            if (finalPreparedBlocks != null) {
                 ensureReferencedRuleKeysKept(tmplVersionGid, verRow.tmplGid(), blocks);
-                definitionRepository.writeVersionBlocks(tmplVersionGid, blocks, user, now);
+                definitionRepository.replaceVersionBlocks(tmplVersionGid, finalPreparedBlocks, user, now);
             }
 
             auditLogService.record(null, null, null, "TEMPLATE_SAVE", String.valueOf(tmplVersionGid),
@@ -276,12 +280,25 @@ public class TemplateDraftService {
                 ));
             });
         }
-        // 广度遍历外部模板已发布版本的依赖图，填充纯内存边集
+        // 广度遍历外部模板已发布版本的传递依赖图，填充纯内存边集并同步补齐传递依赖模板快照
         Deque<Long> queue = new ArrayDeque<>(directExtGids);
         Set<Long> visited = new HashSet<>();
         while (!queue.isEmpty()) {
             Long node = queue.poll();
             if (node == null || Objects.equals(node, curTmplGid) || !visited.add(node)) continue;
+            if (!externalTemplates.containsKey(node)) {
+                templateRepository.findBasicByGid(node).ifPresent(ext -> {
+                    Long latestVer = GidCodec.toLong(ext.get("LATEST_VERSION_GID"));
+                    externalTemplates.put(node, new TemplateCheckContext.ExternalTemplateSnapshot(
+                            node,
+                            String.valueOf(ext.get("TMPL_NAME")),
+                            String.valueOf(ext.get("SCOPE_TYPE")),
+                            GidCodec.toLong(ext.get("OWNER_TASK_GID")),
+                            latestVer,
+                            List.of()
+                    ));
+                });
+            }
             Set<Long> nexts = definitionRepository.findPublishedExternalTargets(node);
             externalEdges.put(node, nexts);
             for (Long next : nexts) {
