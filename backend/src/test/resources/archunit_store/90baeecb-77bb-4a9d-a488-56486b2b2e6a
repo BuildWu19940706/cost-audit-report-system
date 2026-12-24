@@ -12,4 +12,3 @@ com.pipeline.report.module.excel.ExcelService.readTypedCell(org.apache.poi.ss.us
 com.pipeline.report.module.excel.ExcelService.renderMaterialSheet(org.apache.poi.ss.usermodel.Sheet, com.pipeline.report.common.WriteGuardService$InstanceContext, java.util.Map, java.util.Collection, java.lang.String, boolean, java.util.Map, boolean, boolean, boolean, boolean, [I) 使用 double/Double/doubleValue()/BigDecimal(double)
 com.pipeline.report.module.excel.ExcelService.trackGroupHeaderWidth(java.util.Map, int, int, java.lang.Object) 使用 double/Double/doubleValue()/BigDecimal(double)
 com.pipeline.report.module.template.TemplateExcelImportService.readCellText(org.apache.poi.ss.usermodel.Cell) 使用 double/Double/doubleValue()/BigDecimal(double)
-com.pipeline.report.module.template.TemplateService.canonicalizeForHash(java.lang.Object) 使用 double/Double/doubleValue()/BigDecimal(double)

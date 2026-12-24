@@ -4023,12 +4023,11 @@ public class TemplateService {
             return out;
         }
         if (val instanceof Number n) {
-            // 统一整数/浮点比较（如 2 与 2L）
-            double d = n.doubleValue();
-            if (d == Math.rint(d)) {
-                return n.longValue();
-            }
-            return d;
+            // 统一数值比较（如 2 与 2L、2.0 与 2）：BigDecimal 规范化，彻底移除 double 浮点转换
+            java.math.BigDecimal bd = (n instanceof java.math.BigDecimal b)
+                    ? b
+                    : new java.math.BigDecimal(n.toString());
+            return bd.stripTrailingZeros();
         }
         return val;
     }

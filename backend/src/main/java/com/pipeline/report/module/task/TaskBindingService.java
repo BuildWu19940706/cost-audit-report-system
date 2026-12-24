@@ -5,6 +5,7 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.template.TemplateService;
+import com.pipeline.report.shared.value.GidCodec;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -443,8 +444,8 @@ public class TaskBindingService {
                 boolean override = ((Number) inst.get("FREEZE_OVERRIDE")).intValue() == 1;
                 if (instFrozen || (verFrozen && !override)) {
                     frozenBlockers.add(Map.of(
-                            "relUnitGid", inst.get("REL_UNIT_GID"),
-                            "dataVersionGid", inst.get("DATA_VERSION_GID"),
+                            "relUnitGid", GidCodec.toLong(inst.get("REL_UNIT_GID")),
+                            "dataVersionGid", GidCodec.toLong(inst.get("DATA_VERSION_GID")),
                             "versionName", inst.getOrDefault("SETTLE_VERSION_NAME", ""),
                             "sourceCompId", inst.get("SOURCE_COMP_ID"),
                             "reason", instFrozen ? "单表已冻结" : "所属监审数据版本已整体冻结（未单独重开）"
@@ -495,7 +496,7 @@ public class TaskBindingService {
         scopeSnapshot.put("frozenBlockers", frozenBlockers);
         scopeSnapshot.put("ruleRefBlockers", ruleRefBlockers);
         scopeSnapshot.put("instances", instances.stream().map(i -> Map.of(
-                "relUnitGid", i.get("REL_UNIT_GID"),
+                "relUnitGid", GidCodec.toLong(i.get("REL_UNIT_GID")),
                 "dataRev", i.get("DATA_REV")
         )).toList());
 
@@ -751,9 +752,9 @@ public class TaskBindingService {
         Set<String> removedSet = new HashSet<>(removedCodes);
         Set<String> clearedSet = new HashSet<>(clearedTypeCodes);
         for (Map<String, Object> r : rows) {
-            Map<String, Object> oldData = JsonUtils.parseMap(r.get("DATA_JSON"));
-            Map<String, Object> oldStates = JsonUtils.parseMap(r.get("VALUE_STATE_JSON"));
-            Map<String, Object> oldLineage = JsonUtils.parseMap(r.get("LINEAGE_JSON"));
+            Map<String, Object> oldData = JsonUtils.parseMapExact(r.get("DATA_JSON"));
+            Map<String, Object> oldStates = JsonUtils.parseMapExact(r.get("VALUE_STATE_JSON"));
+            Map<String, Object> oldLineage = JsonUtils.parseMapExact(r.get("LINEAGE_JSON"));
 
             Map<String, Object> newData = remapFieldKeyedMap(oldData, renameCodeMap, removedSet, clearedSet, true);
             Map<String, Object> newStates = remapFieldKeyedMap(oldStates, renameCodeMap, removedSet, clearedSet, false);

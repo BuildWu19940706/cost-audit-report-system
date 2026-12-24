@@ -7,6 +7,10 @@ import lombok.NoArgsConstructor;
 
 import java.util.Set;
 
+/**
+ * 当前登录用户身份快照。过渡层保留类，字段语义与
+ * {@link com.pipeline.report.shared.identity.CurrentUser} 一致。
+ */
 @Data
 @Builder
 @NoArgsConstructor

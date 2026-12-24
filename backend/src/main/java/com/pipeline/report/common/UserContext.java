@@ -1,5 +1,9 @@
 package com.pipeline.report.common;
 
+/**
+ * 请求级当前用户 ThreadLocal 上下文。过渡层保留类，存储语义与
+ * {@link com.pipeline.report.shared.identity.UserContext} 一致。
+ */
 public final class UserContext {
     private static final ThreadLocal<CurrentUser> HOLDER = new ThreadLocal<>();
 
