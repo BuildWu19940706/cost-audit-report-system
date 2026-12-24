@@ -83,13 +83,23 @@
 | `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `PeriodRuleCalculator` | AT84 |
 | `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `normalize` | AT84 |
 | `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `resolveRelativePeriods` | AT84 |
-| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `isCurrentRow` | C11 |
-| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `matchesCompareOperator` | AT77 |
-| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
-| `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `validateCrossPeriodCycles` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `FormulaExpressionEngine` | AT76 |
+| `backend/src/main/java/com/pipeline/report/module/calc/application/CalculateUseCase.java` | `executeCalculate` | AT04 |
+| `backend/src/main/java/com/pipeline/report/module/calc/application/CalculateUseCase.java` | `plan` | AT04 |
+| `backend/src/main/java/com/pipeline/report/module/calc/application/EvaluationBoundary.java` | `evaluate` | C08 |
+| `backend/src/main/java/com/pipeline/report/module/calc/application/ValidateUseCase.java` | `executeValidate` | C14 |
+| `backend/src/main/java/com/pipeline/report/module/calc/application/ValidateUseCase.java` | `matchesCompareOperator` | AT77 |
+| `backend/src/main/java/com/pipeline/report/module/calc/application/ValidateUseCase.java` | `validatePeriod` | AT78 |
+| `backend/src/main/java/com/pipeline/report/module/calc/domain/CalculationOrder.java` | `targets` | C08 |
+| `backend/src/main/java/com/pipeline/report/module/calc/domain/FormulaInputs.java` | `evaluate` | C10 |
+| `backend/src/main/java/com/pipeline/report/module/calc/domain/SourceValues.java` | `isCurrentRow` | C11 |
+| `backend/src/main/java/com/pipeline/report/module/calc/infra/CalcSnapshotLoader.java` | `prepare` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/calc/infra/CalcSnapshotLoader.java` | `resolveTargetCompIds` | AT75 |
+| `backend/src/main/java/com/pipeline/report/module/calc/infra/ScopedDetailReader.java` | `aggregate` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` | `CalcController` | AT78 |
 | `backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` | `previewValidationSource` | AT78 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `mergeBlockStatesWithoutRevBump` | C14 |
+| `backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` | `mergeBlockMetadata` | C14 |
 
 ## data-version
 

@@ -963,76 +963,15 @@
 
 ### CalcAndValidateService
 
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 45 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · @Service · 5 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `executeCalculate` | public | — | — |
-| `executeCalculate (重载2)` | public | — | `fillService.loadBlockRows`, `fillService.saveGeneratedBlockData`, `periodResolver.allowedPeriods`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
-| `persistBlockLineage` | private | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
-| `InBlockDep` | private | — | — |
-| `topoOrderRulesInBlock` | private | — | — |
-| `extractInBlockDeps` | private | — | — |
-| `validateMaterial` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve`, `templateService.getVersionDetail` |
-| `isBlockingSeverity` | private | — | — |
-| `BlockRowsKey` | private | — | — |
-| `ExternalSource` | private | — | — |
-| `ExternalBinding` | private | — | — |
-| `ScopedInstance` | private | — | — |
-| `AggResult` | private | — | — |
-| `normalizeCompareOp` | private | — | — |
-| `matchesCompareOperator` | private | — | — |
-| `isCurrentRow` | private | — | — |
-| `evalAst` | private | — | — |
-| `evalAst (重载2)` | private | — | — |
-| `resolveTargetBlocks` | private | — | — |
-| `PeriodSourceRef` | private | — | — |
-| `validateCrossPeriodCycles` | private | — | — |
-| `visitPeriodNode` | private | — | — |
-| `nodeKey` | private | — | — |
-| `resolveRelativePeriods` | private | — | — |
-| `collectPeriodSourceRefs` | private | — | — |
-| `topoOrderBlocks` | private | — | — |
-| `collectCrossBlockDeps` | private | — | — |
-| `visitBlockTopo` | private | — | — |
-| `buildSourceTrace` | private | — | — |
-| `resolveFieldName` | private | — | — |
-| `resolveEffectiveFieldCode` | private | — | — |
-| `resolveSourcePeriodMode` | private | — | — |
-| `aggregateOverPeriods` | private | — | — |
-| `aggregateOverInstancesAndPeriods` | private | — | — |
-| `emptyAggregate` | private | — | — |
-| `foldAggregates` | private | — | — |
-| `aggregateAcrossInstances` | private | — | — |
-| `aggregateScopedDetailSql` | private | OOS_PC_RPT_DTL_DATA | `fillService.loadBlockRows`, `fillService.resolveEntityTable` |
-| `previewValidationSource` | public | — | `fillService.loadBlockRows`, `periodResolver.normalizeForRead`, `templateService.getVersionDetail` |
-| `validateDeclaredValidationSource` | private | — | — |
-| `safeParseInt` | private | — | — |
-| `safeParseLong` | private | — | — |
-| `parseNumericOrThrow` | private | — | — |
-| `aggregateSourceRowsWithCount` | private | — | — |
-| `matchesFieldFilters` | private | — | — |
-
-### CalcAndValidateService.CalcContextCache
-
-`backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` · class · 14 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `recordLineage` | package | OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `unverifiedChildrenList` | package | — | — |
-| `subtree` | package | — | `orgAdapter.listSelfAndDescendants` |
-| `resolveTargetCompIds` | package | — | — |
-| `loadExternalBinding` | package | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `templateService.getVersionDetail` |
-| `resolveScopedInstances` | package | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualifications` |
-| `rows` | package | — | — |
-| `rows (重载2)` | package | — | `fillService.loadBlockRows` |
-| `sourcePeriods` | package | — | `periodResolver.allowedPeriods`, `periodResolver.resolve` |
-| `requireRelativePeriodAllowed` | package | — | `periodResolver.resolve` |
-| `loadSavedRows` | package | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
-| `loadExternalSource` | package | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.getVersionDetail` |
-| `loadSourceInstance` | package | OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `invalidate` | package | — | — |
+| `executeCalculate (重载2)` | public | — | — |
+| `validateMaterial` | public | — | — |
+| `previewValidationSource` | public | — | — |
+| `legacy` | private | — | — |
 
 ### FormulaExpressionEngine
 
@@ -1045,17 +984,211 @@
 | `collectIdentifiers` | public | — | — |
 | `evaluateNumeric` | public | — | — |
 
+## com.pipeline.report.module.calc.application
+
+### CalcFacadeService
+
+`backend/src/main/java/com/pipeline/report/module/calc/application/CalcFacadeService.java` · class · @Service · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `executeCalculateInLockedTx` | public | — | — |
+| `executeValidate` | public | — | — |
+
+### CalculateUseCase
+
+`backend/src/main/java/com/pipeline/report/module/calc/application/CalculateUseCase.java` · class · @Service · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `executeCalculate` | public | — | — |
+| `executeCalculateInLockedTx` | public | — | — |
+| `calculate` | private | — | `fillService.saveGeneratedBlockData`, `periodResolver.allowedPeriods`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDefinition` |
+| `Plan` | private | — | — |
+| `plan` | private | — | — |
+
+### EvaluationBoundary
+
+`backend/src/main/java/com/pipeline/report/module/calc/application/EvaluationBoundary.java` · class · @Component · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `EvaluationBoundary` | package | — | — |
+| `evaluate` | package | — | — |
+
+### ValidateUseCase
+
+`backend/src/main/java/com/pipeline/report/module/calc/application/ValidateUseCase.java` · class · @Service · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `executeValidate` | public | — | `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve`, `templateService.getVersionDefinition` |
+| `isBlockingSeverity` | private | — | — |
+| `normalizeCompareOp` | private | — | — |
+| `matchesCompareOperator` | private | — | — |
+| `validatePeriod` | private | — | — |
+
+### ValidationSourcePreviewUseCase
+
+`backend/src/main/java/com/pipeline/report/module/calc/application/ValidationSourcePreviewUseCase.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `previewValidationSource` | public | — | `fillService.loadBlockRows`, `periodResolver.normalizeForRead`, `templateService.getVersionDefinition` |
+| `validateDeclaredValidationSource` | private | — | — |
+| `safeParseInt` | private | — | — |
+| `safeParseLong` | private | — | — |
+
+## com.pipeline.report.module.calc.domain
+
+### CalculationOrder
+
+`backend/src/main/java/com/pipeline/report/module/calc/domain/CalculationOrder.java` · class · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `CalculationOrder` | private | — | — |
+| `targets` | public | — | — |
+| `InBlockDep` | private | — | — |
+| `topoOrderRulesInBlock` | public | — | — |
+| `extractInBlockDeps` | private | — | — |
+| `resolveTargetBlocks` | private | — | — |
+| `collectCrossBlockDeps` | private | — | — |
+
+### FormulaInputs
+
+`backend/src/main/java/com/pipeline/report/module/calc/domain/FormulaInputs.java` · class · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `Source` | private | — | — |
+| `FormulaInputs` | public | — | — |
+| `savedRows` | public | — | — |
+| `local` | public | — | — |
+| `fixed` | public | — | — |
+| `evaluate` | public | — | — |
+
+### FormulaInputs.BlockIndex
+
+`backend/src/main/java/com/pipeline/report/module/calc/domain/FormulaInputs.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BlockIndex` | public | — | — |
+
+### SourceValues
+
+`backend/src/main/java/com/pipeline/report/module/calc/domain/SourceValues.java` · class · 9 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `SourceValues` | private | — | — |
+| `AggResult` | public | — | — |
+| `isCurrentRow` | public | — | — |
+| `buildSourceTrace` | public | — | — |
+| `resolveFieldName` | public | — | — |
+| `resolveEffectiveFieldCode` | public | — | — |
+| `parseNumericOrThrow` | public | — | — |
+| `aggregateSourceRowsWithCount` | public | — | — |
+| `matchesFieldFilters` | public | — | — |
+
+## com.pipeline.report.module.calc.facade
+
+### CalcFacade
+
+`backend/src/main/java/com/pipeline/report/module/calc/facade/CalcFacade.java` · interface · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `executeCalculateInLockedTx` | package | — | — |
+
+## com.pipeline.report.module.calc.infra
+
+### CalcSnapshotLoader
+
+`backend/src/main/java/com/pipeline/report/module/calc/infra/CalcSnapshotLoader.java` · class · @Service · 11 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `open` | public | — | — |
+| `BlockRowsKey` | private | — | — |
+| `ExternalSource` | private | — | — |
+| `ExternalBinding` | public | — | — |
+| `ScopedInstance` | public | — | — |
+| `resolveSourcePeriodMode` | private | — | — |
+| `aggregateOverPeriods` | private | — | — |
+| `aggregateOverInstancesAndPeriods` | private | — | — |
+| `emptyAggregate` | private | — | — |
+| `foldAggregates` | private | — | — |
+| `aggregateAcrossInstances` | private | — | — |
+
+### CalcSnapshotLoader.Snapshot
+
+`backend/src/main/java/com/pipeline/report/module/calc/infra/CalcSnapshotLoader.java` · class · 23 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `lineage` | public | — | — |
+| `loadedRows` | public | — | — |
+| `inputs` | public | — | — |
+| `revision` | public | — | — |
+| `loadRevisions` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `recordLineage` | package | — | — |
+| `unverifiedChildrenList` | public | — | — |
+| `subtree` | package | — | `orgAdapter.listSelfAndDescendants` |
+| `resolveTargetCompIds` | package | — | — |
+| `loadExternalBinding` | public | OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `templateService.getVersionDefinition` |
+| `resolveScopedInstances` | public | — | — |
+| `loadScopedInstances` | package | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `approvalService.evaluateQualifications` |
+| `rows` | private | — | — |
+| `rows (重载2)` | package | — | `fillService.loadBlockRows` |
+| `sourcePeriods` | package | — | `periodResolver.allowedPeriods` |
+| `requireRelativePeriodAllowed` | package | — | — |
+| `loadSavedRows` | package | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
+| `loadExternalSource` | package | OOS_PC_SOURCE_IND_REL_UNIT | `templateService.getVersionDefinition` |
+| `loadSourceInstance` | package | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `prepare` | public | — | — |
+| `allManual` | private | — | — |
+| `collect` | private | — | — |
+| `bind` | private | — | — |
+
+### ScopedDetailReader
+
+`backend/src/main/java/com/pipeline/report/module/calc/infra/ScopedDetailReader.java` · class · @Component · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `aggregate` | package | OOS_PC_RPT_DTL_DATA | `templateService.findEntityCatalogByGid` |
+
 ## com.pipeline.report.module.calc.web
 
 ### CalcController
 
-`backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` · class · @RestController · 3 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` · class · @RestController · 13 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `calculate` | public | — | `calcService.executeCalculate` |
-| `validate` | public | — | `calcService.validateMaterial` |
-| `previewValidationSource` | public | — | `calcService.previewValidationSource` |
+| `CalculateRequest` | public | — | — |
+| `ValidateRequest` | public | — | — |
+| `Source` | public | — | — |
+| `PreviewRequest` | public | — | — |
+| `Child` | public | — | — |
+| `Calculation` | public | — | — |
+| `Validation` | public | — | — |
+| `Column` | public | — | — |
+| `Preview` | public | — | — |
+| `calculate` | public | — | `calculationService.executeCalculate` |
+| `validate` | public | — | `validationService.executeValidate` |
+| `previewValidationSource` | public | — | `previewService.previewValidationSource` |
+| `period` | private | — | — |
+
+### CalcController.ExplicitForce
+
+`backend/src/main/java/com/pipeline/report/module/calc/web/CalcController.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `deserialize` | public | — | — |
 
 ## com.pipeline.report.module.excel
 
@@ -1266,7 +1399,7 @@
 
 ### FillInstanceLockCoordinator
 
-`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 11 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 12 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1281,6 +1414,7 @@
 | `applyReopenFreezeOverride` | public | — | — |
 | `requireLockedTarget` | private | — | — |
 | `updateApprovalPointer` | public | — | — |
+| `mergeBlockStatesWithoutRevBump` | public | — | — |
 
 ### FillInstanceLockCoordinator.LockScope
 
@@ -1394,6 +1528,10 @@
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
 
+### FillInstanceFacade.BlockMetadata
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · record · 0 个方法
+
 ### InstanceLockPolicy
 
 `backend/src/main/java/com/pipeline/report/module/fill/facade/InstanceLockPolicy.java` · record · 3 个方法
@@ -1470,7 +1608,7 @@
 
 ### MaterialInstanceRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 11 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1484,6 +1622,7 @@
 | `isOpenDraft` | public | OOS_PC_RPT_APPROVAL_ROUND | — |
 | `reopen` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `updateApprovalPointer` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `mergeBlockMetadata` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 
 ## com.pipeline.report.module.fill.web
 

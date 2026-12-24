@@ -230,4 +230,12 @@ public class FillInstanceLockCoordinator implements FillInstanceFacade {
         }
         instances.updateApprovalPointer(id, expectedRound, change, UserContext.require(), Timestamp.from(Instant.now()));
     }
+
+    // @feature calc-validate @rule C14
+    @Override
+    public Map<String, Object> mergeBlockStatesWithoutRevBump(long id, Collection<BlockMetadata> updates) {
+        if (!currentScope().writable.contains(id)) throw new IllegalStateException("未完成写入复核");
+        var snap = requireLockedTarget(id);
+        return instances.mergeBlockMetadata(snap, updates, UserContext.require().getUsername());
+    }
 }

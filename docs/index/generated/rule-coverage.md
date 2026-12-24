@@ -32,7 +32,7 @@
 | M11 | 查询条件 | query-material, template-designer | 5 | ❌ |
 | M12 | 报表信息 | template-designer | 0 | ❌ |
 | M13 | 计算规则配置 | template-designer | 0 | ❌ |
-| M14 | 校验规则配置 | template-designer | 1 | ❌ |
+| M14 | 校验规则配置 | template-designer | 0 | ❌ |
 | M15 | 来源及版式配置 | template-designer | 0 | ❌ |
 | M16 | 编辑及覆盖能力 | template-designer | 0 | ❌ |
 | M17 | 草稿与预览 | template-bundle, template-excel-import, template-publish | 2 | ❌ |
@@ -74,20 +74,20 @@
 | F11 | 表4-3资产名称行 | fill-workspace | 0 | ❌ |
 | F12 | 表4-16固定分区行 | fill-workspace | 0 | ❌ |
 | F13 | 未使用预置位置判定 | fill-workspace | 0 | ❌ |
-| C01 | 同行计算 | calc-validate | 1 | ❌ |
+| C01 | 同行计算 | calc-validate | 0 | ❌ |
 | C02 | 跨行指定项目计算 | calc-validate | 0 | ❌ |
-| C03 | 条件汇总及内部统计结果取数 | calc-validate | 1 | ❌ |
-| C04 | 同单位跨表取数 | calc-validate | 1 | ❌ |
+| C03 | 条件汇总及内部统计结果取数 | calc-validate | 0 | ❌ |
+| C04 | 同单位跨表取数 | calc-validate | 0 | ❌ |
 | C05 | 跨数据块引用 | calc-validate | 0 | ❌ |
-| C06 | 单一来源跨表汇总 | calc-validate | 1 | ❌ |
+| C06 | 单一来源跨表汇总 | calc-validate | 0 | ❌ |
 | C07 | 唯一取值与汇总区分 | calc-validate | 0 | ❌ |
-| C08 | 计算依赖 | calc-validate | 2 | ❌ |
+| C08 | 计算依赖 | calc-validate | 3 | ❌ |
 | C09 | 精度、显示与计量单位 | calc-validate | 0 | ❌ |
-| C10 | 空值及异常处理 | calc-validate | 3 | ❌ |
+| C10 | 空值及异常处理 | calc-validate | 4 | ❌ |
 | C11 | 公式人工覆盖 | calc-validate, fill-workspace | 3 | ❌ |
 | C12 | 执行触发与范围 | calc-validate | 0 | ❌ |
-| C13 | 计算来源与解释 | calc-validate | 1 | ❌ |
-| C14 | 提报前计算检查 | calc-validate | 1 | ❌ |
+| C13 | 计算来源与解释 | calc-validate | 0 | ❌ |
+| C14 | 提报前计算检查 | calc-validate | 3 | ❌ |
 | T01 | 预置接口与版本化方案 | fetch | 1 | ❌ |
 | T02 | 单位及期间映射 | fetch | 0 | ❌ |
 | T03 | 可配置匹配与项目定位 | fetch | 0 | ❌ |
@@ -160,16 +160,16 @@
 | AT03 | 修改项目编码及排序后发布采用 | binding | 0 | ❌ |
 | AT04 | 同行数量5、单价7，配置乘法 | calc-validate | 1 | ❌ |
 | AT05 | 项目A=5、项目B=7，跨行合计 | calc-validate | 0 | ❌ |
-| AT06 | D2乙单位从另一张报表取指定已保存指标 | calc-validate | 1 | ❌ |
-| AT07 | 单一来源跨表条件汇总及内部接口取数 | calc-validate | 1 | ❌ |
+| AT06 | D2乙单位从另一张报表取指定已保存指标 | calc-validate | 0 | ❌ |
+| AT07 | 单一来源跨表条件汇总及内部接口取数 | calc-validate | 0 | ❌ |
 | AT08 | 比例除零、来源空值与真正计算错误 | template-designer | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT09 | 人工覆盖合计后改无关字段，再改输入字段 | fill-workspace | 16 | ❌ |
+| AT09 | 人工覆盖合计后改无关字段，再改输入字段 | fill-workspace | 15 | ❌ |
 | AT10 | 中台返回两条同名“其他” | fetch | 0 | ❌ |
 | AT11 | 取数预览后另一人保存或任务换版 | fetch, write-guard | 2 | FetchExecutionSeamTest#compositeBusinessKeySyncsIndependentlyAndCommitRejectsConcurrentModification |
 | AT12 | 下级甲合格、乙未审核，先生成汇总 | aggregate | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT13 | 汇总后二次修改，再执行汇总 | aggregate | 0 | UnitAggregationSeamTest#noBusinessChildCountsAsCompleteSourceAndReAggregateOverwritesAggFieldsWhileKeepingRemark |
 | AT14 | 管理复核通过进入法人填报，随后改数 | approval | 2 | ApprovalSeamTest#managementToLegalFlowInvalidatesQualificationOnEditRequiresReturnReasonAndRecoversAfterReAudit |
-| AT15 | A填写完成、B必填未完成，分别关闭／开启提报校验 | approval | 3 | ApprovalSeamTest#multiBlockSubmitHonorsValidationSwitchAndBlocksStaleValidationAfterEdit |
+| AT15 | A填写完成、B必填未完成，分别关闭／开启提报校验 | approval | 2 | ApprovalSeamTest#multiBlockSubmitHonorsValidationSwitchAndBlocksStaleValidationAfterEdit |
 | AT16 | 从旧版复制新监审数据版本 | data-version | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT17 | 任务改用最新模板 | binding | 1 | ❌ |
 | AT18 | 冻结或审核中，从导入／批量取数入口尝试改数 | data-version, write-guard | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
@@ -229,17 +229,17 @@
 | AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 4 | ❌ |
 | AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 5 | WriteGuardHttpSeamTest#setupMaterial |
 | AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 1 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
-| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
-| AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 4 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
+| AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 3 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
+| AT76 | 受限公式引擎支持IF条件分支、比较逻辑、空值与数学函数及发布前语法预检 | calc-validate | 3 | CalcCrossOrgAndValidationSeamTest#currentRecordTextConditionWorksInCalculateRule |
 | AT77 | 校验规则支持多比较符与自定义容差 | calc-validate | 1 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
-| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 5 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
+| AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 6 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 9 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
 | AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 5 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
 | AT83 | 取数规则引用保护与版本兼容预检 | fetch, template-designer | 3 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
-| AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, job-audit, task-scope, template-designer | 11 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
+| AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, job-audit, task-scope, template-designer | 10 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
 | AT85 | 实体明细字段物理化与一次性重建 | fill-workspace, template-designer, template-excel-import | 4 | Cr012EntityCatalogTest#entityTablesRoundTripTextNumberDateAndBoolean<br>Cr012EntityCatalogTest#saveDraftAlignsToCatalogAndPublishRejectsMissingColumns<br>Cr012EntityCatalogTest#t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>Cr012RebuildTest#guardFailureAbortsWithoutDeletingAnything |
 | AT86 | 正式展示版与合并导出序号列 | excel-io, template-designer | 2 | Cr012ExportRowNoTest#mergedExportContinuesRowNoAcrossSheets<br>Cr012ExportRowNoTest#presentationExportAddsContinuousRowNoColumnAcrossBlocks<br>Cr012ExportRowNoTest#standardExportAndDimensionBlockDoNotAddRowNo |
 | AT87 | 查询匹配方式词表统一 | fill-workspace, query-material, template-designer, template-excel-import | 0 | Cr013QueryModeTest#likeMatchesSubstringWhileEqRequiresExactValue<br>Cr013QueryModeTest#setUp<br>Cr013QueryModeTest#t1ImportAndSaveDraftNormalizeLegacyQueryModes |
