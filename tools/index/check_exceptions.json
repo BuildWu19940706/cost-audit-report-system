@@ -100,10 +100,6 @@
     "report.async-threshold-rows": {
       "clearWave": "Wave 1",
       "reason": "蓝图 3.4 节：Wave 1 引入 AsyncTaskDispatcher 消费该阈值替代硬编码 5000"
-    },
-    "report.original-excel-path": {
-      "clearWave": "Wave 1",
-      "reason": "application.yml 历史遗留未绑定配置键，待 Wave 1 清理或绑定"
     }
   },
   "immutableMigrationSha256": {

@@ -1,15 +1,18 @@
-package com.pipeline.report.adapter;
+package com.pipeline.report.adapter.mock;
 
+import com.pipeline.report.adapter.ExternalFetchAdapter;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.*;
 
 /**
- * 模拟数据中台与系统内部统计预置接口适配器。
+ * 模拟数据中台与系统内部统计预置接口适配器（仅 {@code local}/{@code demo} Profile 加载，ARCH-06）。
  * 支持通过 params.mockScenario 注入测试场景（EMPTY_RESULT / MISSING_FIELD / PAGE_INCOMPLETE / API_ERROR / DUPLICATE_OTHER）。
  */
 @Component
+@Profile({"local", "demo"})
 public class MockExternalFetchAdapter implements ExternalFetchAdapter {
 
     @Override

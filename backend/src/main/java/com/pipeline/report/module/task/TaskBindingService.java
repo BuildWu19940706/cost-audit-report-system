@@ -2,11 +2,14 @@ package com.pipeline.report.module.task;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.adapter.port.OrgNode;
+import com.pipeline.report.adapter.port.OrgPort;
 import com.pipeline.report.common.*;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.template.TemplateService;
 import com.pipeline.report.shared.value.GidCodec;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +28,8 @@ public class TaskBindingService {
     private final TemplateService templateService;
     private final AuditLogService auditLogService;
     private final PeriodResolver periodResolver;
+    @Autowired
+    private OrgPort orgPort;
 
     /**
      * 确保默认监审任务(1001)下自动登记一条内置的「受托运维收入查询」资料（表号 Q-01），开箱即可穿透体验。
@@ -474,14 +479,14 @@ public class TaskBindingService {
                             + (planKey != null && !planKey.isBlank() ? planKey : "未绑定") + "）";
                 }, targetTmplGid, taskGid, targetVersionGid, targetVersionGid);
 
-        List<String> scopeOrgNames = affectedComps.isEmpty() ? List.of() : jdbcTemplate.queryForList(
-                "SELECT COMP_NAME FROM SYS_MOCK_ORG WHERE COMP_ID IN (" +
-                String.join(",", Collections.nCopies(affectedComps.size(), "?")) + ") ORDER BY SORT_NO",
-                String.class, affectedComps.toArray());
-        List<String> applicableOrgNames = jdbcTemplate.queryForList(
-                "SELECT o.COMP_NAME FROM OOS_PC_RPT_MATERIAL_SCOPE s JOIN SYS_MOCK_ORG o ON s.SOURCE_COMP_ID = o.COMP_ID " +
-                "WHERE s.BINDING_GID = ? AND s.IS_ACTIVE = 1 ORDER BY o.SORT_NO",
+        // P0-04：清零 SYS_MOCK_ORG 直连，机构名称/排序经 OrgPort#findByCompIds 内存关联
+        List<String> scopeOrgNames = affectedComps.isEmpty() ? List.of()
+                : orgPort.findByCompIds(affectedComps).values().stream().map(OrgNode::getCompName).toList();
+        List<String> applicableCompIds = jdbcTemplate.queryForList(
+                "SELECT SOURCE_COMP_ID FROM OOS_PC_RPT_MATERIAL_SCOPE WHERE BINDING_GID = ? AND IS_ACTIVE = 1 ORDER BY SOURCE_COMP_ID",
                 String.class, bindingGid);
+        List<String> applicableOrgNames = orgPort.findByCompIds(applicableCompIds).values().stream()
+                .map(OrgNode::getCompName).toList();
 
         long migrationGid = idGenerator.nextId();
         boolean canAdopt = frozenBlockers.isEmpty() && ruleRefBlockers.isEmpty();

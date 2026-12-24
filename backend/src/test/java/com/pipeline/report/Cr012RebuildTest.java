@@ -4,8 +4,8 @@ import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.fill.MaterialFillService;
+import com.pipeline.report.module.ops.application.OfflineTemplateRebuildService;
 import com.pipeline.report.module.task.TaskBindingService;
-import com.pipeline.report.module.template.TemplateRebuildService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.datasource.url=jdbc:h2:mem:cr012_rebuild;MODE=PostgreSQL;DATABASE_TO_UPPER=TRUE;DB_CLOSE_DELAY=-1",
         "report.rebuild-backup-dir=target/test-rebuild-backup"
 })
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "ops"})
 @Transactional
 class Cr012RebuildTest {
 
@@ -39,7 +39,7 @@ class Cr012RebuildTest {
             "S04", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S26", "S27");
 
     @Autowired TemplateService templates;
-    @Autowired TemplateRebuildService rebuild;
+    @Autowired OfflineTemplateRebuildService rebuild;
     @Autowired TaskBindingService bindings;
     @Autowired MaterialFillService fill;
     @Autowired MenuAuthAdapter users;

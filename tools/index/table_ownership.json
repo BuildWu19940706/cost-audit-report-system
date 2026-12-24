@@ -450,121 +450,121 @@
       "reason": "Wave 2 与 TemplateService 同包双写统一收口至 CustomTypeRepository"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_SOURCE_INDEX",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "restoreBindings",
       "table": "OOS_PC_SOURCE_INDEX",
       "op": "UPDATE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_TASK_BINDING",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "restoreBindings",
       "table": "OOS_PC_RPT_TASK_BINDING",
       "op": "UPDATE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_MATERIAL_SCOPE",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "restoreBindings",
       "table": "OOS_PC_RPT_MATERIAL_SCOPE",
       "op": "UPDATE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_MIGRATION",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_SOURCE_IND_REL_UNIT",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_APPROVAL_ROUND",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_EXECUTION",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_EXEC_STAGE",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_EXEC_SOURCE",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "table": "OOS_PC_RPT_ASYNC_JOB",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后，离线维护窗口合法维护业务表（严禁 CHANGE_LOG/APPROVAL_ACTION DELETE）"
     },
     {
       "class": "com.pipeline.report.module.approval.ApprovalService",
@@ -837,44 +837,8 @@
       "reason": "Wave 3 绑定初始轮次改调 ApprovalFacade"
     }
   ],
-  "frozenAppendOnlyExceptions": [
-    {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_CHANGE_LOG",
-      "op": "DELETE",
-      "maxCount": 2,
-      "clearWave": "Wave 1",
-      "reason": "历史 P0-05 缺陷，Wave 1 迁入 module.ops 时彻底废除物理删除"
-    },
-    {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
-      "method": "deleteMaterialsAndTemplates",
-      "table": "OOS_PC_RPT_APPROVAL_ACTION",
-      "op": "DELETE",
-      "maxCount": 2,
-      "clearWave": "Wave 1",
-      "reason": "历史 P0-05 缺陷，Wave 1 迁入 module.ops 时彻底废除物理删除"
-    }
-  ],
-  "frozenSysMockRefExceptions": [
-    {
-      "class": "com.pipeline.report.module.task.TaskAndVersionService",
-      "method": "listTaskScopes",
-      "table": "SYS_MOCK_ORG",
-      "maxCount": 1,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 改为调用 OrgPort#findByCompIds 清除 SQL 直连"
-    },
-    {
-      "class": "com.pipeline.report.module.task.TaskBindingService",
-      "method": "previewRebind",
-      "table": "SYS_MOCK_ORG",
-      "maxCount": 2,
-      "clearWave": "Wave 1",
-      "reason": "Wave 1 改为调用 OrgPort#findByCompIds 清除 SQL 直连"
-    }
-  ],
+  "frozenAppendOnlyExceptions": [],
+  "frozenSysMockRefExceptions": [],
   "frozenDynamicDmlExceptions": [
     {
       "class": "com.pipeline.report.module.task.TaskAndVersionService",
@@ -909,12 +873,12 @@
       "reason": "Wave 3 换版迁移 JSON 表收口至 FillDataFacade"
     },
     {
-      "class": "com.pipeline.report.module.template.TemplateRebuildService",
+      "class": "com.pipeline.report.module.ops.application.OfflineTemplateRebuildService",
       "method": "deleteMaterialsAndTemplates",
       "op": "DELETE",
       "maxCount": 1,
       "clearWave": "Wave 1",
-      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops"
+      "reason": "Wave 1 迁入 @Profile(\"ops\") module.ops 后离线维护动态实体表"
     }
   ]
 }
