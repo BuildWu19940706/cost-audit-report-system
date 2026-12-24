@@ -19,6 +19,8 @@ rules: [M11, G01, G03, AT87]
 
 # 查询资料与只读导出
 
+T12 同步说明　查询和 CSV 导出仍由 `MaterialController` 提供。填报写端点迁至 `MaterialFillController` 后，查询块仍禁止写入。
+
 ## 职责与入口
 
 `/query-reports` 重定向到 `/compile`。查询类资料在资料工作台内通过 `QueryMaterialPanel.vue` 打开只读面板，另有按模板执行与接口分页入口。

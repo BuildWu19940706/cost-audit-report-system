@@ -21,6 +21,8 @@ rules: [T07, V05, G03, G05, AT84]
 
 # 异步作业与变更审计
 
+T12 同步说明　明细取数的异步入口仍在 `MaterialController#previewFetch`。填报写入与行级变更审计在同一事务中完成，多单位保存失败时一并回滚。
+
 ## 职责与入口
 
 `/audit-logs` 提供日志筛选与作业刷新。`JobAndAuditController` 中的查询资料端点另见查询卡。

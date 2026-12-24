@@ -23,6 +23,8 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 
 `MaterialController#commitFetch` 按预检执行号提交，`MaterialController#batchFetch` 按实例执行批量取数。明细直接提交的异步分支见[作业与审计](job-audit.md)。
 
+T12 同步说明　取数预览、提交及批量取数仍由 `MaterialController` 接收。提交时按 EXTERNAL_FETCH 复核后，生成行由填报用例统一落库。
+
 ## 职责
 管理预置接口取数执行（拉取→暂存→预检→原子提交）以及两层解耦的取数方案路由（模板数据块的取数规则绑定唯一接口并声明默认规则 → 取数方案按 `TMPL_GID + BLOCK_KEY` 指定规则 → 数据版本绑定并在运行时锁定规则；未绑定方案时按块默认规则执行）。
 
