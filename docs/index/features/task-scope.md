@@ -2,6 +2,10 @@
 id: task-scope
 title: 监审任务与单位范围
 files:
+  - frontend/src/domains/task/api.ts
+  - frontend/src/domains/task/index.ts
+  - frontend/src/domains/task/types.ts
+  - frontend/src/domains/task/views/TaskOrgView.vue
   - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
   - frontend/src/views/task/TaskOrgView.vue
   - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
@@ -15,6 +19,8 @@ rules: [S01, S03, S09, G01, AT63, AT84]
 ---
 
 # 监审任务与单位范围
+
+T25 前端迁移。任务范围视图通过 taskApi 加载和更新单位范围。
 
 ## 职责与入口
 

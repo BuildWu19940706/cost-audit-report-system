@@ -2,6 +2,11 @@
 id: binding
 title: 报送设置绑定与换版
 files:
+  - frontend/src/domains/task/api.ts
+  - frontend/src/domains/task/index.ts
+  - frontend/src/domains/task/taskGid.test.ts
+  - frontend/src/domains/task/types.ts
+  - frontend/src/domains/task/views/BindingSettingView.vue
   - backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskController.java
   - backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java
@@ -14,6 +19,8 @@ rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, 
 ---
 
 # 报送设置绑定与换版
+
+T25 前端迁移。换版预检只采用最近一次请求返回的结果，模板与迁移 GID 全程使用字符串。
 
 首次绑定也核查最新版。换版预检返回 `migrationGid`，采用时重新校验冻结与修订。核对 AT61 时分别验证取消与成功两条路径。
 

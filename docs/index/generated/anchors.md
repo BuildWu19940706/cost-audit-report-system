@@ -35,8 +35,8 @@
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `childWaitsForLowerParentBeforeTakingItsOwnLock` | AT64 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `dependencyCreatedWhileWaitingIsMarkedOnlyAfterChildCommit` | AT64 |
 | `frontend/src/domains/fill/components/AggregateDialog.vue` | `invalidatePreview` | H06 |
-| `frontend/src/utils/aggregatePreview.ts` | `AggregatePreviewRow` | H06 |
-| `frontend/src/utils/aggregatePreview.ts` | `aggregatePreviewRows` | H06 |
+| `frontend/src/shared/utils/aggregatePreview.ts` | `AggregatePreviewRow` | H06 |
+| `frontend/src/shared/utils/aggregatePreview.ts` | `aggregatePreviewRows` | H06 |
 
 ## approval
 
@@ -75,12 +75,15 @@
 | `backend/src/main/java/com/pipeline/report/module/approval/web/ApprovalController.java` | `withdraw` | A13 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `submissionMustIgnoreStaleHasDataAfterLastRowDeletion` | AT65 |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `submitWaitsForInFlightDeletionBeforeLookingForBusinessData` | AT65 |
+| `frontend/src/domains/approval/api.ts` | `approvalApi` | A01 |
 
 ## binding
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `resolveEntityTable` | AT89 |
+| `frontend/src/domains/task/api.ts` | `?` | AT03 |
+| `frontend/src/domains/task/api.ts` | `?` | AT61 |
 
 ## calc-validate
 
@@ -123,6 +126,7 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/task/TaskAndVersionService.java` | `bindFetchProfile` | AT79 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskController.java` | `bindFetchProfile` | AT79 |
+| `frontend/src/domains/task/api.ts` | `?` | V01 |
 
 ## excel-io
 
@@ -233,8 +237,9 @@
 | `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `externalFetchPortExecutesOutsideActiveTransaction_arch08` | AT54 |
 | `backend/src/test/java/com/pipeline/report/FetchBatchAndThresholdG3Test.java` | `orphanFetchCommitJobsRecoverFromExecutionState` | T07 |
 | `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `fetchReplayRequiresBothMenuAndJurisdictionEvenAfterCommit` | AT66 |
+| `frontend/src/domains/fetch/api.ts` | `fetchApi` | AT79 |
+| `frontend/src/domains/fetch/views/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 | `frontend/src/domains/fill/api.ts` | `batchFetchMaterials` | AT84 |
-| `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 
 ## fill-workspace
 
@@ -316,7 +321,7 @@
 | `frontend/src/domains/fill/api.ts` | `setBusinessState` | AT65 |
 | `frontend/src/domains/fill/components/WorkspaceHeaderBar.vue` | `?` | AT84 |
 | `frontend/src/domains/fill/views/DataCompileView.vue` | `isSplitPeriodMaterial` | AT84 |
-| `frontend/src/views/task/BindingSettingView.vue` | `?` | AT84 |
+| `frontend/src/domains/task/views/BindingSettingView.vue` | `?` | AT84 |
 
 ## job-audit
 
@@ -345,6 +350,14 @@
 | `backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` | `QueryReportController` | M11 |
 | `backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` | `WorkspaceQueryController` | AT68 |
 | `backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` | `exportQueryCsv` | — |
+| `frontend/src/domains/query/api.ts` | `csv` | AT87 |
+| `frontend/src/domains/query/api.ts` | `queryApi` | M11 |
+
+## task-scope
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `frontend/src/domains/task/api.ts` | `encodeURIComponent` | S01 |
 
 ## template-bundle
 

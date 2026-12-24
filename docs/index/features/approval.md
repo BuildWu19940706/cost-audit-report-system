@@ -2,6 +2,12 @@
 id: approval
 title: 整表审批与取数资格
 files:
+  - frontend/src/domains/approval/api.ts
+  - frontend/src/domains/approval/approval.test.ts
+  - frontend/src/domains/approval/components/ApprovalHistoryTimeline.vue
+  - frontend/src/domains/approval/index.ts
+  - frontend/src/domains/approval/types.ts
+  - frontend/src/domains/approval/views/ApprovalCenterView.vue
   - backend/src/main/java/com/pipeline/report/kernel/guard/ApprovalInstancePort.java
   - backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java
   - backend/src/main/java/com/pipeline/report/module/approval/application/ApprovalUseCase.java
@@ -24,6 +30,8 @@ rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, A
 ---
 
 # 整表审批与取数资格
+
+T25 前端迁移。审批中心通过 approvalApi 办理整表和批量审核，ApprovalHistoryTimeline 展示轮次记录。
 
 ## 职责与入口
 
