@@ -8,6 +8,8 @@ files:
   - frontend/src/views/task/BindingSettingView.vue
   - backend/src/test/java/com/pipeline/report/BindingAndVersionSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
+  - backend/src/test/java/com/pipeline/report/GidAndDecimalRoundTripG5Test.java
+  - backend/src/test/java/com/pipeline/report/SchemaMigratorAndUniqueIndexG6Test.java
 rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, S07, S08, V04]
 ---
 
@@ -98,3 +100,5 @@ rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, 
 - [CR-005 任务绑定级“是否允许上级代填下级”开关](../../changes/CR-005-allow-proxy-fill.md)：`allowProxyFill` 配置与守卫
 
 <!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

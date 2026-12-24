@@ -24,8 +24,8 @@
 | [OOS_PC_RPT_DIM_ITEM](#oos_pc_rpt_dim_item) | 公共维度固定项目定义 | V3 | 12 | TemplateService |
 | [OOS_PC_RPT_DTL_DATA](#oos_pc_rpt_dtl_data) | 公共明细业务行 | V3 | 14 | CalcAndValidateService, ExcelService, MaterialFillService, OfflineTemplateRebuildService, TaskAndVersionService, TaskBindingService |
 | [OOS_PC_RPT_DTL_FIELD](#oos_pc_rpt_dtl_field) | 公共明细字段定义 | V3 | 13 | OfflineTemplateRebuildService, TemplateService |
-| [OOS_PC_RPT_EXECUTION](#oos_pc_rpt_execution) | 统一执行记录 | V3 | 20 | ExcelService, ExecutionRepository, FetchExecutionService, MaterialFillService, OfflineTemplateRebuildService, TaskAndVersionService, UnitAggregationService |
-| [OOS_PC_RPT_EXEC_SOURCE](#oos_pc_rpt_exec_source) | 执行来源及完整性 | V3 | 12 | ExecutionRepository, MaterialFillService, OfflineTemplateRebuildService, UnitAggregationService |
+| [OOS_PC_RPT_EXECUTION](#oos_pc_rpt_execution) | 统一执行记录 | V3 | 20 | ExcelService, ExecutionRepository, FetchExecutionService, MaterialFillService, MaterialInstanceRepository, OfflineTemplateRebuildService, TaskAndVersionService, UnitAggregationService |
+| [OOS_PC_RPT_EXEC_SOURCE](#oos_pc_rpt_exec_source) | 执行来源及完整性 | V3 | 12 | ExecutionRepository, MaterialInstanceRepository, OfflineTemplateRebuildService, UnitAggregationService |
 | [OOS_PC_RPT_EXEC_STAGE](#oos_pc_rpt_exec_stage) | 执行暂存行 | V3 | 14 | ExcelService, ExecutionStageRepository, FetchExecutionService, OfflineTemplateRebuildService |
 | [OOS_PC_RPT_FETCH_PLAN](#oos_pc_rpt_fetch_plan) | 接口取数方案 | V3 | 18 | FetchProfileService, MaterialFillService, TaskBindingService, TemplateService |
 | [OOS_PC_RPT_FETCH_PROFILE](#oos_pc_rpt_fetch_profile) | 取数方案主档（供监审数据版本绑定并统一路由各模板取数接口） | V9 | 9 | FetchProfileService, TaskAndVersionService, TaskBindingService, TemplateService |
@@ -40,7 +40,7 @@
 | [OOS_PC_RPT_TMPL_VERSION](#oos_pc_rpt_tmpl_version) | 模板完整版本 | V3 | 16 | CalcAndValidateService, EntityCatalogSyncService, FetchProfileService, MaterialFillService, OfflineTemplateRebuildService, TaskBindingService, TemplateService |
 | [OOS_PC_RPT_VERSION_EXT](#oos_pc_rpt_version_ext) | 监审数据版本扩展 | V3 | 11 | FetchProfileService, MaterialContextReader, MaterialFillService, OfflineTemplateRebuildService, TaskAndVersionService, TaskBindingService |
 | [OOS_PC_SOURCE_INDEX](#oos_pc_source_index) | 监审成本调查表目录设置表 | V1 | 24 | CalcAndValidateService, ExcelService, FetchProfileService, MaterialFillService, OfflineTemplateRebuildService, PeriodResolver, QueryReportService, TaskBindingService, TemplateService |
-| [OOS_PC_SOURCE_IND_REL_UNIT](#oos_pc_source_ind_rel_unit) | 监审成本调查表上报状态记录表 | V1 | 27 | ApprovalService, AsyncJobRepository, AuditLogRepository, CalcAndValidateService, MaterialContextReader, MaterialFillService, OfflineTemplateRebuildService, PeriodResolver, TaskAndVersionService, TaskBindingService, UnitAggregationService |
+| [OOS_PC_SOURCE_IND_REL_UNIT](#oos_pc_source_ind_rel_unit) | 监审成本调查表上报状态记录表 | V1 | 27 | ApprovalService, AsyncJobRepository, AuditLogRepository, CalcAndValidateService, MaterialContextReader, MaterialFillService, MaterialInstanceRepository, OfflineTemplateRebuildService, PeriodResolver, TaskAndVersionService, TaskBindingService, UnitAggregationService |
 | [OOS_PC_SPEC_ASSET_CARD](#oos_pc_spec_asset_card) | 特殊资产卡片明细记录表 | V1 | 148 | MaterialFillService, TaskBindingService, TemplateService |
 | [SYS_MOCK_ORG](#sys_mock_org) | 模拟组织机构树（支持汇总当天关系、上下级混选拦截与上级代填下级校验） | V1 | 10 | MockOrgAdapter, OrgNode, TaskAndVersionService, TaskBindingService |
 | [SYS_MOCK_ORG_TRANSFER](#sys_mock_org_transfer) |  | V5 | 9 | — |

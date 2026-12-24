@@ -12,9 +12,22 @@
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `BizException` | AT74 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `resolve` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `toString` | AT74 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `afterCommit` | AT64 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `markDependentParentsStale` | AT64 |
+| `backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` | `markParentsStale` | AT64 |
+| `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `childWaitsForLowerParentBeforeTakingItsOwnLock` | AT64 |
+| `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `dependencyCreatedWhileWaitingIsMarkedOnlyAfterChildCommit` | AT64 |
 | `frontend/src/utils/aggregatePreview.ts` | `AggregatePreviewRow` | H06 |
 | `frontend/src/utils/aggregatePreview.ts` | `aggregatePreviewRows` | H06 |
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `invalidateAggPreview` | H06 |
+
+## approval
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/approval/ApprovalService.java` | `submit` | AT65 |
+| `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `submissionMustIgnoreStaleHasDataAfterLastRowDeletion` | AT65 |
+| `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `submitWaitsForInFlightDeletionBeforeLookingForBusinessData` | AT65 |
 
 ## binding
 
@@ -50,6 +63,7 @@
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `applyWholeTableLayout` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `availableUnits` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `boundedColumnWidth` | AT19 |
+| `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `commitImport` | AT20 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `editableRowHash` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `estimateMergedLines` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `estimateWrappedHeight` | AT19 |
@@ -82,6 +96,8 @@
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `multiOrgUpdateOnlyUsesRowFingerprintAndGuardsFrozenUnit` | AT72 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `updateOnlyRejectsInsertedRowsDuplicateKeysUnknownKeysAndDisallowedModes` | AT72 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `wholeReportExportMergesTitleAndWrapsInstructionsWithoutHiddenKeyColumn` | AT72 |
+| `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `multiOrgReplayAlsoChecksUnitsOtherThanTheExportingUnit` | AT73 |
+| `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `standardImportAdvancesRevisionPerBlockAndGuardsReplay` | AT20 |
 | `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `exportFilteredRowsWithOriginalColumns` | AT69 |
 | `backend/src/test/java/com/pipeline/report/TitlePrintAreaTest.java` | `firstBlockSingleColumnKeepsTitleUnmergedWhilePrintAreaCoversWideBlock` | AT19 |
 | `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `mergedExportTitleMergesToFirstBlockWidthPerSheet` | AT19 |
@@ -93,6 +109,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `commitFetch` | AT11 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `describeSourceKey` | AT49 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeKeyPart` | AT51 |
 | `backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java` | `normalizeWriteValue` | AT49 |
@@ -110,6 +127,7 @@
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `previewRebind` | AT83 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensurePublishedVersionKeepsRoutedRules` | AT83 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `ensureReferencedRuleKeysKept` | AT83 |
+| `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `fetchReplayRequiresBothMenuAndJurisdictionEvenAfterCommit` | AT66 |
 | `frontend/src/views/fetch/FetchProfileView.vue` | `blockOptionLabel` | AT79 |
 
 ## fill-workspace
@@ -128,6 +146,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateCrossRowManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `invalidateStaleManualOverrides` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `loadMultiOrgFilteredRows` | AT68 |
+| `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `lockedContext` | AT66 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `mergeValueStates` | AT09 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `rawAggregationEnabled` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `resolveEntityPk` | AT89 |
@@ -137,6 +156,7 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `validateExistingDetailRows` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `assertUnitsRemovable` | AT44 |
+| `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `reverseOrderMultiUnitSaveLocksAllInstancesBeforeAnyDetail` | AT73 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `unrestrictedDetailDeleteIsScopedToCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java` | `multiOrgOnlineSaveSupportsEditAndDeleteForbidsInsertAndGuardsFrozenUnit` | AT73 |
@@ -218,4 +238,8 @@
 | `backend/src/main/java/com/pipeline/report/kernel/guard/MaterialContextReader.java` | `load` | AT66 |
 | `backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java` | `verifyLockedWritable` | AT18 |
 | `backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java` | `verifyWritable` | AT80 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `lockInstances` | AT18 |
+| `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `lockWritable` | AT11 |
+| `backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` | `lock` | AT18 |
+| `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `saveCannotPassACommittedTransitionWithUnchangedRevision` | AT18 |
 

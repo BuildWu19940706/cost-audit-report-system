@@ -50,3 +50,5 @@ rules: [M11, G01, G03, AT87]
 [CR-013](../../changes/CR-013-查询匹配方式词表统一.md)。
 
 <!-- Wave 0 门禁基线同步：完成 P0-02 受控流式 CSV 导出端点登记与关联工作台视图 TS noImplicitReturns 校准。 -->
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

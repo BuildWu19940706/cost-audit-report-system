@@ -77,3 +77,5 @@ rules: [AT12, AT13, AT45, AT46, AT47, AT62, AT63, AT64, AT74, AT84, DQ05, DQ06, 
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：废止明细物理归集并修复汇总字段映射与单元格级重算排除
 
 <!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

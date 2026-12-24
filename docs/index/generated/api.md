@@ -61,7 +61,7 @@
 | GET | `/api/v1/materials` | `MaterialController#listMaterials` | `fillService.listMaterials` | `frontend/src/views/approval/ApprovalCenterView.vue#loadList`<br>`frontend/src/views/fill/DataCompileView.vue#loadMaterials` |
 | POST | `/api/v1/materials/batch-fetch` | `MaterialController#batchFetch` | `fetchService.commitFetch`<br>`fetchService.previewFetch` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchFetch` |
 | POST | `/api/v1/materials/batch-review` | `MaterialController#batchReview` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#batchPass` |
-| POST | `/api/v1/materials/batch-submit` | `MaterialController#batchSubmit` | `approvalService.submit`<br>`fillService.hasAnyBusinessData` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchSubmit` |
+| POST | `/api/v1/materials/batch-submit` | `MaterialController#batchSubmit` | `approvalService.submit` | `frontend/src/views/fill/DataCompileView.vue#confirmBatchSubmit` |
 | GET | `/api/v1/materials/{relUnitGid}` | `MaterialController#getMaterial` | `fillService.getMaterialDetail` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportCsv`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#fetchDetail`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#matchesRow` |
 | GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `MaterialController#listAggregateCandidates` | `aggregationService.listAggregationCandidates` | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
 | POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `MaterialController#executeAggregate` | `aggregationService.executeAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
@@ -80,7 +80,7 @@
 | POST | `/api/v1/materials/{relUnitGid}/reopen` | `MaterialController#reopen` | `fillService.reopenCompleted` | `frontend/src/views/fill/DataCompileView.vue#reopenCompletedSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#reopenCompletedMaterial` |
 | POST | `/api/v1/materials/{relUnitGid}/review` | `MaterialController#review` | `approvalService.review` | `frontend/src/views/approval/ApprovalCenterView.vue#quickPass`<br>`frontend/src/views/approval/ApprovalCenterView.vue#submitModalReview` |
 | POST | `/api/v1/materials/{relUnitGid}/review-copied-aggregation` | `MaterialController#reviewCopiedAggregation` | `fillService.reviewCopiedAggregation` | `frontend/src/views/fill/MaterialWorkspaceView.vue#reviewCopiedAgg` |
-| POST | `/api/v1/materials/{relUnitGid}/submit` | `MaterialController#submit` | `approvalService.submit`<br>`fillService.hasAnyBusinessData` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
+| POST | `/api/v1/materials/{relUnitGid}/submit` | `MaterialController#submit` | `approvalService.submit` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doSubmit` |
 | POST | `/api/v1/materials/{relUnitGid}/unfreeze` | `MaterialController#unfreeze` | `fillService.setSingleFreeze` | `frontend/src/views/fill/DataCompileView.vue#unfreezeSingle`<br>`frontend/src/views/fill/MaterialWorkspaceView.vue#toggleFreeze` |
 | POST | `/api/v1/materials/{relUnitGid}/validate` | `MaterialController#validate` | `calcService.validateMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runValidate` |
 | POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` | `calcService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |

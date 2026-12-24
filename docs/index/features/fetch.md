@@ -15,6 +15,7 @@ files:
   - backend/src/main/resources/db/h2/V17__register_basic_indicators_audit_contract.sql
   - backend/src/main/resources/db/gaussdb/V17__register_basic_indicators_audit_contract.sql
   - database/gaussdb/V17__register_basic_indicators_audit_contract.sql
+  - backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java
 rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09]
 ---
 
@@ -104,3 +105,5 @@ rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, 
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：新增取数方案路由与版本级强制锁定接口（CR-009 已改为按规则路由）
 
 <!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

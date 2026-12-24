@@ -32,6 +32,11 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java
   - backend/src/main/resources/entity-catalogs.json
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
+  - backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java
+  - backend/src/main/java/com/pipeline/report/module/fill/facade/FillDataFacade.java
+  - backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java
+  - backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java
+  - backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java
 rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, AT90, C11, F01, F02, F03, F04, F05, F06, F08, F10, F11, F12, F13, S09]
 ---
 
@@ -166,3 +171,5 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - [CR-001 按块选择单位与移除页签移动](../../changes/CR-001-block-multi-org-ux.md)
 
 <!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

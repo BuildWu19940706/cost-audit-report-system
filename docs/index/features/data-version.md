@@ -38,3 +38,5 @@ rules: [V01, V02, V03, AT79, AT16, AT18]
 - [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：版本复制的实体表清单改由目录驱动
 - [CR-009 取数方案改为按取数规则路由](../../changes/CR-009-fetch-rule-routing.md)：绑定方案前增加目标版本规则兼容预检
 - [CR-004](../../changes/CR-004-agg-rule-drilldown-fetch-profile.md)：支持数据版本绑定与切换取数方案
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

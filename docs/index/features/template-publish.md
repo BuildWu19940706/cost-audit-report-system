@@ -46,3 +46,5 @@ rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 ## 变更历史
 
 [CR-006](../../changes/CR-006-full-review-fixes.md)、[CR-014](../../changes/CR-014-计算规则查重与规则执行顺序显式化.md)。
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

@@ -9,6 +9,13 @@ files:
   - backend/src/main/java/com/pipeline/report/module/job/AuditLogService.java
   - backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java
   - backend/src/main/java/com/pipeline/report/module/fetch/FetchExecutionService.java
+  - backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncTaskDispatcher.java
+  - backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncJobRecoveryRunner.java
+  - backend/src/main/java/com/pipeline/report/kernel/asyncjob/ThrottledJobProgressReporter.java
+  - backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogService.java
+  - backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogRepository.java
+  - backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java
+  - backend/src/test/java/com/pipeline/report/KernelAsyncAndRecoverySeamTest.java
 rules: [T07, V05, G03, G05, AT84]
 ---
 
@@ -45,3 +52,5 @@ rules: [T07, V05, G03, G05, AT84]
 - [CR-010 监审任务周期类型与按周期分份](../../changes/CR-010-监审任务周期类型与按周期分份.md)。
 
 <!-- Wave 0 门禁基线同步：关联共享入口（MaterialController / MaterialWorkspaceView / BindingSettingView / TemplateDesignerDialog）经 P0-01/P0-02 修复及 TS noImplicitReturns 校准，本域业务规则无变更。 -->
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

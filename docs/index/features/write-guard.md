@@ -13,6 +13,15 @@ files:
   - frontend/src/api/client.ts
   - frontend/src/stores/session.ts
   - backend/src/test/java/com/pipeline/report/WriteGuardHttpSeamTest.java
+  - backend/src/main/java/com/pipeline/report/shared/error/ErrorCode.java
+  - backend/src/main/java/com/pipeline/report/shared/error/GlobalExceptionHandler.java
+  - backend/src/main/java/com/pipeline/report/shared/identity/UserContext.java
+  - backend/src/main/java/com/pipeline/report/adapter/port/MenuAuthPort.java
+  - backend/src/main/java/com/pipeline/report/adapter/port/OrgPort.java
+  - backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java
+  - backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java
+  - backend/src/main/java/com/pipeline/report/kernel/guard/ChangeOrigin.java
+  - backend/src/test/java/com/pipeline/report/ProfileAndOpsIsolationG8Test.java
 rules: [F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80]
 ---
 
@@ -46,3 +55,5 @@ rules: [F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80]
 ## 变更历史
 
 [CR-005](../../changes/CR-005-allow-proxy-fill.md)、[CR-006](../../changes/CR-006-full-review-fixes.md)。
+
+<!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->

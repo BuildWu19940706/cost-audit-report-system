@@ -558,6 +558,14 @@
 |---|---|---|---|
 | `rejectClientValue` | private | — | — |
 
+### InstanceBusinessDataPort
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/InstanceBusinessDataPort.java` · interface · 0 个方法
+
+### InstanceLockPort
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/InstanceLockPort.java` · interface · 0 个方法
+
 ### InstanceSnapshot
 
 `backend/src/main/java/com/pipeline/report/kernel/guard/InstanceSnapshot.java` · record · 2 个方法
@@ -652,9 +660,9 @@
 | `PassAction` | private | — | — |
 | `evaluateQualifications` | public | OOS_PC_RPT_APPROVAL_ACTION | — |
 | `evaluateQualification (重载2)` | private | — | — |
-| `submit` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve` |
-| `review` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.checkReviewerExclusion`, `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
-| `withdraw` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
+| `submit` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `periodResolver.allowedPeriods`, `periodResolver.defaultPeriod`, `periodResolver.resolve` |
+| `review` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.checkReviewerExclusion` |
+| `withdraw` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `listApprovalHistory` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND | — |
 | `buildAuditSnapshot` | private | — | — |
 
@@ -953,12 +961,12 @@
 | `commitFetch` | public | — | `fetchService.commitFetch` |
 | `previewAggregate` | public | — | `aggregationService.previewAggregate` |
 | `executeAggregate` | public | — | `aggregationService.executeAggregate` |
-| `submit` | public | — | `approvalService.submit`, `fillService.hasAnyBusinessData` |
+| `submit` | public | — | `approvalService.submit` |
 | `review` | public | — | `approvalService.review` |
 | `withdraw` | public | — | `approvalService.withdraw` |
 | `approvalHistory` | public | — | `approvalService.listApprovalHistory` |
 | `batchReview` | public | — | `approvalService.review` |
-| `batchSubmit` | public | — | `approvalService.submit`, `fillService.hasAnyBusinessData` |
+| `batchSubmit` | public | — | `approvalService.submit` |
 | `batchFetch` | public | — | `fetchService.commitFetch`, `fetchService.previewFetch` |
 
 ### MaterialFillService
@@ -984,6 +992,7 @@
 | `loadMultiOrgFilteredRows (重载2)` | private | OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalize`, `periodResolver.resolve`, `templateService.getVersionDetail` |
 | `matchesFilters` | private | — | — |
 | `getAllBlocksPreview` | public | — | — |
+| `lockedContext` | private | — | — |
 | `reviewCopiedAggregation` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `saveBlockData` | public | — | — |
 | `saveGeneratedBlockData` | public | — | — |
@@ -991,11 +1000,10 @@
 | `validateExistingDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `insertDetailRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `setBusinessState` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
-| `setSingleFreeze` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
-| `reopenCompleted` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record`, `authAdapter.requireMenu` |
+| `setSingleFreeze` | public | OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
+| `reopenCompleted` | public | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | `auditLogService.record` |
 | `hasAnyBusinessData` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `templateService.listEntityDataCatalogs` |
-| `bumpInstanceRevisionAndNotifyParents` | public | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
-| `markDependentParentsStale` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `bumpInstanceRevisionAndNotifyParents` | private | OOS_PC_SOURCE_IND_REL_UNIT | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `loadBlockRows` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
 | `countBlockRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `loadEntityRows` | private | — | — |
@@ -1040,6 +1048,72 @@
 | `summarizePeriodCompleteness` | private | — | `periodResolver.allowedPeriods` |
 | `hasDependencyStale` | private | — | — |
 | `hasIncompleteBlock` | private | — | — |
+
+## com.pipeline.report.module.fill.application
+
+### FillInstanceLockCoordinator
+
+`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · @Service · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `lockReadable` | public | — | — |
+| `lockWritable` | public | — | — |
+| `lockInstances` | public | — | — |
+| `markDependentParentsStale` | public | — | — |
+| `currentScope` | private | — | — |
+
+### FillInstanceLockCoordinator.LockScope
+
+`backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `afterCommit` | public | — | — |
+
+## com.pipeline.report.module.fill.facade
+
+### FillDataFacade
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillDataFacade.java` · interface · 0 个方法
+
+### FillInstanceFacade
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java` · interface · 0 个方法
+
+### InstanceLockPolicy
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/InstanceLockPolicy.java` · record · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `readable` | public | — | — |
+| `active` | public | — | — |
+| `writable` | public | — | — |
+
+### InstanceLockPolicy.Guard
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/InstanceLockPolicy.java` · enum · 0 个方法
+
+### LockedInstanceContext
+
+`backend/src/main/java/com/pipeline/report/module/fill/facade/LockedInstanceContext.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `snapshot` | public | — | — |
+
+## com.pipeline.report.module.fill.infra
+
+### MaterialInstanceRepository
+
+`backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` · class · @Repository · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `lock` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `markParentsStale` | public | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `markStale` | private | — | — |
 
 ## com.pipeline.report.module.job
 
