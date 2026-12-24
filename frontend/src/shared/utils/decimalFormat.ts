@@ -10,11 +10,14 @@ export type DecimalDisplayFormat =
   | (string & {})
 
 const DECIMAL_PATTERN = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/
+const MAX_ABS_EXPONENT = 1000
+const MAX_SCALE = 100
 
 /**
  * 纯字符解析带符号十进制整数（用于科学计数法指数位），不经过浮点解析。
+ * 超出安全绝对值上限时返回 null，避免后续补零分配巨量内存或抛 RangeError。
  */
-function parseSignedInt(raw: string): number {
+function parseSignedInt(raw: string): number | null {
   let sign = 1
   let idx = 0
   if (raw[0] === '-') {
@@ -26,6 +29,9 @@ function parseSignedInt(raw: string): number {
   let acc = 0
   for (; idx < raw.length; idx++) {
     acc = acc * 10 + (raw.charCodeAt(idx) - 48)
+    if (acc > MAX_ABS_EXPONENT) {
+      return null
+    }
   }
   return sign * acc
 }
@@ -36,7 +42,7 @@ function normalizeScale(scale?: number | null): number {
     return 2
   }
   if (scale <= 0) return 0
-  return Math.floor(scale)
+  return Math.min(Math.floor(scale), MAX_SCALE)
 }
 
 function stripLeadingZeros(digits: string): string {
@@ -140,6 +146,7 @@ export function formatDecimalString(
   const targetScale = normalizeScale(scale)
 
   const exp = rawExp ? parseSignedInt(rawExp) : 0
+  if (exp === null) return trimmed
   const combinedDigits = rawInt + rawFrac
   let pointPos = rawInt.length + exp
   if (format === 'PERCENT') {

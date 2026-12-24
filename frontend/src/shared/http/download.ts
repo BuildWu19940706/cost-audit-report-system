@@ -135,7 +135,7 @@ export function triggerBrowserDownload(blob: Blob, filename: string): void {
     link.click()
     document.body.removeChild(link)
   } finally {
-    URL.revokeObjectURL(objectUrl)
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
   }
 }
 

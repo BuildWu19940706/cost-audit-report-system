@@ -59,6 +59,12 @@ test('G5: null / undefined / 空串 与 "0" 精确区分，非数字原样返回
   assert.equal(formatDecimalString('N/A', 'PLAIN', 2), 'N/A')
 })
 
+test('G5 边界防护: 超大指数原样安全返回且 scale 上限受控', () => {
+  assert.equal(formatDecimalString('1e999999999', 'PLAIN', 2), '1e999999999')
+  assert.equal(formatDecimalString('1e-999999999', 'PLAIN', 2), '1e-999999999')
+  assert.equal(formatDecimalString('1.5', 'PLAIN', 1000000).length, 102)
+})
+
 test('G5 静态守护: decimalFormat.ts 源码严禁调用 Number() 或 parseFloat()', () => {
   const dir = dirname(fileURLToPath(import.meta.url))
   const source = readFileSync(join(dir, 'decimalFormat.ts'), 'utf8')
