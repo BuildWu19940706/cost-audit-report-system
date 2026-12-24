@@ -60,3 +60,5 @@ T14 同步说明　明细取数的异步入口已迁入 `FetchExecutionControlle
 <!-- Wave 2 T13 同步：关联共享入口 MaterialController 与 RouteAHardeningTest 已对齐审批域收口，本域业务规则无变更。 -->
 
 <!-- Wave 2 T14 同步：JobAndAuditController 已迁出 /query-reports/* 至 QueryReportController，FetchExecutionService 同步清理重复 import。 -->
+
+<!-- Wave 3 T17 同步：FetchCommitUseCase 注册为 FETCH_COMMIT AsyncTaskHandler 并接入 AsyncTaskDispatcher（5000 行阈值 + ProgressReporter + resolveExecutionGid 孤儿对账），FetchExecutionController 与 FetchExecutionService 已收口委托。 -->
