@@ -18,6 +18,7 @@ export interface ReportGridContext {
   readonly cellKey: (row: GridRow, field: GridColumn) => string
   readonly getCellPolicy: (row: GridRow, field: GridColumn) => CellPolicy
   readonly issueCellDomId: (row: GridRow, field: GridColumn) => string
+  readonly findCellElement: (domId: string) => HTMLElement | null
   readonly canEditRow: (row: GridRow) => boolean
   readonly emitCellPatch: (row: GridRow, field: GridColumn, value: GridCellValue) => void
   readonly moveToAdjacentCell: (

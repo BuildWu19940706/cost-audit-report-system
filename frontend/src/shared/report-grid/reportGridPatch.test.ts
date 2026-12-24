@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { resolveRowKey } from './cellPolicy.ts'
 import { buildCellPatch, buildBulkPastePatches } from './reportGridPatch.ts'
 import type { GridBlockSchema, GridColumn, GridRow } from './types.ts'
 
@@ -227,4 +228,73 @@ test('TSV 矩阵粘贴：单格纯文本不拦截（handled=false），行级只
   assert.equal(rowLockedOutcome.skippedReadonlyCount, 3)
   assert.equal(rowLockedOutcome.patches[0].rowKey, 'ROW_1')
   assert.equal(rowLockedOutcome.patches[0].value, '11')
+})
+
+test('不可变行克隆稳定 rowKey（含兜底 row_${rowIndex}）及 ENUM/DATE 单格与矩阵粘贴补丁', () => {
+  const fields: readonly GridColumn[] = deepFreeze([
+    {
+      fieldKey: 'FK_ENUM',
+      fieldCode: 'pipeType',
+      fieldName: '管网类型',
+      dataType: 'ENUM',
+      defaultPurpose: 'INPUT'
+    },
+    {
+      fieldKey: 'FK_DATE',
+      fieldCode: 'bizDate',
+      fieldName: '投产日期',
+      dataType: 'DATE',
+      defaultPurpose: 'INPUT'
+    }
+  ])
+
+  // 无 itemKey / rowKey 的明细临时行，回退至 row_${rowIndex}
+  const initialRow: GridRow = deepFreeze({ values: { pipeType: 'TRUNK', bizDate: '2026-01-01' } })
+  const clonedRow: GridRow = deepFreeze({ values: { pipeType: 'BRANCH', bizDate: '2026-01-01' } })
+
+  assert.equal(resolveRowKey(initialRow, 0), 'row_0')
+  assert.equal(resolveRowKey(clonedRow, 0), 'row_0')
+
+  const enumPatch = buildCellPatch({
+    row: initialRow,
+    rowIndex: 0,
+    field: fields[0],
+    value: 'BRANCH',
+    editable: true
+  })
+  assert.deepEqual(enumPatch, {
+    rowIndex: 0,
+    rowKey: 'row_0',
+    fieldKey: 'FK_ENUM',
+    fieldCode: 'pipeType',
+    previousValue: 'TRUNK',
+    value: 'BRANCH'
+  })
+
+  const rows: readonly GridRow[] = deepFreeze([
+    initialRow,
+    { values: { pipeType: 'TRUNK', bizDate: '2026-02-01' } }
+  ])
+  const pasteOutcome = buildBulkPastePatches({
+    rows,
+    leafFields: fields,
+    startRowIndex: 0,
+    startColIndex: 0,
+    clipboardText: 'BRANCH\t2026-06-30\nTRUNK\t2026-12-31',
+    editable: true
+  })
+
+  assert.equal(pasteOutcome.handled, true)
+  assert.equal(pasteOutcome.updatedCount, 4)
+  assert.equal(pasteOutcome.skippedReadonlyCount, 0)
+  assert.deepEqual(
+    pasteOutcome.patches.map((p) => [p.rowKey, p.fieldCode, p.value]),
+    [
+      ['row_0', 'pipeType', 'BRANCH'],
+      ['row_0', 'bizDate', '2026-06-30'],
+      ['row_1', 'pipeType', 'TRUNK'],
+      ['row_1', 'bizDate', '2026-12-31']
+    ]
+  )
+  assert.equal(rows[0].values?.bizDate, '2026-01-01')
 })

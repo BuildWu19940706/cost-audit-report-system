@@ -88,7 +88,8 @@ import {
   buildBlockItemMap,
   buildEnumLookupMap,
   canEditCellByPolicy,
-  resolveCellPolicy
+  resolveCellPolicy,
+  resolveRowKey
 } from './cellPolicy.ts'
 import { reportGridContextKey } from './context.ts'
 import { buildHeaderTree, collectLeafFields } from './headerTree.ts'
@@ -142,7 +143,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'cell-patch': [patch: CellPatch]
-  'bulk-patch': [payload: BulkPatchPayload]
+  'bulk-patch': [patches: CellPatch[]]
+  'paste-outcome': [payload: BulkPatchPayload]
   'delete-row': [payload: GridRowDeletePayload]
   'selection-change': [rows: GridRow[]]
 }>()
@@ -168,18 +170,14 @@ const fieldPositions = computed(
 const itemMap = computed(() => buildBlockItemMap(props.block))
 const enumMap = computed(() => buildEnumLookupMap(props.enums))
 
-// 多单位或新建明细可能暂无业务主键，使用 WeakMap 绑定对象标识以保持编辑焦点稳定
-const rowKeys = new WeakMap<object, number>()
-let nextRowKey = 0
+// 使用稳定业务/兜底行键（与 reportGridPatch#resolveRowKey 同源），父组件不可变替换行对象后编辑焦点不失活
+function stableRowKey(row: GridRow, explicitIndex?: number): string {
+  const idx = explicitIndex ?? rowPositions.value.get(toRaw(row)) ?? -1
+  return resolveRowKey(row, idx)
+}
 
-function cellKey(row: GridRow, field: GridColumn): string {
-  const raw = toRaw(row)
-  let id = rowKeys.get(raw)
-  if (id === undefined) {
-    id = ++nextRowKey
-    rowKeys.set(raw, id)
-  }
-  return `${id}::${field.fieldKey || field.fieldCode}`
+function cellKey(row: GridRow, field: GridColumn, explicitIndex?: number): string {
+  return `${stableRowKey(row, explicitIndex)}::${field.fieldKey || field.fieldCode}`
 }
 
 // 无固定项目（items）的明细表各行共享相同列策略，按列缓存将策略计算降至 O(列)
@@ -204,9 +202,13 @@ const policyCache = computed<Map<string, CellPolicy>>(() => {
     }
     return policies
   }
-  for (const row of props.rows) {
+  for (let rowIndex = 0; rowIndex < props.rows.length; rowIndex++) {
+    const row = props.rows[rowIndex]
     for (const field of fields.value) {
-      policies.set(cellKey(row, field), resolveCellPolicy(props.block, row, field, itemMap.value))
+      policies.set(
+        cellKey(row, field, rowIndex),
+        resolveCellPolicy(props.block, row, field, itemMap.value)
+      )
     }
   }
   return policies
@@ -236,17 +238,17 @@ function setActiveCell(key: string) {
 
 watch([() => props.block, () => props.editable, () => props.rowEditable], () => setActiveCell(''))
 
-// 筛选、翻页或删除行导致激活格离开当前视图时，自动失活编辑器
+// 筛选、翻页或删除行导致激活格离开当前视图时，自动失活编辑器（按稳定行键匹配，不受不可变克隆行对象影响）
 watchEffect(() => {
   const key = activeCellKey.value
   if (!key) return
   if (cacheByColumn.value) {
     const separator = key.indexOf('::')
-    const rowId = Number(key.slice(0, separator))
+    const rowId = key.slice(0, separator)
     const colKey = key.slice(separator + 2)
     if (
       policyCache.value.has(colKey) &&
-      props.rows.some((row) => rowKeys.get(toRaw(row)) === rowId)
+      props.rows.some((row, idx) => resolveRowKey(row, idx) === rowId)
     ) {
       return
     }
@@ -335,8 +337,10 @@ function pasteMatrix(startRow: GridRow, startField: GridColumn, text: string): b
   })
   if (!outcome.handled) return false
 
-  emit('bulk-patch', {
-    patches: outcome.patches,
+  const patches = [...outcome.patches]
+  emit('bulk-patch', patches)
+  emit('paste-outcome', {
+    patches,
     updatedCount: outcome.updatedCount,
     skippedReadonlyCount: outcome.skippedReadonlyCount,
     skippedOutOfBoundsCount: outcome.skippedOutOfBoundsCount,
@@ -355,39 +359,59 @@ const flashingCellKey = ref('')
 let flashTimeout: ReturnType<typeof setTimeout> | undefined
 
 function issueCellDomId(row: GridRow, field: GridColumn): string {
-  const id = row.rowKey || row.itemKey || row.recordKey
-  return id ? `${id}::${field.fieldKey || field.fieldCode}` : cellKey(row, field)
+  return cellKey(row, field)
+}
+
+function findCellElement(domId: string): HTMLElement | null {
+  return tableRoot.value?.querySelector<HTMLElement>(`[data-cell-id="${CSS.escape(domId)}"]`) ?? null
 }
 
 async function focusCell(rowKeyOrId: string, fieldKeyOrCode: string) {
   if (!rowKeyOrId || !fieldKeyOrCode) return
-  const row = props.rows.find(
-    (r) =>
+  let matchedRow: GridRow | undefined
+  let matchedIndex = -1
+  for (let i = 0; i < props.rows.length; i++) {
+    const r = props.rows[i]
+    if (
+      resolveRowKey(r, i) === rowKeyOrId ||
       r.rowKey === rowKeyOrId ||
       r.itemKey === rowKeyOrId ||
       r.recordKey === rowKeyOrId ||
       r.itemCode === rowKeyOrId
-  )
+    ) {
+      matchedRow = r
+      matchedIndex = i
+      break
+    }
+  }
   const field = leafFields.value.find(
     (f) => f.fieldKey === fieldKeyOrCode || f.fieldCode === fieldKeyOrCode
   )
-  if (!row || !field) return
+  if (!matchedRow || !field) return
 
   clearTimeout(flashTimeout)
-  flashingCellKey.value = cellKey(row, field)
+  const targetKey = cellKey(matchedRow, field, matchedIndex)
+  flashingCellKey.value = targetKey
   flashTimeout = setTimeout(() => {
     flashingCellKey.value = ''
   }, 2500)
 
   await nextTick()
-  const domId = CSS.escape(issueCellDomId(row, field))
-  const cellEl = tableRoot.value?.querySelector<HTMLElement>(`[data-cell-id="${domId}"]`)
-  cellEl?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' })
+  const cellEl = findCellElement(targetKey)
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  cellEl?.scrollIntoView({
+    block: 'center',
+    inline: 'center',
+    behavior: prefersReducedMotion ? 'auto' : 'smooth'
+  })
   const focusTarget = cellEl?.querySelector<HTMLElement>(
     '.cell-display-trigger, input, [tabindex="0"]'
   )
   focusTarget?.focus({ preventScroll: true })
-  liveAnnouncement.value = `已定位至 ${row.itemName || row.itemCode || rowKeyOrId} 的 ${field.fieldName || field.fieldCode}`
+  liveAnnouncement.value = `已定位至 ${matchedRow.itemName || matchedRow.itemCode || rowKeyOrId} 的 ${field.fieldName || field.fieldCode}`
 }
 
 watch(
@@ -412,6 +436,7 @@ provide(reportGridContextKey, {
   cellKey,
   getCellPolicy,
   issueCellDomId,
+  findCellElement,
   canEditRow,
   emitCellPatch,
   moveToAdjacentCell,

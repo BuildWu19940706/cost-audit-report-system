@@ -178,7 +178,7 @@ async function restoreTriggerFocus(row: GridRow, field: GridColumn) {
   ctx.setActiveCell('')
   await nextTick()
   if (ctx.activeCellKey.value) return
-  const cellEl = document.querySelector(`[data-cell-id="${CSS.escape(domId)}"]`)
+  const cellEl = ctx.findCellElement(domId)
   const trigger = cellEl?.querySelector<HTMLElement>('.cell-display-trigger')
   if (!trigger || !trigger.isConnected) return
   restoringFocus = true
