@@ -102,7 +102,15 @@ public class ApprovalUseCase implements ApprovalFacade {
     @Transactional
     public long resetRound(long relUnitGid, String actor) {
         Timestamp now = Timestamp.from(Instant.now());
-        roundRepository.invalidateOpenRounds(relUnitGid, now, actor);
+        var current = instances.lockReadable(List.of(relUnitGid), false, "TASK_SETTING").get(relUnitGid);
+        if (!"PREPARING".equals(current.bindingState()) || current.queryOnly() || current.effectiveFrozen()) {
+            throw new BizException("BINDING_CHANGED", "实例不满足换版重置条件");
+        }
+        // 已完成轮次也必须归档，避免换版后沿用旧审批资格。
+        if (current.currentRoundGid() != null && roundRepository.invalidateRound(current.currentRoundGid(),
+                current.roundRev(), current.processNode(), now, actor) != 1) {
+            throw new BizException("REV_CONFLICT", "审批轮次已变化，请重新预检");
+        }
         int nextNo = roundRepository.nextRoundNo(relUnitGid);
         long newRoundGid = idGenerator.nextId();
         roundRepository.insertRound(newRoundGid, relUnitGid, nextNo, null,

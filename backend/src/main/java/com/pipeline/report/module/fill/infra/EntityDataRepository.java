@@ -423,6 +423,11 @@ public class EntityDataRepository {
 
     // @feature fill-workspace @rule AT89
     public List<String> migrateEntityRows(long id, Map<String, Object> from, Map<String, Object> to, BlockMigration migration) {
+        return migrateEntityRows(id, from, to, migration, null);
+    }
+
+    public List<String> migrateEntityRows(long id, Map<String, Object> from, Map<String, Object> to,
+                                          BlockMigration migration, Long task) {
         String table = resolveEntityTable(from);
         if (!table.equals(resolveEntityTable(to))) throw new BizException("CONTEXT_MISMATCH", "禁止跨实体表迁移");
         String pk = resolveEntityPk(table);
@@ -453,11 +458,87 @@ public class EntityDataRepository {
             args.addAll(values.values());
             args.add(row.get(pk));
             batch.add(args.toArray());
-            changed.add(row.get("PERIOD_KEY").toString());
+            changed.add(Objects.toString(row.get("PERIOD_KEY"), ""));
+            if (task != null) {
+                Map<String, Object> before = new LinkedHashMap<>();
+                for (String col : values.keySet()) before.put(col, row.get(col));
+                auditLogService.record(task, id, null, "MIGRATE_ENTITY_ROW", String.valueOf(row.get("RECORD_KEY")),
+                        String.valueOf(from.get("blockKey")), null, before, values, "实体明细换版兼容迁移");
+            }
         }
-        jdbcTemplate.batchUpdate(sql.toString(), batch, 500, (ps, args) -> {
+        int[][] counts = jdbcTemplate.batchUpdate(sql.toString(), batch, 500, (ps, args) -> {
             for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
         });
+        for (int[] group : counts) for (int count : group) {
+            if (count != 1) throw new BizException("REV_CONFLICT", "实体明细迁移预期更新一行");
+        }
         return changed;
+    }
+
+    // 历史目录即使停用，也必须复制已有行。表名和主键只来自已登记目录。
+    public int copyAll(long source, long target, long version) {
+        int rows = 0;
+        for (var meta : templateService.listEntityDataCatalogs()) {
+            String table = catalog(meta.table()).table();
+            rows += copyEntityTable(table, resolveEntityPk(table), source, target, version,
+                    UserContext.require().getUsername(), Timestamp.from(Instant.now()));
+        }
+        return rows;
+    }
+
+    private int copyEntityTable(String table, String pkCol, long oldRelGid, long newRelGid, long newVerGid, String user, Timestamp now) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ?", oldRelGid);
+        String normPkCol = pkCol.toUpperCase(Locale.ROOT);
+        int count = 0;
+        for (Map<String, Object> r : rows) {
+            // openGauss/PG 返回小写列名，统一归一化为大写后再覆写系统列，防止 INSERT 出现重复列名
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : r.entrySet()) {
+                copy.put(entry.getKey().toUpperCase(Locale.ROOT), entry.getValue());
+            }
+            copy.put(normPkCol, idGenerator.nextId());
+            copy.put("REL_UNIT_GID", newRelGid);
+            if (copy.containsKey("DATA_VERSION_GID")) {
+                copy.put("DATA_VERSION_GID", newVerGid);
+            }
+            copy.put("ROW_REV", 1);
+            copy.put("CRE_TIME", now);
+            copy.put("FOUNDER", user);
+            copy.put("LAST_UP_TIME", now);
+            copy.put("LS_MODIFIER", user);
+
+            List<String> cols = new ArrayList<>(copy.keySet());
+            if (cols.stream().anyMatch(c -> !c.matches("[A-Z][A-Z0-9_]*"))) {
+                throw new BizException("SCHEMA_MISMATCH", "非法实体物理列名");
+            }
+            String colSql = String.join(", ", cols);
+            String phSql = String.join(", ", Collections.nCopies(cols.size(), "?"));
+            Object[] vals = cols.stream().map(copy::get).toArray();
+            jdbcTemplate.update("INSERT INTO " + table + " (" + colSql + ") VALUES (" + phSql + ")", vals);
+            count++;
+        }
+        return count;
+    }
+
+    public int removeBlock(long id, String key, Map<String, Object> block) {
+        String table = block.get("resourceGid") == null ? legacyEntityTableByBusinessType(String.valueOf(block.get("businessType")))
+                : templateService.findEntityCatalogByGid(Long.valueOf(block.get("resourceGid").toString()))
+                        .orElseThrow(() -> new BizException("SCHEMA_MISMATCH", "缺少历史实体目录")).table();
+        catalog(table);
+        return jdbcTemplate.update("DELETE FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?", id, key);
+    }
+
+    public boolean hasMaterialData(long task, long index, String excludedPeriod) {
+        List<String> tables = new ArrayList<>(List.of("OOS_PC_RPT_DIM_DATA", "OOS_PC_RPT_DTL_DATA"));
+        for (var meta : templateService.listEntityDataCatalogs()) tables.add(catalog(meta.table()).table());
+        for (String table : tables) {
+            String query = "SELECT 1 FROM " + table + " t JOIN OOS_PC_SOURCE_IND_REL_UNIT u ON u.REL_UNIT_GID = t.REL_UNIT_GID "
+                    + "WHERE u.TASK_GID = ? AND u.SOURCE_INDEX_GID = ?";
+            Object[] args = excludedPeriod == null ? new Object[]{task, index} : new Object[]{task, index, excludedPeriod};
+            if (excludedPeriod != null) query += " AND t.PERIOD_KEY <> ?";
+            if (!jdbcTemplate.queryForList(query + " LIMIT 1", Integer.class, args).isEmpty()) return true;
+        }
+        return false;
     }
 }

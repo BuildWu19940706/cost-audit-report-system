@@ -1,6 +1,8 @@
 package com.pipeline.report.module.template.infra;
 
 import com.pipeline.report.shared.value.GidCodec;
+import com.pipeline.report.common.BatchQuery;
+import com.pipeline.report.module.template.facade.TemplateFacade.BindingSummary;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -238,5 +240,35 @@ public class TemplateRepository {
                     tmplCode, ownerTaskGid);
         }
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    }
+
+    // @feature binding @rule S05
+    public Map<Long, BindingSummary> bindingSummaries(List<Long> versions) {
+        Map<Long, List<String>> names = new HashMap<>();
+        Set<Long> fillVersions = new HashSet<>();
+        BatchQuery.forEach(jdbcTemplate, """
+                SELECT TMPL_VERSION_GID, BLOCK_NAME, TABLE_TYPE FROM OOS_PC_RPT_TMPL_BLOCK
+                WHERE TMPL_VERSION_GID IN (:ids) ORDER BY TMPL_VERSION_GID, SORT_NO
+                """, versions, Map.of(), rs -> {
+            long version = rs.getLong("TMPL_VERSION_GID");
+            names.computeIfAbsent(version, k -> new ArrayList<>()).add(rs.getString("BLOCK_NAME"));
+            if (!"QUERY".equals(rs.getString("TABLE_TYPE"))) fillVersions.add(version);
+        });
+        Map<Long, BindingSummary> result = new HashMap<>();
+        BatchQuery.forEach(jdbcTemplate, """
+                SELECT v.TMPL_VERSION_GID, v.TMPL_GID, v.VERSION_NO, t.TMPL_CODE, t.TMPL_NAME,
+                       t.LATEST_VERSION_GID, lv.VERSION_NO AS LATEST_VER_NO
+                FROM OOS_PC_RPT_TMPL_VERSION v JOIN OOS_PC_RPT_TEMPLATE t ON v.TMPL_GID = t.TMPL_GID
+                LEFT JOIN OOS_PC_RPT_TMPL_VERSION lv ON t.LATEST_VERSION_GID = lv.TMPL_VERSION_GID
+                WHERE v.TMPL_VERSION_GID IN (:ids)
+                """, versions, Map.of(), rs -> {
+            long version = rs.getLong("TMPL_VERSION_GID");
+            var blocks = names.getOrDefault(version, List.of());
+            result.put(version, new BindingSummary(rs.getLong("TMPL_GID"), rs.getString("TMPL_CODE"),
+                    rs.getString("TMPL_NAME"), rs.getInt("VERSION_NO"), GidCodec.toLong(rs.getObject("LATEST_VERSION_GID")),
+                    rs.getObject("LATEST_VER_NO") == null ? null : rs.getInt("LATEST_VER_NO"), blocks,
+                    !blocks.isEmpty() && !fillVersions.contains(version)));
+        });
+        return Map.copyOf(result);
     }
 }

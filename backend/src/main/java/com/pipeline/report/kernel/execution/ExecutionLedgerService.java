@@ -60,4 +60,10 @@ public class ExecutionLedgerService {
     public List<StageRow> readStages(long execGid) {
         return stages.read(execGid);
     }
+
+    public record RequestResult(String hash, String resultJson) {}
+
+    public Optional<RequestResult> findRequest(long task, String requestId) {
+        return executions.findRequest(task, requestId);
+    }
 }

@@ -212,8 +212,12 @@ public class DtlDataRepository {
 
     // @feature fill-workspace @rule AT09
     public List<String> migrate(long id, String key, BlockMigration migration) {
+        return migrate(id, key, migration, null);
+    }
+
+    public List<String> migrate(long id, String key, BlockMigration migration, Long task) {
         var rows = jdbcTemplate.queryForList("""
-                SELECT DTL_DATA_GID, PERIOD_KEY, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON
+                SELECT DTL_DATA_GID, RECORD_KEY, PERIOD_KEY, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON
                 FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? ORDER BY PERIOD_KEY, RECORD_KEY
                 """, id, key);
         List<String> changed = new ArrayList<>();
@@ -228,7 +232,9 @@ public class DtlDataRepository {
             var flags = migration.remap(states, false);
             var sources = migration.remap(lineage, false);
             if (values.equals(data) && states.equals(flags) && lineage.equals(sources)) continue;
-            changed.add(row.get("PERIOD_KEY").toString());
+            changed.add(Objects.toString(row.get("PERIOD_KEY"), ""));
+            if (task != null) auditLogService.record(task, id, null, "MIGRATE_ROW", String.valueOf(row.get("RECORD_KEY")),
+                    key, null, values, data, "模板换版兼容迁移");
             batch.add(new Object[]{JsonUtils.toJson(data), JsonUtils.toJson(flags), JsonUtils.toJson(sources),
                     now, actor, row.get("DTL_DATA_GID")});
         }
@@ -239,5 +245,28 @@ public class DtlDataRepository {
             for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
         });
         return changed;
+    }
+
+    public int copyAll(long oldRelGid, long newRelGid) {
+        var now = Timestamp.from(Instant.now());
+        String user = UserContext.require().getUsername();
+        List<Map<String, Object>> dtlRows = jdbcTemplate.queryForList(
+                "SELECT BLOCK_KEY, RECORD_KEY, PERIOD_KEY, SORT_NO, DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON " +
+                "FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ?", oldRelGid);
+        for (Map<String, Object> r : dtlRows) {
+            jdbcTemplate.update(
+                    "INSERT INTO OOS_PC_RPT_DTL_DATA (DTL_DATA_GID, REL_UNIT_GID, BLOCK_KEY, RECORD_KEY, PERIOD_KEY, SORT_NO, " +
+                    "DATA_JSON, VALUE_STATE_JSON, LINEAGE_JSON, ROW_REV, CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
+                    idGenerator.nextId(), newRelGid, r.get("BLOCK_KEY"), r.get("RECORD_KEY"), r.get("PERIOD_KEY"),
+                    r.get("SORT_NO"), r.get("DATA_JSON"), r.get("VALUE_STATE_JSON"), r.get("LINEAGE_JSON"),
+                    now, user, now, user
+            );
+        }
+        return dtlRows.size();
+    }
+
+    public int removeBlock(long id, String key) {
+        return jdbcTemplate.update("DELETE FROM OOS_PC_RPT_DTL_DATA WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?", id, key);
     }
 }

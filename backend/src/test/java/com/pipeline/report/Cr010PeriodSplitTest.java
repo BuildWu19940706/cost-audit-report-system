@@ -6,7 +6,7 @@ import com.pipeline.report.common.UserContext;
 import com.pipeline.report.module.calc.CalcAndValidateService;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.query.application.WorkspaceQueryService;
-import com.pipeline.report.module.task.PeriodResolver;
+import com.pipeline.report.kernel.period.PeriodCalculator;
 import com.pipeline.report.module.task.TaskBindingService;
 import com.pipeline.report.module.template.TemplateService;
 import org.junit.jupiter.api.AfterEach;
@@ -39,7 +39,7 @@ class Cr010PeriodSplitTest {
     @Autowired private MaterialFillService fill;
     @Autowired private WorkspaceQueryService workspaceQuery;
     @Autowired private CalcAndValidateService calc;
-    @Autowired private PeriodResolver periodResolver;
+    @Autowired private PeriodCalculator periodResolver;
     @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach

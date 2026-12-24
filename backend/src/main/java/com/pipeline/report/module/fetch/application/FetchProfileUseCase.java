@@ -356,4 +356,20 @@ public class FetchProfileUseCase implements FetchProfileFacade {
         }
         return v.toString().trim();
     }
+
+    @Override
+    public String requireEnabledName(Long profileGid, boolean copying) {
+        var profile = repository.findProfileHeader(profileGid);
+        if (profile.isEmpty() || ((Number) profile.get().get("IS_ENABLED")).intValue() != 1) {
+            if (copying) throw new BizException("NOT_FOUND", "指定的取数方案不存在或已停用: " + profileGid);
+            if (profile.isEmpty()) throw new BizException("NOT_FOUND", "取数方案不存在: " + profileGid);
+            throw new BizException("VALIDATION_ERROR", "取数方案已停用，无法绑定至数据版本");
+        }
+        return String.valueOf(profile.get().get("PROFILE_NAME"));
+    }
+
+    @Override
+    public List<String> rebindBlockers(Long template, Long task, Long version) {
+        return repository.rebindBlockers(template, task, version);
+    }
 }

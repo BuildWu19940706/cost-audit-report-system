@@ -200,4 +200,92 @@ public class MaterialInstanceRepository {
         jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
                 JsonCodec.toJson(states), Timestamp.from(java.time.Instant.now()), actor, target.relUnitGid());
     }
+
+    public List<Long> versionIds(long task, long version) {
+        return jdbc.queryForList("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE TASK_GID = ? AND DATA_VERSION_GID = ? ORDER BY REL_UNIT_GID",
+                Long.class, task, version);
+    }
+
+    public List<Long> materialIds(long task, long index) {
+        return jdbc.queryForList("SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE TASK_GID = ? AND SOURCE_INDEX_GID = ? AND DATA_VERSION_GID IS NOT NULL ORDER BY REL_UNIT_GID",
+                Long.class, task, index);
+    }
+
+    public void resetOverride(long id) {
+        jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET FREEZE_OVERRIDE = 0 WHERE REL_UNIT_GID = ?", id);
+    }
+
+    public List<Long> existing(long taskGid, long dataVersionGid, long sourceIndexGid, String sourceCompId) {
+        return jdbc.queryForList(
+                "SELECT REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT " +
+                "WHERE TASK_GID = ? AND DATA_VERSION_GID = ? AND SOURCE_INDEX_GID = ? AND SOURCE_COMP_ID = ?",
+                Long.class, taskGid, dataVersionGid, sourceIndexGid, sourceCompId);
+    }
+
+    public boolean validBinding(long task, long version, long index, String company, long template, int rev) {
+        return !jdbc.queryForList("""
+                SELECT b.BINDING_GID FROM OOS_PC_RPT_TASK_BINDING b
+                JOIN OOS_PC_RPT_MATERIAL_SCOPE s ON s.BINDING_GID = b.BINDING_GID
+                JOIN OOS_PC_AUDIT_DATA_VERSION v ON v.TASK_GID = b.TASK_GID
+                WHERE b.TASK_GID = ? AND v.DATA_VERSION_GID = ? AND b.SOURCE_INDEX_GID = ?
+                AND s.SOURCE_COMP_ID = ? AND s.IS_ACTIVE = 1 AND b.TMPL_VERSION_GID = ?
+                AND b.BINDING_REV = ? AND b.BINDING_STATE = 'READY'
+                """, Long.class, task, version, index, company, template, rev).isEmpty();
+    }
+
+    public boolean preparingCopy(long task, long source, long target) {
+        return !jdbc.queryForList("""
+                SELECT v.DATA_VERSION_GID FROM OOS_PC_AUDIT_DATA_VERSION v
+                JOIN OOS_PC_RPT_VERSION_EXT e ON v.DATA_VERSION_GID = e.DATA_VERSION_GID
+                WHERE v.TASK_GID = ? AND e.COPIED_FROM_VERSION_GID = ? AND e.DATA_VERSION_GID = ?
+                AND e.COPY_STATE = 'PREPARING' AND e.IS_FROZEN = 0
+                """, Long.class, task, source, target).isEmpty();
+    }
+
+    public void insert(long id, long task, long index, String company, long version, long template, int revision,
+                       String business, Map<String, Object> state, Long copiedFrom, CurrentUser actor, Timestamp now) {
+        jdbc.update(
+                "INSERT INTO OOS_PC_SOURCE_IND_REL_UNIT (REL_UNIT_GID, TASK_GID, SOURCE_INDEX_GID, SOURCE_COMP_ID, " +
+                "REPORT_STATUS, UPLOAD_NUM, COMP_ID, CRE_TIME, FOUNDER, LS_MODIFIER, LAST_UP_TIME, AUDIT_STATUS, " +
+                "DATA_VERSION_GID, TMPL_VERSION_GID, BINDING_REV, DATA_REV, CURRENT_ROUND_GID, IS_FROZEN, FREEZE_OVERRIDE, " +
+                "BUSINESS_STATE, BLOCK_STATE_JSON, COPIED_FROM_REL_UNIT_GID) " +
+                "VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, NULL, 0, 0, ?, ?, ?)",
+                id, task, index, company, actor.getCompId(), now, actor.getUsername(), actor.getUsername(), now,
+                version, template, revision, business, JsonCodec.toJson(state), copiedFrom);
+    }
+
+    public void attachRound(long id, long round) {
+        if (jdbc.update("""
+                UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET CURRENT_ROUND_GID = ?
+                WHERE REL_UNIT_GID = ? AND CURRENT_ROUND_GID IS NULL AND EXISTS (
+                SELECT 1 FROM OOS_PC_RPT_APPROVAL_ROUND WHERE REL_UNIT_GID = ? AND ROUND_GID = ? AND ROUND_NO = 1)
+                """, round, id, id, round) != 1) throw new BizException("REV_CONFLICT", "审批初始轮次不匹配");
+    }
+
+    public void adopt(long relUnitGid, long toVersionGid, int newBindingRev, Long newRoundGid,
+                      Map<String, Object> newBlockState, Timestamp now, String user) {
+        if (newRoundGid == null) {
+            jdbc.update(
+                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET TMPL_VERSION_GID = ?, BINDING_REV = ?, BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                    "WHERE REL_UNIT_GID = ?",
+                    toVersionGid, newBindingRev, JsonCodec.toJson(newBlockState), now, user, relUnitGid
+            );
+        } else {
+            if (!isOpenDraft(relUnitGid, newRoundGid)) throw new BizException("REV_CONFLICT", "换版轮次不匹配");
+            jdbc.update(
+                    "UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET TMPL_VERSION_GID = ?, BINDING_REV = ?, DATA_REV = DATA_REV + 1, " +
+                    "CURRENT_ROUND_GID = ?, REPORT_STATUS = 0, AUDIT_STATUS = 0, BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? " +
+                    "WHERE REL_UNIT_GID = ?",
+                    toVersionGid, newBindingRev, newRoundGid, JsonCodec.toJson(newBlockState), now, user, relUnitGid
+            );
+        }
+    }
+
+    public boolean isCopyTarget(long id) {
+        return !jdbc.queryForList("""
+                SELECT u.REL_UNIT_GID FROM OOS_PC_SOURCE_IND_REL_UNIT u
+                JOIN OOS_PC_RPT_VERSION_EXT e ON e.DATA_VERSION_GID = u.DATA_VERSION_GID
+                WHERE u.REL_UNIT_GID = ? AND e.COPY_STATE = 'PREPARING'
+                """, Long.class, id).isEmpty();
+    }
 }

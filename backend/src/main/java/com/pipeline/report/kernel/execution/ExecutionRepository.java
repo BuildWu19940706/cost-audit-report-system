@@ -61,4 +61,10 @@ public class ExecutionRepository {
                  WHERE s.SOURCE_REL_UNIT_GID = ? AND e.EXEC_STATE = 'COMMITTED' AND e.REL_UNIT_GID IS NOT NULL
                 """, Long.class, sourceRelUnitGid));
     }
+
+    Optional<ExecutionLedgerService.RequestResult> findRequest(long task, String requestId) {
+        return jdbc.query("SELECT REQUEST_HASH, RESULT_JSON FROM OOS_PC_RPT_EXECUTION WHERE TASK_GID = ? AND REQUEST_ID = ?",
+                (rs, i) -> new ExecutionLedgerService.RequestResult(rs.getString(1), rs.getString(2)), task, requestId)
+                .stream().findFirst();
+    }
 }

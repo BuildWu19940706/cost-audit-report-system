@@ -266,4 +266,26 @@ public class FetchProfileRepository {
                 JsonCodec.parseMap(r.get("EXTRA_PARAMS_JSON"))
         );
     }
+
+    // @feature fetch @rule AT83
+    public List<String> rebindBlockers(Long targetTmplGid, Long taskGid, Long targetVersionGid) {
+        return jdbcTemplate.query(
+                "SELECT p.PROFILE_NAME, i.BLOCK_KEY, i.PLAN_KEY " +
+                "FROM OOS_PC_RPT_VERSION_EXT ve " +
+                "JOIN OOS_PC_AUDIT_DATA_VERSION dv ON dv.DATA_VERSION_GID = ve.DATA_VERSION_GID " +
+                "JOIN OOS_PC_RPT_FETCH_PROFILE p ON ve.FETCH_PROFILE_GID = p.PROFILE_GID AND p.IS_ENABLED = 1 " +
+                "JOIN OOS_PC_RPT_FETCH_PROFILE_ITEM i ON i.PROFILE_GID = p.PROFILE_GID AND i.TMPL_GID = ? " +
+                "WHERE dv.TASK_GID = ? AND (" +
+                "  NOT EXISTS (SELECT 1 FROM OOS_PC_RPT_TMPL_BLOCK b " +
+                "    WHERE b.TMPL_VERSION_GID = ? AND b.BLOCK_KEY = i.BLOCK_KEY)" +
+                "  OR NOT EXISTS (SELECT 1 FROM OOS_PC_RPT_FETCH_PLAN fp " +
+                "    WHERE fp.TMPL_VERSION_GID = ? AND fp.BLOCK_KEY = i.BLOCK_KEY AND fp.PLAN_KEY = i.PLAN_KEY))",
+                (rs, i) -> {
+                    String profileName = rs.getString("PROFILE_NAME");
+                    String planKey = rs.getString("PLAN_KEY");
+                    return (profileName != null && !profileName.isBlank() ? profileName.trim() : "取数方案")
+                            + "（块 " + rs.getString("BLOCK_KEY") + " · 规则 "
+                            + (planKey != null && !planKey.isBlank() ? planKey : "未绑定") + "）";
+                }, targetTmplGid, taskGid, targetVersionGid, targetVersionGid);
+    }
 }

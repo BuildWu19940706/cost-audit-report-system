@@ -54,6 +54,8 @@ T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 
 | POST | `/api/v1/materials/batch-fetch` | `FetchExecutionController#batchFetch` |
 
 ## 后端核心符号
+
+- `FetchProfileUseCase#rebindBlockers` 返回换版目标缺失的块或取数规则，供预检与采用复核共用。版本绑定和复制在写入前核验取数方案。
 - `FetchPreviewUseCase` 在分页拉取外部数据前挂起调用方事务，并断言没有活动事务。暂存写入仍使用短事务。
 - `FetchProfileService#resolveLockedRoute`：按 `(dataVersionGid, tmplGid, blockKey)` 解析强制锁定的取数规则编码与附加参数（接口由规则联查，不再随路由保存）。
 - `FetchProfileService#listTemplateBlockCandidates`：返回模板生效版本（已发布优先、无发布取最新草稿）下**全部数据块**及该块 `rules`（`planKey`/名称/接口/策略/`isDefault`）；未配置规则的块以 `routable=false`、`planCount=0` 返回，若规则只在草稿版本则带 `draftPlanCount`/`draftVersionNo`，前端置灰并提示"需先发布"。禁止静默过滤，否则新建取数方案下拉只剩"无数据"且无原因提示。

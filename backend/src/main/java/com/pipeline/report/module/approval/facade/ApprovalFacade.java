@@ -16,6 +16,6 @@ public interface ApprovalFacade {
     /** 为新建或版本复制后的资料实例初始化首轮 DRAFT/OPEN 轮次，返回新轮次 ROUND_GID。 */
     long initializeRound(long relUnitGid, String actor);
 
-    /** 换版迁移时作废当前 OPEN 轮次并创建下一序号 DRAFT/OPEN 轮次，返回新轮次 ROUND_GID。 */
+    /** 换版迁移时作废当前轮次（含已完成轮次）并创建下一序号 DRAFT/OPEN 轮次，返回新轮次 ROUND_GID。 */
     long resetRound(long relUnitGid, String actor);
 }

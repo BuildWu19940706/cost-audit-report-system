@@ -138,25 +138,25 @@
 
 ## TaskController
 
-文件：`backend/src/main/java/com/pipeline/report/module/task/TaskController.java`
+文件：`backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java`
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | `taskBindingService.updateBindingConfig` | `frontend/src/views/task/BindingSettingView.vue#saveScopeEdit`<br>`frontend/src/views/task/BindingSettingView.vue#toggleIsComAnn`<br>`frontend/src/views/task/BindingSettingView.vue#toggleProxyFill`<br>`frontend/src/views/task/BindingSettingView.vue#toggleValidation` |
-| POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | `taskBindingService.adoptMigration` | `frontend/src/views/task/BindingSettingView.vue#confirmAdopt` |
-| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | `taskBindingService.updateDisplayOrder` | — |
-| POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | `taskBindingService.previewRebind` | `frontend/src/views/task/BindingSettingView.vue#runPreview` |
-| PATCH | `/api/v1/data-versions/{dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` | `taskAndVersionService.bindFetchProfile` | `frontend/src/views/task/DataVersionView.vue#bindFetchProfile` |
-| POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
-| POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | `taskAndVersionService.setVersionFreeze` | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
-| GET | `/api/v1/tasks` | `TaskController#listTasks` | `taskAndVersionService.listTasks` | `frontend/src/stores/context.store.ts#loadTasks` |
-| GET | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#listBindings` | `taskBindingService.listTaskBindings` | `frontend/src/views/task/BindingSettingView.vue#loadData` |
-| POST | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#createBinding` | `taskBindingService.createInitialBinding` | `frontend/src/views/task/BindingSettingView.vue#submitInitialBind` |
-| GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | `taskAndVersionService.listDataVersions` | `frontend/src/stores/context.store.ts#loadDataVersions` |
-| POST | `/api/v1/tasks/{taskGid}/data-versions/copy` | `TaskController#copyDataVersion` | `taskAndVersionService.copyDataVersion` | `frontend/src/views/task/DataVersionView.vue#doCopy` |
-| POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` | `taskBindingService.registerNewMaterial` | `frontend/src/views/task/BindingSettingView.vue#submitNewMaterial` |
-| GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` | `taskAndVersionService.listTaskScopes` | `frontend/src/views/task/BindingSettingView.vue#loadData`<br>`frontend/src/views/task/TaskOrgView.vue#loadAll` |
-| PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` | `taskAndVersionService.updateTaskScope` | `frontend/src/views/task/TaskOrgView.vue#toggleScope` |
+| PATCH | `/api/v1/bindings/{bindingGid}` | `TaskController#updateBinding` | — | `frontend/src/views/task/BindingSettingView.vue#saveScopeEdit`<br>`frontend/src/views/task/BindingSettingView.vue#toggleIsComAnn`<br>`frontend/src/views/task/BindingSettingView.vue#toggleProxyFill`<br>`frontend/src/views/task/BindingSettingView.vue#toggleValidation` |
+| POST | `/api/v1/bindings/{bindingGid}/adopt` | `TaskController#adoptRebind` | — | `frontend/src/views/task/BindingSettingView.vue#confirmAdopt` |
+| PATCH | `/api/v1/bindings/{bindingGid}/display-order` | `TaskController#updateDisplayOrder` | — | — |
+| POST | `/api/v1/bindings/{bindingGid}/preview` | `TaskController#previewRebind` | — | `frontend/src/views/task/BindingSettingView.vue#runPreview` |
+| PATCH | `/api/v1/data-versions/{dataVersionGid}/fetch-profile` | `TaskController#bindFetchProfile` | — | `frontend/src/views/task/DataVersionView.vue#bindFetchProfile` |
+| POST | `/api/v1/data-versions/{dataVersionGid}/freeze` | `TaskController#freezeVersion` | — | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
+| POST | `/api/v1/data-versions/{dataVersionGid}/unfreeze` | `TaskController#unfreezeVersion` | — | `frontend/src/views/task/DataVersionView.vue#setFreeze` |
+| GET | `/api/v1/tasks` | `TaskController#listTasks` | — | `frontend/src/stores/context.store.ts#loadTasks` |
+| GET | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#listBindings` | — | `frontend/src/views/task/BindingSettingView.vue#loadData` |
+| POST | `/api/v1/tasks/{taskGid}/bindings` | `TaskController#createBinding` | — | `frontend/src/views/task/BindingSettingView.vue#submitInitialBind` |
+| GET | `/api/v1/tasks/{taskGid}/data-versions` | `TaskController#listDataVersions` | — | `frontend/src/stores/context.store.ts#loadDataVersions` |
+| POST | `/api/v1/tasks/{taskGid}/data-versions/copy` | `TaskController#copyDataVersion` | — | `frontend/src/views/task/DataVersionView.vue#doCopy` |
+| POST | `/api/v1/tasks/{taskGid}/materials` | `TaskController#registerMaterial` | — | `frontend/src/views/task/BindingSettingView.vue#submitNewMaterial` |
+| GET | `/api/v1/tasks/{taskGid}/scopes` | `TaskController#listScopes` | — | `frontend/src/views/task/BindingSettingView.vue#loadData`<br>`frontend/src/views/task/TaskOrgView.vue#loadAll` |
+| PATCH | `/api/v1/tasks/{taskGid}/scopes/{compId}` | `TaskController#updateScope` | — | `frontend/src/views/task/TaskOrgView.vue#toggleScope` |
 
 ## TemplateCatalogController
 

@@ -3,7 +3,9 @@ package com.pipeline.report;
 import com.pipeline.report.adapter.MenuAuthAdapter;
 import com.pipeline.report.common.BizException;
 import com.pipeline.report.common.UserContext;
-import com.pipeline.report.module.task.PeriodResolver;
+import com.pipeline.report.kernel.period.PeriodCalculator;
+import com.pipeline.report.kernel.period.PeriodResolver;
+import com.pipeline.report.kernel.period.MaterialPeriod;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +32,7 @@ class Cr010PeriodResolverTest {
 
     @Autowired private MenuAuthAdapter users;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private PeriodResolver resolver;
+    @Autowired private PeriodCalculator resolver;
 
     private long relUnitGid;
     private long taskGid;
@@ -60,7 +62,7 @@ class Cr010PeriodResolverTest {
         // 覆盖规则：AT84 / S09
         jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = NULL WHERE SOURCE_INDEX_GID = ?", sourceIndexGid);
 
-        PeriodResolver.MaterialPeriod mp = resolver.resolve(relUnitGid);
+        MaterialPeriod mp = resolver.resolve(relUnitGid);
         assertFalse(mp.split());
         assertEquals(List.of("YEAR:2025"), resolver.allowedPeriods(mp));
         assertEquals("YEAR:2025", resolver.defaultPeriod(mp));
@@ -76,7 +78,7 @@ class Cr010PeriodResolverTest {
     void splitPeriodMaterialExpandsAllTaskYearsAndRequiresExplicitPeriod() {
         jdbc.update("UPDATE OOS_PC_SOURCE_INDEX SET IS_COM_ANN = 1 WHERE SOURCE_INDEX_GID = ?", sourceIndexGid);
 
-        PeriodResolver.MaterialPeriod mp = resolver.resolve(relUnitGid);
+        MaterialPeriod mp = resolver.resolve(relUnitGid);
         assertTrue(mp.split());
         assertEquals(List.of("YEAR:2023", "YEAR:2024", "YEAR:2025"), resolver.allowedPeriods(mp));
         assertEquals("YEAR:2025", resolver.defaultPeriod(mp));

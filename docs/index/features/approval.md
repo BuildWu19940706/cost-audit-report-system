@@ -46,6 +46,8 @@ rules: [A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, AT14, A
 
 ## 规则、落点与易错点
 
+- `ApprovalFacade` 为首次绑定与复制初始化独立草稿轮次。换版调用 `ApprovalUseCase#resetRound`，在绑定准备中、实例已锁且未冻结时按修订作废当前轮次，包括已完成轮次。查询资料换版不重置审批。
+
 - 纯领域状态机 `ApprovalStateMachine` 集中声明合法节点、可写节点集 `{DRAFT, MGMT_FILL, LEGAL_FILL}`、管理/法人口径转移矩阵、三岗互斥规则、撤回与 `COMPLETED -> DRAFT` 重开规则；`QualificationEvaluator` 纯函数依据真实 `PASS` 动作快照与当前修订、绑定修订、业务状态及块完整性派生取数资格。
 - 按 F08 与 AT65，`ApprovalUseCase#submit` 在持锁短事务内调用业务数据存在性检查（`hasAnyBusinessData`）并发复验并拒绝无数据且未声明的提报，`ApprovalStateMachineSeamTest` 与 `RouteAHardeningTest` 覆盖并发删除复验与声明后提报。无业务声明只免提报前强校验，不能绕过不完整汇总拦截。
 - `ApprovalRoundRepository` 唯一写 `OOS_PC_RPT_APPROVAL_ROUND`，`ApprovalActionRepository` 严格 Append-Only 写 `OOS_PC_RPT_APPROVAL_ACTION`（严禁 UPDATE/DELETE），实例表摘要更新与重开冻结豁免统一收口至 `ApprovalInstancePort` / `FillInstanceFacade`。
