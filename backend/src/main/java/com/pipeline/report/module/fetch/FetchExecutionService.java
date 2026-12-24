@@ -4,11 +4,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.pipeline.report.adapter.ExternalFetchAdapter;
 import com.pipeline.report.adapter.OrgAdapter;
 import com.pipeline.report.common.*;
+import com.pipeline.report.kernel.guard.ChangeOrigin;
+import com.pipeline.report.kernel.guard.InstanceLockPort;
 import com.pipeline.report.module.fill.MaterialFillService;
 import com.pipeline.report.module.job.AuditLogService;
 import com.pipeline.report.module.task.PeriodResolver;
 import com.pipeline.report.module.template.TemplateService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,7 @@ public class FetchExecutionService {
     private final TransactionTemplate transactionTemplate;
     private final SnowflakeIdGenerator idGenerator;
     private final WriteGuardService writeGuard;
+    @Autowired private InstanceLockPort instances;
     private final TemplateService templateService;
     private final MaterialFillService fillService;
     private final ExternalFetchAdapter fetchAdapter;
@@ -494,18 +498,28 @@ public class FetchExecutionService {
     /**
      * 二次复核并单实例原子提交暂存的取数结果（AT11：预览后有人改数或换版直接拦截，原数据保留）。
      */
+    // @feature fetch @rule AT11
     @Transactional
     @SuppressWarnings("unchecked")
     public Map<String, Object> commitFetch(Long execGid, String requestId) {
+        // 先定位实例。拿到实例锁并复核菜单、管辖单位后，才允许查询执行状态和回放。
         List<Map<String, Object>> execRows = jdbcTemplate.queryForList(
-                "SELECT * FROM OOS_PC_RPT_EXECUTION WHERE EXEC_GID = ?", execGid);
+                "SELECT EXEC_KIND, REL_UNIT_GID FROM OOS_PC_RPT_EXECUTION WHERE EXEC_GID = ?", execGid);
         if (execRows.isEmpty()) {
             throw new BizException("NOT_FOUND", "取数执行记录不存在: " + execGid);
         }
-        Map<String, Object> exec = execRows.get(0);
-        if (!"FETCH".equals(exec.get("EXEC_KIND"))) {
+        Map<String, Object> target = execRows.get(0);
+        if (!"FETCH".equals(target.get("EXEC_KIND"))) {
             throw new BizException("INVALID_EXEC_KIND", "该执行记录不是取数预览批次，禁止提交");
         }
+        long relUnitGid = ((Number) target.get("REL_UNIT_GID")).longValue();
+        instances.lockReadable(List.of(relUnitGid), true, "FETCH_EXEC");
+        List<Map<String, Object>> lockedRows = jdbcTemplate.queryForList("""
+                SELECT * FROM OOS_PC_RPT_EXECUTION
+                 WHERE EXEC_GID = ? AND REL_UNIT_GID = ? AND EXEC_KIND = 'FETCH' FOR UPDATE
+                """, execGid, relUnitGid);
+        if (lockedRows.isEmpty()) throw new BizException("CONTEXT_MISMATCH", "取数批次目标已变更，请重新预检");
+        Map<String, Object> exec = lockedRows.get(0);
         if ("COMMITTED".equals(exec.get("EXEC_STATE"))) {
             return Map.of("execGid", execGid, "status", "COMMITTED", "idempotent", true);
         }
@@ -515,7 +529,6 @@ public class FetchExecutionService {
         if (exec.get("EXPIRES_AT") instanceof Timestamp expTs && expTs.toInstant().isBefore(Instant.now())) {
             throw new BizException("EXPIRED", "该取数预览批次已过期，请重新执行取数预览");
         }
-        Long relUnitGid = ((Number) exec.get("REL_UNIT_GID")).longValue();
         String blockKey = String.valueOf(exec.get("BLOCK_KEY"));
         Map<String, Object> pCtx = JsonUtils.parseMap(exec.get("EXPECTED_CONTEXT_JSON"));
         Integer expDataRev = ((Number) pCtx.get("expectedDataRev")).intValue();
@@ -524,7 +537,8 @@ public class FetchExecutionService {
                 pCtx.get("rowPeriodKey") != null ? pCtx.get("rowPeriodKey").toString() : null);
 
         // AT11 冲突复核：预览后若其他人保存或换版，此处直接抛 REV_CONFLICT / BINDING_CHANGED
-        WriteGuardService.InstanceContext ctx = writeGuard.requireWritable(relUnitGid, "FETCH_EXEC", expDataRev, expBindingRev, true);
+        var ctx = instances.lockWritable("FETCH_EXEC", ChangeOrigin.EXTERNAL_FETCH,
+                Map.of(relUnitGid, expDataRev), Map.of(relUnitGid, expBindingRev)).get(relUnitGid);
 
         List<Map<String, Object>> stages = jdbcTemplate.queryForList(
                 "SELECT PAYLOAD_JSON, PAYLOAD_HASH FROM OOS_PC_RPT_EXEC_STAGE WHERE EXEC_GID = ? ORDER BY SEQ_NO",
@@ -578,7 +592,7 @@ public class FetchExecutionService {
             throw new BizException("REV_CONFLICT", "该取数批次已被其他请求并发提交或取消，请刷新查看", null, true);
         }
 
-        Map<String, Object> saveResult = Map.of("changed", false, "dataRev", ctx.getDataRev());
+        Map<String, Object> saveResult = Map.of("changed", false, "dataRev", ctx.dataRev());
         if (!upsertRows.isEmpty() || !deleteKeys.isEmpty()) {
             Map<String, Object> saveReq = new LinkedHashMap<>();
             saveReq.put("periodKey", rowPeriodKey);
@@ -589,7 +603,7 @@ public class FetchExecutionService {
             saveResult = fillService.saveGeneratedBlockData(relUnitGid, blockKey, saveReq);
         }
 
-        auditLogService.record(ctx.getTaskGid(), relUnitGid, execGid, "FETCH_COMMIT", String.valueOf(execGid),
+        auditLogService.record(ctx.taskGid(), relUnitGid, execGid, "FETCH_COMMIT", String.valueOf(execGid),
                 blockKey, null, null, pCtx, "接口取数原子提交", rowPeriodKey);
         return Map.of("execGid", execGid, "status", "COMMITTED", "saveResult", saveResult);
     }
