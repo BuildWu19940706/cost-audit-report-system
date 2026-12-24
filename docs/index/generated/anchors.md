@@ -39,13 +39,24 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/engine/formula/AstEvaluator.java` | `AstEvaluator` | C10 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/AstEvaluator.java` | `evaluate` | AT76 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/AstEvaluator.java` | `evaluate` | C10 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/FormulaExpressionEngine.java` | `FormulaExpressionEngine` | AT76 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/FormulaExpressionEngine.java` | `collectIdentifiers` | AT76 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/FormulaExpressionEngine.java` | `evaluateNumeric` | AT76 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/FormulaExpressionEngine.java` | `validateSyntax` | AT76 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/RuleDependencyGraph.java` | `RuleDependencyGraph` | C08 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/RuleDependencyGraph.java` | `periodOrder` | AT84 |
+| `backend/src/main/java/com/pipeline/report/engine/formula/RuleDependencyGraph.java` | `templateOrder` | C08 |
+| `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `PeriodRuleCalculator` | AT84 |
+| `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `normalize` | AT84 |
+| `backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` | `resolveRelativePeriods` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `isCurrentRow` | C11 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `matchesCompareOperator` | AT77 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `resolveTargetCompIds` | AT75 |
 | `backend/src/main/java/com/pipeline/report/module/calc/CalcAndValidateService.java` | `validateCrossPeriodCycles` | AT84 |
-| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `collectIdentifiers` | AT76 |
-| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `evaluateNumeric` | AT76 |
-| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `validateSyntax` | AT76 |
+| `backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` | `FormulaExpressionEngine` | AT76 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `previewValidationSource` | AT78 |
 
 ## data-version
@@ -59,6 +70,8 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java` | `DynamicHeaderExportResolver` | E01 |
+| `backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java` | `resolve` | E01 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `?` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `applyWholeTableLayout` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java` | `availableUnits` | AT19 |
@@ -193,6 +206,10 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java` | `CellPolicyEvaluator` | R57 |
+| `backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java` | `evaluate` | R57 |
+| `backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java` | `HeaderAssembler` | AT25 |
+| `backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java` | `assemble` | AT25 |
 | `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `dryRun` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `execute` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java` | `EntityCatalogController` | AT89 |

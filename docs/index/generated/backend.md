@@ -393,6 +393,136 @@
 | `isAllowProxyFill` | public | — | — |
 | `isQueryOnly` | public | — | — |
 
+## com.pipeline.report.engine.formula
+
+### AstEvaluator
+
+`backend/src/main/java/com/pipeline/report/engine/formula/AstEvaluator.java` · class · 12 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `AstEvaluator` | private | — | — |
+| `evaluate` | public | — | — |
+| `evaluate (重载2)` | public | — | — |
+| `Snapshot` | public | — | — |
+| `evaluate (重载3)` | public | — | — |
+| `evalAst` | private | — | — |
+| `aggregate` | private | — | — |
+| `binary` | private | — | — |
+| `function` | private | — | — |
+| `expression` | private | — | — |
+| `parseNumericOrThrow` | private | — | — |
+| `matchesFieldFilters` | private | — | — |
+
+### FormulaExpressionEngine
+
+`backend/src/main/java/com/pipeline/report/engine/formula/FormulaExpressionEngine.java` · class · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `FormulaExpressionEngine` | private | — | — |
+| `validateSyntax` | public | — | — |
+| `collectIdentifiers` | public | — | — |
+| `evaluateNumeric` | public | — | — |
+| `toNumber` | private | — | — |
+| `toBoolean` | private | — | — |
+
+### FormulaExpressionEngine.Parser
+
+`backend/src/main/java/com/pipeline/report/engine/formula/FormulaExpressionEngine.java` · class · 17 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `Parser` | package | — | — |
+| `checkDepth` | private | — | — |
+| `requireNumber` | private | — | — |
+| `skipWs` | private | — | — |
+| `match` | private | — | — |
+| `parseOr` | private | — | — |
+| `parseAnd` | private | — | — |
+| `parseCompare` | private | — | — |
+| `evalCompare` | private | — | — |
+| `valuesEqual` | private | — | — |
+| `parseAddSub` | private | — | — |
+| `parseMulDiv` | private | — | — |
+| `parseUnary` | private | — | — |
+| `parsePrimary` | private | — | — |
+| `parseStringLiteral` | private | — | — |
+| `parseFunctionCall` | private | — | — |
+| `evalFunction` | private | — | — |
+
+### RuleDependencyGraph
+
+`backend/src/main/java/com/pipeline/report/engine/formula/RuleDependencyGraph.java` · class · 9 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `RuleDependencyGraph` | private | — | — |
+| `templateOrder` | public | — | — |
+| `normalizeItemKey` | private | — | — |
+| `extractRuleDeps` | private | — | — |
+| `PeriodSourceRef` | private | — | — |
+| `periodOrder` | public | — | — |
+| `collectPeriodSourceRefs` | private | — | — |
+| `Frame` | private | — | — |
+| `order` | private | — | — |
+
+## com.pipeline.report.engine.grid
+
+### CellPolicyEvaluator
+
+`backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java` · class · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `CellPolicyEvaluator` | private | — | — |
+| `Policy` | public | — | — |
+| `evaluate` | public | — | — |
+
+### DynamicHeaderExportResolver
+
+`backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java` · class · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `DynamicHeaderExportResolver` | private | — | — |
+| `ResolvedBlockExport` | public | — | — |
+| `resolve` | public | — | — |
+| `findRow` | private | — | — |
+| `values` | private | — | — |
+| `isMeaningfulValue` | public | — | — |
+| `isFixedMetaColumn` | private | — | — |
+| `isProtectedLeaf` | private | — | — |
+| `resolveLeaves` | private | — | — |
+| `resolveGroups` | private | — | — |
+
+### HeaderAssembler
+
+`backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `HeaderAssembler` | private | — | — |
+| `HeaderGroup` | public | — | — |
+| `AssembledHeader` | public | — | — |
+| `parseHeaderPath` | public | — | — |
+| `assemble` | public | — | — |
+
+## com.pipeline.report.engine.period
+
+### PeriodRuleCalculator
+
+`backend/src/main/java/com/pipeline/report/engine/period/PeriodRuleCalculator.java` · record · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `allowedPeriods` | public | — | — |
+| `defaultPeriod` | public | — | — |
+| `normalize` | public | — | — |
+| `periodKeyOf` | public | — | — |
+| `yearOf` | public | — | — |
+| `resolveRelativePeriods` | public | — | — |
+
 ## com.pipeline.report.kernel.asyncjob
 
 ### AsyncJobQueryService
@@ -747,7 +877,7 @@
 
 ### FormulaExpressionEngine
 
-`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 6 个方法
+`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -755,51 +885,19 @@
 | `validateSyntax` | public | — | — |
 | `collectIdentifiers` | public | — | — |
 | `evaluateNumeric` | public | — | — |
-| `toNumber` | private | — | — |
-| `toBoolean` | private | — | — |
-
-### FormulaExpressionEngine.Parser
-
-`backend/src/main/java/com/pipeline/report/module/calc/FormulaExpressionEngine.java` · class · 17 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `Parser` | package | — | — |
-| `checkDepth` | private | — | — |
-| `requireNumber` | private | — | — |
-| `skipWs` | private | — | — |
-| `match` | private | — | — |
-| `parseOr` | private | — | — |
-| `parseAnd` | private | — | — |
-| `parseCompare` | private | — | — |
-| `evalCompare` | private | — | — |
-| `valuesEqual` | private | — | — |
-| `parseAddSub` | private | — | — |
-| `parseMulDiv` | private | — | — |
-| `parseUnary` | private | — | — |
-| `parsePrimary` | private | — | — |
-| `parseStringLiteral` | private | — | — |
-| `parseFunctionCall` | private | — | — |
-| `evalFunction` | private | — | — |
 
 ## com.pipeline.report.module.excel
 
 ### DynamicHeaderExportResolver
 
-`backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java` · class · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java` · class · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `DynamicHeaderExportResolver` | private | — | — |
 | `ResolvedBlockExport` | public | — | — |
 | `resolve` | public | — | — |
-| `findRow` | private | — | — |
-| `values` | private | — | — |
 | `isMeaningfulValue` | package | — | — |
-| `isFixedMetaColumn` | private | — | — |
-| `isProtectedLeaf` | private | — | — |
-| `resolveLeaves` | private | — | — |
-| `resolveGroups` | private | — | — |
 
 ### ExcelController
 
