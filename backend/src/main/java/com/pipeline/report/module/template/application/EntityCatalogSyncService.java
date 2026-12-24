@@ -389,13 +389,11 @@ public class EntityCatalogSyncService implements ApplicationRunner {
                 if (sameContent) {
                     resChanged = false;
                 } else {
-                    int updated = catalogResourceRepository.updateByNaturalKey(
-                            RESOURCE_KIND, code, RESOURCE_VERSION, name, table, contractJson, hash, now, MODIFIER);
-                    resChanged = updated > 0 || catalogResourceRepository.insertOrFallbackUpdate(
+                    resChanged = catalogResourceRepository.upsertResource(
                             gid, code, RESOURCE_VERSION, RESOURCE_KIND, name, table, contractJson, hash, now, MODIFIER);
                 }
             } else {
-                resChanged = catalogResourceRepository.insertOrFallbackUpdate(
+                resChanged = catalogResourceRepository.upsertResource(
                         gid, code, RESOURCE_VERSION, RESOURCE_KIND, name, table, contractJson, hash, now, MODIFIER);
             }
             boolean typeChanged = customTypeRepository.upsertBuiltinEntityType(

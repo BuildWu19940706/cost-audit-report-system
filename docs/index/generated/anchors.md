@@ -205,8 +205,10 @@
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `TemplateBundleService` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `applyBundle` | AT94 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `exportConfigBundle` | AT94 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `importConfigBundleToDraft` | AT94 |
+| `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `previewBundle` | AT94 |
 | `backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` | `previewConfigBundleImport` | AT94 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` | `BundlePlanner` | AT94 |
 | `backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java` | `planTemplate` | AT94 |

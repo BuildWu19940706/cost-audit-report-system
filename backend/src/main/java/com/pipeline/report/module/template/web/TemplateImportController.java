@@ -2,6 +2,9 @@ package com.pipeline.report.module.template.web;
 
 import com.pipeline.report.module.template.application.TemplateBundleService;
 import com.pipeline.report.module.template.application.TemplateExcelImportService;
+import com.pipeline.report.module.template.web.dto.ConfigBundleImportRequest;
+import com.pipeline.report.module.template.web.dto.CreateFromExcelPreviewRequest;
+import com.pipeline.report.module.template.web.dto.ExportConfigBundleRequest;
 import com.pipeline.report.shared.api.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
@@ -12,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -35,14 +37,10 @@ public class TemplateImportController {
 
     /** 一键导出单个或多个模板配置包（用于跨环境测试->生产迁移）。 */
     @PostMapping("/config-bundle/export")
-    public ApiResponse<Map<String, Object>> exportConfigBundle(@RequestBody(required = false) Map<String, Object> req) {
-        Map<String, Object> body = req != null ? req : Map.of();
-        List<Long> tmplGids = body.get("tmplGids") instanceof List<?> l
-                ? l.stream().map(x -> Long.parseLong(x.toString())).toList() : null;
-        List<Long> tmplVersionGids = body.get("tmplVersionGids") instanceof List<?> l
-                ? l.stream().map(x -> Long.parseLong(x.toString())).toList() : null;
-        String sourceMode = body.get("sourceMode") != null ? body.get("sourceMode").toString() : "PREFER_PUBLISHED";
-        return ApiResponse.ok(bundleService.exportConfigBundle(tmplGids, tmplVersionGids, sourceMode));
+    public ApiResponse<Map<String, Object>> exportConfigBundle(@RequestBody(required = false) ExportConfigBundleRequest req) {
+        ExportConfigBundleRequest body = req != null ? req : new ExportConfigBundleRequest(null, null, "PREFER_PUBLISHED");
+        return ApiResponse.ok(bundleService.exportConfigBundle(
+                body.tmplGids(), body.tmplVersionGids(), body.effectiveSourceMode()));
     }
 
     /** 下载标准模板配置导入契约样例 JSON（用于后续补充新表参考）。 */
@@ -54,17 +52,17 @@ public class TemplateImportController {
     /** 跨环境模板配置包导入预检（纯只读零写入，逐模板展示无变动跳过 / 新增草稿 / 派生或更新草稿）。 */
     @PostMapping("/config-bundle/preview")
     public ApiResponse<Map<String, Object>> previewConfigBundle(
-            @RequestBody Map<String, Object> bundle,
+            @RequestBody ConfigBundleImportRequest bundle,
             @RequestParam(required = false) Long ownerTaskGid) {
-        return ApiResponse.ok(bundleService.previewConfigBundleImport(bundle, ownerTaskGid));
+        return ApiResponse.ok(bundleService.previewBundle(bundle != null ? bundle.toMap() : Map.of(), ownerTaskGid));
     }
 
     /** 跨环境模板配置包一键导入并应用到草稿（无变动不生成草稿，绝不自动发布）。 */
     @PostMapping("/config-bundle/import")
     public ApiResponse<Map<String, Object>> importConfigBundle(
-            @RequestBody Map<String, Object> bundle,
+            @RequestBody ConfigBundleImportRequest bundle,
             @RequestParam(required = false) Long ownerTaskGid) {
-        return ApiResponse.ok(bundleService.importConfigBundleToDraft(bundle, ownerTaskGid));
+        return ApiResponse.ok(bundleService.applyBundle(bundle != null ? bundle.toMap() : Map.of(), ownerTaskGid));
     }
 
     /** 下载标准 Excel 建表导入模板（仅支持维度表、公共明细表、查询表；实体明细表直接新建引用内部字段）。 */
@@ -87,7 +85,7 @@ public class TemplateImportController {
 
     /** 根据标准 Excel 预检结果一键生成模板草稿（支持单模板多块及多模板批量导入）。 */
     @PostMapping("/import-excel/create")
-    public ApiResponse<Map<String, Object>> createFromExcelPreview(@RequestBody Map<String, Object> req) {
-        return ApiResponse.ok(excelImportService.createTemplatesFromPreview(req));
+    public ApiResponse<Map<String, Object>> createFromExcelPreview(@RequestBody CreateFromExcelPreviewRequest req) {
+        return ApiResponse.ok(excelImportService.createTemplatesFromPreview(req != null ? req.toMap() : Map.of()));
     }
 }

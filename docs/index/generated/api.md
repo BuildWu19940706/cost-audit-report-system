@@ -151,8 +151,8 @@
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
 | POST | `/api/v1/templates/config-bundle/export` | `TemplateImportController#exportConfigBundle` | `bundleService.exportConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#onExportBundle` |
-| POST | `/api/v1/templates/config-bundle/import` | `TemplateImportController#importConfigBundle` | `bundleService.importConfigBundleToDraft` | `frontend/src/views/template/TemplateCenterView.vue#confirmImportBundle` |
-| POST | `/api/v1/templates/config-bundle/preview` | `TemplateImportController#previewConfigBundle` | `bundleService.previewConfigBundleImport` | `frontend/src/views/template/TemplateCenterView.vue#onBundleFileSelect` |
+| POST | `/api/v1/templates/config-bundle/import` | `TemplateImportController#importConfigBundle` | `bundleService.applyBundle` | `frontend/src/views/template/TemplateCenterView.vue#confirmImportBundle` |
+| POST | `/api/v1/templates/config-bundle/preview` | `TemplateImportController#previewConfigBundle` | `bundleService.previewBundle` | `frontend/src/views/template/TemplateCenterView.vue#onBundleFileSelect` |
 | GET | `/api/v1/templates/config-bundle/sample` | `TemplateImportController#getSampleConfigBundle` | `bundleService.getSampleConfigBundle` | `frontend/src/views/template/TemplateCenterView.vue#downloadSampleBundle` |
 | POST | `/api/v1/templates/import-excel/create` | `TemplateImportController#createFromExcelPreview` | `excelImportService.createTemplatesFromPreview` | `frontend/src/views/template/TemplateCenterView.vue#confirmCreateFromExcel` |
 | POST | `/api/v1/templates/import-excel/preview` | `TemplateImportController#previewImportExcel` | `excelImportService.previewExcel` | `frontend/src/views/template/TemplateCenterView.vue#onExcelFileSelect` |

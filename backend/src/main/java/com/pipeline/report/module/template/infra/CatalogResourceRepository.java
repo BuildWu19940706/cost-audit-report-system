@@ -1,10 +1,7 @@
 package com.pipeline.report.module.template.infra;
 
 import com.pipeline.report.shared.jdbc.JsonCodec;
-import com.pipeline.report.shared.value.GidCodec;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -15,7 +12,6 @@ import java.util.*;
  * 目录资源仓储：唯一负责 {@code OOS_PC_RPT_RESOURCE} 的 DML 写入与统一只读查询（匹配 table_ownership.json）。
  */
 // @feature template-designer @rule AT89
-@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class CatalogResourceRepository {
@@ -60,24 +56,26 @@ public class CatalogResourceRepository {
                 resourceKind, resourceCode, resourceVersion);
     }
 
-    public boolean insertOrFallbackUpdate(long gid, String resourceCode, String resourceVersion, String resourceKind,
-                                          String resourceName, String implementationRef, String contractJson,
-                                          String contentHash, Timestamp now, String modifier) {
-        try {
-            int inserted = jdbcTemplate.update(
-                    "INSERT INTO OOS_PC_RPT_RESOURCE (RESOURCE_GID, RESOURCE_CODE, RESOURCE_VERSION, RESOURCE_KIND, " +
-                            "RESOURCE_NAME, IMPLEMENTATION_REF, CONTRACT_JSON, CONTENT_HASH, IS_ENABLED, " +
-                            "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
-                    gid, resourceCode, resourceVersion, resourceKind, resourceName, implementationRef,
-                    contractJson, contentHash, now, modifier, now, modifier);
-            return inserted > 0;
-        } catch (DataIntegrityViolationException e) {
-            log.warn("[CR-016] 目录 [{}] 并发插入冲突，回退更新: {}", resourceCode, e.getMessage());
-            updateByNaturalKey(resourceKind, resourceCode, resourceVersion,
-                    resourceName, implementationRef, contractJson, contentHash, now, modifier);
+    /**
+     * 双库安全 upsert（H2 + openGauss）：先按自然键 UPDATE，仅当受影响行数为 0 时再 INSERT，
+     * 严禁在 PostgreSQL/openGauss 事务内捕获唯一键异常后继续执行 SQL（避免 current transaction is aborted）。
+     */
+    public boolean upsertResource(long gid, String resourceCode, String resourceVersion, String resourceKind,
+                                  String resourceName, String implementationRef, String contractJson,
+                                  String contentHash, Timestamp now, String modifier) {
+        int updated = updateByNaturalKey(resourceKind, resourceCode, resourceVersion,
+                resourceName, implementationRef, contractJson, contentHash, now, modifier);
+        if (updated > 0) {
             return true;
         }
+        int inserted = jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_RESOURCE (RESOURCE_GID, RESOURCE_CODE, RESOURCE_VERSION, RESOURCE_KIND, " +
+                        "RESOURCE_NAME, IMPLEMENTATION_REF, CONTRACT_JSON, CONTENT_HASH, IS_ENABLED, " +
+                        "CRE_TIME, FOUNDER, LAST_UP_TIME, LS_MODIFIER) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
+                gid, resourceCode, resourceVersion, resourceKind, resourceName, implementationRef,
+                contractJson, contentHash, now, modifier, now, modifier);
+        return inserted > 0;
     }
 
     public void setEnabled(long gid, String resourceKind, int enabled, Timestamp now, String modifier) {

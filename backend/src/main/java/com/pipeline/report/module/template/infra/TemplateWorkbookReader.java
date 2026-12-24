@@ -3,12 +3,14 @@ package com.pipeline.report.module.template.infra;
 import com.pipeline.report.common.BizException;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.util.*;
 
 /**
@@ -253,7 +255,22 @@ public class TemplateWorkbookReader {
         if (cell.getCellType() == CellType.STRING) {
             return cell.getStringCellValue().trim();
         }
+        if (cell.getCellType() == CellType.NUMERIC) {
+            if (cell instanceof XSSFCell xssfCell) {
+                String normalized = normalizeExactDecimal(xssfCell.getRawValue());
+                if (normalized != null) {
+                    return normalized;
+                }
+            }
+            return formatter.formatCellValue(cell).trim();
+        }
         if (cell.getCellType() == CellType.FORMULA) {
+            if (cell instanceof XSSFCell xssfCell && cell.getCachedFormulaResultType() == CellType.NUMERIC) {
+                String normalized = normalizeExactDecimal(xssfCell.getRawValue());
+                if (normalized != null) {
+                    return normalized;
+                }
+            }
             try {
                 return formatter.formatCellValue(cell, evaluator).trim();
             } catch (Exception e) {
@@ -261,6 +278,19 @@ public class TemplateWorkbookReader {
             }
         }
         return formatter.formatCellValue(cell).trim();
+    }
+
+    /** 基于原始 XML 数值文本做零浮点精确规范化（保留全部有效小数位，整值自动去 .0）。 */
+    private static String normalizeExactDecimal(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            BigDecimal bd = new BigDecimal(raw.trim()).stripTrailingZeros();
+            return bd.compareTo(BigDecimal.ZERO) == 0 ? "0" : bd.toPlainString();
+        } catch (NumberFormatException e) {
+            return raw.trim();
+        }
     }
 
     private CellStyle buildStyle(Workbook wb, boolean bold, int fontSize, Short bgColor, short fontColor, HorizontalAlignment align) {

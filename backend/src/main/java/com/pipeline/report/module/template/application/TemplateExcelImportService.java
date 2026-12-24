@@ -578,15 +578,19 @@ public class TemplateExcelImportService {
         if (!Files.exists(path)) {
             throw new BizException("NOT_FOUND", "未找到 T1 模板配置文件，请检查服务端配置");
         }
-        // 阶段 A（事务外）：读取并解析 T1 模板 JSON 及块映射
-        List<Map<String, Object>> templates;
+        // 阶段 A（事务外）：读取 T1 JSON；先按 TMPL_CODE 跳过已存在的 COMMON 模板，再解析未导入模板的块结构
         record PreparedT1(String code, String name, Map<String, Object> v0, List<Map<String, Object>> blocks) {}
-        List<PreparedT1> prepared = new ArrayList<>();
         try {
             Map<String, Object> root = JsonCodec.fromJson(Files.readString(path), new TypeReference<>() {});
-            templates = (List<Map<String, Object>>) root.get("templates");
+            List<Map<String, Object>> templates = (List<Map<String, Object>>) root.get("templates");
+            int preSkipped = 0;
+            List<PreparedT1> prepared = new ArrayList<>();
             for (Map<String, Object> t : templates) {
                 String code = String.valueOf(t.get("id"));
+                if (templateRepository.existsCodeInScope(code, "COMMON", null, null)) {
+                    preSkipped++;
+                    continue;
+                }
                 String name = String.valueOf(t.get("name"));
                 List<Map<String, Object>> vers = (List<Map<String, Object>>) t.get("versions");
                 Map<String, Object> v0 = (vers != null && !vers.isEmpty()) ? vers.get(0) : Map.of();
@@ -594,45 +598,47 @@ public class TemplateExcelImportService {
                         code, name, v0, definitionRepository::loadEntityCatalogFields);
                 prepared.add(new PreparedT1(code, name, v0, blocks));
             }
+
+            final int skippedBeforeTx = preSkipped;
+            final int totalTemplates = templates.size();
+            // 阶段 B（短事务）：复检编码防并发重导，批量建模板、保存草稿并按需发布
+            return transactionTemplate.execute(status -> {
+                int imported = 0;
+                int skipped = skippedBeforeTx;
+                for (PreparedT1 p : prepared) {
+                    if (templateRepository.existsCodeInScope(p.code(), "COMMON", null, null)) {
+                        skipped++;
+                        continue;
+                    }
+                    Map<String, Object> createReq = new LinkedHashMap<>();
+                    createReq.put("tmplCode", p.code());
+                    createReq.put("tmplName", p.name());
+                    createReq.put("scopeType", "COMMON");
+                    createReq.put("reportTitle", p.v0().getOrDefault("reportTitle", p.name()));
+                    createReq.put("unitInfo", p.v0().getOrDefault("unitInfo", "单位：万元"));
+                    createReq.put("instructions", p.v0().getOrDefault("instructions", ""));
+                    createReq.put("blocks", p.blocks());
+
+                    Map<String, Object> created = catalogService.createTemplate(createReq);
+                    Long verGid = GidCodec.toLong(created.get("tmplVersionGid"));
+                    Map<String, Object> saveReq = new LinkedHashMap<>();
+                    saveReq.put("expectedDraftRev", created.get("draftRev"));
+                    saveReq.put("manifest", created.get("manifest"));
+                    saveReq.put("blocks", p.blocks());
+                    Map<String, Object> saved = draftService.saveDraft(verGid, saveReq);
+
+                    if (autoPublish) {
+                        publishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "T1_IMPORT_" + p.code());
+                    }
+                    imported++;
+                }
+                return Map.of("imported", imported, "skipped", skipped, "total", totalTemplates);
+            });
         } catch (BizException be) {
             throw be;
         } catch (Exception e) {
             throw new BizException("IMPORT_FAILED", "解析或导入 T1 模板失败: " + e.getMessage());
         }
-
-        // 阶段 B（短事务）：跳过已存在编码，批量建模板、保存草稿并按需发布
-        return transactionTemplate.execute(status -> {
-            int imported = 0;
-            int skipped = 0;
-            for (PreparedT1 p : prepared) {
-                if (templateRepository.existsCodeInScope(p.code(), "COMMON", null, null)) {
-                    skipped++;
-                    continue;
-                }
-                Map<String, Object> createReq = new LinkedHashMap<>();
-                createReq.put("tmplCode", p.code());
-                createReq.put("tmplName", p.name());
-                createReq.put("scopeType", "COMMON");
-                createReq.put("reportTitle", p.v0().getOrDefault("reportTitle", p.name()));
-                createReq.put("unitInfo", p.v0().getOrDefault("unitInfo", "单位：万元"));
-                createReq.put("instructions", p.v0().getOrDefault("instructions", ""));
-                createReq.put("blocks", p.blocks());
-
-                Map<String, Object> created = catalogService.createTemplate(createReq);
-                Long verGid = GidCodec.toLong(created.get("tmplVersionGid"));
-                Map<String, Object> saveReq = new LinkedHashMap<>();
-                saveReq.put("expectedDraftRev", created.get("draftRev"));
-                saveReq.put("manifest", created.get("manifest"));
-                saveReq.put("blocks", p.blocks());
-                Map<String, Object> saved = draftService.saveDraft(verGid, saveReq);
-
-                if (autoPublish) {
-                    publishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "T1_IMPORT_" + p.code());
-                }
-                imported++;
-            }
-            return Map.of("imported", imported, "skipped", skipped, "total", templates.size());
-        });
     }
 
     private Map<String, Object> createAndSaveDraftTemplate(String tmplCode, String tmplName, String scopeType, Long ownerTaskGid,

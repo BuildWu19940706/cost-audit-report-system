@@ -8,6 +8,8 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/domain/BundlePlanner.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java
   - backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/dto/ExportConfigBundleRequest.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/dto/ConfigBundleImportRequest.java
   - backend/src/test/java/com/pipeline/report/TemplateBundleAndCatalogSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
   - backend/src/test/java/com/pipeline/report/RouteAHardeningTest.java

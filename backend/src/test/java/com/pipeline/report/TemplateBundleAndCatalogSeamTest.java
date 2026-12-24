@@ -11,6 +11,8 @@ import com.pipeline.report.module.template.infra.TemplateWorkbookReader;
 import com.pipeline.report.module.template.web.EntityCatalogController;
 import com.pipeline.report.shared.api.ApiResponse;
 import com.pipeline.report.common.UserContext;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.io.ByteArrayOutputStream;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -153,6 +156,48 @@ class TemplateBundleAndCatalogSeamTest {
 
         List<Map<String, Object>> enumDicts = templateFacade.listEnabledEnumDicts();
         assertFalse(enumDicts.isEmpty(), "TemplateFacade 应返回已启用枚举字典目录");
+    }
+
+    // ------------------------------------------------------------------ 5. 数字单元格精度保真（不受 0.00 格式截断，ARCH-07 零浮点）
+
+    @Test
+    void workbookReader_preservesExactNumericPrecisionRegardlessOfDisplayFormat() throws Exception {
+        byte[] bytes;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            CellStyle twoDecimalStyle = wb.createCellStyle();
+            twoDecimalStyle.setDataFormat(wb.createDataFormat().getFormat("0.00"));
+
+            Sheet blk = wb.createSheet(TemplateWorkbookReader.SHEET_BLOCKS);
+            Row hdr = blk.createRow(0);
+            hdr.createCell(0).setCellValue("模板编码*");
+            hdr.createCell(1).setCellValue("排序号");
+            hdr.createCell(2).setCellValue("高精度值");
+
+            Row r1 = blk.createRow(1);
+            r1.createCell(0).setCellValue("T11_NUM_TEST");
+            Cell intCell = r1.createCell(1);
+            intCell.setCellValue(2L);
+            intCell.setCellStyle(twoDecimalStyle);
+            Cell decCell = r1.createCell(2);
+            decCell.setCellValue(new java.math.BigDecimal("12.3456").toString());
+            // 另写一个真正数值型单元格并套用 0.00 显示格式，验证 getRawValue() 零截断
+            Row r2 = blk.createRow(2);
+            r2.createCell(0).setCellValue("T11_NUM_TEST_2");
+            Cell rawNumCell = r2.createCell(2);
+            rawNumCell.setCellStyle(twoDecimalStyle);
+            // 通过 POI CT 写入精确数值 <v>12.3456</v>，避免测试代码出现 double 触发 ARCH-07
+            ((org.apache.poi.xssf.usermodel.XSSFCell) rawNumCell).getCTCell().setT(org.openxmlformats.schemas.spreadsheetml.x2006.main.STCellType.N);
+            ((org.apache.poi.xssf.usermodel.XSSFCell) rawNumCell).getCTCell().setV("12.3456");
+
+            wb.createSheet(TemplateWorkbookReader.SHEET_FIELDS);
+            wb.write(out);
+            bytes = out.toByteArray();
+        }
+
+        TemplateWorkbookReader.ParsedWorkbook parsed = workbookReader.readWorkbook("precision.xlsx", bytes);
+        assertEquals(2, parsed.blocksSheet().rows().size());
+        assertEquals("2", parsed.blocksSheet().rows().get(0).col("排序号"), "整值 2 套用 0.00 格式仍应规范读出为 2");
+        assertEquals("12.3456", parsed.blocksSheet().rows().get(1).col("高精度值"), "数值 12.3456 不得被 0.00 显示格式四舍五入为 12.35");
     }
 
     // ------------------------------------------------------------------ 辅助构造

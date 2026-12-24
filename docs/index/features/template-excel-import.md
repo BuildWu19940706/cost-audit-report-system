@@ -10,6 +10,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java
   - backend/src/main/java/com/pipeline/report/module/template/application/TemplateExcelImportService.java
   - backend/src/main/java/com/pipeline/report/module/template/web/TemplateImportController.java
+  - backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateFromExcelPreviewRequest.java
   - backend/src/test/java/com/pipeline/report/TemplateBundleAndCatalogSeamTest.java
   - backend/src/test/java/com/pipeline/report/ReportSystemAcceptanceTest.java
   - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java

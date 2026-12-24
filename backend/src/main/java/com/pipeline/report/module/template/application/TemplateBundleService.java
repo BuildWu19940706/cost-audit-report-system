@@ -20,14 +20,25 @@ import java.util.*;
 /**
  * 模板配置包导出、只读预检与短事务原子导入应用服务。
  * <ul>
- *   <li>预检纯内存规划、零数据库写入；</li>
- *   <li>正式导入在事务外完成结构解析与拓扑规划，在 {@link TransactionTemplate} 短事务内原子提交或全量回滚。</li>
+ *   <li>{@link #previewBundle}：纯只读、零事务、零数据库写入；</li>
+ *   <li>{@link #applyBundle}：事务外完成目标态查询、指纹计算、拓扑排序与全量变更规划；
+ *       进入 {@link TransactionTemplate} 短事务后仅按既定规划执行确定性写入与审计，任一错误即在事务外拒止或事务内全量回滚。</li>
  * </ul>
  */
 // @feature template-bundle @rule AT94
 @Service
 @RequiredArgsConstructor
 public class TemplateBundleService {
+
+    private record BundlePlan(
+            List<BundlePlanner.PlannedTemplateItem> items,
+            int createdTemplateCount,
+            int createdDraftCount,
+            int updatedDraftCount,
+            int skippedNoChangeCount,
+            int dependencyBlockedCount,
+            int errorCount) {
+    }
 
     private final MenuAuthPort authPort;
     private final AuditLogService auditLogService;
@@ -94,28 +105,128 @@ public class TemplateBundleService {
      */
     // @feature template-bundle @rule AT94
     public Map<String, Object> previewConfigBundleImport(Map<String, Object> bundle, Long ownerTaskGid) {
-        authPort.requireMenu("TEMPLATE_DESIGN");
-        List<Map<String, Object>> sortedTemplates = prepareSortedTemplates(bundle);
-        return evaluateOrApply(sortedTemplates, ownerTaskGid, false);
+        return previewBundle(bundle, ownerTaskGid);
     }
 
     /**
-     * 跨环境模板配置一键导入并应用到草稿（事务外解析排序 → 短事务原子提交/回滚，绝不自动发布）。
+     * 纯只读预检入口（零事务、零数据库写入）。
+     */
+    // @feature template-bundle @rule AT94
+    public Map<String, Object> previewBundle(Map<String, Object> bundle, Long ownerTaskGid) {
+        authPort.requireMenu("TEMPLATE_DESIGN");
+        BundlePlan plan = buildBundlePlanOutsideTx(bundle, ownerTaskGid);
+        List<Map<String, Object>> itemResults = new ArrayList<>(plan.items().size());
+        for (BundlePlanner.PlannedTemplateItem item : plan.items()) {
+            itemResults.add(toResponseItem(item, item.existingTmplGid(), item.draftVersionGid()));
+        }
+        return buildBundleResponse(false, plan, itemResults);
+    }
+
+    /**
+     * 跨环境模板配置一键导入并应用到草稿（事务外规划 → 短事务确定性写入，绝不自动发布）。
      */
     // @feature template-bundle @rule AT94
     public Map<String, Object> importConfigBundleToDraft(Map<String, Object> bundle, Long ownerTaskGid) {
+        return applyBundle(bundle, ownerTaskGid);
+    }
+
+    /**
+     * 两段式应用入口：阶段 A 在事务外完成目标态查询、指纹计算与变更规划；阶段 B 仅在短事务内执行确定性写入。
+     */
+    // @feature template-bundle @rule AT94
+    public Map<String, Object> applyBundle(Map<String, Object> bundle, Long ownerTaskGid) {
         authPort.requireMenu("TEMPLATE_DESIGN");
-        // 阶段 A（事务外）：解析、兼容 T1 转换与包内依赖拓扑排序/成环检测
-        List<Map<String, Object>> sortedTemplates = prepareSortedTemplates(bundle);
-        // 阶段 B（短事务）：原子落库与审计，任一模板校验失败整包回滚
-        return transactionTemplate.execute(status -> evaluateOrApply(sortedTemplates, ownerTaskGid, true));
+        // 阶段 A（事务外）：提取、拓扑排序、读取既有目标态快照、计算指纹并产出确定性规划
+        BundlePlan plan = buildBundlePlanOutsideTx(bundle, ownerTaskGid);
+        if (plan.errorCount() > 0) {
+            throw new BizException("VALIDATION_ERROR",
+                    "配置包存在 " + plan.errorCount() + " 张模板校验失败，已回滚本次导入，请先修正后重试");
+        }
+
+        // 阶段 B（短事务）：仅按规划结果执行确定性写入与审计日志
+        return transactionTemplate.execute(status -> {
+            Map<String, Long> createdTmplGidByCode = new HashMap<>();
+            List<Map<String, Object>> itemResults = new ArrayList<>(plan.items().size());
+
+            for (BundlePlanner.PlannedTemplateItem item : plan.items()) {
+                if (item.error() || item.dependencyBlocked()) {
+                    itemResults.add(toResponseItem(item, null, null));
+                    continue;
+                }
+
+                Long resultingTmplGid = item.existingTmplGid();
+                Long resultingDraftVerGid = item.draftVersionGid();
+                List<Map<String, Object>> blocksToPersist = patchIntraPackageRefs(item.resolvedBlocks(), createdTmplGidByCode);
+
+                switch (item.action()) {
+                    case "CREATED_TEMPLATE" -> {
+                        Map<String, Object> manifest = item.manifest();
+                        Map<String, Object> createReq = new LinkedHashMap<>();
+                        createReq.put("tmplCode", item.tmplCode());
+                        createReq.put("tmplName", item.tmplName());
+                        createReq.put("scopeType", item.scopeType());
+                        createReq.put("ownerTaskGid", item.ownerTaskGid());
+                        createReq.put("reportTitle", manifest.getOrDefault("reportTitle", item.tmplName()));
+                        createReq.put("unitInfo", manifest.getOrDefault("unitInfo", "单位：万元"));
+                        createReq.put("instructions", manifest.getOrDefault("instructions", ""));
+                        createReq.put("blocks", blocksToPersist);
+                        Map<String, Object> created = catalogService.createTemplate(createReq);
+                        resultingDraftVerGid = GidCodec.toLong(created.get("tmplVersionGid"));
+                        resultingTmplGid = GidCodec.toLong(created.get("tmplGid"));
+                        Map<String, Object> saveReq = new LinkedHashMap<>();
+                        saveReq.put("expectedDraftRev", created.get("draftRev"));
+                        saveReq.put("manifest", manifest);
+                        saveReq.put("blocks", blocksToPersist);
+                        draftService.saveDraft(resultingDraftVerGid, saveReq);
+                        createdTmplGidByCode.put(item.tmplCode(), resultingTmplGid);
+                    }
+                    case "SKIPPED_NO_CHANGE" -> {
+                        // 无变动，零写库
+                    }
+                    case "UPDATED_DRAFT" -> {
+                        Map<String, Object> curDraft = draftService.getVersionDetail(item.draftVersionGid());
+                        Map<String, Object> saveReq = new LinkedHashMap<>();
+                        saveReq.put("expectedDraftRev", curDraft.get("draftRev"));
+                        saveReq.put("manifest", item.manifest());
+                        saveReq.put("blocks", blocksToPersist);
+                        draftService.saveDraft(item.draftVersionGid(), saveReq);
+                    }
+                    case "CREATED_DRAFT" -> {
+                        Map<String, Object> newDraft = draftService.createDraftFromPublished(
+                                item.existingTmplGid(), item.latestVersionGid());
+                        resultingDraftVerGid = GidCodec.toLong(newDraft.get("tmplVersionGid"));
+                        Map<String, Object> saveReq = new LinkedHashMap<>();
+                        saveReq.put("expectedDraftRev", newDraft.get("draftRev"));
+                        saveReq.put("manifest", item.manifest());
+                        saveReq.put("blocks", blocksToPersist);
+                        draftService.saveDraft(resultingDraftVerGid, saveReq);
+                    }
+                    default -> throw new BizException("INTERNAL_ERROR", "未知的配置包动作: " + item.action());
+                }
+
+                itemResults.add(toResponseItem(item, resultingTmplGid, resultingDraftVerGid));
+            }
+
+            auditLogService.record(ownerTaskGid, null, null, "TEMPLATE_BUNDLE_IMPORT",
+                    "BUNDLE_" + plan.items().size(), null, null, null,
+                    Map.of("total", plan.items().size(),
+                            "createdTemplateCount", plan.createdTemplateCount(),
+                            "createdDraftCount", plan.createdDraftCount(),
+                            "updatedDraftCount", plan.updatedDraftCount(),
+                            "skippedNoChangeCount", plan.skippedNoChangeCount(),
+                            "dependencyBlockedCount", plan.dependencyBlockedCount()),
+                    "跨环境导入模板配置包并应用至草稿");
+
+            return buildBundleResponse(true, plan, itemResults);
+        });
     }
 
     public String computeCanonicalFingerprint(Map<String, Object> portableTmpl) {
         return BundlePlanner.computeCanonicalFingerprint(portableTmpl);
     }
 
-    private List<Map<String, Object>> prepareSortedTemplates(Map<String, Object> bundle) {
+    /** 事务外纯只读规划：完成提取、拓扑排序、既有基线快照读取、指纹比对与逐模板动作规划。 */
+    private BundlePlan buildBundlePlanOutsideTx(Map<String, Object> bundle, Long ownerTaskGid) {
         if (bundle == null || bundle.isEmpty()) {
             throw new BizException("VALIDATION_ERROR", "模板配置包不能为空");
         }
@@ -123,27 +234,24 @@ public class TemplateBundleService {
         if (incomingTemplates.isEmpty()) {
             throw new BizException("VALIDATION_ERROR", "配置包中未包含任何有效模板定义");
         }
-        return BundlePlanner.sortTemplatesByDependency(incomingTemplates);
-    }
+        List<Map<String, Object>> sortedTemplates = BundlePlanner.sortTemplatesByDependency(incomingTemplates);
 
-    private Map<String, Object> evaluateOrApply(List<Map<String, Object>> incomingTemplates,
-                                                Long ownerTaskGid, boolean apply) {
         Map<String, Long> resourceGidByCode = catalogResourceRepository.loadEnabledResourceGidByCode();
         Map<Long, String> resourceCodeByGid = catalogResourceRepository.loadAllResourceCodeByGid();
         Map<Long, String> tmplCodeByGid = templateRepository.loadTemplateCodeByGid();
         Map<String, Long> tmplGidByCode = new HashMap<>();
         tmplCodeByGid.forEach((k, v) -> tmplGidByCode.put(v, k));
 
-        List<Map<String, Object>> itemResults = new ArrayList<>();
+        List<BundlePlanner.PlannedTemplateItem> plannedItems = new ArrayList<>(sortedTemplates.size());
+        Set<String> satisfiedTmplCodes = new HashSet<>();
         int createdTemplateCount = 0;
         int createdDraftCount = 0;
         int updatedDraftCount = 0;
         int skippedNoChangeCount = 0;
         int dependencyBlockedCount = 0;
         int errorCount = 0;
-        Set<String> satisfiedTmplCodes = new HashSet<>();
 
-        for (Map<String, Object> rawTmpl : incomingTemplates) {
+        for (Map<String, Object> rawTmpl : sortedTemplates) {
             String tmplCode = rawTmpl.get("tmplCode") != null ? rawTmpl.get("tmplCode").toString().trim() : "";
             String scopeType = rawTmpl.get("scopeType") != null ? rawTmpl.get("scopeType").toString().trim().toUpperCase(Locale.ROOT) : "COMMON";
             Long effOwnerTask = "TASK".equals(scopeType) ? ownerTaskGid : null;
@@ -151,123 +259,98 @@ public class TemplateBundleService {
             BundlePlanner.ExistingTemplateSnapshot existing = loadExistingSnapshot(
                     tmplCode, scopeType, effOwnerTask, resourceCodeByGid, tmplCodeByGid);
 
-            BundlePlanner.PlannedTemplateItem plan = BundlePlanner.planTemplate(
+            BundlePlanner.PlannedTemplateItem planItem = BundlePlanner.planTemplate(
                     rawTmpl, ownerTaskGid, resourceGidByCode, resourceCodeByGid,
                     tmplGidByCode, tmplCodeByGid, satisfiedTmplCodes, existing);
+            plannedItems.add(planItem);
 
-            if (plan.error() || plan.dependencyBlocked()) {
-                if (plan.dependencyBlocked()) {
-                    dependencyBlockedCount++;
-                } else {
-                    errorCount++;
+            if (planItem.dependencyBlocked()) {
+                dependencyBlockedCount++;
+            } else if (planItem.error()) {
+                errorCount++;
+            } else {
+                satisfiedTmplCodes.add(planItem.tmplCode());
+                switch (planItem.action()) {
+                    case "CREATED_TEMPLATE" -> createdTemplateCount++;
+                    case "CREATED_DRAFT" -> createdDraftCount++;
+                    case "UPDATED_DRAFT" -> updatedDraftCount++;
+                    case "SKIPPED_NO_CHANGE" -> skippedNoChangeCount++;
+                    default -> {
+                    }
                 }
-                Map<String, Object> errItem = new LinkedHashMap<>();
-                errItem.put("tmplCode", plan.tmplCode());
-                errItem.put("tmplName", plan.tmplName());
-                errItem.put("action", plan.action());
-                errItem.put("summary", plan.summary());
-                errItem.put("issues", plan.issues());
-                itemResults.add(errItem);
-                continue;
             }
+        }
 
-            Long existingTmplGid = plan.existingTmplGid();
-            Long resultingDraftVerGid = plan.draftVersionGid();
+        return new BundlePlan(plannedItems, createdTemplateCount, createdDraftCount,
+                updatedDraftCount, skippedNoChangeCount, dependencyBlockedCount, errorCount);
+    }
 
-            switch (plan.action()) {
-                case "CREATED_TEMPLATE" -> {
-                    createdTemplateCount++;
-                    if (apply) {
-                        Map<String, Object> manifest = plan.manifest();
-                        Map<String, Object> createReq = new LinkedHashMap<>();
-                        createReq.put("tmplCode", plan.tmplCode());
-                        createReq.put("tmplName", plan.tmplName());
-                        createReq.put("scopeType", plan.scopeType());
-                        createReq.put("ownerTaskGid", plan.ownerTaskGid());
-                        createReq.put("reportTitle", manifest.getOrDefault("reportTitle", plan.tmplName()));
-                        createReq.put("unitInfo", manifest.getOrDefault("unitInfo", "单位：万元"));
-                        createReq.put("instructions", manifest.getOrDefault("instructions", ""));
-                        createReq.put("blocks", plan.resolvedBlocks());
-                        Map<String, Object> created = catalogService.createTemplate(createReq);
-                        resultingDraftVerGid = GidCodec.toLong(created.get("tmplVersionGid"));
-                        existingTmplGid = GidCodec.toLong(created.get("tmplGid"));
-                        Map<String, Object> saveReq = new LinkedHashMap<>();
-                        saveReq.put("expectedDraftRev", created.get("draftRev"));
-                        saveReq.put("manifest", manifest);
-                        saveReq.put("blocks", plan.resolvedBlocks());
-                        draftService.saveDraft(resultingDraftVerGid, saveReq);
-                        tmplGidByCode.put(plan.tmplCode(), existingTmplGid);
-                        tmplCodeByGid.put(existingTmplGid, plan.tmplCode());
+    /** 在短事务落库阶段回填本包新创建模板的物理 {@code sourceTmplGid} 引用。 */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> patchIntraPackageRefs(List<Map<String, Object>> resolvedBlocks,
+                                                            Map<String, Long> createdTmplGidByCode) {
+        if (createdTmplGidByCode.isEmpty()) {
+            return resolvedBlocks;
+        }
+        List<Map<String, Object>> patched = new ArrayList<>(resolvedBlocks.size());
+        for (Map<String, Object> blk : resolvedBlocks) {
+            Map<String, Object> copy = BundlePlanner.deepCopyMap(blk);
+            if (copy.get("rules") instanceof List<?> rls) {
+                for (Object rObj : rls) {
+                    if (!(rObj instanceof Map<?, ?> rm)) continue;
+                    if (rm.get("expression") instanceof Map<?, ?> em && em.get("sources") instanceof List<?> srcs) {
+                        for (Object sObj : srcs) {
+                            if (sObj instanceof Map<?, ?> sm && "EXTERNAL_TEMPLATE".equals(sm.get("sourceKind"))) {
+                                Map<String, Object> sMap = (Map<String, Object>) sm;
+                                String srcCode = sMap.get("sourceTmplCode") != null ? sMap.get("sourceTmplCode").toString().trim() : "";
+                                Long newlyCreatedGid = createdTmplGidByCode.get(srcCode);
+                                if (newlyCreatedGid != null) {
+                                    sMap.put("sourceTmplGid", newlyCreatedGid);
+                                }
+                            }
+                        }
                     }
                 }
-                case "SKIPPED_NO_CHANGE" -> skippedNoChangeCount++;
-                case "UPDATED_DRAFT" -> {
-                    updatedDraftCount++;
-                    if (apply) {
-                        Map<String, Object> curDraft = draftService.getVersionDetail(plan.draftVersionGid());
-                        Map<String, Object> saveReq = new LinkedHashMap<>();
-                        saveReq.put("expectedDraftRev", curDraft.get("draftRev"));
-                        saveReq.put("manifest", plan.manifest());
-                        saveReq.put("blocks", plan.resolvedBlocks());
-                        draftService.saveDraft(plan.draftVersionGid(), saveReq);
-                    }
-                }
-                case "CREATED_DRAFT" -> {
-                    createdDraftCount++;
-                    if (apply) {
-                        Map<String, Object> newDraft = draftService.createDraftFromPublished(
-                                plan.existingTmplGid(), plan.latestVersionGid());
-                        resultingDraftVerGid = GidCodec.toLong(newDraft.get("tmplVersionGid"));
-                        Map<String, Object> saveReq = new LinkedHashMap<>();
-                        saveReq.put("expectedDraftRev", newDraft.get("draftRev"));
-                        saveReq.put("manifest", plan.manifest());
-                        saveReq.put("blocks", plan.resolvedBlocks());
-                        draftService.saveDraft(resultingDraftVerGid, saveReq);
-                    }
-                }
-                default -> throw new BizException("INTERNAL_ERROR", "未知的配置包动作: " + plan.action());
             }
-
-            satisfiedTmplCodes.add(plan.tmplCode());
-            Map<String, Object> resItem = new LinkedHashMap<>();
-            resItem.put("tmplGid", existingTmplGid);
-            resItem.put("tmplCode", plan.tmplCode());
-            resItem.put("tmplName", plan.tmplName());
-            resItem.put("blockCount", plan.resolvedBlocks().size());
-            resItem.put("action", plan.action());
-            resItem.put("draftVersionGid", resultingDraftVerGid);
-            resItem.put("summary", plan.summary());
-            resItem.put("issues", List.of());
-            itemResults.add(resItem);
+            patched.add(copy);
         }
+        return patched;
+    }
 
-        if (apply && errorCount > 0) {
-            throw new BizException("VALIDATION_ERROR",
-                    "配置包存在 " + errorCount + " 张模板校验失败，已回滚本次导入，请先修正后重试");
+    private Map<String, Object> toResponseItem(BundlePlanner.PlannedTemplateItem item,
+                                               Long tmplGid, Long draftVerGid) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (item.error() || item.dependencyBlocked()) {
+            out.put("tmplCode", item.tmplCode());
+            out.put("tmplName", item.tmplName());
+            out.put("action", item.action());
+            out.put("summary", item.summary());
+            out.put("issues", item.issues());
+            return out;
         }
+        out.put("tmplGid", tmplGid);
+        out.put("tmplCode", item.tmplCode());
+        out.put("tmplName", item.tmplName());
+        out.put("blockCount", item.resolvedBlocks().size());
+        out.put("action", item.action());
+        out.put("draftVersionGid", draftVerGid);
+        out.put("summary", item.summary());
+        out.put("issues", List.of());
+        return out;
+    }
 
-        if (apply) {
-            auditLogService.record(ownerTaskGid, null, null, "TEMPLATE_BUNDLE_IMPORT",
-                    "BUNDLE_" + incomingTemplates.size(), null, null, null,
-                    Map.of("total", incomingTemplates.size(),
-                            "createdTemplateCount", createdTemplateCount,
-                            "createdDraftCount", createdDraftCount,
-                            "updatedDraftCount", updatedDraftCount,
-                            "skippedNoChangeCount", skippedNoChangeCount,
-                            "dependencyBlockedCount", dependencyBlockedCount),
-                    "跨环境导入模板配置包并应用至草稿");
-        }
-
+    private Map<String, Object> buildBundleResponse(boolean applied, BundlePlan plan,
+                                                    List<Map<String, Object>> itemResults) {
         Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("applied", apply);
-        resp.put("total", incomingTemplates.size());
-        resp.put("createdTemplateCount", createdTemplateCount);
-        resp.put("createdDraftCount", createdDraftCount);
-        resp.put("updatedDraftCount", updatedDraftCount);
-        resp.put("skippedNoChangeCount", skippedNoChangeCount);
-        resp.put("dependencyBlockedCount", dependencyBlockedCount);
-        resp.put("errorCount", errorCount);
-        resp.put("canImport", errorCount == 0);
+        resp.put("applied", applied);
+        resp.put("total", plan.items().size());
+        resp.put("createdTemplateCount", plan.createdTemplateCount());
+        resp.put("createdDraftCount", plan.createdDraftCount());
+        resp.put("updatedDraftCount", plan.updatedDraftCount());
+        resp.put("skippedNoChangeCount", plan.skippedNoChangeCount());
+        resp.put("dependencyBlockedCount", plan.dependencyBlockedCount());
+        resp.put("errorCount", plan.errorCount());
+        resp.put("canImport", plan.errorCount() == 0);
         resp.put("items", itemResults);
         return resp;
     }

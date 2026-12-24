@@ -2,8 +2,6 @@ package com.pipeline.report.module.template.infra;
 
 import com.pipeline.report.shared.value.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +12,6 @@ import java.util.*;
  * 自定义报表类型仓储：唯一负责 {@code OOS_PC_RPT_CUSTOM_TYPE} 的 DML 写入（匹配 table_ownership.json）。
  */
 // @feature template-designer @rule M03
-@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class CustomTypeRepository {
@@ -100,6 +97,8 @@ public class CustomTypeRepository {
 
     /**
      * 实体目录同步幂等 upsert 内置实体报表类型（CR-016），唯一收口 {@code OOS_PC_RPT_CUSTOM_TYPE} 写操作。
+     * <p>双库安全模式（H2 + openGauss）：先比对未变化跳过，再按 {@code TYPE_CODE} 执行 UPDATE，
+     * 仅当受影响行数为 0 时再 INSERT，严禁在事务内捕获唯一键异常后继续执行 SQL。</p>
      */
     // @feature template-designer @rule AT89
     public boolean upsertBuiltinEntityType(String typeCode, String typeName, String description,
@@ -120,26 +119,19 @@ public class CustomTypeRepository {
                     && ((Number) row.get("RESOURCE_GID")).longValue() == resourceGid
                     && Objects.equals(description, curDesc);
             if (same) return false;
-            jdbcTemplate.update(
-                    "UPDATE OOS_PC_RPT_CUSTOM_TYPE SET TYPE_NAME = ?, TABLE_TYPE = 'DETAIL', STORAGE_MODE = 'ENTITY', " +
-                            "RESOURCE_GID = ?, DESCRIPTION = ?, IS_BUILTIN = 1 WHERE TYPE_CODE = ?",
-                    typeName, resourceGid, description, typeCode);
+        }
+        int updated = jdbcTemplate.update(
+                "UPDATE OOS_PC_RPT_CUSTOM_TYPE SET TYPE_NAME = ?, TABLE_TYPE = 'DETAIL', STORAGE_MODE = 'ENTITY', " +
+                        "RESOURCE_GID = ?, DESCRIPTION = ?, IS_BUILTIN = 1 WHERE TYPE_CODE = ?",
+                typeName, resourceGid, description, typeCode);
+        if (updated > 0) {
             return true;
         }
-        try {
-            jdbcTemplate.update(
-                    "INSERT INTO OOS_PC_RPT_CUSTOM_TYPE (TYPE_GID, TYPE_CODE, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, " +
-                            "RESOURCE_GID, DESCRIPTION, IS_BUILTIN, CRE_TIME, FOUNDER) " +
-                            "VALUES (?, ?, ?, 'DETAIL', 'ENTITY', ?, ?, 1, ?, ?)",
-                    idGenerator.nextId(), typeCode, typeName, resourceGid, description, now, founder);
-            return true;
-        } catch (DataIntegrityViolationException e) {
-            log.warn("[CR-016] 报表类型 [{}] 并发插入冲突，回退更新: {}", typeCode, e.getMessage());
-            jdbcTemplate.update(
-                    "UPDATE OOS_PC_RPT_CUSTOM_TYPE SET TYPE_NAME = ?, TABLE_TYPE = 'DETAIL', STORAGE_MODE = 'ENTITY', " +
-                            "RESOURCE_GID = ?, DESCRIPTION = ?, IS_BUILTIN = 1 WHERE TYPE_CODE = ?",
-                    typeName, resourceGid, description, typeCode);
-            return true;
-        }
+        jdbcTemplate.update(
+                "INSERT INTO OOS_PC_RPT_CUSTOM_TYPE (TYPE_GID, TYPE_CODE, TYPE_NAME, TABLE_TYPE, STORAGE_MODE, " +
+                        "RESOURCE_GID, DESCRIPTION, IS_BUILTIN, CRE_TIME, FOUNDER) " +
+                        "VALUES (?, ?, ?, 'DETAIL', 'ENTITY', ?, ?, 1, ?, ?)",
+                idGenerator.nextId(), typeCode, typeName, resourceGid, description, now, founder);
+        return true;
     }
 }

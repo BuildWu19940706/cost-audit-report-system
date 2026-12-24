@@ -1554,17 +1554,22 @@
 
 ### TemplateBundleService
 
-`backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` · class · @Service · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/template/application/TemplateBundleService.java` · class · @Service · 15 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `BundlePlan` | private | — | — |
 | `exportConfigBundle` | public | — | `draftService.getVersionDetail` |
 | `getSampleConfigBundle` | public | — | — |
 | `previewConfigBundleImport` | public | — | — |
+| `previewBundle` | public | — | — |
 | `importConfigBundleToDraft` | public | — | — |
+| `applyBundle` | public | — | `auditLogService.record`, `catalogService.createTemplate`, `draftService.createDraftFromPublished`, `draftService.getVersionDetail`, `draftService.saveDraft` |
 | `computeCanonicalFingerprint` | public | — | — |
-| `prepareSortedTemplates` | private | — | — |
-| `evaluateOrApply` | private | — | `auditLogService.record`, `catalogService.createTemplate`, `draftService.createDraftFromPublished`, `draftService.getVersionDetail`, `draftService.saveDraft` |
+| `buildBundlePlanOutsideTx` | private | — | — |
+| `patchIntraPackageRefs` | private | — | — |
+| `toResponseItem` | private | — | — |
+| `buildBundleResponse` | private | — | — |
 | `loadExistingSnapshot` | private | — | `draftService.getVersionDetail` |
 | `resolveExportVersionGid` | private | — | — |
 | `extractPortableTemplates` | private | — | — |
@@ -1828,7 +1833,7 @@
 | `findContractJson` | public | OOS_PC_RPT_RESOURCE | — |
 | `findSummaryForSync` | public | OOS_PC_RPT_RESOURCE | — |
 | `updateByNaturalKey` | public | OOS_PC_RPT_RESOURCE | — |
-| `insertOrFallbackUpdate` | public | OOS_PC_RPT_RESOURCE | — |
+| `upsertResource` | public | OOS_PC_RPT_RESOURCE | — |
 | `setEnabled` | public | OOS_PC_RPT_RESOURCE | — |
 | `existsEnumDict` | public | OOS_PC_RPT_RESOURCE | — |
 | `probePhysicalTable` | public | — | — |
@@ -1988,7 +1993,7 @@
 
 ### TemplateWorkbookReader
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java` · class · @Component · 13 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateWorkbookReader.java` · class · @Component · 14 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2001,6 +2006,7 @@
 | `mapHeaders` | private | — | — |
 | `isRowBlank` | private | — | — |
 | `readCellText` | private | — | — |
+| `normalizeExactDecimal` | private | — | — |
 | `buildStyle` | private | — | — |
 | `writeHeaderRow` | private | — | — |
 | `writeDataRows` | private | — | — |
@@ -2040,8 +2046,8 @@
 | `importT1` | public | — | `excelImportService.importT1Templates` |
 | `exportConfigBundle` | public | — | `bundleService.exportConfigBundle` |
 | `getSampleConfigBundle` | public | — | `bundleService.getSampleConfigBundle` |
-| `previewConfigBundle` | public | — | `bundleService.previewConfigBundleImport` |
-| `importConfigBundle` | public | — | `bundleService.importConfigBundleToDraft` |
+| `previewConfigBundle` | public | — | `bundleService.previewBundle` |
+| `importConfigBundle` | public | — | `bundleService.applyBundle` |
 | `downloadStandardImportTemplate` | public | — | `excelImportService.generateStandardTemplateWorkbook` |
 | `previewImportExcel` | public | — | `excelImportService.previewExcel` |
 | `createFromExcelPreview` | public | — | `excelImportService.createTemplatesFromPreview` |
@@ -2061,9 +2067,25 @@
 
 ## com.pipeline.report.module.template.web.dto
 
+### ConfigBundleImportRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/ConfigBundleImportRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
+
 ### CreateCustomTypeRequest
 
 `backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateCustomTypeRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `toMap` | public | — | — |
+
+### CreateFromExcelPreviewRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/CreateFromExcelPreviewRequest.java` · record · 1 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2076,6 +2098,14 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `toMap` | public | — | — |
+
+### ExportConfigBundleRequest
+
+`backend/src/main/java/com/pipeline/report/module/template/web/dto/ExportConfigBundleRequest.java` · record · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `effectiveSourceMode` | public | — | — |
 
 ### PublishTemplateRequest
 
