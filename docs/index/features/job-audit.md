@@ -58,3 +58,5 @@ T14 同步说明　明细取数的异步入口已迁入 `FetchExecutionControlle
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
 
 <!-- Wave 2 T13 同步：关联共享入口 MaterialController 与 RouteAHardeningTest 已对齐审批域收口，本域业务规则无变更。 -->
+
+<!-- Wave 2 T14 同步：JobAndAuditController 已迁出 /query-reports/* 至 QueryReportController，FetchExecutionService 同步清理重复 import。 -->
