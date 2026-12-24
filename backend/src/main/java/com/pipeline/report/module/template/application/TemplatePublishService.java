@@ -97,7 +97,11 @@ public class TemplatePublishService {
         precheckCtx.externalTemplates().forEach((extGid, snap) -> precheckExtVersions.put(extGid, snap.latestVersionGid()));
         Map<Long, Set<Long>> precheckExtEdges = precheckCtx.externalTemplateEdges();
 
-        // 构造待加行锁的全部版本 GID 集合（本版本 ∪ 外部依赖版本），后续按升序一次性 FOR UPDATE
+        // 构造待加行锁的模板主表 GID（本模板 ∪ 外部依赖模板）与版本 GID 集合，后续严格按升序一次性 FOR UPDATE
+        Set<Long> tmplGidsToLock = new TreeSet<>();
+        tmplGidsToLock.add(tmplGid);
+        tmplGidsToLock.addAll(precheckExtVersions.keySet());
+
         Set<Long> versionGidsToLock = new LinkedHashSet<>();
         versionGidsToLock.add(tmplVersionGid);
         for (Long extVerGid : precheckExtVersions.values()) {
@@ -110,8 +114,9 @@ public class TemplatePublishService {
             afterPrecheckHook.run();
         }
 
-        // 阶段 B（短事务）：升序锁本版本及全部外部依赖版本行 → 锁后二次复验 → 计算 BigDecimal 哈希并 CAS 发布
+        // 阶段 B（短事务）：先按升序锁相关模板主表、再按升序锁版本行 → 锁后二次复验 → 计算 BigDecimal 哈希并 CAS 发布
         Long publishedVerGid = transactionTemplate.execute(status -> {
+            Map<Long, Long> lockedLatestByTmpl = templateRepository.lockTemplatesForUpdateInOrder(tmplGidsToLock);
             Map<Long, TemplateVersionRepository.VersionLockRow> lockedRows =
                     versionRepository.lockVersionsForUpdateInOrder(versionGidsToLock);
             TemplateVersionRepository.VersionLockRow locked = lockedRows.get(tmplVersionGid);
@@ -136,16 +141,16 @@ public class TemplatePublishService {
             // 锁后重验外部依赖版本（含传递依赖）处于合法已发布态且未发生并发漂移或互引成环
             if (!precheckExtVersions.isEmpty()) {
                 for (Map.Entry<Long, Long> entry : precheckExtVersions.entrySet()) {
+                    Long extTmplGid = entry.getKey();
                     Long extVerGid = entry.getValue();
+                    if (!Objects.equals(lockedLatestByTmpl.get(extTmplGid), extVerGid)) {
+                        throw new BizException("REV_CONFLICT", "外部依赖模板已发布新版本，请刷新后重新校验并发布", null, true);
+                    }
                     if (extVerGid == null) continue;
                     TemplateVersionRepository.VersionLockRow extLocked = lockedRows.get(extVerGid);
                     if (extLocked == null || !"PUBLISHED".equals(extLocked.versionState())) {
                         throw new BizException("REV_CONFLICT", "外部依赖模板版本状态已变更，请刷新后重新校验并发布", null, true);
                     }
-                }
-                Map<Long, Long> currentExtVersions = templateRepository.findLatestVersionGids(precheckExtVersions.keySet());
-                if (!precheckExtVersions.equals(currentExtVersions)) {
-                    throw new BizException("REV_CONFLICT", "外部依赖模板已发布新版本，请刷新后重新校验并发布", null, true);
                 }
                 for (Map.Entry<Long, Set<Long>> edgeEntry : precheckExtEdges.entrySet()) {
                     Set<Long> currentTargets = definitionRepository.findPublishedExternalTargets(edgeEntry.getKey());

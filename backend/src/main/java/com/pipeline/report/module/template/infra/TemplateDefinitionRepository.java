@@ -172,7 +172,7 @@ public class TemplateDefinitionRepository {
                 "SELECT i.BLOCK_KEY, i.PLAN_KEY, p.PROFILE_GID, p.PROFILE_NAME " +
                 "FROM OOS_PC_RPT_FETCH_PROFILE_ITEM i " +
                 "LEFT JOIN OOS_PC_RPT_FETCH_PROFILE p ON p.PROFILE_GID = i.PROFILE_GID " +
-                "WHERE i.TMPL_GID = ? ORDER BY i.BLOCK_KEY, i.PLAN_KEY",
+                "WHERE i.TMPL_GID = ? ORDER BY i.BLOCK_KEY, i.PLAN_KEY, i.PROFILE_GID",
                 (rs, i) -> new TemplateCheckContext.RoutedFetchPlanRef(
                         rs.getLong("PROFILE_GID"),
                         rs.getString("PROFILE_NAME"),

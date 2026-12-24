@@ -1885,7 +1885,7 @@
 
 ### TemplateRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` · class · @Repository · 13 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateRepository.java` · class · @Repository · 14 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1902,6 +1902,7 @@
 | `updateLatestVersionDirect` | public | OOS_PC_RPT_TEMPLATE | — |
 | `deleteByGid` | public | OOS_PC_RPT_TEMPLATE | — |
 | `findLatestVersionGids` | public | OOS_PC_RPT_TEMPLATE | — |
+| `lockTemplatesForUpdateInOrder` | public | OOS_PC_RPT_TEMPLATE | — |
 
 ### TemplateVersionRepository
 

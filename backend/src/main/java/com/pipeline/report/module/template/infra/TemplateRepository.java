@@ -173,4 +173,27 @@ public class TemplateRepository {
         }
         return out;
     }
+
+    /** 按 TMPL_GID 去重升序锁定模板主表行，消除并发互引发布成环与最新版本指针漂移。 */
+    public Map<Long, Long> lockTemplatesForUpdateInOrder(Collection<Long> tmplGids) {
+        Map<Long, Long> out = new LinkedHashMap<>();
+        if (tmplGids == null || tmplGids.isEmpty()) {
+            return out;
+        }
+        TreeSet<Long> ordered = new TreeSet<>();
+        for (Long gid : tmplGids) {
+            if (gid != null) {
+                ordered.add(gid);
+            }
+        }
+        for (Long gid : ordered) {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT TMPL_GID, LATEST_VERSION_GID FROM OOS_PC_RPT_TEMPLATE WHERE TMPL_GID = ? FOR UPDATE", gid);
+            if (!rows.isEmpty()) {
+                out.put(GidCodec.toLong(rows.get(0).get("TMPL_GID")),
+                        GidCodec.toLong(rows.get(0).get("LATEST_VERSION_GID")));
+            }
+        }
+        return out;
+    }
 }

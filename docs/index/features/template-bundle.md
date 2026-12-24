@@ -43,3 +43,5 @@ rules: [M17, M18, M30]
 [CR-006](../../changes/CR-006-full-review-fixes.md)。
 
 <!-- Wave 1 架构底座与并发锁序同步（T04~T08）：已完成 shared/adapter.port/kernel/FillInstanceFacade 锁序接缝、P0-03/P0-04/P0-05/P0-06/P1-04 治理与 G2/G3/G5/G6/G8 回归验证。 -->
+
+<!-- Wave 2 模板核心拆解同步（T10）：主档/草稿/发布已独立拆分，Bundle 端点暂留 TemplateController/TemplateService 待 T11 迁出。 -->
