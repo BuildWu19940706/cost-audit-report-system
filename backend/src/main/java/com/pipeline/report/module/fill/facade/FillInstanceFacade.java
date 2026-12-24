@@ -32,4 +32,8 @@ public interface FillInstanceFacade extends ApprovalInstancePort {
     }
 
     Map<String, Object> mergeBlockStatesWithoutRevBump(long id, Collection<BlockMetadata> updates);
+
+    // @feature aggregate @rule AT84
+    void recordAggregationBlockState(long id, String block, String period, String defaultPeriod,
+            long execGid, List<Map<String, Object>> missing);
 }

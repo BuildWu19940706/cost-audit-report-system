@@ -186,4 +186,18 @@ public class MaterialInstanceRepository {
         }
         return states;
     }
+
+    // @feature aggregate @rule AT84
+    public void recordAggregationBlockState(com.pipeline.report.kernel.guard.InstanceSnapshot target,
+            String block, String period, String defaultPeriod, long execGid, List<Map<String, Object>> missing, String actor) {
+        var states = new LinkedHashMap<>(target.blockState());
+        var state = new LinkedHashMap<>(PeriodResolver.readBlockState(states, block, period, defaultPeriod));
+        state.put("completeness", missing.isEmpty() ? "COMPLETE" : "INCOMPLETE");
+        state.put("dependencyStale", false);
+        state.put("lastAggExecGid", String.valueOf(execGid));
+        state.put("missingSources", missing);
+        PeriodResolver.writeBlockState(states, block, period, state, defaultPeriod);
+        jdbc.update("UPDATE OOS_PC_SOURCE_IND_REL_UNIT SET BLOCK_STATE_JSON = ?, LAST_UP_TIME = ?, LS_MODIFIER = ? WHERE REL_UNIT_GID = ?",
+                JsonCodec.toJson(states), Timestamp.from(java.time.Instant.now()), actor, target.relUnitGid());
+    }
 }

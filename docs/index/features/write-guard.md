@@ -41,6 +41,7 @@ rules: [F09, G01, G02, G04, A07, A12, AT11, AT18, AT66, AT80]
 | GET | `/api/v1/resources` | `MetaQueryController#listResources` |
 
 ## 规则、落点与易错点
+- 兼容入口 `useSessionStore` 的用户、所辖单位和组织树由 `useAuthStore` 提供，任务与数据版本来自 `useContextStore`。服务端仍独立复核管辖范围。
 
 - `WriteGuardService#loadContext` 联查 `OOS_PC_SOURCE_IND_REL_UNIT`、绑定与数据版本扩展。`requireReadable` 检查管辖，不能替代写入判断。
 - `requireWritable` 检查菜单、查询类型、单位与任务范围，按操作选择是否校验代填，再检查冻结和可写节点（`DRAFT`、`MGMT_FILL`、`LEGAL_FILL`）。审核流转另核对其允许节点。

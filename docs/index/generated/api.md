@@ -12,9 +12,9 @@
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `AggregateController#listAggregateCandidates` | `aggregationService.listAggregationCandidates` | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `AggregateController#executeAggregate` | `aggregationService.executeAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
-| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `AggregateController#previewAggregate` | `aggregationService.previewAggregate` | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggPreview` |
+| GET | `/api/v1/materials/{relUnitGid}/aggregate/candidates` | `AggregateController#listAggregateCandidates` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#openAggDialog` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/execute` | `AggregateController#executeAggregate` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggExecute` |
+| POST | `/api/v1/materials/{relUnitGid}/aggregate/preview` | `AggregateController#previewAggregate` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#runAggPreview` |
 
 ## ApprovalController
 

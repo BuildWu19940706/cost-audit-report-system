@@ -92,6 +92,7 @@ rules: [AT04, AT05, AT06, AT07, AT55, AT56, AT75, AT76, AT77, AT78, AT81, AT84, 
 - 易错点：不要用宽松 `#toNumber` 做数值运算的静默转换——它只服务比较/布尔判断；数值上下文必须走严格转换，否则文本会被当 0。
 
 ## 测试
+- `AggregateAtomicRollbackG4Test` 在联动公式实际写回后注入故障，验证汇总、派生行、完整性、修订、资格和来源血缘一并回滚。
 - `CalcSnapshotAndCycleG4Test` 覆盖跨期闭环路径、空值和实填零、人工覆盖恢复、求值无事务及并发保存后拒绝旧快照，以及联动重算读取未提交数据并随调用方回滚。
 - `CalcFormulaAndOrgScopeTest`
 - `CalcFormulaAndOrgScopeTest#additionAndSubtractionTreatBlankOperandsAsZeroIncludingBothSidesBlank`（双空/单空/负数/嵌套括号）
