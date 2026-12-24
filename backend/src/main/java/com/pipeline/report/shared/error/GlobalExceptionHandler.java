@@ -4,8 +4,11 @@ import com.pipeline.report.shared.api.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +31,18 @@ public class GlobalExceptionHandler {
         log.warn("Business exception [{}]: {}", ex.getCode(), ex.getMessage());
         return ResponseEntity.status(status)
                 .body(ApiResponse.error(ex.getCode(), ex.getMessage(), ex.getIssues(), ex.isRetryable()));
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.error(ErrorCode.NOT_FOUND.code(), "请求的资源或接口路径不存在", null, false));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiResponse.error(ErrorCode.VALIDATION_ERROR.code(), "不支持的请求方法: " + ex.getMethod(), null, false));
     }
 
     @ExceptionHandler(Exception.class)

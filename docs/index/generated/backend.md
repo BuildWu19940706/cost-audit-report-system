@@ -22,15 +22,46 @@
 
 ### ExternalFetchAdapter.FetchPageResponse
 
-`backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java` · class · 0 个方法
+`backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java` · class · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `builder` | public | — | — |
+
+### FetchPageResponse.Builder
+
+`backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java` · class · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `success` | public | — | — |
+| `sourceBatch` | public | — | — |
+| `errorMessage` | public | — | — |
+| `pageNo` | public | — | — |
+| `totalPages` | public | — | — |
+| `totalCount` | public | — | — |
+| `hasMore` | public | — | — |
+| `expectedFields` | public | — | — |
+| `rows` | public | — | — |
+| `build` | public | — | — |
 
 ### MenuAuthAdapter
 
 `backend/src/main/java/com/pipeline/report/adapter/MenuAuthAdapter.java` · interface · 0 个方法
 
+### OrgAdapter
+
+`backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java` · interface · 0 个方法
+
+### OrgAdapter.OrgNode
+
+`backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java` · class · 0 个方法
+
+## com.pipeline.report.adapter.mock
+
 ### MockExternalFetchAdapter
 
-`backend/src/main/java/com/pipeline/report/adapter/MockExternalFetchAdapter.java` · class · @Component · 10 个方法
+`backend/src/main/java/com/pipeline/report/adapter/mock/MockExternalFetchAdapter.java` · class · 10 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -47,7 +78,7 @@
 
 ### MockMenuAuthAdapter
 
-`backend/src/main/java/com/pipeline/report/adapter/MockMenuAuthAdapter.java` · class · @Component · 5 个方法
+`backend/src/main/java/com/pipeline/report/adapter/mock/MockMenuAuthAdapter.java` · class · 5 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -59,7 +90,7 @@
 
 ### MockOrgAdapter
 
-`backend/src/main/java/com/pipeline/report/adapter/MockOrgAdapter.java` · class · @Component · 6 个方法
+`backend/src/main/java/com/pipeline/report/adapter/mock/MockOrgAdapter.java` · class · 7 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -69,14 +100,95 @@
 | `isSelfOrDescendant` | public | — | — |
 | `listDirectChildren` | public | — | — |
 | `detectAncestorDescendantConflicts` | public | — | — |
+| `findByCompIds` | public | SYS_MOCK_ORG | — |
 
-### OrgAdapter
+## com.pipeline.report.adapter.port
 
-`backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java` · interface · 0 个方法
+### ExternalFetchPort
 
-### OrgAdapter.OrgNode
+`backend/src/main/java/com/pipeline/report/adapter/port/ExternalFetchPort.java` · interface · 0 个方法
 
-`backend/src/main/java/com/pipeline/report/adapter/OrgAdapter.java` · class · 0 个方法
+### FetchPageResponse
+
+`backend/src/main/java/com/pipeline/report/adapter/port/FetchPageResponse.java` · class · 19 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `FetchPageResponse` | public | — | — |
+| `isSuccess` | public | — | — |
+| `setSuccess` | public | — | — |
+| `getSourceBatch` | public | — | — |
+| `setSourceBatch` | public | — | — |
+| `getErrorMessage` | public | — | — |
+| `setErrorMessage` | public | — | — |
+| `getPageNo` | public | — | — |
+| `setPageNo` | public | — | — |
+| `getTotalPages` | public | — | — |
+| `setTotalPages` | public | — | — |
+| `getTotalCount` | public | — | — |
+| `setTotalCount` | public | — | — |
+| `isHasMore` | public | — | — |
+| `setHasMore` | public | — | — |
+| `getExpectedFields` | public | — | — |
+| `setExpectedFields` | public | — | — |
+| `getRows` | public | — | — |
+| `setRows` | public | — | — |
+
+### MenuAuthPort
+
+`backend/src/main/java/com/pipeline/report/adapter/port/MenuAuthPort.java` · interface · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `loadTrustedPrincipal` | package | — | — |
+
+### OrgNode
+
+`backend/src/main/java/com/pipeline/report/adapter/port/OrgNode.java` · class · 20 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `OrgNode` | public | — | — |
+| `getCompId` | public | — | — |
+| `setCompId` | public | — | — |
+| `getCompCode` | public | — | — |
+| `setCompCode` | public | — | — |
+| `getCompName` | public | — | — |
+| `setCompName` | public | — | — |
+| `getParentCompId` | public | — | — |
+| `setParentCompId` | public | — | — |
+| `getOrgLevel` | public | — | — |
+| `setOrgLevel` | public | — | — |
+| `getOrgPath` | public | — | — |
+| `setOrgPath` | public | — | — |
+| `getFinanceOrgCode` | public | — | — |
+| `setFinanceOrgCode` | public | — | — |
+| `getSortNo` | public | — | — |
+| `setSortNo` | public | — | — |
+| `getChildren` | public | — | — |
+| `setChildren` | public | — | — |
+| `builder` | public | — | — |
+
+### OrgNode.Builder
+
+`backend/src/main/java/com/pipeline/report/adapter/port/OrgNode.java` · class · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `compId` | public | — | — |
+| `compCode` | public | — | — |
+| `compName` | public | — | — |
+| `parentCompId` | public | — | — |
+| `orgLevel` | public | — | — |
+| `orgPath` | public | — | — |
+| `financeOrgCode` | public | — | — |
+| `sortNo` | public | — | — |
+| `children` | public | — | — |
+| `build` | public | — | — |
+
+### OrgPort
+
+`backend/src/main/java/com/pipeline/report/adapter/port/OrgPort.java` · interface · 0 个方法
 
 ## com.pipeline.report.bootstrap
 
@@ -104,6 +216,27 @@
 |---|---|---|---|
 | `NamedByteArrayResource` | private | — | — |
 | `getFilename` | public | — | — |
+
+### JacksonAndAsyncConfig
+
+`backend/src/main/java/com/pipeline/report/bootstrap/JacksonAndAsyncConfig.java` · class · @Configuration · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `longToStringCustomizer` | public | — | — |
+| `reportTaskExecutor` | public | — | — |
+
+### WebMvcAndSecurityConfig
+
+`backend/src/main/java/com/pipeline/report/bootstrap/WebMvcAndSecurityConfig.java` · class · @Configuration · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `configurePoiSecurity` | public | — | — |
+| `assertProductionSecurity` | public | — | — |
+| `isLocalOrDemo` | private | — | — |
+| `addCorsMappings` | public | — | — |
+| `addInterceptors` | public | — | `authAdapter.loadUserByUsername` |
 
 ## com.pipeline.report.common
 
@@ -215,33 +348,282 @@
 
 `backend/src/main/java/com/pipeline/report/common/ValidationIssue.java` · class · 0 个方法
 
-### WebConfig
-
-`backend/src/main/java/com/pipeline/report/common/WebConfig.java` · class · @Configuration · 5 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `configurePoiSecurity` | public | — | — |
-| `longToStringCustomizer` | public | — | — |
-| `reportTaskExecutor` | public | — | — |
-| `addCorsMappings` | public | — | — |
-| `addInterceptors` | public | — | `authAdapter.loadUserByUsername` |
-
 ### WriteGuardService
 
 `backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · @Service · 5 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `loadContext` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `loadContext` | public | — | — |
+| `requireReadable` | public | — | — |
+| `requireTaskAndBindingActive` | public | — | — |
 | `requireWritable` | public | — | — |
-| `requireWritable (重载2)` | public | — | `authAdapter.requireMenu`, `orgAdapter.isSelfOrDescendant` |
-| `requireTaskAndBindingActive` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE | — |
-| `requireReadable` | public | — | `orgAdapter.isSelfOrDescendant` |
+| `requireWritable (重载2)` | public | — | — |
 
 ### WriteGuardService.InstanceContext
 
-`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · 0 个方法
+`backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` · class · 26 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `getRelUnitGid` | public | — | — |
+| `getTaskGid` | public | — | — |
+| `getDataVersionGid` | public | — | — |
+| `getSourceIndexGid` | public | — | — |
+| `getSourceCompId` | public | — | — |
+| `getTmplVersionGid` | public | — | — |
+| `getBindingRev` | public | — | — |
+| `getDataRev` | public | — | — |
+| `getCurrentRoundGid` | public | — | — |
+| `getProcessNode` | public | — | — |
+| `getRoundState` | public | — | — |
+| `getReportBasis` | public | — | — |
+| `getRoundRev` | public | — | — |
+| `isInstanceFrozen` | public | — | — |
+| `isVersionFrozen` | public | — | — |
+| `isFreezeOverride` | public | — | — |
+| `isEffectiveFrozen` | public | — | — |
+| `getBusinessState` | public | — | — |
+| `getBlockState` | public | — | — |
+| `getBindingGid` | public | — | — |
+| `getBindingState` | public | — | — |
+| `getBindingTmplVersionGid` | public | — | — |
+| `getLatestBindingRev` | public | — | — |
+| `isRequireValidation` | public | — | — |
+| `isAllowProxyFill` | public | — | — |
+| `isQueryOnly` | public | — | — |
+
+## com.pipeline.report.kernel.asyncjob
+
+### AsyncJobQueryService
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncJobQueryService.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `getJob` | public | — | — |
+| `listJobs` | public | — | — |
+| `enforceJobOrgScope` | private | — | — |
+| `manageableCompIds` | private | — | `orgAdapter.listSelfAndDescendants` |
+
+### AsyncJobRecoveryRunner
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncJobRecoveryRunner.java` · class · @Component · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `AsyncJobRecoveryRunner` | public | — | — |
+| `run` | public | — | — |
+| `recoverOrphanJobs` | public | — | — |
+| `resolve` | private | — | — |
+
+### AsyncJobRepository
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncJobRepository.java` · class · @Repository · 9 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `create` | public | OOS_PC_RPT_ASYNC_JOB | — |
+| `findOrphans` | package | OOS_PC_RPT_ASYNC_JOB | — |
+| `pendingContext` | package | OOS_PC_RPT_ASYNC_JOB | — |
+| `complete` | package | OOS_PC_RPT_ASYNC_JOB | — |
+| `fail` | package | OOS_PC_RPT_ASYNC_JOB | — |
+| `start` | public | OOS_PC_RPT_ASYNC_JOB | — |
+| `progress` | package | OOS_PC_RPT_ASYNC_JOB | — |
+| `find` | package | OOS_PC_RPT_ASYNC_JOB, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `list` | package | OOS_PC_RPT_ASYNC_JOB, OOS_PC_SOURCE_IND_REL_UNIT | — |
+
+### AsyncJobRepository.Orphan
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncJobRepository.java` · record · 0 个方法
+
+### AsyncTaskDispatcher
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncTaskDispatcher.java` · class · @Service · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `AsyncTaskDispatcher` | public | — | — |
+| `dispatch` | public | — | — |
+| `runAsync` | public | — | — |
+| `schedule` | private | — | — |
+| `submit` | private | — | — |
+| `run` | private | — | — |
+
+### AsyncTaskDispatcher.DispatchResult
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncTaskDispatcher.java` · record · 0 个方法
+
+### AsyncTaskHandler
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncTaskHandler.java` · interface · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `resolveExecutionGid` | package | — | — |
+| `executionGid` | package | — | — |
+
+### JobContext
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/JobContext.java` · record · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `actorSnapshot` | public | — | — |
+| `copy` | private | — | — |
+
+### ProgressReporter
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/ProgressReporter.java` · interface · 0 个方法
+
+### ThrottledJobProgressReporter
+
+`backend/src/main/java/com/pipeline/report/kernel/asyncjob/ThrottledJobProgressReporter.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ThrottledJobProgressReporter` | public | — | — |
+| `report` | public | — | — |
+
+## com.pipeline.report.kernel.audit
+
+### AuditLogRepository
+
+`backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogRepository.java` · class · @Repository · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `append` | package | OOS_PC_RPT_CHANGE_LOG | — |
+| `owners` | package | OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `query` | package | OOS_PC_RPT_CHANGE_LOG, OOS_PC_SOURCE_IND_REL_UNIT | — |
+
+### AuditLogService
+
+`backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogService.java` · class · @Service · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `record` | public | — | — |
+| `record (重载2)` | public | — | — |
+| `queryLogs` | public | — | `orgAdapter.listSelfAndDescendants` |
+| `queryLogs (重载2)` | public | — | — |
+
+## com.pipeline.report.kernel.execution
+
+### ExecutionLedgerService
+
+`backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java` · class · @Service · 10 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `NewExecution` | public | — | — |
+| `createExecution` | public | — | — |
+| `updateExecution` | public | — | — |
+| `findExecutionState` | public | — | — |
+| `ExecutionSource` | public | — | — |
+| `addSource` | public | — | — |
+| `findDependentParentRelUnitGids` | public | — | — |
+| `StageRow` | public | — | — |
+| `writeStages` | public | — | — |
+| `readStages` | public | — | — |
+
+### ExecutionRepository
+
+`backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionRepository.java` · class · @Repository · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `create` | package | OOS_PC_RPT_EXECUTION | — |
+| `update` | package | OOS_PC_RPT_EXECUTION | — |
+| `findState` | package | OOS_PC_RPT_EXECUTION | — |
+| `addSource` | package | OOS_PC_RPT_EXEC_SOURCE | — |
+| `findDependentParentRelUnitGids` | package | OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE | — |
+
+### ExecutionStageRepository
+
+`backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionStageRepository.java` · class · @Repository · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `insert` | package | OOS_PC_RPT_EXEC_STAGE | — |
+| `read` | package | OOS_PC_RPT_EXEC_STAGE | — |
+
+## com.pipeline.report.kernel.guard
+
+### ChangeOrigin
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/ChangeOrigin.java` · enum · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `rejectClientValue` | private | — | — |
+
+### InstanceSnapshot
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/InstanceSnapshot.java` · record · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `effectiveFrozen` | public | — | — |
+| `blockState` | public | — | — |
+
+### MaterialContextReader
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/MaterialContextReader.java` · class · @Repository · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `load` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_IND_REL_UNIT | — |
+
+### WriteGuardService
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java` · class · @Service · 6 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `loadFreshSnapshot` | public | — | — |
+| `requireReadable` | public | — | — |
+| `requireTaskAndBindingActive` | public | — | — |
+| `requireWritable` | public | — | — |
+| `verifyLockedWritable` | public | — | — |
+| `verify` | private | — | — |
+
+### WritePolicy
+
+`backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java` · class · @Component · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `verifyWritable` | public | — | — |
+| `requireTaskAndBindingActive` | public | — | — |
+
+## com.pipeline.report.kernel.period
+
+### MaterialPeriod
+
+`backend/src/main/java/com/pipeline/report/kernel/period/MaterialPeriod.java` · record · 0 个方法
+
+### PeriodResolver
+
+`backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java` · class · @Service · 15 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `resolve` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `resolveByTaskAndIndex` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX | — |
+| `build` | private | — | — |
+| `allowedPeriods` | public | — | — |
+| `defaultPeriod` | public | — | — |
+| `normalize` | public | — | — |
+| `normalizeForWrite` | public | — | — |
+| `normalizeForRead` | public | — | — |
+| `describe` | public | — | — |
+| `periodKeyOf` | public | — | — |
+| `yearOf` | public | — | — |
+| `resolveRelativePeriods` | public | — | — |
+| `scopedBlockKey` | public | — | — |
+| `readBlockState` | public | — | — |
+| `writeBlockState` | public | — | — |
 
 ## com.pipeline.report.module.aggregate
 
@@ -663,18 +1045,14 @@
 
 ### AsyncJobService
 
-`backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java` · class · @Service · 8 个方法
+`backend/src/main/java/com/pipeline/report/module/job/AsyncJobService.java` · class · @Service · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `createJob` | public | OOS_PC_RPT_ASYNC_JOB | — |
+| `createJob` | public | — | — |
 | `runAsync` | public | — | — |
-| `runAsync (重载2)` | public | — | — |
-| `executeJob` | private | OOS_PC_RPT_ASYNC_JOB | — |
-| `getJob` | public | OOS_PC_RPT_ASYNC_JOB, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `listJobs` | public | OOS_PC_RPT_ASYNC_JOB, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `enforceJobOrgScope` | private | — | — |
-| `manageableCompIds` | private | — | `orgAdapter.listSelfAndDescendants` |
+| `getJob` | public | — | — |
+| `listJobs` | public | — | — |
 
 ### AuditLogService
 
@@ -683,8 +1061,8 @@
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `record` | public | — | — |
-| `record (重载2)` | public | OOS_PC_RPT_CHANGE_LOG | — |
-| `queryLogs` | public | OOS_PC_RPT_CHANGE_LOG, OOS_PC_SOURCE_IND_REL_UNIT | `orgAdapter.listSelfAndDescendants` |
+| `record (重载2)` | public | — | — |
+| `queryLogs` | public | — | — |
 | `queryLogs (重载2)` | public | — | — |
 
 ### JobAndAuditController
@@ -701,6 +1079,50 @@
 | `executeQueryTemplate` | public | — | `queryReportService.executeTemplateQuery` |
 | `enforceManageableOrgParams` | private | — | `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
 | `resolvePageNum` | private | — | — |
+
+## com.pipeline.report.module.ops.application
+
+### OfflineTemplateRebuildService
+
+`backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` · class · @Service · 11 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `dataTables` | private | — | `templateService.listEntityDataCatalogs` |
+| `dryRun` | public | — | — |
+| `execute` | public | — | `auditLogService.record`, `templateService.importT1Templates` |
+| `requireAdmin` | private | — | `authAdapter.requireMenu` |
+| `analyze` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_RULE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.fetchProfileReferrersForRebuild` |
+| `templateLabel` | private | OOS_PC_RPT_TEMPLATE | — |
+| `deleteMaterialsAndTemplates` | private | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_ASYNC_JOB, OOS_PC_RPT_CHANGE_LOG, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_RPT_EXEC_STAGE, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.deleteTemplate` |
+| `restoreBindings` | private | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `taskBindingService.registerNewMaterial` |
+| `writeBackup` | private | — | — |
+| `suffixOf` | private | — | — |
+| `placeholders` | private | — | — |
+
+### OfflineTemplateRebuildService.RebuildPlan
+
+`backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` · class · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `allCodes` | package | — | — |
+| `dataRows` | package | — | — |
+| `failedGuards` | package | — | — |
+| `buildGuards` | package | — | — |
+| `addGuard` | private | — | — |
+| `deleteCounts` | package | — | — |
+| `toReport` | package | — | — |
+
+## com.pipeline.report.module.ops.web
+
+### OpsTemplateRebuildController
+
+`backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java` · class · @RestController · 1 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `rebuildEntityTemplates` | public | — | `rebuildService.dryRun`, `rebuildService.execute` |
 
 ## com.pipeline.report.module.query
 
@@ -748,14 +1170,13 @@
 
 ### PeriodResolver
 
-`backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java` · class · @Service · 16 个方法
+`backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java` · class · @Service · 15 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `MaterialPeriod` | public | — | — |
-| `resolve` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | — |
-| `resolveByTaskAndIndex` | public | OOS_PC_AUDIT_TASKS, OOS_PC_SOURCE_INDEX | — |
-| `build` | private | — | — |
+| `resolve` | public | — | — |
+| `resolveByTaskAndIndex` | public | — | — |
 | `allowedPeriods` | public | — | — |
 | `defaultPeriod` | public | — | — |
 | `normalize` | public | — | — |
@@ -909,7 +1330,7 @@
 
 ### TemplateController
 
-`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 23 个方法
+`backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` · class · @RestController · 22 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -922,7 +1343,6 @@
 | `create` | public | — | `templateService.createTemplate` |
 | `deleteTemplate` | public | — | `templateService.deleteTemplate` |
 | `importT1` | public | — | `templateService.importT1Templates` |
-| `rebuildEntityTemplates` | public | — | `rebuildService.dryRun`, `rebuildService.execute` |
 | `exportConfigBundle` | public | — | `templateService.exportConfigBundle` |
 | `getSampleConfigBundle` | public | — | `templateService.getSampleConfigBundle` |
 | `previewConfigBundle` | public | — | `templateService.previewConfigBundleImport` |
@@ -963,38 +1383,6 @@
 | `writeHeaderRow` | private | — | — |
 | `writeDataRows` | private | — | — |
 | `addDropdownValidation` | private | — | — |
-
-### TemplateRebuildService
-
-`backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` · class · @Service · 11 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `dataTables` | private | — | `templateService.listEntityDataCatalogs` |
-| `dryRun` | public | — | — |
-| `execute` | public | — | `auditLogService.record`, `templateService.importT1Templates` |
-| `requireAdmin` | private | — | `authAdapter.requireMenu` |
-| `analyze` | private | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_BOUND_FIELD, OOS_PC_RPT_DIM_FIELD, OOS_PC_RPT_DTL_FIELD, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_RULE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_BLOCK, OOS_PC_RPT_TMPL_VERSION, OOS_PC_RPT_VERSION_EXT, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.fetchProfileReferrersForRebuild` |
-| `templateLabel` | private | OOS_PC_RPT_TEMPLATE | — |
-| `deleteMaterialsAndTemplates` | private | OOS_PC_RPT_APPROVAL_ACTION, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_ASYNC_JOB, OOS_PC_RPT_CHANGE_LOG, OOS_PC_RPT_EXECUTION, OOS_PC_RPT_EXEC_SOURCE, OOS_PC_RPT_EXEC_STAGE, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_MIGRATION, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_INDEX, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.deleteTemplate` |
-| `restoreBindings` | private | OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_RPT_TEMPLATE, OOS_PC_RPT_TMPL_VERSION, OOS_PC_SOURCE_INDEX | `taskBindingService.registerNewMaterial` |
-| `writeBackup` | private | — | — |
-| `suffixOf` | private | — | — |
-| `placeholders` | private | — | — |
-
-### TemplateRebuildService.RebuildPlan
-
-`backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` · class · 7 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `allCodes` | package | — | — |
-| `dataRows` | package | — | — |
-| `failedGuards` | package | — | — |
-| `buildGuards` | package | — | — |
-| `addGuard` | private | — | — |
-| `deleteCounts` | package | — | — |
-| `toReport` | package | — | — |
 
 ### TemplateService
 
@@ -1155,11 +1543,13 @@
 
 ### GlobalExceptionHandler
 
-`backend/src/main/java/com/pipeline/report/shared/error/GlobalExceptionHandler.java` · class · 2 个方法
+`backend/src/main/java/com/pipeline/report/shared/error/GlobalExceptionHandler.java` · class · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `handleBiz` | public | — | — |
+| `handleNotFound` | public | — | — |
+| `handleMethodNotAllowed` | public | — | — |
 | `handleOther` | public | — | — |
 
 ## com.pipeline.report.shared.identity

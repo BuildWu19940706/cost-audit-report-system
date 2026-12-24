@@ -96,12 +96,7 @@
       }
     }
   },
-  "deadConfigKeys": {
-    "report.async-threshold-rows": {
-      "clearWave": "Wave 1",
-      "reason": "蓝图 3.4 节：Wave 1 引入 AsyncTaskDispatcher 消费该阈值替代硬编码 5000"
-    }
-  },
+  "deadConfigKeys": {},
   "immutableMigrationSha256": {
     "backend/src/main/resources/db/gaussdb/V1__init_existing_tables.sql": "7840f4d556ab49f07ef47f2e0dacb6f024bd74cd9e0d4c0263a16ce2db85c71d",
     "backend/src/main/resources/db/gaussdb/V2__alter_existing_tables.sql": "816716613df188f4c33c61cf569fd5b9baa9c169956cd0ce593c9f893d63c184",

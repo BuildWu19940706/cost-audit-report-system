@@ -479,14 +479,17 @@ public class TaskBindingService {
                             + (planKey != null && !planKey.isBlank() ? planKey : "未绑定") + "）";
                 }, targetTmplGid, taskGid, targetVersionGid, targetVersionGid);
 
-        // P0-04：清零 SYS_MOCK_ORG 直连，机构名称/排序经 OrgPort#findByCompIds 内存关联
+        // P0-04：清零 SYS_MOCK_ORG 直连，机构名称/排序经 OrgPort#findByCompIds 显式按 sortNo + compId 排序
+        Comparator<OrgNode> orgOrder = Comparator.comparingInt(OrgNode::getSortNo)
+                .thenComparing(n -> Objects.toString(n.getCompId(), ""));
         List<String> scopeOrgNames = affectedComps.isEmpty() ? List.of()
-                : orgPort.findByCompIds(affectedComps).values().stream().map(OrgNode::getCompName).toList();
+                : orgPort.findByCompIds(affectedComps).values().stream()
+                        .sorted(orgOrder).map(OrgNode::getCompName).toList();
         List<String> applicableCompIds = jdbcTemplate.queryForList(
                 "SELECT SOURCE_COMP_ID FROM OOS_PC_RPT_MATERIAL_SCOPE WHERE BINDING_GID = ? AND IS_ACTIVE = 1 ORDER BY SOURCE_COMP_ID",
                 String.class, bindingGid);
         List<String> applicableOrgNames = orgPort.findByCompIds(applicableCompIds).values().stream()
-                .map(OrgNode::getCompName).toList();
+                .sorted(orgOrder).map(OrgNode::getCompName).toList();
 
         long migrationGid = idGenerator.nextId();
         boolean canAdopt = frozenBlockers.isEmpty() && ruleRefBlockers.isEmpty();

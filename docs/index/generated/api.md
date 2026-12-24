@@ -86,6 +86,14 @@
 | POST | `/api/v1/materials/{relUnitGid}/validate/source-preview` | `MaterialController#previewValidationSource` | `calcService.previewValidationSource` | `frontend/src/views/fill/MaterialWorkspaceView.vue#loadSourcePreviewPage` |
 | POST | `/api/v1/materials/{relUnitGid}/withdraw` | `MaterialController#withdraw` | `approvalService.withdraw` | `frontend/src/views/fill/MaterialWorkspaceView.vue#doWithdraw` |
 
+## OpsTemplateRebuildController
+
+文件：`backend/src/main/java/com/pipeline/report/module/ops/web/OpsTemplateRebuildController.java`
+
+| HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
+|---|---|---|---|---|
+| POST | `/api/v1/templates/rebuild-entity-templates` | `OpsTemplateRebuildController#rebuildEntityTemplates` | `rebuildService.dryRun`<br>`rebuildService.execute` | — |
+
 ## SystemMetaController
 
 文件：`backend/src/main/java/com/pipeline/report/common/SystemMetaController.java`
@@ -139,7 +147,6 @@
 | GET | `/api/v1/templates/import-excel/standard-template` | `TemplateController#downloadStandardImportTemplate` | `excelImportService.generateStandardTemplateWorkbook` | `frontend/src/views/template/TemplateCenterView.vue#downloadStandardExcelTemplate` |
 | POST | `/api/v1/templates/import-t1` | `TemplateController#importT1` | `templateService.importT1Templates` | `frontend/src/views/template/TemplateCenterView.vue#onImportT1` |
 | GET | `/api/v1/templates/publish-overview` | `TemplateController#publishOverview` | `templateService.getPublishOverview` | `frontend/src/views/template/PublishCenterView.vue#loadOverview` |
-| POST | `/api/v1/templates/rebuild-entity-templates` | `TemplateController#rebuildEntityTemplates` | `rebuildService.dryRun`<br>`rebuildService.execute` | — |
 | GET | `/api/v1/templates/types` | `TemplateController#listTypes` | `templateService.listCustomTypes` | `frontend/src/views/template/TemplateCenterView.vue#loadReportTypes` |
 | POST | `/api/v1/templates/types` | `TemplateController#createType` | `templateService.createCustomType` | `frontend/src/views/template/TemplateCenterView.vue#addReportType` |
 | DELETE | `/api/v1/templates/types/{typeGid}` | `TemplateController#deleteType` | `templateService.deleteCustomType` | `frontend/src/views/template/TemplateCenterView.vue#delReportType` |
@@ -147,7 +154,7 @@
 | POST | `/api/v1/templates/versions/{tmplVersionGid}/check` | `TemplateController#check` | `templateService.checkDraft` | `frontend/src/views/template/TemplateDesignerDialog.vue#checkDraft`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
 | PUT | `/api/v1/templates/versions/{tmplVersionGid}/draft` | `TemplateController#saveDraft` | `templateService.saveDraft` | `frontend/src/views/template/TemplateDesignerDialog.vue#saveDraft` |
 | POST | `/api/v1/templates/versions/{tmplVersionGid}/publish` | `TemplateController#publish` | `templateService.publishDraft` | `frontend/src/views/template/PublishCenterView.vue#confirmPublish`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
-| DELETE | `/api/v1/templates/{tmplGid}` | `TemplateController#deleteTemplate` | `templateService.deleteTemplate` | `frontend/src/views/template/TemplateCenterView.vue#deleteTemplate` |
+| DELETE | `/api/v1/templates/{tmplGid:\\d+}` | `TemplateController#deleteTemplate` | `templateService.deleteTemplate` | `frontend/src/views/template/TemplateCenterView.vue#deleteTemplate` |
 | POST | `/api/v1/templates/{tmplGid}/new-draft` | `TemplateController#newDraft` | `templateService.createDraftFromPublished` | `frontend/src/views/template/TemplateCenterView.vue#createNewDraft`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#createAdjustmentDraft` |
 | GET | `/api/v1/templates/{tmplGid}/versions` | `TemplateController#versions` | `templateService.listVersions` | `frontend/src/views/template/TemplateCenterView.vue#openVersions`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#loadVersion`<br>`frontend/src/views/template/TemplateDesignerDialog.vue#publishDraft` |
 

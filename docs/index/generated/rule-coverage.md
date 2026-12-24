@@ -53,7 +53,7 @@
 | S01 | 沿用资料目录 | binding, task-scope | 0 | ❌ |
 | S02 | 选择对应模板 | binding | 1 | ❌ |
 | S03 | 设置编报单位 | binding, task-scope | 0 | DynamicHeaderExportTest#importT1<br>DynamicHeaderExportTest#mergedWorkbookPreservesSelectionOrderAndOrdinaryRowsAndRejectsQueryMaterial<br>RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules |
-| S04 | 任务统一绑定 | binding | 2 | Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials |
+| S04 | 任务统一绑定 | binding | 2 | Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>NoDeleteTests#successfulRebuildDoesNotPhysicallyDeleteChangeLogAndApprovalAction |
 | S05 | 最新版重新绑定 | binding | 1 | ❌ |
 | S06 | 换版影响预检 | binding | 1 | ❌ |
 | S07 | 兼容数据迁移 | binding | 1 | ❌ |
@@ -92,7 +92,7 @@
 | T04 | 取数预检与预览 | fetch | 0 | ❌ |
 | T05 | 四种写入方式 | fetch | 0 | ❌ |
 | T06 | 完整生效及冲突复核 | fetch | 0 | ❌ |
-| T07 | 执行审计 | job-audit | 1 | ❌ |
+| T07 | 执行审计 | job-audit | 7 | ❌ |
 | T08 | 批量取数与反馈 | fetch | 0 | ❌ |
 | T09 | 空集及来源空值 | fetch | 1 | FetchExecutionSeamTest#dimensionBlockRejectsDeleteStrategiesAndKeepsItemsOnEmptySuccessResult |
 | H01 | 来源单位选择 | aggregate | 1 | ❌ |
@@ -134,7 +134,7 @@
 | G02 | 数据独立 | write-guard | 0 | BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions |
 | G03 | 规模及查询 | job-audit, query-material | 1 | ❌ |
 | G04 | 冲突及重复请求 | write-guard | 0 | ❌ |
-| G05 | 校验与运行反馈 | job-audit | 0 | ❌ |
+| G05 | 校验与运行反馈 | job-audit | 1 | ❌ |
 | R54 | 固定模板年度及表头 | template-designer | 0 | ❌ |
 | R55 | 开发预置类型及枚举 | template-designer | 0 | ❌ |
 | R56 | 平面固定项目 | template-designer | 0 | ❌ |
@@ -216,9 +216,9 @@
 | AT61 | V1已有填报和审批记录，报送设置选择V2 | binding | 1 | BindingAndVersionSeamTest#detailRebindReportsDiffAndApprovalResetAndMigratesRenamedFieldsByStableFieldKey<br>ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT62 | 甲未提报、乙审核中，两家均无可汇总数据，分别在首次和已有结果时执行汇总 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT63 | 任务期间单位调动；汇总当天同时选择某分公司及其下属单位 | aggregate, task-scope | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
-| AT64 | 上级已有完整汇总并取得资格，随后下级改数 | aggregate | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT64 | 上级已有完整汇总并取得资格，随后下级改数 | aggregate | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT65 | 某单位本期整表无业务 | approval, fill-workspace | 2 | RouteAHardeningTest#test03_A12ModeA_AT65_OptimisticLockCAS_IdempotencyAndAuthGuards |
-| AT66 | 有对应菜单访问权的人员办理所列操作，随后在冻结版本中单独重开甲表 | approval, write-guard | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT66 | 有对应菜单访问权的人员办理所列操作，随后在冻结版本中单独重开甲表 | approval, write-guard | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT67 | 同一绑定版本下仅调整页签顺序，随后在允许编辑的节点修改一个受审块金额 | approval, fill-workspace | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT68 | 填报页按块选择单位及合并查询 | fill-workspace, template-designer | 2 | ❌ |
 | AT69 | 填报页合并导出 | excel-io | 1 | ❌ |
@@ -233,12 +233,12 @@
 | AT78 | 整表校验不通过结果公式拆解与涉及报表数据联查预览 | calc-validate | 5 | CalcCrossOrgAndValidationSeamTest#validateSixOperatorsToleranceAndSourcePreviewPaginationAndAuthGuard |
 | AT79 | 取数规则路由与数据版本规则锁定 | data-version, fetch | 8 | FetchProfileRoutingTest#versionBoundFetchProfileLocksPlanKeyAndBlocksManualRuleSwitch |
 | M34 | 实体明细字段物理化与导出序号 | template-designer | 0 | ❌ |
-| AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 3 | WriteGuardHttpSeamTest#setupMaterial |
+| AT80 | 任务绑定级是否允许上级代填下级数据开关 | binding, fill-workspace, write-guard | 4 | WriteGuardHttpSeamTest#setupMaterial |
 | AT81 | 基本情况表利润链四行合计计算与勾稽 | calc-validate | 0 | RouteAHardeningTest#test02_T1ImportRetainsKeysCellOverridesDefaultsAnd30Rules<br>RouteAHardeningTest#test02b_T1BasicInfoProfitChainCalcAndValidate |
 | AT82 | 未被引用的模板删除与被引用模板拒删 | template-designer | 0 | Cr008TemplateDeleteTest#boundTemplateIsRejected<br>Cr008TemplateDeleteTest#externalReferenceIsCountedOnceAcrossVersions<br>Cr008TemplateDeleteTest#externallyReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#fetchProfileReferencedTemplateIsRejected<br>Cr008TemplateDeleteTest#missingBuiltinCodeIsRefilledEvenWhenBuiltinCountMatches<br>Cr008TemplateDeleteTest#missingBuiltinReportTypesAreRecreated<br>Cr008TemplateDeleteTest#unreferencedTemplateIsDeletedWithVersionsAndBlocks |
 | AT83 | 取数规则引用保护与版本兼容预检 | fetch | 3 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
 | AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, job-audit, task-scope, template-designer | 9 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
-| AT85 | 实体明细字段物理化与一次性重建 | fill-workspace, template-designer | 3 | Cr012EntityCatalogTest#entityTablesRoundTripTextNumberDateAndBoolean<br>Cr012EntityCatalogTest#saveDraftAlignsToCatalogAndPublishRejectsMissingColumns<br>Cr012EntityCatalogTest#t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>Cr012RebuildTest#guardFailureAbortsWithoutDeletingAnything |
+| AT85 | 实体明细字段物理化与一次性重建 | fill-workspace, template-designer | 2 | Cr012EntityCatalogTest#entityTablesRoundTripTextNumberDateAndBoolean<br>Cr012EntityCatalogTest#saveDraftAlignsToCatalogAndPublishRejectsMissingColumns<br>Cr012EntityCatalogTest#t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>Cr012RebuildTest#guardFailureAbortsWithoutDeletingAnything |
 | AT86 | 正式展示版与合并导出序号列 | excel-io, template-designer | 2 | Cr012ExportRowNoTest#mergedExportContinuesRowNoAcrossSheets<br>Cr012ExportRowNoTest#presentationExportAddsContinuousRowNoColumnAcrossBlocks<br>Cr012ExportRowNoTest#standardExportAndDimensionBlockDoNotAddRowNo |
 | AT87 | 查询匹配方式词表统一 | fill-workspace, query-material, template-designer, template-excel-import | 1 | Cr013QueryModeTest#likeMatchesSubstringWhileEqRequiresExactValue<br>Cr013QueryModeTest#setUp<br>Cr013QueryModeTest#t1ImportAndSaveDraftNormalizeLegacyQueryModes |
 | AT88 | 计算规则查重与规则执行顺序 | calc-validate, template-designer, template-publish | 2 | Cr014CalcRuleDedupTest#blankAndCurrentItemKeyNormalizeToWildcard<br>Cr014CalcRuleDedupTest#duplicateCalcTargetIsBlocking<br>Cr014CalcRuleDedupTest#duplicateRuleKeyFailsSaveWithDuplicateKey<br>Cr014CalcRuleDedupTest#overlapWarningIgnoresAggPhase<br>Cr014CalcRuleDedupTest#validateRulesAreNotDeduplicated<br>Cr014CalcRuleDedupTest#wildcardAndItemRuleOverlapIsWarning |

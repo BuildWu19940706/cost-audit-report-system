@@ -8,6 +8,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java` | `findDependentParentRelUnitGids` | AT64 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `BizException` | AT74 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `resolve` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/aggregate/UnitAggregationService.java` | `toString` | AT74 |
@@ -116,6 +117,7 @@
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/common/WriteGuardService.java` | `requireWritable` | AT80 |
+| `backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java` | `PeriodResolver` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialController.java` | `saveMultiOrgBlock` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `blockSupportsAggregation` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `enforceCellWriteProtection` | AT44 |
@@ -134,7 +136,6 @@
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveGeneratedBlockData` | AT70 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `saveMultiOrgBlockData` | AT73 |
 | `backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java` | `validateExistingDetailRows` | AT70 |
-| `backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java` | `PeriodResolver` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/task/TaskBindingService.java` | `assertUnitsRemovable` | AT44 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `restrictedDetailOnlyUpdatesAndDeletesExistingRowsInCurrentPeriod` | AT70 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `unrestrictedDetailDeleteIsScopedToCurrentPeriod` | AT70 |
@@ -150,6 +151,17 @@
 | `frontend/src/views/fill/MaterialWorkspaceView.vue` | `persistCurrentBlock` | AT73 |
 | `frontend/src/views/task/BindingSettingView.vue` | `?` | AT84 |
 
+## job-audit
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncJobRecoveryRunner.java` | `recoverOrphanJobs` | T07 |
+| `backend/src/main/java/com/pipeline/report/kernel/asyncjob/AsyncTaskDispatcher.java` | `dispatch` | T07 |
+| `backend/src/main/java/com/pipeline/report/kernel/asyncjob/ThrottledJobProgressReporter.java` | `report` | T07 |
+| `backend/src/main/java/com/pipeline/report/kernel/audit/AuditLogRepository.java` | `append` | T07 |
+| `backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java` | `findExecutionState` | T07 |
+| `backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionStageRepository.java` | `read` | G05 |
+
 ## query-material
 
 | 文件 | 符号 | 规则 |
@@ -161,14 +173,13 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `dryRun` | AT85 |
+| `backend/src/main/java/com/pipeline/report/module/ops/application/OfflineTemplateRebuildService.java` | `execute` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogController.java` | `EntityCatalogController` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `applyEntry` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `sync` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/EntityCatalogSyncService.java` | `validateStructure` | AT89 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `deleteTemplate` | M33 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateController.java` | `rebuildEntityTemplates` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` | `dryRun` | AT85 |
-| `backend/src/main/java/com/pipeline/report/module/template/TemplateRebuildService.java` | `execute` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `buildEntityFieldsFromT1` | AT85 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `checkCalcScopeOverlap` | AT88 |
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `checkEntityBlockFields` | AT85 |
@@ -198,4 +209,13 @@
 | 文件 | 符号 | 规则 |
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/module/template/TemplateService.java` | `copyVersionContent` | M02 |
+
+## write-guard
+
+| 文件 | 符号 | 规则 |
+|---|---|---|
+| `backend/src/main/java/com/pipeline/report/kernel/guard/InstanceSnapshot.java` | `effectiveFrozen` | AT66 |
+| `backend/src/main/java/com/pipeline/report/kernel/guard/MaterialContextReader.java` | `load` | AT66 |
+| `backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java` | `verifyLockedWritable` | AT18 |
+| `backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java` | `verifyWritable` | AT80 |
 

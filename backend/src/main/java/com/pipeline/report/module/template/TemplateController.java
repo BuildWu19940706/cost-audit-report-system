@@ -66,7 +66,7 @@ public class TemplateController {
      * 删除未被引用的模板（CR-008 / M33）：被任务绑定、取数方案路由或外部模板规则引用时拒绝。
      */
     // @feature template-designer @rule M33
-    @DeleteMapping("/{tmplGid}")
+    @DeleteMapping("/{tmplGid:\\d+}")
     public ApiResponse<Map<String, Object>> deleteTemplate(@PathVariable Long tmplGid) {
         return ApiResponse.ok(templateService.deleteTemplate(tmplGid));
     }

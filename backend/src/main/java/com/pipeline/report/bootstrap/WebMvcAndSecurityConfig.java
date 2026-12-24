@@ -124,12 +124,23 @@ public class WebMvcAndSecurityConfig implements WebMvcConfigurer {
                     }
                     UserContext.set(authAdapter.loadUserByUsername(username));
                 } else {
-                    // 生产：拒绝客户端直接伪造裸 X-User，仅信任经网关/SSO 注入的受信身份
+                    // 生产：严格拒绝客户端伪造裸 X-User，且必须存在经网关/SSO 认证的受信主体（禁止匿名放行）
                     String xUser = request.getHeader("X-User");
                     if (xUser != null && !xUser.isBlank()) {
                         throw new BizException("FORBIDDEN", "生产环境禁止客户端直接伪造 X-User 身份，请经网关/SSO 注入受信主体");
                     }
-                    // 受信身份由真实外部适配器（adapter.real）按安全配置鉴权后注入，此处不落地演示回退逻辑。
+                    if (com.pipeline.report.shared.identity.UserContext.get() == null) {
+                        java.security.Principal principal = request.getUserPrincipal();
+                        if (principal == null || principal.getName() == null || principal.getName().isBlank()) {
+                            throw new BizException("UNAUTHORIZED", "生产环境缺少经网关/SSO 认证的受信主体");
+                        }
+                        MenuAuthPort authPort = menuAuthPortProvider.getIfAvailable();
+                        if (authPort == null) {
+                            throw new IllegalStateException("生产环境缺少 MenuAuthPort 实现");
+                        }
+                        com.pipeline.report.shared.identity.UserContext.set(
+                                authPort.loadTrustedPrincipal(principal.getName()));
+                    }
                 }
                 return true;
             }

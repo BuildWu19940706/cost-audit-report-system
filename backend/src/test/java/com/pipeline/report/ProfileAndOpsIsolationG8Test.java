@@ -98,6 +98,51 @@ class ProfileAndOpsIsolationG8Test {
     }
 
     @Test
+    void gaussdb_productionInterceptorRejectsAnonymousAndForgedXUser() {
+        securityRunner.withPropertyValues("spring.profiles.active=gaussdb")
+                .withBean(OrgPort.class, () -> mock(OrgPort.class))
+                .withBean(MenuAuthPort.class, () -> mock(MenuAuthPort.class))
+                .withBean(ExternalFetchPort.class, () -> mock(ExternalFetchPort.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    WebMvcAndSecurityConfig cfg = context.getBean(WebMvcAndSecurityConfig.class);
+                    org.springframework.web.servlet.config.annotation.InterceptorRegistry reg =
+                            new org.springframework.web.servlet.config.annotation.InterceptorRegistry();
+                    cfg.addInterceptors(reg);
+                    java.lang.reflect.Field f = org.springframework.web.servlet.config.annotation.InterceptorRegistry.class
+                            .getDeclaredField("registrations");
+                    f.setAccessible(true);
+                    @SuppressWarnings("unchecked")
+                    java.util.List<org.springframework.web.servlet.config.annotation.InterceptorRegistration> regs =
+                            (java.util.List<org.springframework.web.servlet.config.annotation.InterceptorRegistration>) f.get(reg);
+                    java.lang.reflect.Method gm = org.springframework.web.servlet.config.annotation.InterceptorRegistration.class
+                            .getDeclaredMethod("getInterceptor");
+                    gm.setAccessible(true);
+                    org.springframework.web.servlet.HandlerInterceptor interceptor =
+                            (org.springframework.web.servlet.HandlerInterceptor) gm.invoke(regs.get(0));
+
+                    // 1) 无 Principal 且无 X-User 必须被 UNAUTHORIZED 拦截，禁止匿名放行
+                    org.springframework.mock.web.MockHttpServletRequest anonReq =
+                            new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/tasks");
+                    org.springframework.mock.web.MockHttpServletResponse resp =
+                            new org.springframework.mock.web.MockHttpServletResponse();
+                    com.pipeline.report.common.BizException ex1 = assertThrows(
+                            com.pipeline.report.common.BizException.class,
+                            () -> interceptor.preHandle(anonReq, resp, new Object()));
+                    assertEquals("UNAUTHORIZED", ex1.getCode());
+
+                    // 2) 伪造裸 X-User 必须被 FORBIDDEN 拦截
+                    org.springframework.mock.web.MockHttpServletRequest forgedReq =
+                            new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/tasks");
+                    forgedReq.addHeader("X-User", "admin");
+                    com.pipeline.report.common.BizException ex2 = assertThrows(
+                            com.pipeline.report.common.BizException.class,
+                            () -> interceptor.preHandle(forgedReq, resp, new Object()));
+                    assertEquals("FORBIDDEN", ex2.getCode());
+                });
+    }
+
+    @Test
     void mockAdaptersAreStrictlyProfiledLocalAndDemo() {
         assertArrayEquals(new String[]{"local", "demo"},
                 MockOrgAdapter.class.getAnnotation(Profile.class).value());
@@ -126,12 +171,11 @@ class ProfileAndOpsIsolationG8Test {
             // 在线环境（local，无 ops）下离线运维组件一律不注册
             assertThat(applicationContext.getBeanProvider(OpsTemplateRebuildController.class).getIfAvailable()).isNull();
             assertThat(applicationContext.getBeanProvider(OfflineTemplateRebuildService.class).getIfAvailable()).isNull();
-            // 原路径已无重建端点（不再返回 200 成功），请求绝不进入重建逻辑
+            // 原路径在线环境已彻底移除，必须精确返回 HTTP 404
             mockMvc.perform(post("/api/v1/templates/rebuild-entity-templates")
                             .param("dryRun", "true")
                             .header("X-User", "admin"))
-                    .andExpect(result -> assertThat(result.getResponse().getStatus())
-                            .isNotEqualTo(HttpStatus.OK.value()));
+                    .andExpect(result -> assertEquals(HttpStatus.NOT_FOUND.value(), result.getResponse().getStatus()));
         }
     }
 
