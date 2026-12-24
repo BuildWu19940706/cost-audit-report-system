@@ -573,33 +573,6 @@
       "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
     },
     {
-      "class": "com.pipeline.report.module.excel.ExcelService",
-      "method": "previewImport",
-      "table": "OOS_PC_RPT_EXECUTION",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
-    },
-    {
-      "class": "com.pipeline.report.module.excel.ExcelService",
-      "method": "commitImport",
-      "table": "OOS_PC_RPT_EXECUTION",
-      "op": "UPDATE",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
-    },
-    {
-      "class": "com.pipeline.report.module.excel.ExcelService",
-      "method": "previewImport",
-      "table": "OOS_PC_RPT_EXEC_STAGE",
-      "op": "INSERT",
-      "maxCount": 1,
-      "clearWave": "Wave 3",
-      "reason": "Wave 3 收口至 kernel.execution.ExecutionLedgerService"
-    },
-    {
       "class": "com.pipeline.report.module.fetch.FetchExecutionService",
       "method": "previewFetch",
       "table": "OOS_PC_RPT_EXECUTION",

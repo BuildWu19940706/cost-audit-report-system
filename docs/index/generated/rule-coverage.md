@@ -67,7 +67,7 @@
 | F04 | 明细表填报 | fill-workspace | 1 | DetailManualAddControlTest#unrestrictedDetailDeleteIsScopedToCurrentPeriod |
 | F05 | 同页分块填报 | fill-workspace | 2 | ❌ |
 | F06 | 保存与未保存处理 | fill-workspace | 2 | ❌ |
-| F07 | 标准 Excel 导入 | excel-io | 1 | ❌ |
+| F07 | 标准 Excel 导入 | excel-io | 0 | ❌ |
 | F08 | 无业务报表 | fill-workspace | 0 | ❌ |
 | F09 | 统一写入控制 | write-guard | 2 | ❌ |
 | F10 | 状态回写 | fill-workspace | 0 | ❌ |
@@ -125,13 +125,13 @@
 | V03 | 复制后重填重审 | data-version | 1 | ❌ |
 | V04 | 任务模板调整 | binding | 0 | ❌ |
 | V05 | 留存与追溯范围 | job-audit | 0 | ❌ |
-| E01 | 当前数据导出 | excel-io | 2 | ❌ |
+| E01 | 当前数据导出 | excel-io | 1 | ❌ |
 | E02 | 字段导出控制 | excel-io | 0 | ❌ |
 | E03 | 同 Sheet 多数据块 | excel-io | 0 | ❌ |
 | E04 | 动态区域与空块 | excel-io | 0 | ❌ |
 | E05 | 导出一致性 | excel-io | 0 | ❌ |
 | E06 | 标准回导与输出边界 | excel-io | 0 | ❌ |
-| E07 | 预置结构及名称行导出 | excel-io | 1 | ❌ |
+| E07 | 预置结构及名称行导出 | excel-io | 0 | ❌ |
 | G01 | 权限组合 | query-material, task-scope, write-guard | 3 | ❌ |
 | G02 | 数据独立 | write-guard | 0 | BindingAndVersionSeamTest#copyDataVersionDeepCopiesEntityRowsResetsApprovalAndIsolatesVersions |
 | G03 | 规模及查询 | job-audit, query-material | 1 | ❌ |
@@ -173,8 +173,8 @@
 | AT16 | 从旧版复制新监审数据版本 | data-version | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT17 | 任务改用最新模板 | binding | 1 | ❌ |
 | AT18 | 冻结或审核中，从导入／批量取数入口尝试改数 | data-version, write-guard | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67<br>WriteGuardHttpSeamTest#allWriteEndpointsUniformlyEnforceOrgScopeMenuPermissionAndFrozenGuard |
-| AT19 | A扩行、B保留不同结构后导出 | excel-io | 1 | ❌ |
-| AT20 | 某字段不导出，导出后原样回导 | excel-io | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT19 | A扩行、B保留不同结构后导出 | excel-io | 4 | ❌ |
+| AT20 | 某字段不导出，导出后原样回导 | excel-io | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT21 | 新建多块模板，A选维度表、B选明细表 | template-designer | 2 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT22 | 整表取得资格后，只修改A块数据 | approval | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT23 | 删除默认匹配字段并新增本块字段后保存 | template-designer | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
@@ -187,7 +187,7 @@
 | AT30 | 加载表4-16行及默认值 | fill-workspace | 0 | ❌ |
 | AT31 | 105行显示年初／年末管存，106行录入数值 | fill-workspace | 0 | ❌ |
 | AT32 | 默认分区文本与业务输入0、否并存 | fill-workspace | 0 | ❌ |
-| AT33 | 预置表导出并按标准文件回导 | excel-io | 1 | ❌ |
+| AT33 | 预置表导出并按标准文件回导 | excel-io | 0 | ❌ |
 | AT34 | 删除固定项目名称、行次等字段，保留项目编码 | template-designer | 1 | ❌ |
 | AT35 | 新建实体明细并选择会计主体、特殊资产或特殊凭证实体 | template-designer | 0 | TemplateValidateSeamTest#entityPhysicalConstraintsTemplateCopyAndDuplicateLeafReorderingWorkAsSpecified |
 | AT36 | 在多块新建和设计器追加块中切换ENTITY／JSON | template-designer | 1 | ❌ |
@@ -198,7 +198,7 @@
 | AT41 | 新任务需要不同年度 | template-designer | 0 | ❌ |
 | AT42 | 选择“枚举－资产类型” | template-designer | 0 | ❌ |
 | AT43 | 固定项目调整排序 | template-designer | 0 | ❌ |
-| AT44 | 同一数值列某比率格保存0.125 | fill-workspace | 5 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
+| AT44 | 同一数值列某比率格保存0.125 | fill-workspace | 4 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT45 | 表4-3、4-16、4-9进入填报 | aggregate | 1 | ❌ |
 | AT46 | 已启用汇总的维度表选定字段 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT47 | 来源备注和目标未参与字段并存 | aggregate | 1 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
@@ -223,10 +223,10 @@
 | AT66 | 有对应菜单访问权的人员办理所列操作，随后在冻结版本中单独重开甲表 | approval, fetch, write-guard | 3 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT67 | 同一绑定版本下仅调整页签顺序，随后在允许编辑的节点修改一个受审块金额 | approval, fill-workspace | 5 | ReportSystemAcceptanceTest#testEndToEndCoreLifecycle_AT01_to_AT67 |
 | AT68 | 填报页按块选择单位及合并查询 | fill-workspace, query-material, template-designer | 4 | ❌ |
-| AT69 | 填报页合并导出 | excel-io | 1 | ❌ |
+| AT69 | 填报页合并导出 | excel-io | 2 | ❌ |
 | AT70 | 独立控制明细块的手动新增和标准回导 | excel-io, fill-workspace, template-designer | 5 | ❌ |
-| AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 2 | ❌ |
-| AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 4 | ❌ |
+| AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 5 | ❌ |
+| AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 9 | ❌ |
 | AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 5 | WriteGuardHttpSeamTest#setupMaterial |
 | AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 1 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
 | AT75 | 多层级组织来源范围orgScope、实时穿透提醒、大明细SQL下推与虚拟穿透入口 | calc-validate, fill-workspace | 2 | CalcCrossOrgAndValidationSeamTest#directChildrenNeverSkipsLevelsWhileLeafDescendantsAggregatesDetailSqlAndReportsUnverifiedChildren |
@@ -241,7 +241,7 @@
 | AT83 | 取数规则引用保护与版本兼容预检 | fetch, template-designer | 3 | FetchProfileRoutingTest#bindingBlocksWhenMaterialVersionLacksRoutedRule<br>FetchProfileRoutingTest#publishBlocksWhenRoutedRuleMissingInTargetVersion<br>FetchProfileRoutingTest#rebindBlocksWhenTargetVersionLacksRoutedRule<br>FetchProfileRoutingTest#referencedRuleCannotBeRenamedOrDeleted |
 | AT84 | 监审任务周期类型与按周期分份 | aggregate, calc-validate, excel-io, fetch, fill-workspace, job-audit, task-scope, template-designer | 11 | Cr010PeriodResolverTest#wholePeriodMaterialOnlyExposesLastYearAndMigratesLegacyKey<br>Cr010PeriodSplitTest#splitDetailKeepsSameRecordKeyIndependentAcrossYears |
 | AT85 | 实体明细字段物理化与一次性重建 | fill-workspace, template-designer, template-excel-import | 4 | Cr012EntityCatalogTest#entityTablesRoundTripTextNumberDateAndBoolean<br>Cr012EntityCatalogTest#saveDraftAlignsToCatalogAndPublishRejectsMissingColumns<br>Cr012EntityCatalogTest#t1ImportProducesPhysicalEntityColumnsWithoutColCodesOrRowNumber<br>Cr012RebuildRollbackTest#failureDuringReimportRollsBackAllDeletions<br>Cr012RebuildTest#dryRunDoesNotWriteAndExecuteRestoresElevenMaterials<br>Cr012RebuildTest#guardFailureAbortsWithoutDeletingAnything |
-| AT86 | 正式展示版与合并导出序号列 | excel-io, template-designer | 2 | Cr012ExportRowNoTest#mergedExportContinuesRowNoAcrossSheets<br>Cr012ExportRowNoTest#presentationExportAddsContinuousRowNoColumnAcrossBlocks<br>Cr012ExportRowNoTest#standardExportAndDimensionBlockDoNotAddRowNo |
+| AT86 | 正式展示版与合并导出序号列 | excel-io, template-designer | 3 | Cr012ExportRowNoTest#mergedExportContinuesRowNoAcrossSheets<br>Cr012ExportRowNoTest#presentationExportAddsContinuousRowNoColumnAcrossBlocks<br>Cr012ExportRowNoTest#standardExportAndDimensionBlockDoNotAddRowNo |
 | AT87 | 查询匹配方式词表统一 | fill-workspace, query-material, template-designer, template-excel-import | 0 | Cr013QueryModeTest#likeMatchesSubstringWhileEqRequiresExactValue<br>Cr013QueryModeTest#setUp<br>Cr013QueryModeTest#t1ImportAndSaveDraftNormalizeLegacyQueryModes |
 | AT88 | 计算规则查重与规则执行顺序 | calc-validate, template-designer, template-publish | 4 | Cr014CalcRuleDedupTest#blankAndCurrentItemKeyNormalizeToWildcard<br>Cr014CalcRuleDedupTest#duplicateCalcTargetIsBlocking<br>Cr014CalcRuleDedupTest#duplicateRuleKeyFailsSaveWithDuplicateKey<br>Cr014CalcRuleDedupTest#overlapWarningIgnoresAggPhase<br>Cr014CalcRuleDedupTest#validateRulesAreNotDeduplicated<br>Cr014CalcRuleDedupTest#wildcardAndItemRuleOverlapIsWarning |
 | AT89 | 实体明细目录配置化同步与数据驱动接入 | binding, fill-workspace, template-designer | 9 | Cr016CatalogDataDrivenFillTest#catalogColumnMissingFromPhysicalTableStillThrowsSchemaMismatch<br>Cr016CatalogDataDrivenFillTest#disabledCatalogRejectsFillWithExplicitError<br>Cr016CatalogDataDrivenFillTest#fourthEntityTableFlowsThroughSaveCopyAndBusinessDataProbe<br>Cr016CatalogDataDrivenFillTest#normalizeKeepsUserFieldConfigAndAppliesCatalogDefaultsToNewColumns<br>Cr016CatalogDataDrivenFillTest#setUp<br>Cr016EntityCatalogSyncTest#removedColumnStillReferencedIsRetained<br>Cr016EntityCatalogSyncTest#setUp<br>Cr016EntityCatalogSyncTest#structuralErrorsAndGidChangeSkipEntryWithoutTouchingDatabase<br>Cr016EntityCatalogSyncTest#syncAppliesDeclaredCatalogsIdempotentlyAndSkipsBrokenEntry<br>Cr016EntityCatalogSyncTest#undeclaredCatalogRetainedWhenReferencedAndDisabledOtherwise |

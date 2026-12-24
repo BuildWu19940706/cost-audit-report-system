@@ -50,15 +50,15 @@
 
 ## ExcelController
 
-文件：`backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java`
+文件：`backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java`
 
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
-| POST | `/api/v1/import-executions/{execGid}/commit` | `ExcelController#commitImport` | `excelService.commitImport` | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitImport` |
-| POST | `/api/v1/materials/export-merged` | `ExcelController#exportMerged` | `excelService.exportMergedPresentation` | `frontend/src/views/fill/DataCompileView.vue#exportMerged` |
-| POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | `excelService.exportMaterial` | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportExcel` |
-| POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | `excelService.previewImport` | `frontend/src/views/fill/MaterialWorkspaceView.vue#onFileSelect` |
-| POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` | `excelService.exportQueryReport` | `frontend/src/views/fill/QueryMaterialPanel.vue#exportExcel` |
+| POST | `/api/v1/import-executions/{execGid}/commit` | `ExcelController#commitImport` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#commitImport` |
+| POST | `/api/v1/materials/export-merged` | `ExcelController#exportMerged` | — | `frontend/src/views/fill/DataCompileView.vue#exportMerged` |
+| POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#exportExcel` |
+| POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | — | `frontend/src/views/fill/MaterialWorkspaceView.vue#onFileSelect` |
+| POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` | — | `frontend/src/views/fill/QueryMaterialPanel.vue#exportExcel` |
 
 ## FetchExecutionController
 

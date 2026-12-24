@@ -4,7 +4,7 @@ title: 查询资料与只读导出
 files:
   - frontend/src/router/index.ts
   - backend/src/main/java/com/pipeline/report/adapter/ExternalFetchAdapter.java
-  - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
+  - backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - frontend/src/views/fill/QueryMaterialPanel.vue
   - frontend/src/views/fill/DataCompileView.vue
@@ -16,7 +16,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java
   - backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java
   - backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java
-  - backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java
+  - backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java
   - backend/src/test/java/com/pipeline/report/ReportSystemAcceptanceTest.java
   - backend/src/test/java/com/pipeline/report/CsvExportIntegrityG1Test.java
   - backend/src/test/java/com/pipeline/report/WorkspaceQueryProjectionSeamTest.java
@@ -48,7 +48,7 @@ T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQuery
 ## 规则、落点与易错点
 
 - `QueryReportService#executeMaterialQuery` 从 `OOS_PC_SOURCE_IND_REL_UNIT` 对应的实例上下文校验查询类型、管辖单位和多选开关。`executeTemplateQuery` 按模板版本执行，检查查询菜单。`exportQueryCsvToTempFile` 实现受控全量流式 CSV 导出（默认上限 `report.query.csv-max-rows: 50000`，超限立即中止抛 `VALIDATION_ERROR` 禁止静默少行）。
-- `QueryReportController#searchQueryReport` 调用 `ExternalFetchAdapter` 的 `fetchPage` 并强制约束管辖单位范围。资料导出由 `ExcelService#exportQueryReport` 生成。接口失败、超出分页或行数上限时检查查询条件。
+- `QueryReportController#searchQueryReport` 调用 `ExternalFetchAdapter` 的 `fetchPage` 并强制约束管辖单位范围。资料导出由 `ExportWorkbookUseCase#exportQueryReport` 生成。接口失败、超出分页或行数上限时检查查询条件。
 - `WorkspaceQueryProjection` 登记受控只读 SQL 投影，强制经 `OrgPort` 做管辖单位过滤，零 DML；`WorkspaceQueryService` 复用 `ApprovalFacade` 与 `TemplateFacade` 唯一口径，严禁依赖 `module.fill` 或 `module.task`。
 - `MetaQueryController` 经 `TemplateFacade` 读取启用资源目录与标准枚举字典（`listEnabledResources` / `listEnabledEnumDicts`），配合 `OrgAdapter` / `MenuAuthAdapter` 承接原 `SystemMetaController` 全部端点，彻底消除 Controller 直查 `JdbcTemplate`。
 - `WriteGuardService#requireWritable` 拒绝查询类写入。查询结果不能当作填报草稿提报；只读投影与禁 DML 边界见 [ADR-0002](../../adr/0002-module-boundaries-and-table-ownership.md)。

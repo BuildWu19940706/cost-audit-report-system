@@ -7,10 +7,26 @@ files:
   - backend/src/main/java/com/pipeline/report/module/excel/DynamicHeaderExportResolver.java
   - backend/src/test/java/com/pipeline/report/DynamicHeaderExportTest.java
   - backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java
-  - backend/src/main/java/com/pipeline/report/module/excel/ExcelController.java
+  - backend/src/main/java/com/pipeline/report/module/excel/application/CommitImportUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/excel/application/StageImportUseCase.java
+  - backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelBlockRules.java
+  - backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelRowFingerprint.java
+  - backend/src/main/java/com/pipeline/report/module/excel/domain/ImportDiffPlanner.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelCellWriter.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelReadProjection.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelWorkbookParser.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/ExportSheet.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/MaterialSheetRenderer.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/PresentationExcelExporter.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/StandardExcelExporter.java
+  - backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java
+  - backend/src/test/java/com/pipeline/report/ExcelTwoPhaseSeamTest.java
   - backend/src/main/java/com/pipeline/report/module/excel/ExcelService.java
-  - backend/src/main/java/com/pipeline/report/module/fill/MaterialFillService.java
-  - backend/src/main/java/com/pipeline/report/module/task/PeriodResolver.java
+  - backend/src/main/java/com/pipeline/report/module/fill/facade/FillDataFacade.java
+  - backend/src/main/java/com/pipeline/report/module/fill/facade/FillInstanceFacade.java
+  - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
+  - backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java
   - frontend/src/views/fill/MaterialWorkspaceView.vue
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
@@ -27,13 +43,18 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 
 `ExcelController#commitImport` 按预检执行号提交。`ExcelController#exportMerged` 合并多份资料的展示文件，区别于一份资料选择多个单位。
 
-T12 同步说明　回导提交仍先按 EXCEL_IMPORT 锁定并复核实例，再通过 `MaterialFillService#saveGeneratedBlockData` 委托填报用例写入，多个块共用外层事务。
+## 两段式回导与导出（T15）
+
+- `StageImportUseCase#previewImport` 先校验模板、单位与期间。`ExcelWorkbookParser#parse` 挂起调用方事务，在解压前检查活动事务，按块读取行矩阵。数字和公式数值缓存从原始 XML 数值构造十进制数。
+- `ImportDiffPlanner#plan` 根据快照和文件行计算四种明细模式的增改删。多单位覆盖更新先比对可编辑列指纹，仅复核实际改动的单位和记录。完成规划和摘要后才开启短事务，经 `ExecutionLedgerService` 原子写入执行记录和每批 500 行的暂存明细。
+- `CommitImportUseCase#commitImport` 通过 `FillInstanceFacade` 按实例编号升序锁定主单位和涉改单位，菜单及管辖鉴权通过后才允许幂等回放。锁后复核可写性、绑定与数据修订、暂存行校验和及 STAGE_HASH。每个单位独立维护 inTxDataRev，下一块使用 `FillDataFacade` 上一块实际返回的修订号。写数、审计与台账提交共用事务。
+- `ExportWorkbookUseCase` 通过模板、填报和查询门面取数，标准版与展示版共享流式版式。目录名、单位实例映射、变更键和执行上下文由只读投影补齐。原 Java 服务与动态表头入口保留至 T20，控制器直接调用用例。
 
 ## 入口与规则
 
 旧动态表头入口委托给 `engine.grid.DynamicHeaderExportResolver#resolve`，保留原分组键，隐藏空槽时保留正文实填 0 的列。
 
-- `ExcelController#exportExcel` 接收工作台导出请求。`ExcelService#exportMaterial` 对启用单位多选的目标块合并全量命中行，未指定块时合并所有启用块。其余块取主单位数据。
+- `ExcelController#exportExcel` 接收工作台导出请求。`ExportWorkbookUseCase#exportMaterial` 对启用单位多选的目标块合并全量命中行，未指定块时合并所有启用块。其余块取主单位数据。
 - 表头和列顺序沿用模板。不可回导的多单位合并工作簿的隐藏表 `__META__` 标记 `multiOrgExport=true` 及 `reimportable=false`；单单位标准版继续使用原元数据格式。
 - 整表多块导出（STANDARD 整表、PRESENTATION 整表、合并导出各 Sheet）的第 0 行总标题只按**第一个数据块的渲染列数**合并居中，首块 ≤1 列不合并（CR-021）。总标题不得按跨块最大列数合并，否则次块列多时标题居中到需横向滚动才可见的位置；各块子标题单位与填报说明仍按本块列数合并。
 - `ExcelController#previewImport` 拒绝仅含 `__META__` 的合并文件。多单位、单明细块、非空白标准导出且导入策略未禁用时，使用 `__RPT_META__` 的 `multiOrgUpdateOnly` 标记，仅允许指定目标块以 `UPDATE_ONLY` 按隐藏身份和指纹回导已有行。`MaterialWorkspaceView.vue#exportCsv` 按块配置导出，文件首列沿用模板。
@@ -41,6 +62,8 @@ T12 同步说明　回导提交仍先按 EXCEL_IMPORT 锁定并复核实例，�
 动态表头由 `DynamicHeaderExportResolver` 解析。`DynamicHeaderExportTest` 检查合并顺序及查询资料排除。实体明细字段须从生效目录核对，明细导出序号不能当隐藏记录身份。
 
 ## 测试
+
+- ExcelTwoPhaseSeamTest 覆盖事务挂起和恢复、四模式差异、两个块的递进修订，以及超过 15 位有效数字按文本无损导出和回导。
 
 - MultiOrgBlockViewAndExportTest 读取实际工作簿，对照列头、选中块行、其余块、隐藏元数据及回导预检。
 - WholeTableTitleMergeTest 对照首块 2 列 / 次块 6 列时三种整表导出的总标题合并区（均为 `0..1`）、次块表头与填报说明宽度，以及首块单列不合并的边界。
@@ -55,15 +78,15 @@ T12 同步说明　回导提交仍先按 EXCEL_IMPORT 锁定并复核实例，�
 - `detailImportMode` **必填**（`UPDATE_ONLY` / `SYNC_KEYS` / `REPLACE_PERIOD` / `APPEND`）；后端接口不再默认 `REPLACE_PERIOD`，缺失抛 `VALIDATION_ERROR "必须显式指定回导模式"`。
 - 期间按 CR-010 解析，文件期间与当前期间不符时拒绝。
 - 身份元数据中的 `tmplVersionGid` 解析失败抛 `VALIDATION_ERROR "身份元数据缺少或非法模板版本号"`，不再冒 500。
-- `ExcelService#editableFieldCodes` 兼容读取 `CALC` 规则嵌套 `target.fieldKey`/`target.fieldCode` 与历史顶层字段，确保 `UPDATE_ONLY`/`REPLACE_PERIOD`/`APPEND`/`SYNC_KEYS` 四种明细回导模式及多单位行指纹统一识别公式目标列与只读列。
+- `ExcelBlockRules#editableFieldCodes` 兼容读取 `CALC` 规则嵌套 `target.fieldKey`/`target.fieldCode` 与历史顶层字段，确保 `UPDATE_ONLY`/`REPLACE_PERIOD`/`APPEND`/`SYNC_KEYS` 四种明细回导模式及多单位行指纹统一识别公式目标列与只读列。
 - `REPLACE_PERIOD`/`APPEND`/`SYNC_KEYS` 均过滤不可写列并在预检 `ignoredFields` 明示；`SYNC_KEYS` 匹配已有行更新仅写可编辑列，新增行额外保留业务主键列 `keyFields`；`REPLACE_PERIOD` 另在 `clearedFields` 列出文件缺失列。
-- `ExcelService#writeTypedCell` 与 `#normalizeForHash` 对 `FIXED_TEXT`（含标准/展示双模式及空值默认文本）与非数值文本均安全回退为字符串写出/哈希，不因 `NUMBER` 列占位符（如 `—`）抛 `NumberFormatException`（见 `DetailUpdateOnlyImportTest#allDetailImportModesProtectCalcAndReadonlyColumnsFromTampering` / `dimensionFixedTextInNumberColumnExportsWithoutCrashInBothModes`）。
+- `ExcelCellWriter#writeTypedCell` 与 `ExcelRowFingerprint#normalizeForHash` 对 `FIXED_TEXT`（含标准/展示双模式及空值默认文本）与非数值文本均安全回退为字符串写出/哈希，不因 `NUMBER` 列占位符（如 `—`）抛 `NumberFormatException`（见 `DetailUpdateOnlyImportTest#allDetailImportModesProtectCalcAndReadonlyColumnsFromTampering` / `dimensionFixedTextInNumberColumnExportsWithoutCrashInBothModes`）。
 - 前端回导弹窗列出上述两类列，"确认回导写入"时在 `REPLACE_PERIOD` 且存在 `clearedFields` 的情况下要求二次确认。
 - 易错点：不可写列的处理是"过滤 + 预检明示"，不是整份拒绝——批量回导不能因一格失败回滚。
 
 ## 安全与防护约定
 
-- `WebMvcAndSecurityConfig#configurePoiSecurity` 收紧 Apache POI `ZipSecureFile` 解压阈值防 Zip Bomb；`ExcelService#previewImport` 强制校验 20MB 大小上限与 `.xlsx` ZIP 魔数，元数据表使用 `DataFormatter` 安全读取。
+- `WebMvcAndSecurityConfig#configurePoiSecurity` 收紧 Apache POI `ZipSecureFile` 解压阈值防 Zip Bomb；`ExcelWorkbookParser#parse` 强制校验 20MB 大小上限与 `.xlsx` ZIP 魔数，元数据表使用 `DataFormatter` 安全读取。
 - 展示版导出与查询导出对以 `= + - @ \t \r` 开头的文本单元格执行前置单引号转义防 Excel 公式注入（CWE-1236），标准可回导导出保持原值无损。
 - 多层表头分隔符统一为 `/`（CR-006）：`HeaderAssembler#parseHeaderPath` 不再把 `>`、`|` 当作层级分隔符，与前端 `utils/headerTree.ts` 一致；否则同一 `headerPath="A>B"` 在页面是单层、导出却是两层合并表头。
 
@@ -75,7 +98,7 @@ T12 同步说明　回导提交仍先按 EXCEL_IMPORT 锁定并复核实例，�
 ## 导出序号列（CR-012 / AT86）
 
 - 块级开关 `reportInfo.exportOptions.showRowNo`（模板设计器「报表信息与操作配置」，默认关闭）。
-- `ExcelService#renderMaterialSheet` 仅在 `presentation=true` 且 `tableType=DETAIL` 时，在动态表头解析之后、列数计算之前向 `exportFields` 头部插入合成列 `__ROW_NO__`（表头“序号”、`role=ROW_NO`）；表头按无 `headerPath` 列在全部表头行纵向合并。
+- `MaterialSheetRenderer#renderMaterialSheet` 仅在 `presentation=true` 且 `tableType=DETAIL` 时，在动态表头解析之后、列数计算之前向 `exportFields` 头部插入合成列 `__ROW_NO__`（表头“序号”、`role=ROW_NO`）；表头按无 `headerPath` 列在全部表头行纵向合并。
 - 编号由 `exportMaterial` / `exportMergedPresentation` 传入的同一计数器累加：同一工作簿内跨块连续，合并导出跨多 sheet 连续。
 - 标准 Excel（可回导）不插入序号列，隐藏主键列索引与 `__RPT_META__` 不变；CSV 由前端 `headerTree.ts#exportRowsToCsv` 生成，不加序号。
 - 易错点：序号列必须在 `DynamicHeaderExportResolver` 之后插入，否则会被 `HIDE_EMPTY_COLUMNS` 当作空列剔除；计数器必须定义在 sheet 循环之外，否则每张表从 1 重开。
