@@ -9,6 +9,10 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 统一 HTTP JSON 响应外壳。过渡层保留类，JSON 契约与
+ * {@link com.pipeline.report.shared.api.ApiResponse} 完全一致。
+ */
 @Data
 @Builder
 @NoArgsConstructor

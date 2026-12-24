@@ -1,7 +1,7 @@
 package com.pipeline.report.common;
 
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.pipeline.report.adapter.MenuAuthAdapter;
+import com.pipeline.report.shared.jdbc.JsonCodec;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -44,12 +44,11 @@ public class WebConfig implements WebMvcConfigurer {
 
     /**
      * 所有 19 位 Long/NUMERIC(19) ID 序列化为字符串，防止前端 JS Number 精度丢失。
+     * 序列化约定统一来自 {@link JsonCodec}（与内部 JSON 共用同一套 Long->String + 稳定键序约定）。
      */
     @Bean
     public Jackson2ObjectMapperBuilderCustomizer longToStringCustomizer() {
-        return builder -> builder
-                .serializerByType(Long.class, ToStringSerializer.instance)
-                .serializerByType(Long.TYPE, ToStringSerializer.instance);
+        return JsonCodec::configure;
     }
 
     /**

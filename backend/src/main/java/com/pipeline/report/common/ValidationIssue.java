@@ -9,6 +9,13 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 校验问题（BLOCKING / WARNING / INFO）。
+ *
+ * <p>过渡层保留类：字段语义与 {@link com.pipeline.report.shared.api.ValidationIssue} 一致。
+ * 因存量代码在流式（{@code stream().map(builder).toList()}）上下文中使用 {@code builder()},
+ * 需保持非泛型 {@code @Builder}，故暂以独立值对象承接，随 Wave 迁移再逐步替换为 shared 实现。</p>
+ */
 @Data
 @Builder
 @NoArgsConstructor

@@ -2,17 +2,10 @@ package com.pipeline.report.common;
 
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.atomic.AtomicLong;
-
 /**
- * 19位 NUMERIC(19) 分布式 ID 生成器（时间递增，兼容 Snowflake 风格且在单机并发下零冲突）。
+ * 过渡委托：ID 生成算法委托至 {@link com.pipeline.report.shared.value.SnowflakeIdGenerator}。
+ * 本类保留 {@code @Component} 装配，保证全工程仅存在一个 ID 生成器 Bean（避免双实例序列碰撞）。
  */
 @Component
-public class SnowflakeIdGenerator {
-    private static final long BASE = 1000000000000000000L;
-    private final AtomicLong seq = new AtomicLong(System.currentTimeMillis() * 100000L % 800000000000000000L + BASE);
-
-    public long nextId() {
-        return seq.incrementAndGet();
-    }
+public class SnowflakeIdGenerator extends com.pipeline.report.shared.value.SnowflakeIdGenerator {
 }
