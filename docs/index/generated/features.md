@@ -13,7 +13,7 @@
 | [fetch](../features/fetch.md) | 接口取数与多版本取数方案路由 | 26 | AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09 |
 | [fill-workspace](../features/fill-workspace.md) | 填报工作台 | 80 | AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, AT90, AT91, C11, F01, F02, F03, F04, F05, F06, F08, F10, F11, F12, F13, S09 |
 | [job-audit](../features/job-audit.md) | 异步作业与变更审计 | 18 | T07, V05, G03, G05, AT84 |
-| [query-material](../features/query-material.md) | 查询资料与只读导出 | 21 | M11, G01, G03, AT87 |
+| [query-material](../features/query-material.md) | 查询资料与只读导出 | 23 | M11, G01, G03, AT87 |
 | [task-scope](../features/task-scope.md) | 监审任务与单位范围 | 18 | S01, S03, S09, G01, AT63, AT84 |
 | [template-bundle](../features/template-bundle.md) | 模板配置包迁移 | 15 | M17, M18, M30 |
 | [template-designer](../features/template-designer.md) | 模板设计器 | 70 | AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, AT60, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M20, M21, M22, M23, M24, M25, M26, M27, M28, M29, M31, M32, M33, M34, M35, R54, R55, R56, R57, R58, R65 |

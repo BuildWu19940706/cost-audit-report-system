@@ -1,5 +1,6 @@
 export * from './api.ts'
 export * from './types.ts'
+export { filtersDirty, hasAppliedFilters, normalizeFilters } from './composables/detailFilterState.ts'
 export { buildWorkspaceKey, useWorkspaceContext } from './composables/useWorkspaceContext.ts'
 export { resolveDraftRowKey, useBlockDraft } from './composables/useBlockDraft.ts'
 export { collectVerifiedDetailRows, useWorkspaceExport } from './composables/useWorkspaceExport.ts'

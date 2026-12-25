@@ -1,128 +1,229 @@
 <template>
-  <div class="query-panel-page">
-    <!-- 顶部上下文与导出工具栏（查询类资料纯净视图：仅保留返回、单位切换与导出） -->
-    <el-card shadow="never" class="query-card">
-      <div class="rpt-toolbar query-head-toolbar">
+  <div class="workspace-page">
+    <!-- 顶部上下文栏（与填报工作台 WorkspaceHeaderBar 对齐） -->
+    <el-card shadow="never" class="ws-header-card">
+      <div class="ws-context-row">
         <div class="rpt-toolbar-group">
           <el-button size="small" @click="emit('go-back')">← 返回编制</el-button>
           <span class="rpt-section-title">{{ detail.materialName }}</span>
-          <span class="rpt-badge rpt-badge--approved rpt-num-inline">V{{ detail.template?.versionNo }}</span>
-          <span class="rpt-badge rpt-badge--normal">只读查询</span>
+          <el-tag v-if="detail.sourceCompName" size="small" type="primary" effect="plain">
+            {{ detail.sourceCompName }}
+          </el-tag>
+          <span class="ws-rev-meta rpt-num-inline">
+            V{{ detail.template?.versionNo }}
+          </span>
           <span v-if="activeBlock?.reportInfo?.unitInfo" class="rpt-secondary">
             {{ activeBlock.reportInfo.unitInfo }}
           </span>
         </div>
 
         <div class="rpt-toolbar-group">
-          <template v-if="(detail.siblingInstances || []).length">
-            <span class="query-unit-label">
-              {{ allowMultiOrg ? '查询单位（支持多选）：' : '查询单位：' }}
-            </span>
-            <el-select
-              v-if="allowMultiOrg"
-              v-model="selectedCompIds"
-              multiple
-              collapse-tags
-              collapse-tags-tooltip
-              aria-label="选择多个查询单位"
-              size="small"
-              style="width:240px"
-              @change="onMultiOrgChange"
-            >
-              <el-option
-                v-for="s in detail.siblingInstances"
-                :key="s.compId"
-                :label="`${s.compName}${s.delegatedFill ? ' (下级)' : ''}`"
-                :value="s.compId"
-              />
-            </el-select>
-            <el-select
-              v-else
-              :model-value="detail.sourceCompId"
-              aria-label="选择查询单位"
-              size="small"
-              style="width:195px"
-              @change="onSingleOrgChange"
-            >
-              <el-option
-                v-for="s in detail.siblingInstances"
-                :key="s.compId"
-                :label="`${s.compName}${s.delegatedFill ? ' (下级)' : ''}`"
-                :value="s.compId"
-              />
-            </el-select>
-          </template>
-
-          <el-button size="small" :loading="exportingCsv" :disabled="!result || loading" @click="exportCsv">
-            {{ exportAllFlag ? '全量导出 CSV' : '导出当前页 CSV' }}
-          </el-button>
-          <el-button size="small" type="primary" plain :loading="exportingExcel" :disabled="!result" @click="exportExcel">
-            {{ exportAllFlag ? '全量导出 Excel' : '导出当前页 Excel' }}
-          </el-button>
+          <span class="rpt-badge rpt-badge--normal">只读查询</span>
         </div>
       </div>
-
-      <el-alert
-        v-if="multiOrgMode"
-        type="info"
-        show-icon
-        :closable="false"
-        class="query-multi-alert"
-        :title="`当前正在合并查询 ${selectedCompIds.length} 家单位的实时接口数据，结果列表与导出文件将自动附带「编报单位」列。`"
-      />
     </el-card>
 
-    <!-- 查询主卡片 -->
-    <el-card shadow="never" class="query-card">
+    <!-- 主卡片（与填报工作台 ws-body-card 对齐：块选项卡 → 块工具栏 → 筛选栏 → 表格 → 底部分页条） -->
+    <el-card shadow="never" class="ws-body-card">
+      <!-- @feature query-material @rule AT71 -->
       <el-tabs
         v-if="queryBlocks.length > 0"
         :model-value="activeBlockKey"
-        class="query-block-tabs"
+        class="block-tabs"
+        aria-label="切换查询数据块"
         @tab-change="onSwitchBlock"
       >
         <el-tab-pane
           v-for="b in queryBlocks"
           :key="b.blockKey"
           :name="b.blockKey"
-          :label="b.blockName"
-        />
+        >
+          <template #label>
+            <span class="block-label">{{ b.blockName }}</span>
+          </template>
+        </el-tab-pane>
       </el-tabs>
 
-      <!-- 按模板字段动态生成的查询条件表单 -->
-      <div v-if="activeBlock" class="query-filter-panel">
-        <el-form inline size="small" @submit.prevent="executeQuery(1)">
-          <el-form-item v-for="f in queryableFields" :key="f.fieldCode" :label="f.fieldName">
-            <template v-if="f.queryMode === 'RANGE'">
-              <el-input v-model="filters[f.fieldCode + '_min']" placeholder="最小值" clearable style="width:95px" />
-              <span class="range-sep">~</span>
-              <el-input v-model="filters[f.fieldCode + '_max']" placeholder="最大值" clearable style="width:95px" />
+      <div v-if="activeBlock" class="block-toolbar-wrap">
+        <div class="block-toolbar">
+          <div class="block-controls">
+            <template v-if="siblingInstances.length">
+              <template v-if="allowMultiOrg">
+                <el-select
+                  :model-value="selectedCompIds"
+                  multiple
+                  collapse-tags
+                  collapse-tags-tooltip
+                  aria-label="选择多个查询单位"
+                  size="small"
+                  class="multi-org-select"
+                  @change="onMultiOrgChange"
+                >
+                  <el-option
+                    v-for="s in siblingInstances"
+                    :key="s.compId"
+                    :label="`${s.compName}${s.delegatedFill ? ' (下级)' : ''}`"
+                    :value="s.compId"
+                  />
+                </el-select>
+                <template v-if="siblingCompIds.length > 1">
+                  <el-button size="small" @click="onMultiOrgChange(siblingCompIds)">全选</el-button>
+                  <el-button size="small" @click="onMultiOrgChange([detail.sourceCompId])">仅本级</el-button>
+                </template>
+              </template>
+              <el-select
+                v-else
+                :model-value="detail.sourceCompId"
+                aria-label="选择查询单位"
+                size="small"
+                class="single-org-select"
+                @change="onSingleOrgChange"
+              >
+                <el-option
+                  v-for="s in siblingInstances"
+                  :key="s.compId"
+                  :label="`${s.compName}${s.delegatedFill ? ' (下级)' : ''}`"
+                  :value="s.compId"
+                />
+              </el-select>
             </template>
-            <el-select
-              v-else-if="f.dataType === 'ENUM' || f.enumCode || f.dictCode"
-              v-model="filters[f.fieldCode]"
-              clearable
-              placeholder="全部"
-              style="width:140px"
-            >
-              <el-option v-for="o in enumOptions(f.enumCode || f.dictCode)" :key="o.value" :label="o.label" :value="o.value" />
-            </el-select>
-            <el-input
-              v-else
-              v-model="filters[f.fieldCode]"
-              clearable
-              :placeholder="modePlaceholder(f.queryMode)"
-              style="width:155px"
-            />
-          </el-form-item>
 
-          <el-form-item>
-            <el-button type="primary" :loading="loading" native-type="submit">执行查询</el-button>
-            <el-button @click="resetFilters">重置</el-button>
-          </el-form-item>
-        </el-form>
+            <el-button
+              v-if="queryableFields.length"
+              size="small"
+              text
+              type="primary"
+              :aria-expanded="showFilters"
+              @click="showFilters = !showFilters"
+            >
+              {{ showFilters ? '收起筛选' : '查询筛选' }}
+              <span v-if="activeFilterCount" class="filter-count-dot">{{ activeFilterCount }}</span>
+            </el-button>
+          </div>
+
+          <div class="block-controls">
+            <el-button
+              v-if="!queryableFields.length"
+              size="small"
+              type="primary"
+              plain
+              :loading="loading"
+              @click="submitQuery"
+            >
+              刷新查询
+            </el-button>
+            <el-button
+              size="small"
+              :loading="exportingCsv"
+              :disabled="!result || loading"
+              @click="exportCsv"
+            >
+              {{ exportAllFlag ? '全量导出 CSV' : '导出当前页 CSV' }}
+            </el-button>
+            <el-button
+              size="small"
+              type="primary"
+              plain
+              :loading="exportingExcel"
+              :disabled="!result || loading"
+              @click="exportExcel"
+            >
+              {{ exportAllFlag ? '全量导出 Excel' : '导出当前页 Excel' }}
+            </el-button>
+          </div>
+        </div>
+
+        <div v-if="activeFixedParams.length" class="fixed-params-bar">
+          <span class="rpt-secondary">当前块固定查询参数（自动拼接）：</span>
+          <el-tag v-for="fp in activeFixedParams" :key="fp.paramKey" size="small" type="info" effect="plain">
+            {{ fp.label ? `${fp.label}(${fp.paramKey})` : fp.paramKey }} = {{ fp.value }}
+          </el-tag>
+        </div>
+
+        <el-alert
+          v-if="multiOrgMode"
+          type="info"
+          show-icon
+          :closable="false"
+          class="ws-alert"
+          :title="`当前正在合并查询 ${selectedCompIds.length} 家单位的实时接口数据，结果列表与导出文件将自动附带「编报单位」列。`"
+        />
+
+        <!-- 按模板字段动态生成的查询条件表单（与 BlockToolbar 筛选栏统一风格） -->
+        <div v-if="queryableFields.length && showFilters" class="detail-filter-bar">
+          <el-form inline size="small" @submit.prevent="submitQuery">
+            <el-form-item
+              v-for="f in visibleQueryableFields"
+              :key="f.fieldCode"
+              :label="f.fieldName || f.fieldCode"
+            >
+              <template v-if="f.queryMode === 'RANGE'">
+                <el-input
+                  v-model="filters[f.fieldCode + '_min']"
+                  :aria-label="(f.fieldName || f.fieldCode) + ' 最小值'"
+                  placeholder="最小"
+                  clearable
+                  style="width:88px"
+                />
+                <span class="range-sep">-</span>
+                <el-input
+                  v-model="filters[f.fieldCode + '_max']"
+                  :aria-label="(f.fieldName || f.fieldCode) + ' 最大值'"
+                  placeholder="最大"
+                  clearable
+                  style="width:88px"
+                />
+              </template>
+              <el-select
+                v-else-if="f.dataType === 'ENUM' || f.enumCode || f.dictCode"
+                v-model="filters[f.fieldCode]"
+                clearable
+                placeholder="全部"
+                style="width:135px"
+              >
+                <el-option
+                  v-for="o in enumOptions(f.enumCode || f.dictCode)"
+                  :key="o.value"
+                  :label="o.label"
+                  :value="o.value"
+                />
+              </el-select>
+              <el-input
+                v-else
+                v-model="filters[f.fieldCode]"
+                clearable
+                :placeholder="modePlaceholder(f.queryMode)"
+                style="width:145px"
+              />
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" plain size="small" :loading="loading" native-type="submit">
+                查询
+              </el-button>
+              <el-button size="small" @click="resetFilters">重置筛选</el-button>
+              <el-button
+                v-if="hasExtraFilters"
+                size="small"
+                text
+                type="primary"
+                :aria-expanded="expandAllFilters"
+                @click="expandAllFilters = !expandAllFilters"
+              >
+                {{ expandAllFilters ? '收起更多' : `展开全部(${queryableFields.length})` }}
+                <span v-if="!expandAllFilters && hiddenFilledFilterCount" class="filter-count-dot">
+                  {{ hiddenFilledFilterCount }}
+                </span>
+              </el-button>
+              <span class="rpt-secondary filter-hit-hint">
+                命中 <strong class="rpt-num-inline">{{ result?.total ?? 0 }}</strong> 条<span v-if="filtersDirty">（条件已修改，点击查询生效）</span>
+              </span>
+            </el-form-item>
+          </el-form>
+        </div>
       </div>
 
-      <!-- 查询结果表（真多级表头 + 格式化数值 + 多单位列 + 1920 弹性视口高度） -->
+      <!-- 查询结果表（真多级表头 + 格式化数值 + 多单位列 + 动态视口高度） -->
       <div v-loading="loading" class="query-result-wrap">
         <ReportGrid
           v-if="activeBlock && result"
@@ -132,20 +233,34 @@
           :enums="meta.enums"
           :selectable="!!result.queryConfig?.multiple"
           :show-org-column="multiOrgMode"
-          max-height="calc(100vh - 408px)"
+          :max-height="tableMaxHeight"
         />
         <div v-else-if="!loading" class="rpt-empty">
           <p class="rpt-empty-title">暂无查询结果</p>
-          <p class="rpt-empty-desc">请调整上方查询条件后点击「执行查询」获取实时接口数据。</p>
+          <p class="rpt-empty-desc">请调整上方查询条件后点击「查询」获取实时接口数据。</p>
         </div>
       </div>
 
-      <!-- 分页器 -->
-      <div v-if="result && result.queryConfig?.pagination !== false" class="query-pager-bar">
+      <!-- 底部分页与状态栏（与填报工作台 .pager-bar 对齐） -->
+      <div v-if="activeBlock" class="pager-bar">
         <span class="rpt-secondary">
-          {{ activeBlock?.reportInfo?.instructions || '只读查询实时接口数据，支持按当前条件导出 Excel 与 CSV。' }}
+          {{ activeBlock.reportInfo?.instructions || '只读查询实时接口数据，支持按当前条件导出 Excel 与 CSV。' }}
+          <span v-if="result" class="meta-sep">
+            接口：<code class="rpt-code">{{ result.resourceCode }}</code>
+          </span>
+          <el-button
+            v-if="result"
+            size="small"
+            link
+            type="primary"
+            class="meta-sep param-trigger"
+            @click="paramDialogVisible = true"
+          >
+            查看入参
+          </el-button>
         </span>
         <el-pagination
+          v-if="result && result.queryConfig?.pagination !== false"
           v-model:current-page="pageNo"
           v-model:page-size="pageSize"
           :page-sizes="result.queryConfig?.pageSizes || [20, 50, 200, 500]"
@@ -155,15 +270,23 @@
           @current-change="executeQuery"
           @size-change="() => executeQuery(1)"
         />
+        <span v-else class="rpt-muted">实时接口数据 · 只读展示</span>
       </div>
-
-      <!-- 可折叠接口入参预览 -->
-      <el-collapse v-if="result" class="param-collapse">
-        <el-collapse-item :title="`本次接口入参预览（接口：${result.resourceCode}）`" name="params">
-          <pre class="param-preview">{{ JSON.stringify(result.resolvedParams, null, 2) }}</pre>
-        </el-collapse-item>
-      </el-collapse>
     </el-card>
+
+    <!-- 按需挂载的接口入参预览弹窗 -->
+    <el-dialog
+      v-if="paramDialogVisible && result"
+      v-model="paramDialogVisible"
+      :title="`本次接口入参预览（${result.resourceCode}）`"
+      width="560px"
+      close-on-press-escape
+    >
+      <pre class="param-preview">{{ JSON.stringify(result.resolvedParams, null, 2) }}</pre>
+      <template #footer>
+        <el-button @click="paramDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -173,7 +296,18 @@ import { ElMessage } from 'element-plus'
 import { queryApi } from '../api'
 import { useMetaStore } from '../../../stores/meta.store'
 import { ReportGrid, exportRowsToCsv } from '../../../shared/report-grid'
+import type { BlockFixedParam } from '../../fill'
+import {
+  computeQueryTableMaxHeight,
+  countQueryActiveFilters,
+  isQueryFiltersDirty,
+  normalizeQueryFilters,
+  resolveQueryCompIds,
+  resolveQueryResetAction
+} from '../queryPanelState'
 import type { QueryDetail, QueryResult } from '../types'
+
+const DEFAULT_VISIBLE_FILTER_COUNT = 4
 
 const props = defineProps<{ detail: QueryDetail }>()
 const emit = defineEmits<{
@@ -185,6 +319,10 @@ const meta = useMetaStore()
 const activeBlockKey = ref('')
 const selectedCompIds = ref<string[]>([])
 const filters = reactive<Record<string, string>>({})
+const appliedFilters = ref<Record<string, string>>({})
+const showFilters = ref(true)
+const expandAllFilters = ref(false)
+const paramDialogVisible = ref(false)
 const pageNo = ref(1)
 const pageSize = ref(20)
 const loading = ref(false)
@@ -200,23 +338,62 @@ const queryBlocks = computed(() =>
 const activeBlock = computed(() =>
   queryBlocks.value.find((b) => b.blockKey === activeBlockKey.value) || queryBlocks.value[0] || null
 )
+const siblingInstances = computed(() => props.detail?.siblingInstances || [])
+const siblingCompIds = computed(() => siblingInstances.value.map((s) => s.compId))
 const allowMultiOrg = computed(() => !!activeBlock.value?.queryConfig?.allowMultiOrgSelect)
 const multiOrgMode = computed(() => allowMultiOrg.value && selectedCompIds.value.length > 1)
 const queryableFields = computed(() =>
   (activeBlock.value?.fields || []).filter((f) => f.queryable)
 )
+const activeFixedParams = computed<BlockFixedParam[]>(() =>
+  (activeBlock.value?.queryConfig?.fixedParams ?? []).filter(
+    (fp) => fp?.paramKey && String(fp.paramKey).trim()
+  )
+)
+const hasExtraFilters = computed(() => queryableFields.value.length > DEFAULT_VISIBLE_FILTER_COUNT)
+const visibleQueryableFields = computed(() =>
+  expandAllFilters.value || !hasExtraFilters.value
+    ? queryableFields.value
+    : queryableFields.value.slice(0, DEFAULT_VISIBLE_FILTER_COUNT)
+)
+const hiddenFilledFilterCount = computed(() => {
+  if (expandAllFilters.value || !hasExtraFilters.value) return 0
+  return queryableFields.value.slice(DEFAULT_VISIBLE_FILTER_COUNT).filter((f) => {
+    if (f.queryMode === 'RANGE') {
+      return Boolean((filters[`${f.fieldCode}_min`] ?? '').trim() || (filters[`${f.fieldCode}_max`] ?? '').trim())
+    }
+    return Boolean((filters[f.fieldCode] ?? '').trim())
+  }).length
+})
+const activeFilterCount = computed(() => countQueryActiveFilters(appliedFilters.value))
+const filtersDirty = computed(() => isQueryFiltersDirty(filters, appliedFilters.value))
 const exportAllFlag = computed(() => result.value?.queryConfig?.exportAll !== false)
+const tableMaxHeight = computed(() =>
+  computeQueryTableMaxHeight({
+    hasTabs: queryBlocks.value.length > 0,
+    hasFixedParams: activeFixedParams.value.length > 0,
+    hasMultiOrgAlert: multiOrgMode.value,
+    hasVisibleFilters: queryableFields.value.length > 0 && showFilters.value
+  })
+)
 
 function enumOptions(code?: string) {
   return meta.enums.find((e) => e.code === code)?.options || []
 }
 function modePlaceholder(mode?: string) {
-  return ({ LIKE: '模糊查询', EQ: '精确匹配', IN: '逗号分隔多值' } as Record<string, string>)[mode || ''] || '请输入'
+  return ({ LIKE: '模糊匹配', EQ: '精确值', IN: '逗号分隔多值' } as Record<string, string>)[mode || ''] || '请输入'
+}
+
+function clearDraftFilters() {
+  Object.keys(filters).forEach((k) => delete filters[k])
 }
 
 async function initFromDetail() {
   if (!props.detail) return
-  Object.keys(filters).forEach((k) => delete filters[k])
+  clearDraftFilters()
+  appliedFilters.value = {}
+  expandAllFilters.value = false
+  paramDialogVisible.value = false
   activeBlockKey.value = props.detail.activeBlockKey || queryBlocks.value[0]?.blockKey || ''
   selectedCompIds.value = props.detail.sourceCompId ? [props.detail.sourceCompId] : []
   pageSize.value = activeBlock.value?.queryConfig?.defaultPageSize || 20
@@ -228,8 +405,8 @@ function queryRequest(blockKey: string) {
     gid: props.detail.relUnitGid,
     body: {
       blockKey,
-      compIds: selectedCompIds.value.length ? [...selectedCompIds.value] : [props.detail.sourceCompId],
-      filters: { ...filters },
+      compIds: resolveQueryCompIds(allowMultiOrg.value, selectedCompIds.value, props.detail.sourceCompId),
+      filters: { ...appliedFilters.value },
       pageNum: pageNo.value,
       pageSize: pageSize.value
     }
@@ -256,8 +433,15 @@ async function executeQuery(targetPage = pageNo.value) {
   }
 }
 
+function submitQuery() {
+  appliedFilters.value = normalizeQueryFilters(filters)
+  return executeQuery(1)
+}
+
 function resetFilters() {
-  Object.keys(filters).forEach((k) => delete filters[k])
+  clearDraftFilters()
+  if (resolveQueryResetAction(appliedFilters.value) === 'clearDraft') return
+  appliedFilters.value = {}
   executeQuery(1)
 }
 
@@ -265,7 +449,13 @@ function onSwitchBlock(bk: string | number) {
   const nextBk = String(bk)
   if (nextBk === activeBlockKey.value) return
   activeBlockKey.value = nextBk
-  Object.keys(filters).forEach((k) => delete filters[k])
+  clearDraftFilters()
+  appliedFilters.value = {}
+  expandAllFilters.value = false
+  paramDialogVisible.value = false
+  if (!allowMultiOrg.value) {
+    selectedCompIds.value = props.detail.sourceCompId ? [props.detail.sourceCompId] : []
+  }
   pageSize.value = activeBlock.value?.queryConfig?.defaultPageSize || 20
   executeQuery(1)
 }
@@ -280,6 +470,7 @@ function onMultiOrgChange(compIds: string[]) {
     executeQuery(1)
     return
   }
+  selectedCompIds.value = [...compIds]
   if (compIds.length === 1 && compIds[0] !== props.detail.sourceCompId) {
     emit('switch-unit', compIds[0])
     return
@@ -336,43 +527,90 @@ watch(
 </script>
 
 <style scoped>
-.query-panel-page {
+.workspace-page {
   display: flex;
   flex-direction: column;
   gap: var(--rpt-space-3);
 }
-.query-card :deep(.el-card__body) {
+.ws-header-card :deep(.el-card__body),
+.ws-body-card :deep(.el-card__body) {
   padding: var(--rpt-space-3) var(--rpt-space-4);
 }
-.query-head-toolbar {
-  margin-bottom: 0;
+.ws-context-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-3);
 }
-.query-unit-label {
+.ws-rev-meta {
   font-size: var(--rpt-text-caption);
-  color: var(--rpt-text-secondary);
-  font-weight: 600;
+  color: var(--rpt-text-muted);
 }
-.query-multi-alert {
-  margin-top: var(--rpt-space-2);
-}
-.query-block-tabs :deep(.el-tabs__header) {
+.block-tabs :deep(.el-tabs__header) {
   margin-bottom: var(--rpt-space-2);
 }
-.query-filter-panel {
-  padding: 12px 12px 0;
-  margin-bottom: var(--rpt-space-3);
+.block-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.block-toolbar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-2);
+  align-items: center;
+  margin-bottom: var(--rpt-space-2);
+}
+.block-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rpt-space-2);
+}
+.block-controls :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+.multi-org-select {
+  width: 210px;
+}
+.single-org-select {
+  width: 185px;
+}
+.fixed-params-bar {
+  margin-top: var(--rpt-space-2);
+  margin-bottom: var(--rpt-space-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ws-alert {
+  margin-bottom: var(--rpt-space-2);
+}
+.detail-filter-bar {
+  padding: 10px 12px 2px;
+  margin-bottom: var(--rpt-space-2);
   background: var(--rpt-bg-subtle);
   border: 1px solid var(--rpt-border-default);
   border-radius: var(--rpt-radius-md);
+}
+.detail-filter-bar :deep(.el-form-item) {
+  margin-bottom: 8px;
 }
 .range-sep {
   margin: 0 4px;
   color: var(--rpt-text-muted);
 }
+.filter-hit-hint {
+  margin-left: var(--rpt-space-2);
+}
 .query-result-wrap {
   min-height: 160px;
 }
-.query-pager-bar {
+.pager-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -380,8 +618,12 @@ watch(
   flex-wrap: wrap;
   gap: var(--rpt-space-2);
 }
-.param-collapse {
-  margin-top: var(--rpt-space-3);
+.meta-sep {
+  margin-left: 14px;
+}
+.param-trigger {
+  padding: 0;
+  vertical-align: baseline;
 }
 .param-preview {
   background: var(--rpt-bg-code-panel);
@@ -391,7 +633,7 @@ watch(
   border-radius: var(--rpt-radius-md);
   font-size: var(--rpt-text-caption);
   line-height: var(--rpt-leading-body);
-  max-height: 260px;
+  max-height: 360px;
   overflow: auto;
   overscroll-behavior: contain;
   margin: 0;

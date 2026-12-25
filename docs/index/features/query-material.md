@@ -6,6 +6,8 @@ files:
   - frontend/src/domains/query/components/QueryMaterialPanel.vue
   - frontend/src/domains/query/index.ts
   - frontend/src/domains/query/queryExport.test.ts
+  - frontend/src/domains/query/queryPanelState.ts
+  - frontend/src/domains/query/queryPanelState.test.ts
   - frontend/src/domains/query/types.ts
   - frontend/src/router/index.ts
   - backend/src/main/java/com/pipeline/report/adapter/port/ExternalFetchPort.java
@@ -52,7 +54,7 @@ T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQuery
 
 ## 规则、落点与易错点
 
-- `QueryMaterialPanel.vue` 在主卡片筛选区上方按绑定顺序展示查询块选项卡，单块也显示，零块隐藏。页签只展示块名，实时行数以查询结果为准。
+- `QueryMaterialPanel.vue` 与填报工作台采用统一页面骨架：顶部上下文栏展示返回、表名、主单位标签、版本号、单位信息及右侧「只读查询」状态徽标；主卡片依次为查询块选项卡（单块也显示，零块隐藏，仅展示块名）、块工具栏（左侧单位选择器与多选全选/仅本级及筛选折叠开关，右侧导出 CSV/Excel）、固定参数条、多单位提示、支持超 4 项折叠与已生效/待生效提示的筛选栏、动态高度只读 `ReportGrid` 以及底部分页与入参弹窗入口。`queryPanelState.ts` 封装单位归一化、筛选草稿/生效态与表格高度计算，覆盖见 `queryPanelState.test.ts`。
 
 - `QueryReportService#executeMaterialQuery` 从 `OOS_PC_SOURCE_IND_REL_UNIT` 对应的实例上下文校验查询类型、管辖单位和多选开关。`executeTemplateQuery` 按模板版本执行，检查查询菜单。`exportQueryCsvToTempFile` 实现受控全量流式 CSV 导出（默认上限 `report.query.csv-max-rows: 50000`，超限立即中止抛 `VALIDATION_ERROR` 禁止静默少行）。
 - `QueryReportController#searchQueryReport` 调用 `ExternalFetchAdapter` 的 `fetchPage` 并强制约束管辖单位范围。资料导出由 `ExportWorkbookUseCase#exportQueryReport` 生成。接口失败、超出分页或行数上限时检查查询条件。

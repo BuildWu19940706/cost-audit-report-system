@@ -69,7 +69,7 @@
       </el-menu>
     </el-aside>
 
-    <el-container>
+    <el-container class="app-body">
       <el-header class="app-header">
         <div class="header-left">
           <el-breadcrumb separator="/">
@@ -220,6 +220,7 @@ onMounted(loadSession)
 html, body, #app {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   font-family: var(--rpt-font-sans);
   font-size: var(--rpt-text-body);
   line-height: var(--rpt-leading-body);
@@ -228,6 +229,13 @@ html, body, #app {
 }
 .app-shell {
   height: 100vh;
+  overflow: hidden;
+}
+.app-body {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 .app-aside {
   background: var(--rpt-bg-sidebar);
@@ -316,6 +324,7 @@ html, body, #app {
   color: var(--rpt-text-muted);
 }
 .app-main {
+  min-height: 0;
   padding: var(--rpt-space-4);
   overflow-y: auto;
   overscroll-behavior: contain;

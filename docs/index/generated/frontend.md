@@ -71,7 +71,7 @@
 ### frontend/src/domains/fill/components/BlockToolbar.vue
 
 - 函数：`readFilter`、`enumOptions`
-- 计算属性：`siblingCompIds`
+- 计算属性：`hasExtraFilters`、`visibleQueryableFields`、`hiddenFilledFilterCount`、`siblingCompIds`
 
 ### frontend/src/domains/fill/components/FetchDialog.vue
 
@@ -188,8 +188,12 @@
 
 ### frontend/src/domains/query/components/QueryMaterialPanel.vue
 
-- 函数：`enumOptions`、`modePlaceholder`、`initFromDetail`、`queryRequest`、`executeQuery`、`resetFilters`、`onSwitchBlock`、`onSingleOrgChange`、`onMultiOrgChange`、`exportExcel`、`exportCsv`
-- 计算属性：`queryBlocks`、`activeBlock`、`allowMultiOrg`、`multiOrgMode`、`queryableFields`、`exportAllFlag`
+- 函数：`enumOptions`、`modePlaceholder`、`clearDraftFilters`、`initFromDetail`、`queryRequest`、`executeQuery`、`submitQuery`、`resetFilters`、`onSwitchBlock`、`onSingleOrgChange`、`onMultiOrgChange`、`exportExcel`、`exportCsv`
+- 计算属性：`queryBlocks`、`activeBlock`、`siblingInstances`、`siblingCompIds`、`allowMultiOrg`、`multiOrgMode`、`queryableFields`、`activeFixedParams`、`hasExtraFilters`、`visibleQueryableFields`、`hiddenFilledFilterCount`、`activeFilterCount`、`filtersDirty`、`exportAllFlag`、`tableMaxHeight`
+
+### frontend/src/domains/query/queryPanelState.ts
+
+- 函数：`resolveQueryCompIds`、`resolveQueryResetAction`、`countQueryActiveFilters`、`isQueryFiltersDirty`、`normalizeQueryFilters`、`computeQueryTableMaxHeight`
 
 ### frontend/src/domains/task/views/BindingSettingView.vue
 

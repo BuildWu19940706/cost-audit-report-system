@@ -369,6 +369,7 @@
 | `backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` | `exportQueryCsv` | — |
 | `frontend/src/domains/query/api.ts` | `csv` | AT87 |
 | `frontend/src/domains/query/api.ts` | `queryApi` | M11 |
+| `frontend/src/domains/query/components/QueryMaterialPanel.vue` | `?` | AT71 |
 
 ## task-scope
 

@@ -361,7 +361,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       offset += 68
     }
     if (valResult.value) offset += 48
-    return `calc(100vh - ${offset}px)`
+    return `max(320px, calc(100vh - ${offset}px))`
   })
 
   function isBlockingIssue(severity?: string): boolean {

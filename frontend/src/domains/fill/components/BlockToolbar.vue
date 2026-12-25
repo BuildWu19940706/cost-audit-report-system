@@ -169,7 +169,7 @@
     >
       <!-- @feature fill-workspace @rule AT91 -->
       <el-form inline size="small" @submit.prevent="emit('query-detail')">
-        <el-form-item v-for="f in queryableFields" :key="f.fieldCode" :label="f.fieldName || f.fieldCode">
+        <el-form-item v-for="f in visibleQueryableFields" :key="f.fieldCode" :label="f.fieldName || f.fieldCode">
           <template v-if="f.queryMode === 'RANGE'">
             <el-input
               :model-value="readFilter(f.fieldCode + '_min')"
@@ -218,6 +218,19 @@
             查询
           </el-button>
           <el-button size="small" @click="emit('reset-filters')">重置筛选</el-button>
+          <el-button
+            v-if="hasExtraFilters"
+            size="small"
+            text
+            type="primary"
+            :aria-expanded="expandAllFilters"
+            @click="expandAllFilters = !expandAllFilters"
+          >
+            {{ expandAllFilters ? '收起更多' : `展开全部(${queryableFields.length})` }}
+            <span v-if="!expandAllFilters && hiddenFilledFilterCount" class="filter-count-dot">
+              {{ hiddenFilledFilterCount }}
+            </span>
+          </el-button>
           <span class="rpt-secondary filter-hit-hint">
             命中 <strong class="rpt-num-inline">{{ serverTotal }}</strong> 条<span v-if="filtersDirty">（条件已修改，点击查询生效）</span>
           </span>
@@ -228,7 +241,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { EnumDict, EnumOption } from '../../../shared/types'
 import type {
   BlockFixedParam,
@@ -295,6 +308,33 @@ const emit = defineEmits<{
   save: []
 }>()
 
+const DEFAULT_VISIBLE_FILTER_COUNT = 4
+const expandAllFilters = ref(false)
+watch(
+  () => props.block.blockKey,
+  () => {
+    expandAllFilters.value = false
+  }
+)
+
+const hasExtraFilters = computed(
+  () => props.queryableFields.length > DEFAULT_VISIBLE_FILTER_COUNT
+)
+const visibleQueryableFields = computed(() =>
+  expandAllFilters.value || !hasExtraFilters.value
+    ? props.queryableFields
+    : props.queryableFields.slice(0, DEFAULT_VISIBLE_FILTER_COUNT)
+)
+const hiddenFilledFilterCount = computed(() => {
+  if (expandAllFilters.value || !hasExtraFilters.value) return 0
+  return props.queryableFields.slice(DEFAULT_VISIBLE_FILTER_COUNT).filter((f) => {
+    if (f.queryMode === 'RANGE') {
+      return Boolean(readFilter(`${f.fieldCode}_min`).trim() || readFilter(`${f.fieldCode}_max`).trim())
+    }
+    return Boolean(readFilter(f.fieldCode).trim())
+  }).length
+})
+
 const siblingCompIds = computed(() => props.siblingInstances.map((s) => s.compId))
 
 function readFilter(key: string): string {
@@ -342,11 +382,14 @@ function enumOptions(code: string): EnumOption[] {
   margin-bottom: var(--rpt-space-2);
 }
 .detail-filter-bar {
-  padding: 10px 12px 0;
+  padding: 10px 12px 2px;
   margin-bottom: var(--rpt-space-2);
   background: var(--rpt-bg-subtle);
   border: 1px solid var(--rpt-border-default);
   border-radius: var(--rpt-radius-md);
+}
+.detail-filter-bar :deep(.el-form-item) {
+  margin-bottom: 8px;
 }
 .range-sep {
   margin: 0 4px;
