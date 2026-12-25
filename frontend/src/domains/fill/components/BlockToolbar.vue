@@ -2,11 +2,6 @@
   <div class="block-toolbar-wrap">
     <div class="block-toolbar">
       <div class="block-controls">
-        <span class="rpt-section-title">{{ block.blockName }}</span>
-        <el-tag size="small" type="info" effect="plain" class="rpt-num-inline">
-          {{ serverTotal }} 行
-        </el-tag>
-
         <template v-if="allowMultiOrg">
           <el-select
             :model-value="selectedCompIds"

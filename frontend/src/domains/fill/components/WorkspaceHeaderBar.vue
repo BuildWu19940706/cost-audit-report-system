@@ -6,30 +6,13 @@
         <span class="rpt-section-title">{{ detail.materialName }}</span>
         <el-tag size="small" type="primary" effect="plain">{{ detail.sourceCompName }}</el-tag>
 
-        <el-select
-          v-if="detail.template?.blocks?.length"
-          :model-value="activeBlockKey"
-          size="small"
-          aria-label="切换数据块"
-          class="ws-block-select"
-          :disabled="detail.template.blocks.length === 1"
-          @change="(v: string) => emit('change-block', v)"
-        >
-          <el-option
-            v-for="b in detail.template.blocks"
-            :key="b.blockKey"
-            :value="b.blockKey"
-            :label="`${b.blockName} (${detail.blockRowCounts?.[b.blockKey] ?? 0} 行)`"
-          />
-        </el-select>
-
         <!-- @feature fill-workspace @rule AT84 -->
         <el-select
           v-if="detail.periods?.length"
           :model-value="activePeriodKey"
           size="small"
           aria-label="切换期间"
-          class="ws-block-select"
+          class="ws-period-select"
           :disabled="detail.periods.length === 1"
           @change="(v: string) => emit('change-period', v)"
         >
@@ -187,7 +170,6 @@ import type { MaterialDetail } from '../types'
 
 defineProps<{
   detail: MaterialDetail
-  activeBlockKey: string
   activePeriodKey: string
   dirty: boolean
   validating: boolean
@@ -207,7 +189,6 @@ defineProps<{
 
 const emit = defineEmits<{
   'go-back': []
-  'change-block': [blockKey: string]
   'change-period': [periodKey: string]
   validate: []
   'open-export': []
@@ -247,7 +228,7 @@ function formatTime(value: string | number | null): string {
   padding-bottom: var(--rpt-space-2);
   border-bottom: 1px solid var(--rpt-border-default);
 }
-.ws-block-select {
+.ws-period-select {
   width: 230px;
 }
 .ws-rev-meta {

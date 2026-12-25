@@ -31,9 +31,13 @@ files:
   - frontend/src/domains/fill/composables/useWorkspaceExport.test.ts
   - frontend/src/domains/fill/composables/useFetchExecution.ts
   - frontend/src/domains/fill/composables/useMaterialWorkspace.ts
+  - frontend/src/domains/fill/composables/blockTabMeta.ts
+  - frontend/src/domains/fill/composables/blockTabMeta.test.ts
   - frontend/src/domains/fill/composables/errorMessage.ts
   - frontend/src/domains/fill/components/WorkspaceHeaderBar.vue
+  - frontend/src/domains/fill/components/BlockTabsBar.vue
   - frontend/src/domains/fill/components/BlockToolbar.vue
+  - frontend/src/domains/fill/components/ValidationSummary.vue
   - frontend/src/domains/fill/components/FetchDialog.vue
   - frontend/src/domains/fill/components/AggregateDialog.vue
   - frontend/src/domains/fill/components/ImportExcelDialog.vue
@@ -109,7 +113,11 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - `WorkspaceQueryController#getMultiOrgData` 接收单位、块、期间、筛选及分页参数。`WorkspaceQueryService#loadMultiOrgFilteredRows`校验管辖范围，用字段的 EQ、LIKE、RANGE 策略过滤各单位行后再分页。
 - MultiOrgBlockViewAndExportTest 与 WorkspaceQueryProjectionSeamTest 验证跨单位分页、来源、只读零 DML 及越权拒绝。
 
-顶部下拉框显示块名及行数，切块前确认是否放弃未保存修改。顶部办理整表校验、导出、状态及审批。块工具栏集中单位选择、保存、计算、取数、汇总、本块文件及行操作。
+## 数据块选项卡（F01 / AT71）
+
+- 主卡片表格上方由 `BlockTabsBar.vue` 按绑定顺序展示线条型选项卡，单块也可见。顶部保留期间选择、整表校验、导出、状态及审批。块工具栏集中单位选择、筛选、保存、计算、取数、汇总、本块文件及行操作（不再重复展示块名与左侧行数标签，多单位/分页总条数由底部分页条与筛选命中提示展示）。
+- `blockTabMeta.ts#buildBlockTabs` 读取主单位行数（查询块省略）、不完整和待更新状态，当前块有草稿时显示橙点。按块统计整表校验问题，有阻断标红，仅警告标黄。无块标识的问题只进整表摘要，切换期间清除旧校验结果。
+- `createBlockTabGuard` 在 `before-leave` 内拦截忙碌和重复点击，草稿确认后复核请求代次，再由 `loadDetail` 恢复单位选择并更新工作台上下文。高亮只跟随详情的 `activeBlockKey`。外部回写也会触发钩子，目标已是当前块时须优先放行，否则会拦截校验定位。回归见 `blockTabMeta.test.ts`。
 
 关闭手动新增时，手动保存只允许更新或删除当前实例、本块、本期的已有记录，含新增行的整批请求被拒绝。JSON 和 ENTITY 均执行此检查；取数、汇总、计算及允许的 Excel 导入沿用各自的写入规则。DetailManualAddControlTest 覆盖两种存储。
 
@@ -191,6 +199,8 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 预置资产名称、分区行、未使用位置及零值见 F11～13、AT29～32。实体字段长度精度及编报单位和业务单位的区别见 AT37、39。
 
 ## 变更历史
+
+- [CR-024 工作台数据块选项卡切换](../../changes/CR-024-工作台数据块选项卡切换.md)　按块显示主单位行数和状态，切换时保护未保存草稿。
 
 - [CR-022 模板动态导出与空表声明](../../changes/CR-022-模板动态导出与空表声明.md)　空报须先声明无相关业务，部分块为空不影响其他数据随整表办理。
 

@@ -64,6 +64,10 @@
 - 函数：`buildChoices`、`applyDefaultPeriodToSplits`、`onConfirm`
 - 计算属性：`sharedSplitPeriodOptions`、`hasSplitItems`、`missingSplitPeriod`
 
+### frontend/src/domains/fill/components/BlockTabsBar.vue
+
+- 计算属性：`tabs`
+
 ### frontend/src/domains/fill/components/BlockToolbar.vue
 
 - 函数：`readFilter`、`enumOptions`
@@ -93,6 +97,14 @@
 - 引用组件：`JobProgressBar ← ../../../shared/ui/JobProgressBar.vue`
 - 函数：`nodeBadgeClass`、`formatTime`
 
+### frontend/src/domains/fill/composables/blockTabMeta.test.ts
+
+- 函数：`setupGuard`
+
+### frontend/src/domains/fill/composables/blockTabMeta.ts
+
+- 函数：`buildBlockTabs`、`createBlockTabGuard`
+
 ### frontend/src/domains/fill/composables/errorMessage.ts
 
 - 函数：`getErrorMessage`
@@ -113,8 +125,8 @@
 
 ### frontend/src/domains/fill/composables/useMaterialWorkspace.ts
 
-- 函数：`useMaterialWorkspace`、`rowProxyFillBlocked`、`canModifySourceRows`、`updateDetailFilter`、`clearDetailFilters`、`parseDecimalParts`、`compareDecimalStrings`、`filterDetailRows`、`isBlockingIssue`、`buildMultiOrgParams`、`runAction`、`fetchMergedPage`、`loadDetail`、`retryDetail`、`onSelectBlockChange`、`onPeriodChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`resetDetailFilters`、`onDetailPageChange`、`onDetailPageSizeChange`、`onCellPatch`、`onBulkPatch`、`onPasteOutcome`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`undoDraft`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`openFetchDialog`、`handleFetchPreview`、`handleFetchCommit`、`handleExportExcel`、`handleExportCsv`、`openNoBusinessDialog`、`confirmNoBusiness`、`toggleFreeze`、`reviewCopiedAgg`、`openApprovalDialog`、`handleSubmitMaterial`、`handleReopenMaterial`、`handleWithdraw`、`handleAggExecuted`、`handleImportCommitted`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
-- 计算属性：`relUnitGid`、`activeBlock`、`isActiveJobForCurrentContext`、`currentContextActiveJob`、`currentContextIsPollingJob`、`currentContextJobStatus`、`currentContextJobState`、`currentContextJobError`、`workspaceBusy`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`multiOrgReadOnly`、`siblingCompIds`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`activePeriodLabel`、`queryableFields`、`activeFilterCount`、`filteredRows`、`workspaceTableMaxHeight`、`valBlockingCount`、`activeBlockIssueMap`
+- 函数：`useMaterialWorkspace`、`rowProxyFillBlocked`、`canModifySourceRows`、`updateDetailFilter`、`clearDetailFilters`、`parseDecimalParts`、`compareDecimalStrings`、`filterDetailRows`、`isBlockingIssue`、`buildMultiOrgParams`、`runAction`、`fetchMergedPage`、`loadDetail`、`retryDetail`、`onPeriodChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`resetDetailFilters`、`onDetailPageChange`、`onDetailPageSizeChange`、`onCellPatch`、`onBulkPatch`、`onPasteOutcome`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`undoDraft`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`openFetchDialog`、`handleFetchPreview`、`handleFetchCommit`、`handleExportExcel`、`handleExportCsv`、`openNoBusinessDialog`、`confirmNoBusiness`、`toggleFreeze`、`reviewCopiedAgg`、`openApprovalDialog`、`handleSubmitMaterial`、`handleReopenMaterial`、`handleWithdraw`、`handleAggExecuted`、`handleImportCommitted`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
+- 计算属性：`relUnitGid`、`activeBlockKey`、`activeBlock`、`isActiveJobForCurrentContext`、`currentContextActiveJob`、`currentContextIsPollingJob`、`currentContextJobStatus`、`currentContextJobState`、`currentContextJobError`、`workspaceBusy`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`multiOrgReadOnly`、`siblingCompIds`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`activePeriodLabel`、`queryableFields`、`activeFilterCount`、`filteredRows`、`workspaceTableMaxHeight`、`valBlockingCount`、`activeBlockIssueMap`
 
 ### frontend/src/domains/fill/composables/useWorkspaceContext.test.ts
 
@@ -141,7 +153,7 @@
 
 ### frontend/src/domains/fill/views/MaterialWorkspaceView.vue
 
-- 引用组件：`AggregateDialog ← ../components/AggregateDialog.vue`、`ApprovalDialog ← ../components/ApprovalDialog.vue`、`BlockToolbar ← ../components/BlockToolbar.vue`、`ExportDialog ← ../components/ExportDialog.vue`、`FetchDialog ← ../components/FetchDialog.vue`、`ImportExcelDialog ← ../components/ImportExcelDialog.vue`、`NoBusinessDialog ← ../components/NoBusinessDialog.vue`、`ValidationDrawer ← ../components/ValidationDrawer.vue`、`WorkspaceHeaderBar ← ../components/WorkspaceHeaderBar.vue`
+- 引用组件：`AggregateDialog ← ../components/AggregateDialog.vue`、`ApprovalDialog ← ../components/ApprovalDialog.vue`、`BlockTabsBar ← ../components/BlockTabsBar.vue`、`BlockToolbar ← ../components/BlockToolbar.vue`、`ExportDialog ← ../components/ExportDialog.vue`、`FetchDialog ← ../components/FetchDialog.vue`、`ImportExcelDialog ← ../components/ImportExcelDialog.vue`、`NoBusinessDialog ← ../components/NoBusinessDialog.vue`、`ValidationDrawer ← ../components/ValidationDrawer.vue`、`ValidationSummary ← ../components/ValidationSummary.vue`、`WorkspaceHeaderBar ← ../components/WorkspaceHeaderBar.vue`
 - 函数：`onWorkspaceOrgMultiChange`、`runCalc`、`openFetchDialog`、`openAggDialog`、`exportCsv`
 
 ### frontend/src/domains/job/api.ts

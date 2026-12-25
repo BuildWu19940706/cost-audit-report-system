@@ -52,6 +52,8 @@ T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQuery
 
 ## 规则、落点与易错点
 
+- `QueryMaterialPanel.vue` 在主卡片筛选区上方按绑定顺序展示查询块选项卡，单块也显示，零块隐藏。页签只展示块名，实时行数以查询结果为准。
+
 - `QueryReportService#executeMaterialQuery` 从 `OOS_PC_SOURCE_IND_REL_UNIT` 对应的实例上下文校验查询类型、管辖单位和多选开关。`executeTemplateQuery` 按模板版本执行，检查查询菜单。`exportQueryCsvToTempFile` 实现受控全量流式 CSV 导出（默认上限 `report.query.csv-max-rows: 50000`，超限立即中止抛 `VALIDATION_ERROR` 禁止静默少行）。
 - `QueryReportController#searchQueryReport` 调用 `ExternalFetchAdapter` 的 `fetchPage` 并强制约束管辖单位范围。资料导出由 `ExportWorkbookUseCase#exportQueryReport` 生成。接口失败、超出分页或行数上限时检查查询条件。
 - `WorkspaceQueryProjection` 登记受控只读 SQL 投影，强制经 `OrgPort` 做管辖单位过滤，零 DML；`WorkspaceQueryService` 复用 `ApprovalFacade` 与 `TemplateFacade` 唯一口径，严禁依赖 `module.fill` 或 `module.task`。
@@ -65,6 +67,8 @@ T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQuery
 相关流程见 [write-guard](write-guard.md)、[excel-io](excel-io.md)、[fill-workspace](fill-workspace.md)。调用方见 [API 索引](../generated/api.md)。
 
 ## 变更历史
+
+[CR-024 工作台数据块选项卡切换](../../changes/CR-024-工作台数据块选项卡切换.md)　只读查询单块也展示选项卡。
 
 [CR-013](../../changes/CR-013-查询匹配方式词表统一.md)。
 

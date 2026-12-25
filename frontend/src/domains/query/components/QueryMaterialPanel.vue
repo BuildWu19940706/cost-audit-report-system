@@ -75,7 +75,7 @@
     <!-- 查询主卡片 -->
     <el-card shadow="never" class="query-card">
       <el-tabs
-        v-if="queryBlocks.length > 1"
+        v-if="queryBlocks.length > 0"
         :model-value="activeBlockKey"
         class="query-block-tabs"
         @tab-change="onSwitchBlock"
@@ -132,7 +132,7 @@
           :enums="meta.enums"
           :selectable="!!result.queryConfig?.multiple"
           :show-org-column="multiOrgMode"
-          max-height="calc(100vh - 360px)"
+          max-height="calc(100vh - 408px)"
         />
         <div v-else-if="!loading" class="rpt-empty">
           <p class="rpt-empty-title">暂无查询结果</p>
@@ -355,7 +355,7 @@ watch(
 .query-multi-alert {
   margin-top: var(--rpt-space-2);
 }
-.query-block-tabs {
+.query-block-tabs :deep(.el-tabs__header) {
   margin-bottom: var(--rpt-space-2);
 }
 .query-filter-panel {

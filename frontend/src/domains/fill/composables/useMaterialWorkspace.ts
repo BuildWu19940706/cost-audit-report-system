@@ -38,6 +38,7 @@ import type {
   ValidateResponse,
   WorkspaceExportMode
 } from '../types.ts'
+import { createBlockTabGuard } from './blockTabMeta.ts'
 import { getErrorMessage } from './errorMessage.ts'
 import { useBlockDraft } from './useBlockDraft.ts'
 import { isAsyncJobForContext, useFetchExecution } from './useFetchExecution.ts'
@@ -65,7 +66,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   const detail = ref<MaterialDetail | null>(null)
   const loadingDetail = ref(true)
   const loadError = ref('')
-  const activeBlockKey = ref('')
+  const activeBlockKey = computed(() => detail.value?.activeBlockKey ?? '')
   const activePeriodKey = ref('')
 
   const savingBlock = ref(false)
@@ -422,7 +423,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   )
 
   const workspaceTableMaxHeight = computed(() => {
-    let offset = 376
+    let offset = 376 + 48 // 选项卡 40px + 下间距 8px
     if (activeBlock.value?.reportInfo?.instructions) offset += 44
     if (
       activeBlock.value?.tableType === 'DETAIL' &&
@@ -565,7 +566,6 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       }
 
       detail.value = res
-      activeBlockKey.value = res.activeBlockKey
       activePeriodKey.value = res.periodKey
 
       const remembered = blockOrgSelections.value[res.activeBlockKey]
@@ -638,17 +638,24 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     return loadDetail(...retryParams)
   }
 
-  async function onSelectBlockChange(nextBlockKey: string): Promise<void> {
-    if (nextBlockKey === activeBlockKey.value) return
-    if (draft.isDirty.value && !(await contextStore.confirmLeaveIfDirty('切换数据块'))) return
-    clearDetailFilters()
-    await loadDetail(nextBlockKey)
-  }
+  // @feature fill-workspace @rule AT71
+  const onSelectBlockChange = createBlockTabGuard({
+    activeBlockKey,
+    busy: workspaceBusy,
+    dirty: draft.isDirty,
+    context: wsContext,
+    confirmLeave: () => contextStore.confirmLeaveIfDirty('切换数据块'),
+    select: (key) => {
+      clearDetailFilters()
+      return loadDetail(key)
+    }
+  })
 
   async function onPeriodChange(nextPeriodKey: string): Promise<void> {
     if (!nextPeriodKey || nextPeriodKey === activePeriodKey.value) return
     if (!(await contextStore.confirmLeaveIfDirty('切换期间'))) return
     activePeriodKey.value = nextPeriodKey
+    valResult.value = null
     clearDetailFilters()
     await loadDetail(activeBlockKey.value, 1)
   }
@@ -1214,7 +1221,6 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     if (target?.blockKey) blockOrgSelections.value[target.blockKey] = [target.compId]
     selectedWorkspaceCompIds.value = []
     detail.value = null
-    activeBlockKey.value = ''
     valResult.value = null
     valDrawerVisible.value = false
     fetchExec.clearPreview()

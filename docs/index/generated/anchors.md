@@ -318,7 +318,13 @@
 | `frontend/src/domains/fill/api.ts` | `saveBlock` | AT09 |
 | `frontend/src/domains/fill/api.ts` | `saveMultiOrgBlock` | AT73 |
 | `frontend/src/domains/fill/api.ts` | `setBusinessState` | AT65 |
+| `frontend/src/domains/fill/components/BlockTabsBar.vue` | `?` | AT71 |
+| `frontend/src/domains/fill/components/ValidationSummary.vue` | `?` | AT71 |
 | `frontend/src/domains/fill/components/WorkspaceHeaderBar.vue` | `?` | AT84 |
+| `frontend/src/domains/fill/composables/blockTabMeta.test.ts` | `test` | AT71 |
+| `frontend/src/domains/fill/composables/blockTabMeta.ts` | `buildBlockTabs` | AT71 |
+| `frontend/src/domains/fill/composables/blockTabMeta.ts` | `createBlockTabGuard` | AT71 |
+| `frontend/src/domains/fill/composables/useMaterialWorkspace.ts` | `createBlockTabGuard` | AT71 |
 | `frontend/src/domains/fill/views/DataCompileView.vue` | `isSplitPeriodMaterial` | AT84 |
 | `frontend/src/domains/task/views/BindingSettingView.vue` | `?` | AT84 |
 

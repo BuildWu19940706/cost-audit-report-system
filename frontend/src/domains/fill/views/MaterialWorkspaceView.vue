@@ -14,7 +14,6 @@
   <div v-else-if="ws.detail.value" :inert="ws.workspaceBusy.value" class="workspace-page">
     <WorkspaceHeaderBar
       :detail="ws.detail.value"
-      :active-block-key="ws.activeBlockKey.value"
       :active-period-key="ws.activePeriodKey.value"
       :dirty="ws.draft.isDirty.value"
       :validating="ws.validating.value"
@@ -31,7 +30,6 @@
       :async-job-state="ws.currentContextJobState.value"
       :is-polling-job="ws.currentContextIsPollingJob.value"
       @go-back="ws.goBack"
-      @change-block="ws.onSelectBlockChange"
       @change-period="ws.onPeriodChange"
       @validate="ws.runValidate"
       @open-export="ws.exportDialogVisible.value = true"
@@ -45,6 +43,12 @@
     />
 
     <el-card shadow="never" class="ws-body-card">
+      <BlockTabsBar
+        :detail="ws.detail.value"
+        :dirty="ws.draft.isDirty.value"
+        :issues="ws.valResult.value?.issues"
+        :before-leave="ws.onSelectBlockChange"
+      />
       <BlockToolbar
         v-if="ws.activeBlock.value"
         :block="ws.activeBlock.value"
@@ -152,25 +156,12 @@
         <span v-else class="rpt-muted">支持 Tab / Enter 移动单元格、Excel 区域粘贴、Ctrl+Z 撤销、Ctrl+S 保存</span>
       </div>
 
-      <div
+      <ValidationSummary
         v-if="ws.valResult.value"
-        class="val-summary-bar"
-        :class="{ 'has-err': !ws.valResult.value.passed, 'has-warn': ws.valResult.value.passed && ws.valResult.value.issueCount > 0 }"
-        role="status"
-        aria-live="polite"
-      >
-        <span v-if="ws.valResult.value.passed && !ws.valResult.value.issueCount">
-          ✓ 整表校验通过（修订 #{{ ws.valResult.value.dataRev }}）
-        </span>
-        <span v-else-if="ws.valResult.value.passed">
-          校验通过，存在 <strong>{{ ws.valResult.value.issueCount }}</strong> 项警告提示。
-          <el-button link type="warning" size="small" @click="ws.valDrawerVisible.value = true">查看警告明细</el-button>
-        </span>
-        <span v-else>
-          校验未通过：共 <strong>{{ ws.valResult.value.issueCount }}</strong> 项问题（含 <strong>{{ ws.valBlockingCount.value }}</strong> 项阻断）。
-          <el-button link type="danger" size="small" @click="ws.valDrawerVisible.value = true">查看并定位全部问题</el-button>
-        </span>
-      </div>
+        :result="ws.valResult.value"
+        :blocking-count="ws.valBlockingCount.value"
+        @open="ws.valDrawerVisible.value = true"
+      />
     </el-card>
 
     <!-- 6 个按需弹窗 + 1 个校验溯源抽屉（严格 v-if 按需挂载） -->
@@ -272,12 +263,14 @@ import { ReportGrid } from '../../../shared/report-grid'
 import { QueryMaterialPanel } from '../../query'
 import AggregateDialog from '../components/AggregateDialog.vue'
 import ApprovalDialog from '../components/ApprovalDialog.vue'
+import BlockTabsBar from '../components/BlockTabsBar.vue'
 import BlockToolbar from '../components/BlockToolbar.vue'
 import ExportDialog from '../components/ExportDialog.vue'
 import FetchDialog from '../components/FetchDialog.vue'
 import ImportExcelDialog from '../components/ImportExcelDialog.vue'
 import NoBusinessDialog from '../components/NoBusinessDialog.vue'
 import ValidationDrawer from '../components/ValidationDrawer.vue'
+import ValidationSummary from '../components/ValidationSummary.vue'
 import WorkspaceHeaderBar from '../components/WorkspaceHeaderBar.vue'
 import { useMaterialWorkspace, type ReportGridExposed } from '../composables/useMaterialWorkspace'
 
@@ -303,7 +296,4 @@ function exportCsv() { return ws.handleExportCsv() }
 .legend-swatch.is-agg { background: #f0fdf4; border-color: #16a34a; }
 .legend-swatch.is-override { background: #fffbeb; border-color: #d97706; }
 .legend-swatch.is-readonly { background: #f1f5f9; border-color: #cbd5e1; }
-.val-summary-bar { margin-top: var(--rpt-space-2); padding: var(--rpt-space-2) var(--rpt-space-3); border-radius: var(--rpt-radius-md); font-size: var(--rpt-text-body); background: var(--rpt-status-normal-bg); color: var(--rpt-status-normal-text); border: 1px solid var(--rpt-status-normal-border); }
-.val-summary-bar.has-err { background: var(--rpt-status-exceed-bg); color: var(--rpt-status-exceed-text); border-color: var(--rpt-status-exceed-border); }
-.val-summary-bar.has-warn { background: var(--rpt-status-warning-bg); color: var(--rpt-status-warning-text); border-color: var(--rpt-status-warning-border); }
 </style>

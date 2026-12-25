@@ -225,7 +225,7 @@
 | AT68 | 填报页按块选择单位及合并查询 | fill-workspace, query-material, template-designer | 5 | ❌ |
 | AT69 | 填报页合并导出 | excel-io | 1 | ❌ |
 | AT70 | 独立控制明细块的手动新增和标准回导 | excel-io, fill-workspace, template-designer | 3 | ❌ |
-| AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 6 | ❌ |
+| AT71 | 工作台块切换与单块标准文件回导 | excel-io, fill-workspace | 11 | ❌ |
 | AT72 | 明细块三态Excel导入策略与隐藏主键覆盖更新 | excel-io, fill-workspace, template-designer | 9 | ❌ |
 | AT73 | 多单位协同修改删除与统一覆盖回导 | excel-io, fill-workspace | 6 | WriteGuardHttpSeamTest#setupMaterial |
 | AT74 | 维度汇总参与字段统一fieldKey映射、指定行重算精确排除与废止明细物理归集 | aggregate | 2 | UnitAggregationSeamTest#dimensionAggregationMapsFieldKeyAndPreservesBaseRowsUnderSpecifiedItemRecalc |
