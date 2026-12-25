@@ -40,7 +40,7 @@ import type {
 } from '../types.ts'
 import { getErrorMessage } from './errorMessage.ts'
 import { useBlockDraft } from './useBlockDraft.ts'
-import { useFetchExecution } from './useFetchExecution.ts'
+import { isAsyncJobForContext, useFetchExecution } from './useFetchExecution.ts'
 import { useWorkspaceContext } from './useWorkspaceContext.ts'
 import { useWorkspaceExport } from './useWorkspaceExport.ts'
 
@@ -108,6 +108,26 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   const wsContext = useWorkspaceContext({ relUnitGid: relUnitGid.value })
   const exporter = useWorkspaceExport()
   const fetchExec = useFetchExecution()
+
+  // D-07：仅当异步取数作业归属当前工作台上下文时才透传展示进度条，避免切单位/切块残留误导
+  const isActiveJobForCurrentContext = computed(() =>
+    isAsyncJobForContext(fetchExec.originWorkspaceKey.value, wsContext.getWorkspaceKey())
+  )
+  const currentContextActiveJob = computed(() =>
+    isActiveJobForCurrentContext.value ? fetchExec.activeJob.value : null
+  )
+  const currentContextIsPollingJob = computed(
+    () => isActiveJobForCurrentContext.value && fetchExec.isPollingJob.value
+  )
+  const currentContextJobStatus = computed(() =>
+    isActiveJobForCurrentContext.value ? fetchExec.jobStatus.value : ('IDLE' as const)
+  )
+  const currentContextJobState = computed(() =>
+    isActiveJobForCurrentContext.value ? fetchExec.jobState.value : ('PENDING' as const)
+  )
+  const currentContextJobError = computed(() =>
+    isActiveJobForCurrentContext.value ? fetchExec.jobError.value : ''
+  )
 
   const draft = useBlockDraft({
     dirtyGuard: {
@@ -273,7 +293,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     if (!multiOrgReadOnly.value) return '标准Excel回导'
     return activeBlock.value?.tableType === 'DETAIL'
       ? '标准Excel回导(多单位)'
-      : '标准Excel回导'
+      : '标准Excel回导(请切回单单位)'
   })
   const canShowBlankTemplate = computed(
     () =>
@@ -325,14 +345,16 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     Object.keys(detailFilters).forEach((k) => delete detailFilters[k])
   }
 
-  /** 纯字符串十进制比较（零 Number/parseFloat 转换，杜绝 >15 位金额精度丢失）。 */
+  /** 纯字符串十进制比较（零 Number/parseFloat 转换，杜绝 >15 位金额精度丢失；兼容 .5 / 100. 输入，D-16）。 */
   function parseDecimalParts(raw: unknown): { neg: boolean; intPart: string; fracPart: string } | null {
     const s = String(raw ?? '').trim().replace(/,/g, '')
-    const m = /^([+-])?(\d+)(?:\.(\d+))?$/.exec(s)
+    const m = /^([+-])?(?:(\d+)(?:\.(\d*))?|\.(\d+))$/.exec(s)
     if (!m) return null
     const neg = m[1] === '-'
-    const intPart = m[2].replace(/^0+(?=\d)/, '')
-    const fracPart = (m[3] || '').replace(/0+$/, '')
+    const rawInt = m[2] ?? '0'
+    const rawFrac = m[3] ?? m[4] ?? ''
+    const intPart = rawInt.replace(/^0+(?=\d)/, '')
+    const fracPart = rawFrac.replace(/0+$/, '')
     if (intPart === '0' && fracPart === '') {
       return { neg: false, intPart: '0', fracPart: '' }
     }
@@ -754,6 +776,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
         })
       )
       if (!isCurrent()) return false
+      draft.commitLocalSuccess()
       ElMessage.success(
         `多单位修改已保存（涉及 ${saved.affectedUnits ?? units.length} 家单位，更新 ${saved.upsertedCount ?? 0} 条 / 删除 ${saved.deletedCount ?? 0} 条）`
       )
@@ -773,12 +796,22 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     )
     if (!isCurrent()) return false
     detail.value.dataRev = saved.dataRev
+    draft.commitLocalSuccess()
     ElMessage.success('本块业务数据已保存')
     valResult.value = null
     return true
   }
 
   async function saveAndReload(isCurrent: () => boolean): Promise<boolean> {
+    if (!draft.isDirty.value) {
+      ElMessage.info('当前没有未保存的修改')
+      return await loadDetail(
+        activeBlockKey.value,
+        detailPageNum.value,
+        detailPageSize.value,
+        multiOrgReadOnly.value
+      )
+    }
     if (!(await persistCurrentBlock(isCurrent))) return false
     return await loadDetail(
       activeBlockKey.value,
@@ -786,6 +819,13 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       detailPageSize.value,
       multiOrgReadOnly.value
     )
+  }
+
+  function undoDraft(): void {
+    if (!canModifyRows.value || workspaceBusy.value) return
+    if (draft.undo()) {
+      ElMessage.info('已撤销上一步修改')
+    }
   }
 
   function saveCurrentBlock(): Promise<void> {
@@ -898,6 +938,9 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   // 弹窗操作
   function openFetchDialog(): void {
     fetchExec.clearPreview()
+    if (!fetchExec.isPollingJob.value) {
+      fetchExec.resetJobPoller()
+    }
     fetchDialogVisible.value = true
   }
 
@@ -1143,10 +1186,25 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   }
 
   function handleSaveShortcut(e: KeyboardEvent): void {
-    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return
-    e.preventDefault()
-    if (!e.repeat && canModifyRows.value && canShowSave.value && !workspaceBusy.value) {
-      void saveCurrentBlock()
+    if (!(e.ctrlKey || e.metaKey)) return
+    const key = e.key.toLowerCase()
+    if (key === 's') {
+      e.preventDefault()
+      if (!e.repeat && canModifyRows.value && canShowSave.value && !workspaceBusy.value) {
+        void saveCurrentBlock()
+      }
+      return
+    }
+    if (key === 'z' && !e.shiftKey) {
+      const target = e.target
+      const isEditingInput =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      if (!isEditingInput && !e.repeat && canModifyRows.value && draft.canUndo.value && !workspaceBusy.value) {
+        e.preventDefault()
+        undoDraft()
+      }
     }
   }
 
@@ -1159,6 +1217,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     activeBlockKey.value = ''
     valResult.value = null
     valDrawerVisible.value = false
+    fetchExec.clearPreview()
     fetchDialogVisible.value = false
     aggDialogVisible.value = false
     importDialogVisible.value = false
@@ -1250,6 +1309,12 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     activeBlockIssueMap,
     exporter,
     fetchExec,
+    isActiveJobForCurrentContext,
+    currentContextActiveJob,
+    currentContextIsPollingJob,
+    currentContextJobStatus,
+    currentContextJobState,
+    currentContextJobError,
     fetchDialogVisible,
     aggDialogVisible,
     importDialogVisible,
@@ -1277,6 +1342,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     onTableSelectionChange,
     batchDeleteSelectedRows,
     saveCurrentBlock,
+    undoDraft,
     runCalc,
     runValidate,
     jumpToIssue,

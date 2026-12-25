@@ -180,8 +180,8 @@
 </template>
 
 <script setup lang="ts">
-import { copy, type Draft } from '../composables/draft'
-import { watch, computed, ref } from 'vue'
+import { copy, isLocalFormPending, type Draft } from '../composables/draft'
+import { watch, computed, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { Field, Id, FetchPlan } from '../types'
 import type { FetchMappingRow } from '../../fetch/utils/fetchMapping'
@@ -192,7 +192,7 @@ import ResourceCatalog from './ResourceCatalog.vue'
 import { usePane, type PaneProps } from '../composables/usePane'
 
 const props = defineProps<PaneProps>()
-const emit = defineEmits<{ change: [draft: Draft], pending: [] }>()
+const emit = defineEmits<{ change: [draft: Draft], pending: [dirty: boolean] }>()
 const { editingVer, currentBlock, markDirty, confirmRemoval } = usePane(props, next => emit('change', next))
 const meta = useMetaStore()
 const apiResources = computed(() =>
@@ -264,12 +264,16 @@ function removeInvalidMappingRows() {
 // 9. 可视化取数方案 (D-13)
 const fetchIdx = ref(-1)
 const fetchForm = ref<FetchPlan | null>(null)
-// 仅选择已有记录不会使草稿变脏，编辑表单或新建时才纳入离开拦截。
+// 仅实际编辑当前表单字段时标记 pending；新建初始化或切选已有方案均恢复干净态（D-04/D-05）。
 let pending = false
 watch(fetchForm, (value, previous) => {
-  pending = !!value && (value === previous || fetchIdx.value < 0)
-  if (pending) emit('pending')
+  pending = isLocalFormPending(value, previous)
+  emit('pending', pending)
 }, { deep: true, flush: 'sync' })
+onUnmounted(() => {
+  pending = false
+  emit('pending', false)
+})
 
 function newFetchPlan() {
   fetchIdx.value = -1
@@ -336,6 +340,7 @@ function saveFetchPlanForm() {
   }
   if (plans.length && !plans.some((p) => p.isDefault)) plans[0].isDefault = true
   pending = false
+  emit('pending', false)
   markDirty()
   ElMessage.success('取数规则已写入草稿（请点击右上角保存草稿持久化）')
 }

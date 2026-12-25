@@ -66,33 +66,37 @@ public class EntityDataRepository {
      * 与 businessType 兜底以兼容历史块。目录被禁用时直接报错，不再静默回退。
      */
     public String resolveEntityTable(Map<String, Object> block) {
+        return resolveEntityTable(block, false);
+    }
+
+    public String resolveEntityTable(Map<String, Object> block, boolean allowDisabled) {
         Object resGidObj = block.get("resourceGid");
         if (resGidObj != null && !resGidObj.toString().isBlank()) {
-            long gid = Long.parseLong(resGidObj.toString());
+            long gid = Long.parseLong(resGidObj.toString().trim());
             Map<String, Object> catalog = templateService.findEntityCatalogByGid(gid).map(meta -> meta.toLegacyMap()).orElse(null);
             if (catalog != null) {
-                if (!Boolean.TRUE.equals(catalog.get("enabled"))) {
+                if (!allowDisabled && !Boolean.TRUE.equals(catalog.get("enabled"))) {
                     throw new BizException("ENTITY_CATALOG_DISABLED",
                             "实体目录 [" + gid + "] 已禁用（IS_ENABLED=0），该数据块不可填报、保存或发布");
                 }
-                return requireEntityTable(String.valueOf(catalog.get("table")));
+                return requireEntityTable(String.valueOf(catalog.get("table")), allowDisabled);
             }
             String legacy = legacyEntityTableByGid(gid);
-            if (legacy != null) return requireEntityTable(legacy);
+            if (legacy != null) return requireEntityTable(legacy, allowDisabled);
         }
         String bt = String.valueOf(block.getOrDefault("businessType", ""));
         String legacy = legacyEntityTableByBusinessType(bt);
-        if (legacy != null) return requireEntityTable(legacy);
+        if (legacy != null) return requireEntityTable(legacy, allowDisabled);
         throw new BizException("CONTEXT_MISMATCH", "无法识别实体数据块对应的物理表，请检查 resourceGid/businessType 配置: " + bt);
     }
 
     /** 表名格式 + information_schema 存在性校验，拒绝任何非目录登记的物理表。 */
-    private String requireEntityTable(String table) {
+    private String requireEntityTable(String table, boolean allowDisabled) {
         String normalized = table == null ? "" : table.trim().toUpperCase(Locale.ROOT);
         if (!ENTITY_TABLE_RE.matcher(normalized).matches()) {
             throw new BizException("CONTEXT_MISMATCH", "实体目录表名不合法: " + table);
         }
-        if (!catalog(normalized).enabled()) {
+        if (!allowDisabled && !catalog(normalized).enabled()) {
             throw new BizException("ENTITY_CATALOG_DISABLED", "实体目录已禁用: " + normalized);
         }
         Integer exists = jdbcTemplate.queryForObject(
@@ -157,18 +161,17 @@ public class EntityDataRepository {
         Integer total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(1) FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
                 Integer.class, relUnitGid, bk, periodKey);
-        List<Map<String, Object>> raw = jdbcTemplate.queryForList(
+        List<Map<String, Object>> raw = normalizeUpperKeys(jdbcTemplate.queryForList(
                 "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? ORDER BY CRE_TIME ASC, RECORD_KEY ASC LIMIT ? OFFSET ?",
-                relUnitGid, bk, periodKey, pageSize, offset);
+                relUnitGid, bk, periodKey, pageSize, offset));
         List<Map<String, Object>> fields = (List<Map<String, Object>>) block.get("fields");
-        requireColumns(table, fields.stream().map(f -> String.valueOf(f.getOrDefault("storagePath",
-                f.get("fieldCode"))).toUpperCase(Locale.ROOT)).toList());
+        requireColumns(table, fields.stream().map(EntityDataRepository::entityColumn).toList());
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> r : raw) {
             Map<String, Object> values = new LinkedHashMap<>();
             for (Map<String, Object> f : fields) {
                 String code = String.valueOf(f.get("fieldCode"));
-                String col = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
+                String col = entityColumn(f);
                 if (r.containsKey(col)) {
                     values.put(code, r.get(col));
                 }
@@ -184,6 +187,31 @@ public class EntityDataRepository {
             rows.add(m);
         }
         return Map.of("rows", rows, "total", total == null ? 0 : total, "pageNum", page, "page", page, "pageSize", pageSize);
+    }
+
+    /** 实体字段物理列名：优先非空白 storagePath，缺省回退 fieldCode。 */
+    private static String entityColumn(Map<String, Object> field) {
+        Object sp = field.get("storagePath");
+        String col = (sp != null && !sp.toString().isBlank())
+                ? sp.toString()
+                : String.valueOf(field.get("fieldCode"));
+        return col.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /** 将 SELECT * 结果集的每行列名统一归一化为 Locale.ROOT 大写，兼容 openGauss/PG 小写列名返回。 */
+    private static List<Map<String, Object>> normalizeUpperKeys(List<Map<String, Object>> rows) {
+        if (rows == null || rows.isEmpty()) return List.of();
+        List<Map<String, Object>> normalized = new ArrayList<>(rows.size());
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : r.entrySet()) {
+                if (entry.getKey() != null) {
+                    copy.put(entry.getKey().toUpperCase(Locale.ROOT), entry.getValue());
+                }
+            }
+            normalized.add(copy);
+        }
+        return normalized;
     }
 
     /** 按列名忽略大小写读取行值（H2 与大写化的 openGauss 列标签差异）。 */
@@ -203,8 +231,7 @@ public class EntityDataRepository {
         String bk = String.valueOf(block.get("blockKey"));
         String table = resolveEntityTable(block);
         String pkCol = resolveEntityPk(table);
-        requireColumns(table, fields.stream().map(f -> String.valueOf(f.getOrDefault("storagePath",
-                f.get("fieldCode"))).toUpperCase(Locale.ROOT)).toList());
+        requireColumns(table, fields.stream().map(EntityDataRepository::entityColumn).toList());
         int upserted = 0;
         int deleted = 0;
 
@@ -247,7 +274,7 @@ public class EntityDataRepository {
             for (Map<String, Object> f : fields) {
                 String code = String.valueOf(f.get("fieldCode"));
                 if (!values.containsKey(code)) continue;
-                String phys = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
+                String phys = entityColumn(f);
                 if (sysCols.contains(phys)) continue;
                 if (!physicalCols.contains(phys)) {
                     throw new BizException("SCHEMA_MISMATCH",
@@ -265,7 +292,7 @@ public class EntityDataRepository {
                 Map<String, Object> exRow = existed.get(0);
                 for (Map<String, Object> f : fields) {
                     String code = String.valueOf(f.get("fieldCode"));
-                    String phys = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase();
+                    String phys = entityColumn(f);
                     Object rawOld = readColumnIgnoreCase(exRow, phys);
                     if ("BOOLEAN".equals(cellDataType(f, null)) && rawOld != null) {
                         Boolean parsedOld = tryParseBooleanFlag(rawOld);
@@ -397,8 +424,8 @@ public class EntityDataRepository {
     public List<String> copyEntityRows(long source, long target, long version, Map<String, Object> block) {
         String table = resolveEntityTable(block);
         String pk = resolveEntityPk(table);
-        var rows = jdbcTemplate.queryForList("SELECT * FROM " + table +
-                " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? ORDER BY PERIOD_KEY, RECORD_KEY", source, block.get("blockKey"));
+        var rows = normalizeUpperKeys(jdbcTemplate.queryForList("SELECT * FROM " + table +
+                " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? ORDER BY PERIOD_KEY, RECORD_KEY", source, block.get("blockKey")));
         if (rows.isEmpty()) return List.of();
         var columns = new ArrayList<String>();
         for (String column : List.of(pk, "TASK_GID", "TASK_ID", "DATA_VERSION_GID", "REL_UNIT_GID", "BLOCK_KEY",
@@ -440,8 +467,8 @@ public class EntityDataRepository {
         if (!table.equals(resolveEntityTable(to))) throw new BizException("CONTEXT_MISMATCH", "禁止跨实体表迁移");
         String pk = resolveEntityPk(table);
         requireColumns(table, migration.columns());
-        var rows = jdbcTemplate.queryForList("SELECT * FROM " + table +
-                " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? ORDER BY PERIOD_KEY, RECORD_KEY", id, from.get("blockKey"));
+        var rows = normalizeUpperKeys(jdbcTemplate.queryForList("SELECT * FROM " + table +
+                " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? ORDER BY PERIOD_KEY, RECORD_KEY", id, from.get("blockKey")));
         if (rows.isEmpty()) return List.of();
         for (String column : migration.columns()) {
             if (!rows.get(0).containsKey(column)) throw new BizException("SCHEMA_MISMATCH", "不存在实体列: " + column);
@@ -469,9 +496,13 @@ public class EntityDataRepository {
             changed.add(Objects.toString(row.get("PERIOD_KEY"), ""));
             if (task != null) {
                 Map<String, Object> before = new LinkedHashMap<>();
+                before.put("table", table);
                 for (String col : values.keySet()) before.put(col, row.get(col));
+                Map<String, Object> after = new LinkedHashMap<>();
+                after.put("table", table);
+                after.putAll(values);
                 auditLogService.record(task, id, null, "MIGRATE_ENTITY_ROW", String.valueOf(row.get("RECORD_KEY")),
-                        String.valueOf(from.get("blockKey")), null, before, values, "实体明细换版兼容迁移");
+                        String.valueOf(from.get("blockKey")), null, before, after, "实体明细换版兼容迁移");
             }
         }
         int[][] counts = jdbcTemplate.batchUpdate(sql.toString(), batch, 500, (ps, args) -> {
@@ -530,10 +561,7 @@ public class EntityDataRepository {
     }
 
     public int removeBlock(long id, String key, Map<String, Object> block) {
-        String table = block.get("resourceGid") == null ? legacyEntityTableByBusinessType(String.valueOf(block.get("businessType")))
-                : templateService.findEntityCatalogByGid(Long.valueOf(block.get("resourceGid").toString()))
-                        .orElseThrow(() -> new BizException("SCHEMA_MISMATCH", "缺少历史实体目录")).table();
-        catalog(table);
+        String table = resolveEntityTable(block, true);
         return jdbcTemplate.update("DELETE FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ?", id, key);
     }
 

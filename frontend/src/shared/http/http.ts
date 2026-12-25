@@ -6,6 +6,11 @@ import type { ApiResponse, ValidationIssue } from '../types/index.ts'
 export type AuthHeaderProvider = () => string | null | undefined
 export type ErrorNotifier = (error: ApiError) => void
 
+export interface HttpRequestConfig<D = unknown> extends AxiosRequestConfig<D> {
+  /** 为 true 时跳过已注册的全局 errorNotifier，由调用方自行处理错误提示（D-19） */
+  silentError?: boolean
+}
+
 export interface ViteRuntimeEnv {
   PROD?: boolean
   MODE?: string
@@ -153,8 +158,10 @@ function isApiEnvelope(body: unknown): body is ApiResponse<unknown> {
   return isRecord(body) && typeof body.code === 'string'
 }
 
-function notifyIfRegistered(err: ApiError): ApiError {
-  errorNotifier?.(err)
+function notifyIfRegistered(err: ApiError, config?: HttpRequestConfig): ApiError {
+  if (!config?.silentError) {
+    errorNotifier?.(err)
+  }
   return err
 }
 
@@ -183,7 +190,7 @@ httpClient.interceptors.response.use(
     const body: unknown = resp.data
     if (isApiEnvelope(body) && body.code !== 'OK') {
       const apiErr = normalizeApiError(body, resp.status, '请求失败')
-      return Promise.reject(notifyIfRegistered(apiErr))
+      return Promise.reject(notifyIfRegistered(apiErr, resp.config as HttpRequestConfig))
     }
     return resp
   },
@@ -191,7 +198,8 @@ httpClient.interceptors.response.use(
     const apiErr = axios.isAxiosError(err)
       ? await normalizeAxiosError(err)
       : normalizeApiError(err, undefined, '服务端异常', err)
-    return Promise.reject(notifyIfRegistered(apiErr))
+    const cfg = axios.isAxiosError(err) ? (err.config as HttpRequestConfig | undefined) : undefined
+    return Promise.reject(notifyIfRegistered(apiErr, cfg))
   }
 )
 
@@ -203,21 +211,21 @@ function unwrapResponse<T>(resp: AxiosResponse<ApiResponse<T> | T>): T {
   return body as T
 }
 
-export async function httpRequest<T, D = unknown>(config: AxiosRequestConfig<D>): Promise<T> {
+export async function httpRequest<T, D = unknown>(config: HttpRequestConfig<D>): Promise<T> {
   const resp = await httpClient.request<ApiResponse<T> | T, AxiosResponse<ApiResponse<T> | T>, D>(
     config
   )
   return unwrapResponse(resp)
 }
 
-export async function httpGet<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+export async function httpGet<T>(url: string, config?: HttpRequestConfig): Promise<T> {
   return httpRequest<T>({ ...config, method: 'GET', url })
 }
 
 export async function httpPost<T, D = unknown>(
   url: string,
   data?: D,
-  config?: AxiosRequestConfig<D>
+  config?: HttpRequestConfig<D>
 ): Promise<T> {
   return httpRequest<T, D>({ ...config, method: 'POST', url, data })
 }
@@ -225,7 +233,7 @@ export async function httpPost<T, D = unknown>(
 export async function httpPut<T, D = unknown>(
   url: string,
   data?: D,
-  config?: AxiosRequestConfig<D>
+  config?: HttpRequestConfig<D>
 ): Promise<T> {
   return httpRequest<T, D>({ ...config, method: 'PUT', url, data })
 }
@@ -233,11 +241,11 @@ export async function httpPut<T, D = unknown>(
 export async function httpPatch<T, D = unknown>(
   url: string,
   data?: D,
-  config?: AxiosRequestConfig<D>
+  config?: HttpRequestConfig<D>
 ): Promise<T> {
   return httpRequest<T, D>({ ...config, method: 'PATCH', url, data })
 }
 
-export async function httpDelete<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+export async function httpDelete<T>(url: string, config?: HttpRequestConfig): Promise<T> {
   return httpRequest<T>({ ...config, method: 'DELETE', url })
 }

@@ -91,11 +91,11 @@
             :version="editingVer" :index="activeBlockIdx" @change="update" :key="activeBlockIdx" v-if="activeTab === 'interface'" />
         </el-tab-pane>
         <el-tab-pane lazy v-if="currentBlock && currentBlock.tableType !== 'QUERY'" label="计算与校验规则" name="rules">
-          <FormulaRulePane ref="rules" @pending="markPending" :catalog="catalog"
+          <FormulaRulePane ref="rules" @pending="setPending('rules', $event)" :catalog="catalog"
             :version="editingVer" :index="activeBlockIdx" @change="update" :key="activeBlockIdx" />
         </el-tab-pane>
         <el-tab-pane lazy v-if="currentBlock && currentBlock.tableType !== 'QUERY'" label="取数规则配置" name="fetch">
-          <FetchPlanPane ref="fetch" @pending="markPending"
+          <FetchPlanPane ref="fetch" @pending="setPending('fetch', $event)"
             :version="editingVer" :index="activeBlockIdx" @change="update" :key="activeBlockIdx" />
         </el-tab-pane>
         <el-tab-pane lazy v-if="currentBlock" :label="currentBlock?.tableType === 'QUERY' ? '展示预览' : '填报预览'" name="preview">
@@ -108,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { ReportType, CheckIssue } from '../types'
 import { useTemplateDesigner } from '../composables/useTemplateDesigner'
@@ -134,18 +134,11 @@ const rules = ref<InstanceType<typeof FormulaRulePane>>()
 const fetch = ref<InstanceType<typeof FetchPlanPane>>()
 const {
   editingVer, currentBlock, activeBlockIdx, activeTab, dialogTitle, dirty, busy,
-  versions, catalog, hasDraftVersion, checkVisible, checkIssues, update, markPending, discard,
+  versions, catalog, hasDraftVersion, checkVisible, checkIssues, update, setPending, discard,
   onSwitchVersion, createAdjustmentDraft, saveDraft, checkDraft, publishDraft
 } = useTemplateDesigner(props, event => event === 'saved' ? emit('saved') : emit('published'), () => {
   if (activeTab.value === 'rules') rules.value?.flush()
   if (activeTab.value === 'fetch') fetch.value?.flush()
-})
-
-// 旧面板卸载前先将已编辑的局部表单写回所属块。
-watch([activeTab, activeBlockIdx], (_, [previous]) => {
-  if (!dirty.value || busy.value) return
-  if (previous === 'rules') rules.value?.flush()
-  if (previous === 'fetch') fetch.value?.flush()
 })
 
 function typeShort(t: string) {

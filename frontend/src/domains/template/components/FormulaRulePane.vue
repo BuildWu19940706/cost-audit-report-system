@@ -393,8 +393,8 @@
 </template>
 
 <script setup lang="ts">
-import { copy, isFixedField, type Draft } from '../composables/draft'
-import { watch, computed, reactive, ref, toRef } from 'vue'
+import { copy, isFixedField, isLocalFormPending, type Draft } from '../composables/draft'
+import { watch, computed, onUnmounted, reactive, ref, toRef } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { TemplateVersion, Field, RuleSource, Rule, RuleForm, TemplateSummary } from '../types'
 import { templateApi as api } from '../api'
@@ -402,7 +402,7 @@ import ValidationRulePane from './ValidationRulePane.vue'
 import { usePane, type PaneProps } from '../composables/usePane'
 
 const props = defineProps<PaneProps & { catalog: TemplateSummary[] }>()
-const emit = defineEmits<{ change: [draft: Draft], pending: [] }>()
+const emit = defineEmits<{ change: [draft: Draft], pending: [dirty: boolean] }>()
 const { editingVer, currentBlock, dataFields, markDirty, confirmRemoval } = usePane(props, next => emit('change', next))
 const allTemplatesCatalog = toRef(props, 'catalog')
 const externalTmplCache = reactive<Record<string, TemplateVersion>>({})
@@ -546,12 +546,16 @@ function sourceFilterCount(src: RuleSource) {
 
 const ruleIdx = ref(-1)
 const ruleForm = ref<RuleForm | null>(null)
-// 仅选择已有记录不会使草稿变脏，编辑表单或新建时才纳入离开拦截。
+// 仅实际编辑当前表单字段时标记 pending；新建初始化或切选已有规则均恢复干净态（D-04/D-05）。
 let pending = false
 watch(ruleForm, (value, previous) => {
-  pending = !!value && (value === previous || ruleIdx.value < 0)
-  if (pending) emit('pending')
+  pending = isLocalFormPending(value, previous)
+  emit('pending', pending)
 }, { deep: true, flush: 'sync' })
+onUnmounted(() => {
+  pending = false
+  emit('pending', false)
+})
 
 const ruleTableRef = ref<{setCurrentRow(row: Rule): void} | null>(null)
 const expressionTokens = computed(() => [
@@ -741,6 +745,7 @@ function saveRuleForm() {
     ruleIdx.value = currentBlock.value.rules.length - 1
   }
   pending = false
+  emit('pending', false)
   markDirty()
   if (hints.length) ElMessage.warning('规则已写入草稿：' + hints.join('；'))
   else ElMessage.success('规则已写入草稿（请点击右上角保存草稿持久化）')

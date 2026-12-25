@@ -1405,7 +1405,7 @@
 | `migrateBlockData` | public | — | — |
 | `hasMaterialData` | public | — | — |
 | `copyVersionRows` | public | — | — |
-| `migrateVersionRows` | public | — | — |
+| `migrateVersionRows` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA | — |
 | `entityResourceSignature` | private | — | — |
 
 ### BlockDataReader
@@ -1644,13 +1644,14 @@
 
 ### EntityDataRepository
 
-`backend/src/main/java/com/pipeline/report/module/fill/infra/EntityDataRepository.java` · class · @Repository · 21 个方法
+`backend/src/main/java/com/pipeline/report/module/fill/infra/EntityDataRepository.java` · class · @Repository · 24 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `requireColumns` | public | — | — |
 | `catalog` | private | — | `templateService.findEntityCatalogByTable` |
-| `resolveEntityTable` | public | — | `templateService.findEntityCatalogByGid` |
+| `resolveEntityTable` | public | — | — |
+| `resolveEntityTable (重载2)` | public | — | `templateService.findEntityCatalogByGid` |
 | `requireEntityTable` | private | — | — |
 | `legacyEntityTableByGid` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
 | `legacyEntityTableByBusinessType` | private | OOS_PC_ACCOUNT_ENTITY_REL, OOS_PC_AUDIT_SPEC_CERTS, OOS_PC_SPEC_ASSET_CARD | — |
@@ -1658,6 +1659,8 @@
 | `hasData` | public | — | `templateService.listEntityDataCatalogs` |
 | `lockRevisions` | public | — | — |
 | `loadEntityRows` | public | — | — |
+| `entityColumn` | private | — | — |
+| `normalizeUpperKeys` | private | — | — |
 | `readColumnIgnoreCase` | private | — | — |
 | `saveEntityRows` | public | — | `auditLogService.record` |
 | `entityValuesEqual` | private | — | — |
@@ -1667,7 +1670,7 @@
 | `migrateEntityRows (重载2)` | public | — | `auditLogService.record` |
 | `copyAll` | public | — | `templateService.listEntityDataCatalogs` |
 | `copyEntityTable` | private | — | — |
-| `removeBlock` | public | — | `templateService.findEntityCatalogByGid` |
+| `removeBlock` | public | — | — |
 | `hasMaterialData` | public | OOS_PC_RPT_DIM_DATA, OOS_PC_RPT_DTL_DATA, OOS_PC_SOURCE_IND_REL_UNIT | `templateService.listEntityDataCatalogs` |
 
 ### MaterialInstanceRepository
@@ -1862,7 +1865,7 @@
 
 ### WorkspaceQueryProjection
 
-`backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` · class · @Repository · 30 个方法
+`backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` · class · @Repository · 32 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1889,6 +1892,8 @@
 | `loadDimensionRows` | private | OOS_PC_RPT_DIM_DATA | — |
 | `loadDtlJsonRows` | private | OOS_PC_RPT_DTL_DATA | — |
 | `loadEntityRows` | private | — | — |
+| `entityColumn` | private | — | — |
+| `normalizeUpperKeys` | private | — | — |
 | `resolveEntityTable` | private | — | — |
 | `requireEntityTable` | private | — | — |
 | `requireEntityColumns` | private | — | — |

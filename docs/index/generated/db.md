@@ -19,10 +19,10 @@
 | [OOS_PC_RPT_BOUND_FIELD](#oos_pc_rpt_bound_field) | 实体及查询字段快照 | V3 | 15 | CatalogResourceRepository, OfflineTemplateRebuildService, TemplateDefinitionRepository |
 | [OOS_PC_RPT_CHANGE_LOG](#oos_pc_rpt_change_log) | 业务及配置变更审计 | V3 | 15 | AuditLogRepository, OfflineTemplateRebuildService |
 | [OOS_PC_RPT_CUSTOM_TYPE](#oos_pc_rpt_custom_type) |  | V5 | 10 | CatalogResourceRepository, CustomTypeRepository, EntityCatalogSyncService |
-| [OOS_PC_RPT_DIM_DATA](#oos_pc_rpt_dim_data) | 公共维度业务行 | V3 | 16 | CalcSnapshotLoader, DimDataRepository, EntityDataRepository, OfflineTemplateRebuildService, WorkspaceQueryProjection |
+| [OOS_PC_RPT_DIM_DATA](#oos_pc_rpt_dim_data) | 公共维度业务行 | V3 | 16 | ApplyGeneratedBlockChanges, CalcSnapshotLoader, DimDataRepository, EntityDataRepository, OfflineTemplateRebuildService, WorkspaceQueryProjection |
 | [OOS_PC_RPT_DIM_FIELD](#oos_pc_rpt_dim_field) | 公共维度字段定义 | V3 | 14 | OfflineTemplateRebuildService, TemplateDefinitionRepository |
 | [OOS_PC_RPT_DIM_ITEM](#oos_pc_rpt_dim_item) | 公共维度固定项目定义 | V3 | 12 | TemplateDefinitionRepository, TemplateVersionRepository |
-| [OOS_PC_RPT_DTL_DATA](#oos_pc_rpt_dtl_data) | 公共明细业务行 | V3 | 14 | CalcSnapshotLoader, DtlDataRepository, EntityDataRepository, ExcelReadProjection, OfflineTemplateRebuildService, ScopedDetailReader, WorkspaceQueryProjection |
+| [OOS_PC_RPT_DTL_DATA](#oos_pc_rpt_dtl_data) | 公共明细业务行 | V3 | 14 | ApplyGeneratedBlockChanges, CalcSnapshotLoader, DtlDataRepository, EntityDataRepository, ExcelReadProjection, OfflineTemplateRebuildService, ScopedDetailReader, WorkspaceQueryProjection |
 | [OOS_PC_RPT_DTL_FIELD](#oos_pc_rpt_dtl_field) | 公共明细字段定义 | V3 | 13 | OfflineTemplateRebuildService, TemplateDefinitionRepository |
 | [OOS_PC_RPT_EXECUTION](#oos_pc_rpt_execution) | 统一执行记录 | V3 | 20 | AggregateReadProjection, ExcelReadProjection, ExecutionRepository, FetchExecutionReadRepository, MaterialInstanceRepository, OfflineTemplateRebuildService, WorkspaceQueryProjection |
 | [OOS_PC_RPT_EXEC_SOURCE](#oos_pc_rpt_exec_source) | 执行来源及完整性 | V3 | 12 | ExecutionRepository, MaterialInstanceRepository, OfflineTemplateRebuildService |

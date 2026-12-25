@@ -35,6 +35,7 @@ public class MetaQueryController {
     public record OrgView(String compId, String compCode, String compName, String parentCompId, Integer orgLevel,
                           String orgPath, String financeOrgCode, List<OrgView> children) {
         static OrgView from(OrgNode node) {
+            if (node == null) return null;
             return new OrgView(node.getCompId(), node.getCompCode(), node.getCompName(), node.getParentCompId(),
                     node.getOrgLevel(), node.getOrgPath(), node.getFinanceOrgCode(),
                     node.getChildren() == null ? null : node.getChildren().stream().map(OrgView::from).toList());

@@ -479,18 +479,17 @@ public class WorkspaceQueryProjection {
         Integer total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(1) FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ?",
                 Integer.class, relUnitGid, bk, periodKey);
-        List<Map<String, Object>> raw = jdbcTemplate.queryForList(
+        List<Map<String, Object>> raw = normalizeUpperKeys(jdbcTemplate.queryForList(
                 "SELECT * FROM " + table + " WHERE REL_UNIT_GID = ? AND BLOCK_KEY = ? AND PERIOD_KEY = ? ORDER BY CRE_TIME ASC, RECORD_KEY ASC LIMIT ? OFFSET ?",
-                relUnitGid, bk, periodKey, pageSize, offset);
+                relUnitGid, bk, periodKey, pageSize, offset));
         List<Map<String, Object>> fields = (List<Map<String, Object>>) block.get("fields");
-        requireEntityColumns(table, fields.stream().map(f -> String.valueOf(f.getOrDefault("storagePath",
-                f.get("fieldCode"))).toUpperCase(Locale.ROOT)).toList());
+        requireEntityColumns(table, fields.stream().map(WorkspaceQueryProjection::entityColumn).toList());
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> r : raw) {
             Map<String, Object> values = new LinkedHashMap<>();
             for (Map<String, Object> f : fields) {
                 String code = String.valueOf(f.get("fieldCode"));
-                String col = String.valueOf(f.getOrDefault("storagePath", code)).toUpperCase(Locale.ROOT);
+                String col = entityColumn(f);
                 if (r.containsKey(col)) {
                     values.put(code, r.get(col));
                 }
@@ -506,6 +505,29 @@ public class WorkspaceQueryProjection {
             rows.add(m);
         }
         return Map.of("rows", rows, "total", total == null ? 0 : total, "pageNum", page, "page", page, "pageSize", pageSize);
+    }
+
+    private static String entityColumn(Map<String, Object> field) {
+        Object sp = field.get("storagePath");
+        String col = (sp != null && !sp.toString().isBlank())
+                ? sp.toString()
+                : String.valueOf(field.get("fieldCode"));
+        return col.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static List<Map<String, Object>> normalizeUpperKeys(List<Map<String, Object>> rows) {
+        if (rows == null || rows.isEmpty()) return List.of();
+        List<Map<String, Object>> normalized = new ArrayList<>(rows.size());
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : r.entrySet()) {
+                if (entry.getKey() != null) {
+                    copy.put(entry.getKey().toUpperCase(Locale.ROOT), entry.getValue());
+                }
+            }
+            normalized.add(copy);
+        }
+        return normalized;
     }
 
     private String resolveEntityTable(Map<String, Object> block) {

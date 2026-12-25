@@ -116,6 +116,15 @@
         <el-button
           v-if="canShowSave"
           size="small"
+          title="撤销上一步修改 (Ctrl+Z / Cmd+Z)"
+          :disabled="!canUndo || !canModifyRows"
+          @click="emit('undo')"
+        >
+          撤销
+        </el-button>
+        <el-button
+          v-if="canShowSave"
+          size="small"
           type="primary"
           title="快捷键 Ctrl+S / Cmd+S"
           :loading="savingBlock"
@@ -273,6 +282,7 @@ const props = defineProps<{
   selectedRowCount: number
   selectedRowsBlocked: boolean
   canShowSave: boolean
+  canUndo?: boolean
   savingBlock: boolean
 }>()
 
@@ -290,6 +300,7 @@ const emit = defineEmits<{
   'open-export': []
   'add-row': []
   'batch-delete': []
+  undo: []
   save: []
 }>()
 

@@ -28,6 +28,20 @@ export function saveResult(state: Draft, result: TemplateVersion | 'REV_CONFLICT
   return result === 'REV_CONFLICT' ? state : loadedDraft(result)
 }
 
+/**
+ * 局部子表单（规则/取数方案）是否产生未写回草稿的实际编辑：
+ * 仅当表单非空且为同一对象引用内部字段变更（value === previous）时为 true；
+ * 刚新建（newRule/newFetchPlan）或切换选中已有记录（value !== previous）均为 false。
+ */
+export function isLocalFormPending<T>(value: T | null, previous: T | null | undefined): boolean {
+  return !!value && value === previous
+}
+
+/** 结合草稿脏态与各子面板局部未写回态，计算顶层是否存在未保存修改（支持局部放弃后恢复干净态）。 */
+export function hasUnsavedChanges(draftDirty: boolean, pendingBySource: Record<string, boolean>): boolean {
+  return draftDirty || Object.values(pendingBySource).some(Boolean)
+}
+
 // @feature template-designer @rule M20
 export function previewHeaders(block: Block) {
   return buildHeaderTree(block.fields.filter(field => field.visible !== false))

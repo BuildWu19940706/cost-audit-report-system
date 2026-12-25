@@ -38,7 +38,11 @@ public final class BlockMigration {
     }
 
     private static String column(Map<String, Object> field) {
-        return Objects.toString(field.get("storagePath"), field.get("fieldCode").toString()).toUpperCase(Locale.ROOT);
+        Object sp = field.get("storagePath");
+        String col = (sp != null && !sp.toString().isBlank())
+                ? sp.toString()
+                : String.valueOf(field.get("fieldCode"));
+        return col.trim().toUpperCase(Locale.ROOT);
     }
 
     public Set<String> columns() {

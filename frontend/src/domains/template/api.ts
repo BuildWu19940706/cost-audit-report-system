@@ -7,7 +7,10 @@ import type {
 } from './types'
 
 function reportError(error: unknown): never {
-  ElMessage.error(error instanceof Error ? error.message : '请求失败')
+  // REV_CONFLICT 由调用方（如模板设计器）用 warning 提示并保留本地草稿，跳过此处通用 error 弹窗避免双弹窗（D-14）
+  if (!(error && typeof error === 'object' && 'code' in error && error.code === 'REV_CONFLICT')) {
+    ElMessage.error(error instanceof Error ? error.message : '请求失败')
+  }
   throw error
 }
 

@@ -27,9 +27,9 @@
       :can-show-submit="ws.canShowSubmit.value"
       :proxy-fill-blocked="ws.proxyFillBlocked.value"
       :proxy-fill-blocked-unit-names="ws.proxyFillBlockedUnitNames.value"
-      :active-async-job="ws.fetchExec.activeJob.value"
-      :async-job-state="ws.fetchExec.jobState.value"
-      :is-polling-job="ws.fetchExec.isPollingJob.value"
+      :active-async-job="ws.currentContextActiveJob.value"
+      :async-job-state="ws.currentContextJobState.value"
+      :is-polling-job="ws.currentContextIsPollingJob.value"
       @go-back="ws.goBack"
       @change-block="ws.onSelectBlockChange"
       @change-period="ws.onPeriodChange"
@@ -82,6 +82,7 @@
         :selected-row-count="ws.selectedRows.value.length"
         :selected-rows-blocked="ws.selectedRowsBlocked.value"
         :can-show-save="ws.canShowSave.value"
+        :can-undo="ws.draft.canUndo.value"
         :saving-block="ws.savingBlock.value"
         @change-multi-org="onWorkspaceOrgMultiChange"
         @change-single-org="ws.onWorkspaceOrgSingleChange"
@@ -96,6 +97,7 @@
         @open-export="ws.exportDialogVisible.value = true"
         @add-row="ws.addDetailRow"
         @batch-delete="ws.batchDeleteSelectedRows"
+        @undo="ws.undoDraft"
         @save="ws.saveCurrentBlock"
       />
 
@@ -129,6 +131,13 @@
             最近取数：<span class="rpt-num-inline">{{ ws.detail.value.lastFetchTime }}</span>
           </span>
         </span>
+        <div class="cell-legend" aria-label="单元格状态图例">
+          <span class="legend-item"><i class="legend-swatch is-calc" />公式计算</span>
+          <span class="legend-item"><i class="legend-swatch is-fetched" />接口取数</span>
+          <span class="legend-item"><i class="legend-swatch is-agg" />跨单位汇总</span>
+          <span class="legend-item"><i class="legend-swatch is-override" />人工覆写</span>
+          <span class="legend-item"><i class="legend-swatch is-readonly" />只读/禁填</span>
+        </div>
         <el-pagination
           v-if="(ws.activeBlock.value?.tableType === 'DETAIL' && ws.activeBlock.value?.queryConfig?.pagination !== false) || (ws.multiOrgReadOnly.value && ws.detailServerTotal.value > ws.detailPageSize.value)"
           :current-page="ws.detailPageNum.value"
@@ -140,7 +149,7 @@
           @current-change="ws.onDetailPageChange"
           @size-change="ws.onDetailPageSizeChange"
         />
-        <span v-else class="rpt-muted">支持 Tab / Enter 移动单元格、Excel 区域粘贴、Ctrl+S 保存</span>
+        <span v-else class="rpt-muted">支持 Tab / Enter 移动单元格、Excel 区域粘贴、Ctrl+Z 撤销、Ctrl+S 保存</span>
       </div>
 
       <div
@@ -172,11 +181,11 @@
       :preview-result="ws.fetchExec.previewResult.value"
       :previewing="ws.fetchExec.previewing.value"
       :committing="ws.fetchExec.committing.value"
-      :active-job="ws.fetchExec.activeJob.value"
-      :job-status="ws.fetchExec.jobStatus.value"
-      :job-state="ws.fetchExec.jobState.value"
-      :job-error="ws.fetchExec.jobError.value"
-      :is-polling-job="ws.fetchExec.isPollingJob.value"
+      :active-job="ws.currentContextActiveJob.value"
+      :job-status="ws.currentContextJobStatus.value"
+      :job-state="ws.currentContextJobState.value"
+      :job-error="ws.currentContextJobError.value"
+      :is-polling-job="ws.currentContextIsPollingJob.value"
       @close="ws.fetchDialogVisible.value = false"
       @preview="ws.handleFetchPreview"
       @commit="ws.handleFetchCommit"
@@ -286,6 +295,14 @@ function exportCsv() { return ws.handleExportCsv() }
 .ws-body-card :deep(.el-card__body) { padding: var(--rpt-space-3) var(--rpt-space-4); }
 .pager-bar { display: flex; justify-content: space-between; align-items: center; margin-top: var(--rpt-space-3); flex-wrap: wrap; gap: var(--rpt-space-2); }
 .meta-sep { margin-left: 14px; }
+.cell-legend { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--rpt-text-secondary, #64748b); }
+.legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(15, 23, 42, 0.16); }
+.legend-swatch.is-calc { background: #ecfeff; border-color: #0891b2; }
+.legend-swatch.is-fetched { background: #eff6ff; border-color: #2563eb; }
+.legend-swatch.is-agg { background: #f0fdf4; border-color: #16a34a; }
+.legend-swatch.is-override { background: #fffbeb; border-color: #d97706; }
+.legend-swatch.is-readonly { background: #f1f5f9; border-color: #cbd5e1; }
 .val-summary-bar { margin-top: var(--rpt-space-2); padding: var(--rpt-space-2) var(--rpt-space-3); border-radius: var(--rpt-radius-md); font-size: var(--rpt-text-body); background: var(--rpt-status-normal-bg); color: var(--rpt-status-normal-text); border: 1px solid var(--rpt-status-normal-border); }
 .val-summary-bar.has-err { background: var(--rpt-status-exceed-bg); color: var(--rpt-status-exceed-text); border-color: var(--rpt-status-exceed-border); }
 .val-summary-bar.has-warn { background: var(--rpt-status-warning-bg); color: var(--rpt-status-warning-text); border-color: var(--rpt-status-warning-border); }

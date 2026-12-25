@@ -15,6 +15,10 @@ export interface StartFetchPreviewOptions {
   onAsyncFailed?: (job: AsyncJobRecord | null, errorMessage: string) => void
 }
 
+export function isAsyncJobForContext(originWorkspaceKey: string | null, currentWorkspaceKey: string): boolean {
+  return originWorkspaceKey !== null && originWorkspaceKey === currentWorkspaceKey
+}
+
 /**
  * 外部接口取数执行与 5000+ 行异步作业进度追踪 Composable（G3 / T17）：
  * - 通过 `domains/job` 公开桶导入 `useJobPoller`，严守跨业务域架构边界；
@@ -25,6 +29,7 @@ export function useFetchExecution() {
   const previewing = ref(false)
   const committing = ref(false)
   const previewResult = ref<FetchPreviewResponse | null>(null)
+  const originWorkspaceKey = ref<string | null>(null)
   let previewSeq = 0
   let disposed = false
 
@@ -50,6 +55,11 @@ export function useFetchExecution() {
     previewResult.value = null
   }
 
+  function resetJobPoller(): void {
+    originWorkspaceKey.value = null
+    jobPoller.reset()
+  }
+
   async function runPreview(options: StartFetchPreviewOptions): Promise<FetchPreviewResponse> {
     const seq = ++previewSeq
     previewing.value = true
@@ -63,6 +73,7 @@ export function useFetchExecution() {
       if (res.status === 'COMMITTED') {
         await options.onCommitted?.(res)
       } else if (res.status === 'ASYNC' && res.asyncJobGid) {
+        originWorkspaceKey.value = options.workspaceKey
         void jobPoller.start({
           jobGid: String(res.asyncJobGid),
           workspaceKey: options.workspaceKey,
@@ -94,6 +105,7 @@ export function useFetchExecution() {
     previewing,
     committing,
     previewResult,
+    originWorkspaceKey,
     jobStatus: jobPoller.status,
     activeJob: jobPoller.job,
     jobState: jobPoller.normalizedJobState,
@@ -105,6 +117,6 @@ export function useFetchExecution() {
     runPreview,
     commitCurrentPreview,
     cancelJobPolling: jobPoller.cancel,
-    resetJobPoller: jobPoller.reset
+    resetJobPoller
   }
 }

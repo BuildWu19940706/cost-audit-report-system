@@ -202,6 +202,18 @@ export function useBlockDraft(options: UseBlockDraftOptions = {}) {
     clearDraftOnly()
   }
 
+  /**
+   * 保存接口已成功落库后立即固化本地草稿基线并清空脏状态（D-06）：
+   * 避免紧随其后的 loadDetail 因网络抖动失败时，draft.isDirty 仍为 true 且 addedRows/deletedKeys 残留导致重复提交。
+   */
+  function commitLocalSuccess(): void {
+    serverRows.value = displayRows.value.map((row) => ({
+      ...row,
+      values: { ...(row.values ?? {}) }
+    }))
+    clearDraftOnly()
+  }
+
   function applyPatchesInternal(
     targetMap: Map<string, Record<string, GridCellValue>>,
     patches: readonly CellPatch[]
@@ -230,12 +242,20 @@ export function useBlockDraft(options: UseBlockDraftOptions = {}) {
             mutated = true
           }
         } else {
+          const hasExisting = Object.prototype.hasOwnProperty.call(nextRowPatch, patch.fieldCode)
+          if (!hasExisting || !valuesEqual(nextRowPatch[patch.fieldCode], patch.value)) {
+            nextRowPatch[patch.fieldCode] = patch.value
+            mutated = true
+          }
+        }
+      } else {
+        const currentVal = Object.prototype.hasOwnProperty.call(nextRowPatch, patch.fieldCode)
+          ? nextRowPatch[patch.fieldCode]
+          : addedRows.value.find((r) => r.rowKey === rowKey)?.values?.[patch.fieldCode]
+        if (!valuesEqual(currentVal, patch.value)) {
           nextRowPatch[patch.fieldCode] = patch.value
           mutated = true
         }
-      } else {
-        nextRowPatch[patch.fieldCode] = patch.value
-        mutated = true
       }
 
       if (Object.keys(nextRowPatch).length > 0) {
@@ -463,6 +483,7 @@ export function useBlockDraft(options: UseBlockDraftOptions = {}) {
     canUndo,
     resetFromServer,
     discardDraft,
+    commitLocalSuccess,
     applyCellPatch,
     applyBulkPatches,
     addTempRow,

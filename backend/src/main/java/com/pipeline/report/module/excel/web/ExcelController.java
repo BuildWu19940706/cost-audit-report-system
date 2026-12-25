@@ -1,5 +1,6 @@
 package com.pipeline.report.module.excel.web;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.pipeline.report.module.excel.application.*;
 import com.pipeline.report.shared.api.ApiResponse;
@@ -28,6 +29,7 @@ public class ExcelController {
     public record QueryExportRequest(String blockKey, List<String> compIds, Map<String, Object> filters,
                                      Integer pageNum, Integer pageNo, Integer pageSize) {}
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PreviewResponse(Long execGid, Long relUnitGid, String periodKey, String detailImportMode,
             List<String> keyFields, boolean multiOrgUpdateOnly, int totalRows, int insertCount, int updateCount,
@@ -35,6 +37,7 @@ public class ExcelController {
             List<Map<String, Object>> clearedFields, List<Map<String, Object>> ignoredFields,
             List<Map<String, Object>> blocks) {}
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CommitResponse(Long execGid, String status, Boolean idempotent, Integer totalUpserted,
                                  Integer totalDeleted, Integer affectedUnitCount, Integer dataRev) {}

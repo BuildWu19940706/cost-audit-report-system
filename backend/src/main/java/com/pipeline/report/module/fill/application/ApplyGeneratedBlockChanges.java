@@ -179,10 +179,11 @@ public class ApplyGeneratedBlockChanges implements FillDataFacade {
                     || !Objects.equals(old.get("storageMode"), replacement.get("storageMode"))
                     || ("ENTITY".equals(old.get("storageMode")) && !entityResourceSignature(old).equals(entityResourceSignature(replacement)))) {
                 if (replacement != null && "ENTITY".equals(replacement.get("storageMode"))) entities.resolveEntityTable(replacement);
+                String table = dim ? "OOS_PC_RPT_DIM_DATA" : json ? "OOS_PC_RPT_DTL_DATA" : entities.resolveEntityTable(old, true);
                 int count = dim ? dimensions.removeBlock(id, key) : json ? details.removeBlock(id, key)
                         : entities.removeBlock(id, key, old);
                 if (count > 0) audit.record(snap.taskGid(), id, null, "MIGRATE_BLOCK_DELETE", key, key, null,
-                        Map.of("deletedRows", count, "blockName", String.valueOf(old.get("blockName"))),
+                        Map.of("table", table, "deletedRows", count, "blockName", Objects.toString(old.get("blockName"), "")),
                         null, "模板换版删除整块，清空旧块数据");
                 return;
             }

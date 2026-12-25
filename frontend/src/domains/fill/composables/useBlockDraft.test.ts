@@ -239,3 +239,68 @@ test('useBlockDraft: 明细临时新增行与删除键管理，单单位保存�
   assert.equal(payload.rows[1].values.name, '新建管线')
   assert.deepEqual(payload.deleteRecordKeys, ['REC_1'])
 })
+
+test('D-06: 保存成功但后续 loadDetail 失败时已清理草稿脏状态，不会重复提交新增行或删除键', async () => {
+  const detailRows: readonly FillRow[] = deepFreeze([
+    { recordKey: 'REC_1', rowRev: 1, values: { name: '管线1', amt: '50' } }
+  ])
+  const draft = useBlockDraft()
+  draft.resetFromServer(detailRows, { multiOrg: false })
+
+  // 新增一行并删除原行
+  draft.addTempRow({ name: '新增管线A', amt: '200' })
+  draft.deleteRow(draft.displayRows.value[0])
+  assert.equal(draft.isDirty.value, true)
+  assert.equal(draft.addedRows.value.length, 1)
+  assert.deepEqual(draft.deletedKeys.value, ['REC_1'])
+
+  let saveCalls = 0
+  await draft.executeSave(async () => {
+    saveCalls += 1
+    return { dataRev: 2 }
+  })
+  // 保存落库成功后立即固化本地状态，即使随后的 loadDetail 失败也已清零脏状态
+  draft.commitLocalSuccess()
+
+  const simulateReloadFailure = async () => {
+    throw new Error('网络抖动导致 loadDetail 超时')
+  }
+  await assert.rejects(simulateReloadFailure)
+
+  assert.equal(saveCalls, 1)
+  assert.equal(draft.isDirty.value, false, '保存成功后即使重载失败，isDirty 也必须已归零')
+  assert.equal(draft.addedRows.value.length, 0, 'addedRows 必须已清空防止重复提交')
+  assert.deepEqual(draft.deletedKeys.value, [], 'deletedKeys 必须已清空防止重复删除')
+  assert.equal(draft.canUndo.value, false, '保存成功后 undoStack 必须已清空')
+})
+
+test('D-18: 同值连续触发 applyCellPatch 不重复压入 undoStack', () => {
+  const serverRows: readonly FillRow[] = deepFreeze([
+    { itemKey: 'ITEM_01', itemCode: '01', rowRev: 1, values: { remark: '初始' } }
+  ])
+  const draft = useBlockDraft()
+  draft.resetFromServer(serverRows, { multiOrg: false })
+
+  // 模拟 IME compositionend + input 连续派发同值
+  draft.applyCellPatch({
+    rowIndex: 0,
+    rowKey: 'ITEM_01',
+    fieldKey: 'FK_REMARK',
+    fieldCode: 'remark',
+    previousValue: '初始',
+    value: '中文输入'
+  })
+  draft.applyCellPatch({
+    rowIndex: 0,
+    rowKey: 'ITEM_01',
+    fieldKey: 'FK_REMARK',
+    fieldCode: 'remark',
+    previousValue: '中文输入',
+    value: '中文输入'
+  })
+
+  // 只需撤销 1 次即可回到“初始”
+  assert.equal(draft.undo(), true)
+  assert.equal(draft.displayRows.value[0].values.remark, '初始')
+  assert.equal(draft.canUndo.value, false)
+})

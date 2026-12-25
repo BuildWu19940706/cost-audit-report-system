@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TemplateVersion } from '../types.ts'
-import { buildBlock, buildField, buildItem, editDraft, loadedDraft, saveResult, previewHeaders } from './draft.ts'
+import {
+  buildBlock,
+  buildField,
+  buildItem,
+  editDraft,
+  hasUnsavedChanges,
+  isLocalFormPending,
+  loadedDraft,
+  previewHeaders,
+  saveResult
+} from './draft.ts'
 
 function freeze<T>(value: T): T {
   if (value && typeof value === 'object') {
@@ -72,4 +82,32 @@ test('面板提交后继续编辑不影响已提交快照，冲突保留内容�
   assert.equal(saved.version.draftRev, 8)
   assert.equal(saved.dirty, false)
   assert.equal(edited.version.draftRev, 7)
+})
+
+test('D-04/D-05: 新建局部表单不误置 pending，放弃或切换后脏状态可逆恢复干净态', () => {
+  // 1. 干净草稿下点击新建规则（表单引用从 null -> 新对象），不应置 pending
+  const createdForm = { ruleKey: 'R_NEW', ruleName: '新建计算规则', expressionText: '' }
+  assert.equal(isLocalFormPending(createdForm, null), false)
+
+  const pendingBySource: Record<string, boolean> = {}
+  pendingBySource.rules = isLocalFormPending(createdForm, null)
+  assert.equal(hasUnsavedChanges(false, pendingBySource), false)
+
+  // 2. 用户实际编辑当前表单字段（引用不变，value === previous），触发 pending = true
+  createdForm.expressionText = 'colA + colB'
+  pendingBySource.rules = isLocalFormPending(createdForm, createdForm)
+  assert.equal(pendingBySource.rules, true)
+  assert.equal(hasUnsavedChanges(false, pendingBySource), true)
+
+  // 3. 用户点击左侧另一条已有规则放弃未写入编辑（引用切换），pending 复位为 false，顶层脏态可逆恢复干净
+  const existingRuleForm = { ruleKey: 'R_OLD', ruleName: '既有规则', expressionText: 'colA' }
+  pendingBySource.rules = isLocalFormPending(existingRuleForm, createdForm)
+  assert.equal(pendingBySource.rules, false)
+  assert.equal(hasUnsavedChanges(false, pendingBySource), false)
+
+  // 4. 若草稿本身已脏，即使局部 pending 复位，顶层仍保持未保存状态
+  assert.equal(hasUnsavedChanges(true, pendingBySource), true)
+
+  // 5. 清空表单（null）时 pending 必须为 false
+  assert.equal(isLocalFormPending(null, existingRuleForm), false)
 })

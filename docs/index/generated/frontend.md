@@ -99,22 +99,22 @@
 
 ### frontend/src/domains/fill/composables/useBlockDraft.test.ts
 
-- 函数：`deepFreeze`
+- 函数：`deepFreeze`、`simulateReloadFailure`
 
 ### frontend/src/domains/fill/composables/useBlockDraft.ts
 
-- 函数：`resolveDraftRowKey`、`clonePatchesMap`、`cloneDeletedByUnit`、`valuesEqual`、`useBlockDraft`、`syncDirtyGuard`、`pushUndoSnapshot`、`clearDraftOnly`、`resetFromServer`、`discardDraft`、`applyPatchesInternal`、`applyCellPatch`、`applyBulkPatches`、`addTempRow`、`deleteRows`、`deleteRow`、`undo`、`buildSingleOrgSavePayload`、`buildMultiOrgSaveUnits`、`executeSave`
+- 函数：`resolveDraftRowKey`、`clonePatchesMap`、`cloneDeletedByUnit`、`valuesEqual`、`useBlockDraft`、`syncDirtyGuard`、`pushUndoSnapshot`、`clearDraftOnly`、`resetFromServer`、`discardDraft`、`commitLocalSuccess`、`applyPatchesInternal`、`applyCellPatch`、`applyBulkPatches`、`addTempRow`、`deleteRows`、`deleteRow`、`undo`、`buildSingleOrgSavePayload`、`buildMultiOrgSaveUnits`、`executeSave`
 - 计算属性：`serverRowIndex`、`displayRows`、`isDirty`、`canUndo`
 
 ### frontend/src/domains/fill/composables/useFetchExecution.ts
 
-- 函数：`useFetchExecution`、`clearPreview`、`runPreview`、`commitCurrentPreview`
+- 函数：`isAsyncJobForContext`、`useFetchExecution`、`clearPreview`、`resetJobPoller`、`runPreview`、`commitCurrentPreview`
 - 计算属性：`hasActiveAsyncJob`
 
 ### frontend/src/domains/fill/composables/useMaterialWorkspace.ts
 
-- 函数：`useMaterialWorkspace`、`rowProxyFillBlocked`、`canModifySourceRows`、`updateDetailFilter`、`clearDetailFilters`、`parseDecimalParts`、`compareDecimalStrings`、`filterDetailRows`、`isBlockingIssue`、`buildMultiOrgParams`、`runAction`、`fetchMergedPage`、`loadDetail`、`retryDetail`、`onSelectBlockChange`、`onPeriodChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`resetDetailFilters`、`onDetailPageChange`、`onDetailPageSizeChange`、`onCellPatch`、`onBulkPatch`、`onPasteOutcome`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`openFetchDialog`、`handleFetchPreview`、`handleFetchCommit`、`handleExportExcel`、`handleExportCsv`、`openNoBusinessDialog`、`confirmNoBusiness`、`toggleFreeze`、`reviewCopiedAgg`、`openApprovalDialog`、`handleSubmitMaterial`、`handleReopenMaterial`、`handleWithdraw`、`handleAggExecuted`、`handleImportCommitted`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
-- 计算属性：`relUnitGid`、`activeBlock`、`workspaceBusy`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`multiOrgReadOnly`、`siblingCompIds`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`activePeriodLabel`、`queryableFields`、`activeFilterCount`、`filteredRows`、`workspaceTableMaxHeight`、`valBlockingCount`、`activeBlockIssueMap`
+- 函数：`useMaterialWorkspace`、`rowProxyFillBlocked`、`canModifySourceRows`、`updateDetailFilter`、`clearDetailFilters`、`parseDecimalParts`、`compareDecimalStrings`、`filterDetailRows`、`isBlockingIssue`、`buildMultiOrgParams`、`runAction`、`fetchMergedPage`、`loadDetail`、`retryDetail`、`onSelectBlockChange`、`onPeriodChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`queryMultiOrgData`、`resetDetailFilters`、`onDetailPageChange`、`onDetailPageSizeChange`、`onCellPatch`、`onBulkPatch`、`onPasteOutcome`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`saveAndReload`、`undoDraft`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`openFetchDialog`、`handleFetchPreview`、`handleFetchCommit`、`handleExportExcel`、`handleExportCsv`、`openNoBusinessDialog`、`confirmNoBusiness`、`toggleFreeze`、`reviewCopiedAgg`、`openApprovalDialog`、`handleSubmitMaterial`、`handleReopenMaterial`、`handleWithdraw`、`handleAggExecuted`、`handleImportCommitted`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
+- 计算属性：`relUnitGid`、`activeBlock`、`isActiveJobForCurrentContext`、`currentContextActiveJob`、`currentContextIsPollingJob`、`currentContextJobStatus`、`currentContextJobState`、`currentContextJobError`、`workspaceBusy`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`multiOrgReadOnly`、`siblingCompIds`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`activePeriodLabel`、`queryableFields`、`activeFilterCount`、`filteredRows`、`workspaceTableMaxHeight`、`valBlockingCount`、`activeBlockIssueMap`
 
 ### frontend/src/domains/fill/composables/useWorkspaceContext.test.ts
 
@@ -279,7 +279,7 @@
 
 ### frontend/src/domains/template/composables/draft.ts
 
-- 函数：`copy`、`loadedDraft`、`editDraft`、`saveResult`、`previewHeaders`、`isFixedField`、`normalizeBlockDefaults`、`computeDefaultReadonlyByPurpose`、`buildBlock`、`buildField`、`buildItem`
+- 函数：`copy`、`loadedDraft`、`editDraft`、`saveResult`、`isLocalFormPending`、`hasUnsavedChanges`、`previewHeaders`、`isFixedField`、`normalizeBlockDefaults`、`computeDefaultReadonlyByPurpose`、`buildBlock`、`buildField`、`buildItem`
 
 ### frontend/src/domains/template/composables/useDesignerEnums.ts
 
@@ -297,8 +297,8 @@
 
 ### frontend/src/domains/template/composables/useTemplateDesigner.ts
 
-- 函数：`useTemplateDesigner`、`discard`、`update`、`markPending`、`loadVersion`、`onSwitchVersion`、`createAdjustmentDraft`、`confirmMappingIssuesBeforeSave`、`run`
-- 计算属性：`editingVer`、`dirty`、`currentBlock`、`hasDraftVersion`、`dialogTitle`
+- 函数：`useTemplateDesigner`、`discard`、`update`、`setPending`、`loadVersion`、`onSwitchVersion`、`createAdjustmentDraft`、`confirmMappingIssuesBeforeSave`、`run`
+- 计算属性：`editingVer`、`hasPendingForm`、`dirty`、`currentBlock`、`hasDraftVersion`、`dialogTitle`
 
 ### frontend/src/domains/template/views/PublishCenterView.vue
 

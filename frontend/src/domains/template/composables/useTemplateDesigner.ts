@@ -6,7 +6,7 @@ import { useMetaStore } from '../../../stores/meta.store'
 import { collectMappingIssues } from '../../fetch/utils/fetchMapping'
 import { templateApi as api } from '../api'
 import type { Id, TemplateSummary, VersionSummary, CheckIssue } from '../types'
-import { loadedDraft, saveResult, type Draft } from './draft'
+import { hasUnsavedChanges, loadedDraft, saveResult, type Draft } from './draft'
 
 interface DesignerOptions {
   visible: boolean
@@ -23,8 +23,10 @@ export function useTemplateDesigner(
   const meta = useMetaStore()
   const context = useContextStore()
   const state = shallowRef<Draft>()
+  const pendingBySource = ref<Record<string, boolean>>({})
   const editingVer = computed(() => state.value?.version)
-  const dirty = computed(() => !!state.value?.dirty)
+  const hasPendingForm = computed(() => Object.values(pendingBySource.value).some(Boolean))
+  const dirty = computed(() => hasUnsavedChanges(!!state.value?.dirty, pendingBySource.value))
   const versions = ref<VersionSummary[]>([])
   const catalog = shallowRef<TemplateSummary[]>([])
   const checkVisible = ref(false)
@@ -42,6 +44,7 @@ export function useTemplateDesigner(
   )
 
   function discard() {
+    pendingBySource.value = {}
     if (state.value?.dirty) state.value = { ...state.value, dirty: false }
   }
   const unregister = context.registerDirtyGuard({
@@ -61,10 +64,17 @@ export function useTemplateDesigner(
     if (!editingVer.value || editingVer.value.readOnly || next.version.tmplVersionGid !== editingVer.value.tmplVersionGid) return
     state.value = next
   }
-  function markPending() {
-    if (editingVer.value && !editingVer.value.readOnly && !dirty.value) {
-      state.value = { version: editingVer.value, dirty: true }
+  function setPending(source: string, pending: boolean) {
+    if (!editingVer.value || editingVer.value.readOnly) {
+      if (pendingBySource.value[source]) {
+        const next = { ...pendingBySource.value }
+        delete next[source]
+        pendingBySource.value = next
+      }
+      return
     }
+    if (!!pendingBySource.value[source] === pending) return
+    pendingBySource.value = { ...pendingBySource.value, [source]: pending }
   }
 
   async function loadVersion(id: Id) {
@@ -77,6 +87,7 @@ export function useTemplateDesigner(
       if (request !== generation) return
       versions.value = history || []
       catalog.value = templates || []
+      pendingBySource.value = {}
       state.value = loadedDraft(version)
       activeBlockIdx.value = 0
       activeTab.value = version.blocks.length ? 'fields' : 'blocks'
@@ -90,11 +101,21 @@ export function useTemplateDesigner(
     () => [props.visible, props.versionGid, auth.currentUsername] as const,
     async ([visible, id]) => {
       generation++
+      pendingBySource.value = {}
       state.value = undefined
       if (visible && id) await Promise.all([meta.ensureDesignerMetaLoaded(), loadVersion(id)])
     },
     { immediate: true }
   )
+
+  watch([activeTab, activeBlockIdx], ([tab], [, prevBlockIdx]) => {
+    if (prevBlockIdx !== activeBlockIdx.value) {
+      pendingBySource.value = {}
+    } else {
+      if (tab !== 'rules') setPending('rules', false)
+      if (tab !== 'fetch') setPending('fetch', false)
+    }
+  })
 
   watch(activeBlockIdx, () => {
     const blk = currentBlock.value
@@ -124,14 +145,19 @@ export function useTemplateDesigner(
   }
 
   async function createAdjustmentDraft() {
-    if (!editingVer.value) return
+    if (busy.value || !editingVer.value) return
     const { tmplGid, tmplVersionGid, versionNo } = editingVer.value
     const request = generation
-    const draft = await api.newDraft(tmplGid, tmplVersionGid)
-    if (request !== generation) return
-    ElMessage.success(`已基于 V${versionNo} 创建调整草稿 V${draft.versionNo}`)
-    await loadVersion(draft.tmplVersionGid)
-    emit('saved')
+    busy.value = true
+    try {
+      const draft = await api.newDraft(tmplGid, tmplVersionGid)
+      if (request !== generation) return
+      ElMessage.success(`已基于 V${versionNo} 创建调整草稿 V${draft.versionNo}`)
+      await loadVersion(draft.tmplVersionGid)
+      emit('saved')
+    } finally {
+      if (request === generation) busy.value = false
+    }
   }
 
   /** 落库前汇总检查取数映射与接口契约，返回 false 表示用户选择返回修改。 */
@@ -217,9 +243,9 @@ export function useTemplateDesigner(
     }
   }
   return {
-    editingVer, currentBlock, activeBlockIdx, activeTab, dialogTitle, dirty, busy,
+    editingVer, currentBlock, activeBlockIdx, activeTab, dialogTitle, dirty, hasPendingForm, busy,
     versions, catalog, hasDraftVersion, checkVisible, checkIssues,
-    update, markPending, discard, onSwitchVersion, createAdjustmentDraft,
+    update, setPending, discard, onSwitchVersion, createAdjustmentDraft,
     saveDraft: () => run('save'), checkDraft: () => run('check'), publishDraft: () => run('publish')
   }
 }

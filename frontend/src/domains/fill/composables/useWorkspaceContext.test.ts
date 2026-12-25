@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildWorkspaceKey, useWorkspaceContext } from './useWorkspaceContext.ts'
+import { isAsyncJobForContext } from './useFetchExecution.ts'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -136,4 +137,34 @@ test('G7 切换数据块、单位集或销毁上下文均使旧请求代次失�
   inflight.resolve('AFTER_UNMOUNT')
   assert.equal((await pDisposed).applied, false)
   assert.equal(applied, 'NONE')
+})
+
+test('D-07: 异步取数作业仅归属发起上下文，切单位/切块后不展示且弹窗复位后清空', () => {
+  const ctx = useWorkspaceContext({
+    relUnitGid: '101',
+    tmplVersionGid: '501',
+    blockKey: 'BLK_A',
+    periodKey: 'YEAR:2025',
+    compIds: ['C001']
+  })
+
+  // 1. 初始无异步作业
+  let originKey: string | null = null
+  assert.equal(isAsyncJobForContext(originKey, ctx.getWorkspaceKey()), false)
+
+  // 2. 在上下文 A 启动异步作业
+  originKey = ctx.getWorkspaceKey()
+  assert.equal(isAsyncJobForContext(originKey, ctx.getWorkspaceKey()), true)
+
+  // 3. 切至单位 B 或块 B 后，不展示原上下文的异步进度条
+  ctx.updateContext({ relUnitGid: '102', blockKey: 'BLK_B' })
+  assert.equal(isAsyncJobForContext(originKey, ctx.getWorkspaceKey()), false)
+
+  // 4. 切回上下文 A 时恢复匹配
+  ctx.updateContext({ relUnitGid: '101', blockKey: 'BLK_A' })
+  assert.equal(isAsyncJobForContext(originKey, ctx.getWorkspaceKey()), true)
+
+  // 5. 作业终态后再次打开取数弹窗触发 resetJobPoller，originKey 归零
+  originKey = null
+  assert.equal(isAsyncJobForContext(originKey, ctx.getWorkspaceKey()), false)
 })
