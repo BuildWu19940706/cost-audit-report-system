@@ -54,6 +54,7 @@ test('G1 useWorkspaceExport: 跨页期别漂移（YEAR:2023 → YEAR:2025）立�
 
   const exporter = useWorkspaceExport({
     fetchMaterialPage: async (_relUnitGid, params) => {
+      assert.equal(params.filtersJson, '{"amt_min":"100"}')
       calledParams.push({ periodKey: params.periodKey, pageNum: params.pageNum })
       if (params.pageNum === 1) {
         return {
@@ -100,9 +101,8 @@ test('G1 useWorkspaceExport: 跨页期别漂移（YEAR:2023 → YEAR:2025）立�
         block,
         periodKey: 'YEAR:2023',
         dataRev: 5,
+        appliedFilters: { amt_min: '100' },
         pagedRows: [{ recordKey: 'R1', values: { amt: '100' } }],
-        loadedRowCount: 1,
-        serverTotal: 2,
         multiOrgReadOnly: false,
         pageSize: 1
       }),
@@ -151,8 +151,6 @@ test('G1 useWorkspaceExport: 跨页修订号 dataRev 变更立即中止且不触
         periodKey: 'YEAR:2023',
         dataRev: 5,
         pagedRows: [{ recordKey: 'R1', values: { amt: '100' } }],
-        loadedRowCount: 1,
-        serverTotal: 2,
         multiOrgReadOnly: false,
         pageSize: 1
       }),
@@ -200,8 +198,6 @@ test('G1 useWorkspaceExport: 多单位 CSV 跨页期间任意单位修订变化�
         periodKey: 'YEAR:2023',
         dataRev: 3,
         pagedRows: [],
-        loadedRowCount: 0,
-        serverTotal: 2,
         multiOrgReadOnly: true,
         multiOrgParams: () => new URLSearchParams({ blockKey: 'BLK_DTL' }),
         pageSize: 1
@@ -209,4 +205,54 @@ test('G1 useWorkspaceExport: 多单位 CSV 跨页期间任意单位修订变化�
     /多单位导出期间部分单位数据或绑定版本已变化/
   )
   assert.equal(downloadCount, 0)
+})
+
+// @feature fill-workspace @rule AT91
+test('单单位全量 CSV 固定已生效条件逐页取数，当前页模式不重查', async () => {
+  const appliedFilters = { name: '合同', amount_min: '0', amount_max: ' ' }
+  const requests: Array<string | undefined> = []
+  const downloads: unknown[][] = []
+  const exporter = useWorkspaceExport({
+    fetchMaterialPage: async (gid, params) => {
+      assert.equal(gid, '1001')
+      assert.equal(params.blockKey, 'B')
+      assert.equal(params.periodKey, 'YEAR:2023')
+      requests.push(params.filtersJson)
+      appliedFilters.name = '后续条件'
+      return {
+        relUnitGid: gid, activeBlockKey: 'B', periodKey: 'YEAR:2023', dataRev: 7,
+        data: { total: 2, rows: [{ recordKey: 'R' + params.pageNum, values: {} }] }
+      }
+    },
+    downloadCsv: (_name, _fields, rows) => { downloads.push(rows.map((row) => row.recordKey)) }
+  })
+  const block: FillBlockSchema = { blockKey: 'B', blockName: '明细', tableType: 'DETAIL', fields: [] }
+  const params = {
+    relUnitGid: '1001', materialName: '资料', block, periodKey: 'YEAR:2023', dataRev: 7,
+    multiOrgReadOnly: false, appliedFilters, pageSize: 1,
+    pagedRows: [{ recordKey: '当前页', values: {} }]
+  }
+  assert.equal(await exporter.exportBlockCsv(params), 2)
+  block.queryConfig = { exportAll: false }
+  assert.equal(await exporter.exportBlockCsv(params), 1)
+  assert.deepEqual(requests, Array(2).fill('{"name":"合同","amount_min":"0"}'))
+  assert.deepEqual(downloads, [['R1', 'R2'], ['当前页']])
+})
+
+test('本块标准 Excel 仅多单位导出携带已生效条件', async () => {
+  const requests: Array<string | null> = []
+  const exporter = useWorkspaceExport({
+    downloadExcel: async (_gid, params, filename) => {
+      requests.push(params.get('filtersJson'))
+      return { blob: new Blob(), filename, contentType: 'application/octet-stream' }
+    }
+  })
+  for (const multiOrgReadOnly of [false, true]) {
+    await exporter.exportExcel({
+      relUnitGid: '1001', materialName: '资料', sourceCompName: '本级', blockKey: 'B',
+      exportMode: 'STANDARD', singleBlock: true, periodKey: 'YEAR:2023', multiOrgReadOnly,
+      multiOrgParams: () => new URLSearchParams({ filtersJson: '{"name":"合同"}' })
+    })
+  }
+  assert.deepEqual(requests, [null, '{"name":"合同"}'])
 })

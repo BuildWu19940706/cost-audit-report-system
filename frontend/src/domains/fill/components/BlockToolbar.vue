@@ -167,7 +167,8 @@
       v-if="block.tableType === 'DETAIL' && queryableFields.length && showDetailFilters"
       class="detail-filter-bar"
     >
-      <el-form inline size="small">
+      <!-- @feature fill-workspace @rule AT91 -->
+      <el-form inline size="small" @submit.prevent="emit('query-detail')">
         <el-form-item v-for="f in queryableFields" :key="f.fieldCode" :label="f.fieldName || f.fieldCode">
           <template v-if="f.queryMode === 'RANGE'">
             <el-input
@@ -213,16 +214,12 @@
           />
         </el-form-item>
         <el-form-item>
-          <el-button v-if="multiOrgReadOnly" size="small" type="primary" plain @click="emit('query-multi-org')">
+          <el-button native-type="submit" size="small" type="primary" plain>
             查询
           </el-button>
           <el-button size="small" @click="emit('reset-filters')">重置筛选</el-button>
-          <span v-if="multiOrgReadOnly" class="rpt-secondary filter-hit-hint">
-            命中 <strong class="rpt-num-inline">{{ serverTotal }}</strong> 条
-          </span>
-          <span v-else class="rpt-secondary filter-hit-hint">
-            仅筛选显示（命中 <strong class="rpt-num-inline">{{ filteredRowCount }}</strong> / 共
-            <span class="rpt-num-inline">{{ totalLoadedRowCount }}</span> 条，保留完整填报记录）
+          <span class="rpt-secondary filter-hit-hint">
+            命中 <strong class="rpt-num-inline">{{ serverTotal }}</strong> 条<span v-if="filtersDirty">（条件已修改，点击查询生效）</span>
           </span>
         </el-form-item>
       </el-form>
@@ -254,8 +251,7 @@ const props = defineProps<{
   detailFilters: Readonly<Record<string, string>>
   showDetailFilters: boolean
   activeFilterCount: number
-  filteredRowCount: number
-  totalLoadedRowCount: number
+  filtersDirty: boolean
   enums: readonly EnumDict[]
   activeFixedParams: readonly BlockFixedParam[]
   writable: boolean
@@ -286,7 +282,7 @@ const emit = defineEmits<{
   'change-single-org': [compId: string]
   'toggle-filters': []
   'update-filter': [payload: { key: string; value: string }]
-  'query-multi-org': []
+  'query-detail': []
   'reset-filters': []
   calc: []
   'open-fetch': []

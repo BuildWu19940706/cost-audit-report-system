@@ -39,6 +39,12 @@ import type {
   WorkspaceExportMode
 } from '../types.ts'
 import { createBlockTabGuard } from './blockTabMeta.ts'
+import {
+  filtersDirty as areFiltersDirty,
+  hasAppliedFilters,
+  resolveFilterAction,
+  serializeFilters
+} from './detailFilterState.ts'
 import { getErrorMessage } from './errorMessage.ts'
 import { useBlockDraft } from './useBlockDraft.ts'
 import { isAsyncJobForContext, useFetchExecution } from './useFetchExecution.ts'
@@ -332,10 +338,8 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   const queryableFields = computed<FillBlockColumn[]>(() =>
     (activeBlock.value?.fields ?? []).filter((f) => Boolean(f.queryable))
   )
-  const activeFilterCount = computed(
-    () =>
-      Object.values(detailFilters).filter((v) => v !== undefined && String(v).trim() !== '').length
-  )
+  const activeFilterCount = computed(() => Object.keys(appliedFilters.value).length)
+  const filtersDirty = computed(() => areFiltersDirty(detailFilters, appliedFilters.value))
 
   function updateDetailFilter(payload: { key: string; value: string }): void {
     detailFilters[payload.key] = payload.value
@@ -345,82 +349,6 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     appliedFilters.value = {}
     Object.keys(detailFilters).forEach((k) => delete detailFilters[k])
   }
-
-  /** 纯字符串十进制比较（零 Number/parseFloat 转换，杜绝 >15 位金额精度丢失；兼容 .5 / 100. 输入，D-16）。 */
-  function parseDecimalParts(raw: unknown): { neg: boolean; intPart: string; fracPart: string } | null {
-    const s = String(raw ?? '').trim().replace(/,/g, '')
-    const m = /^([+-])?(?:(\d+)(?:\.(\d*))?|\.(\d+))$/.exec(s)
-    if (!m) return null
-    const neg = m[1] === '-'
-    const rawInt = m[2] ?? '0'
-    const rawFrac = m[3] ?? m[4] ?? ''
-    const intPart = rawInt.replace(/^0+(?=\d)/, '')
-    const fracPart = rawFrac.replace(/0+$/, '')
-    if (intPart === '0' && fracPart === '') {
-      return { neg: false, intPart: '0', fracPart: '' }
-    }
-    return { neg, intPart, fracPart }
-  }
-
-  function compareDecimalStrings(left: unknown, right: unknown): number | null {
-    const a = parseDecimalParts(left)
-    const b = parseDecimalParts(right)
-    if (!a || !b) return null
-    if (a.neg !== b.neg) return a.neg ? -1 : 1
-    const sign = a.neg ? -1 : 1
-    if (a.intPart.length !== b.intPart.length) {
-      return a.intPart.length < b.intPart.length ? -sign : sign
-    }
-    if (a.intPart !== b.intPart) {
-      return a.intPart < b.intPart ? -sign : sign
-    }
-    const maxFrac = Math.max(a.fracPart.length, b.fracPart.length)
-    const fa = a.fracPart.padEnd(maxFrac, '0')
-    const fb = b.fracPart.padEnd(maxFrac, '0')
-    if (fa === fb) return 0
-    return fa < fb ? -sign : sign
-  }
-
-  function filterDetailRows(rows: readonly FillRow[]): FillRow[] {
-    if (activeBlock.value?.tableType !== 'DETAIL' || !queryableFields.value.length) {
-      return [...rows]
-    }
-    return rows.filter((row) => {
-      for (const f of queryableFields.value) {
-        const fc = f.fieldCode
-        const mode = f.queryMode || 'EQ'
-        const val = row.values?.[fc]
-        if (mode === 'RANGE') {
-          const mn = detailFilters[`${fc}_min`]
-          const mx = detailFilters[`${fc}_max`]
-          if (!mn && !mx) continue
-          if (val === '' || val == null) return false
-          if (mn) {
-            const cmpMin = compareDecimalStrings(val, mn)
-            if (cmpMin !== null && cmpMin < 0) return false
-          }
-          if (mx) {
-            const cmpMax = compareDecimalStrings(val, mx)
-            if (cmpMax !== null && cmpMax > 0) return false
-          }
-        } else {
-          const fv = detailFilters[fc]
-          if (!fv) continue
-          const sv = String(val ?? '')
-          if (mode === 'LIKE') {
-            if (!sv.toLowerCase().includes(String(fv).toLowerCase())) return false
-          } else if (sv !== String(fv)) {
-            return false
-          }
-        }
-      }
-      return true
-    })
-  }
-
-  const filteredRows = computed<FillRow[]>(() =>
-    multiOrgReadOnly.value ? [...draft.displayRows.value] : filterDetailRows(draft.displayRows.value)
-  )
 
   const workspaceTableMaxHeight = computed(() => {
     let offset = 376 + 48 // 选项卡 40px + 下间距 8px
@@ -462,9 +390,8 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       periodKey: detail.value?.periodKey || activePeriodKey.value || 'TASK_PERIOD'
     })
     selectedWorkspaceCompIds.value.forEach((id) => params.append('compIds', id))
-    if (Object.keys(appliedFilters.value).length) {
-      params.set('filtersJson', JSON.stringify(appliedFilters.value))
-    }
+    const filtersJson = serializeFilters(appliedFilters.value)
+    if (filtersJson) params.set('filtersJson', filtersJson)
     return params
   }
 
@@ -539,7 +466,9 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
           ? 5000
           : (knownBlk?.queryConfig?.defaultPageSize ?? (detailPageSize.value || 50)))
 
+      const filtersJson = multiOrgReadOnly.value ? undefined : serializeFilters(appliedFilters.value)
       let res = await getMaterialDetail(gid, {
+        filtersJson,
         blockKey: reqBlockKey || undefined,
         periodKey: activePeriodKey.value || undefined,
         pageNum: reqPageNum,
@@ -556,6 +485,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
           (noPag ? Number(res.data?.total ?? 0) > reqPageSize : desiredSize !== reqPageSize)
         ) {
           res = await getMaterialDetail(gid, {
+            filtersJson,
             blockKey: res.activeBlockKey,
             periodKey: activePeriodKey.value || res.periodKey || undefined,
             pageNum: reqPageNum,
@@ -696,25 +626,20 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       await loadDetail(activeBlockKey.value, 1)
       return
     }
-    await queryMultiOrgData()
+    await loadDetail(activeBlockKey.value, 1, detailPageSize.value, true)
   }
 
-  async function queryMultiOrgData(): Promise<boolean> {
-    if (!(await contextStore.confirmLeaveIfDirty('按筛选条件重新查询多单位数据'))) return false
-    appliedFilters.value = Object.fromEntries(
-      Object.entries(detailFilters).filter(([, v]) => v !== undefined && String(v).trim() !== '')
+  // @feature fill-workspace @rule AT91
+  async function handleFilterAction(action: 'query' | 'reset'): Promise<void> {
+    if (workspaceBusy.value) return
+    const decision = await resolveFilterAction(
+      action, detailFilters, appliedFilters.value, contextStore.confirmLeaveIfDirty
     )
-    return loadDetail(activeBlockKey.value, 1, detailPageSize.value, true)
-  }
-
-  async function resetDetailFilters(): Promise<void> {
-    if (multiOrgReadOnly.value && !(await contextStore.confirmLeaveIfDirty('重置筛选条件'))) return
-    clearDetailFilters()
-    if (multiOrgReadOnly.value) {
-      await loadDetail(activeBlockKey.value, 1, detailPageSize.value, true)
-      return
-    }
-    detailPageNum.value = 1
+    if (decision.kind === 'cancel') return
+    if (action === 'reset') clearDetailFilters()
+    if (decision.kind !== 'reload') return
+    appliedFilters.value = decision.filters
+    await loadDetail(activeBlockKey.value, 1, detailPageSize.value, multiOrgReadOnly.value)
   }
 
   async function onDetailPageChange(nextPageNum: number): Promise<void> {
@@ -767,14 +692,14 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   }
 
   // 保存（冲突时完整保留草稿）
-  async function persistCurrentBlock(isCurrent: () => boolean): Promise<boolean> {
+  async function persistCurrentBlock(isCurrent: () => boolean): Promise<'changed' | 'unchanged' | false> {
     if (!detail.value) return false
     if (multiOrgReadOnly.value) {
       const units = draft.buildMultiOrgSaveUnits(multiOrgUnitRevs.value)
       if (!units.length) {
         draft.discardDraft()
         ElMessage.info('没有需要保存的修改')
-        return true
+        return 'unchanged'
       }
       const saved = await draft.executeSave(() =>
         saveMultiOrgBlock(relUnitGid.value, activeBlockKey.value, {
@@ -788,7 +713,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
         `多单位修改已保存（涉及 ${saved.affectedUnits ?? units.length} 家单位，更新 ${saved.upsertedCount ?? 0} 条 / 删除 ${saved.deletedCount ?? 0} 条）`
       )
       valResult.value = null
-      return true
+      return 'changed'
     }
 
     const payload = draft.buildSingleOrgSavePayload()
@@ -806,26 +731,25 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     draft.commitLocalSuccess()
     ElMessage.success('本块业务数据已保存')
     valResult.value = null
-    return true
+    return saved.changed ? 'changed' : 'unchanged'
+  }
+
+  // @feature fill-workspace @rule AT91
+  function reloadAfterWrite(): Promise<boolean> {
+    clearDetailFilters()
+    // 协同写入也重新读取主单位元数据，保证页签行数和修订号同步。
+    return loadDetail(activeBlockKey.value, 1, detailPageSize.value)
   }
 
   async function saveAndReload(isCurrent: () => boolean): Promise<boolean> {
-    if (!draft.isDirty.value) {
+    if (draft.isDirty.value) {
+      const result = await persistCurrentBlock(isCurrent)
+      if (!result) return false
+      if (result === 'changed') return reloadAfterWrite()
+    } else {
       ElMessage.info('当前没有未保存的修改')
-      return await loadDetail(
-        activeBlockKey.value,
-        detailPageNum.value,
-        detailPageSize.value,
-        multiOrgReadOnly.value
-      )
     }
-    if (!(await persistCurrentBlock(isCurrent))) return false
-    return await loadDetail(
-      activeBlockKey.value,
-      detailPageNum.value,
-      detailPageSize.value,
-      multiOrgReadOnly.value
-    )
+    return loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value, multiOrgReadOnly.value)
   }
 
   function undoDraft(): void {
@@ -845,7 +769,9 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   function runCalc(): Promise<void> {
     if (!canEdit.value || !canShowCalc.value) return Promise.resolve()
     return runAction(calculating, async (isCurrent) => {
-      if (draft.isDirty.value && !(await persistCurrentBlock(isCurrent))) return
+      const saved = draft.isDirty.value ? await persistCurrentBlock(isCurrent) : 'unchanged'
+      if (!saved) return
+      let calculated = false
       try {
         const res = await calculateMaterial(relUnitGid.value, {
           blockKey: activeBlockKey.value,
@@ -853,6 +779,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
           expectedDataRev: detail.value?.dataRev ?? 0
         })
         if (!isCurrent()) return
+        calculated = true
         if ((res.unverifiedChildCount ?? 0) > 0) {
           const names = (res.unverifiedChildren ?? [])
             .map((c) => c.compName || c.compId)
@@ -866,7 +793,8 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
         valResult.value = null
       } finally {
         if (isCurrent()) {
-          await loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
+          if (calculated || saved === 'changed') await reloadAfterWrite()
+          else await loadDetail(activeBlockKey.value, detailPageNum.value, detailPageSize.value)
         }
       }
     })
@@ -888,6 +816,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     })
   }
 
+  // @feature fill-workspace @rule AT91
   async function jumpToIssue(issue: ValidateIssueItem): Promise<void> {
     if (workspaceBusy.value || !detail.value) return
     const rowId = issue.itemKey || issue.recordKey
@@ -898,15 +827,19 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     try {
       if (issue.blockKey !== activeBlockKey.value || multiOrgReadOnly.value) {
         if (!(await contextStore.confirmLeaveIfDirty('定位主单位校验问题'))) return
+        clearDetailFilters()
         blockOrgSelections.value[issue.blockKey] = [detail.value.sourceCompId]
         if (!(await loadDetail(issue.blockKey))) return
       }
-      clearDetailFilters()
       if (!draft.displayRows.value.some(matchesRow) && activeBlock.value?.tableType === 'DETAIL') {
         if (!(await contextStore.confirmLeaveIfDirty('定位其他明细页'))) return
         const pageSize = detailPageSize.value
+        const wasFiltered = hasAppliedFilters(appliedFilters.value)
+        clearDetailFilters()
+        // 先恢复未筛选总数，原结果为零时也能检索后续页。
+        if (wasFiltered && !(await loadDetail(issue.blockKey, 1, pageSize))) return
         const searchSize = Math.max(500, pageSize)
-        for (let offset = 0; offset < detailServerTotal.value; offset += searchSize) {
+        for (let offset = 0; offset < detailServerTotal.value && !draft.displayRows.value.some(matchesRow); offset += searchSize) {
           const result = await getMaterialDetail(gid, {
             blockKey: issue.blockKey,
             periodKey: activePeriodKey.value || undefined,
@@ -951,6 +884,15 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     fetchDialogVisible.value = true
   }
 
+  // @feature fill-workspace @rule AT91
+  async function onFetchCommitted(message: string): Promise<void> {
+    fetchDialogVisible.value = false
+    ElMessage.success(message)
+    // 后台取数期间可能产生新的表格草稿，刷新前仍须保护。
+    if (draft.isDirty.value && !(await contextStore.confirmLeaveIfDirty('刷新取数结果'))) return
+    await reloadAfterWrite()
+  }
+
   async function handleFetchPreview(mockScenario: string): Promise<void> {
     if (!detail.value || !activeBlock.value) return
     try {
@@ -964,24 +906,8 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
         },
         workspaceKey: wsContext.getWorkspaceKey(),
         getCurrentWorkspaceKey: wsContext.getWorkspaceKey,
-        onCommitted: async () => {
-          fetchDialogVisible.value = false
-          if (draft.isDirty.value) {
-            ElMessage.warning('接口取数已原子提交，但当前存在未保存草稿，未自动覆盖，请先保存或撤销后手动刷新')
-            return
-          }
-          ElMessage.success('接口取数已原子提交')
-          await loadDetail(activeBlockKey.value)
-        },
-        onAsyncCompleted: async () => {
-          fetchDialogVisible.value = false
-          if (draft.isDirty.value) {
-            ElMessage.warning('后台异步取数已完成，但当前存在未保存草稿，未自动覆盖，请先保存或撤销后手动刷新')
-            return
-          }
-          ElMessage.success('异步取数作业已完成，正在刷新当前数据块')
-          await loadDetail(activeBlockKey.value)
-        },
+        onCommitted: () => onFetchCommitted('接口取数已原子提交'),
+        onAsyncCompleted: () => onFetchCommitted('异步取数作业已完成'),
         onAsyncSuppressed: () => {
           ElMessage.info('后台异步取数已完成（已切换视图，未覆盖当前页）')
         },
@@ -1008,12 +934,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
         ElMessage.info('接口取数已提交（当前已切换上下文，未覆盖新页面）')
         return
       }
-      if (draft.isDirty.value) {
-        ElMessage.warning('接口取数已原子提交，但当前存在未保存草稿，未自动覆盖，请先保存或撤销后手动刷新')
-        return
-      }
-      ElMessage.success('接口取数已原子提交')
-      await loadDetail(activeBlockKey.value)
+      await onFetchCommitted('接口取数已原子提交')
     } catch (err: unknown) {
       ElMessage.error(getErrorMessage(err, '接口取数提交失败'))
     }
@@ -1056,12 +977,10 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
         block: activeBlock.value,
         periodKey: activePeriodKey.value || detail.value.periodKey || 'TASK_PERIOD',
         dataRev: Number(detail.value.dataRev),
-        pagedRows: filteredRows.value,
-        loadedRowCount: draft.displayRows.value.length,
-        serverTotal: detailServerTotal.value,
+        pagedRows: draft.displayRows.value,
+        appliedFilters: appliedFilters.value,
         multiOrgReadOnly: multiOrgReadOnly.value,
-        multiOrgParams: buildMultiOrgParams,
-        filterRows: filterDetailRows
+        multiOrgParams: buildMultiOrgParams
       })
       ElMessage.success(`已导出 ${count} 条记录`)
     } catch (err: unknown) {
@@ -1173,12 +1092,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
 
   async function handleImportCommitted(): Promise<void> {
     importDialogVisible.value = false
-    await loadDetail(
-      activeBlockKey.value,
-      multiOrgReadOnly.value ? detailPageNum.value : 1,
-      detailPageSize.value,
-      multiOrgReadOnly.value
-    )
+    await reloadAfterWrite()
   }
 
   function goBack(): void {
@@ -1258,7 +1172,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     enums: computed(() => metaStore.enums),
     workspaceBusy,
     draft,
-    filteredRows,
+    filtersDirty,
     detailFilters,
     showDetailFilters,
     activeFilterCount,
@@ -1336,8 +1250,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     onWorkspaceOrgSingleChange,
     onWorkspaceOrgMultiChange,
     updateDetailFilter,
-    queryMultiOrgData,
-    resetDetailFilters,
+    handleFilterAction,
     onDetailPageChange,
     onDetailPageSizeChange,
     onCellPatch,

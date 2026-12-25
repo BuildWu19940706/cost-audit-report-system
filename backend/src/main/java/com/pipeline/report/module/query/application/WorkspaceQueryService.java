@@ -218,8 +218,14 @@ public class WorkspaceQueryService {
      * 进入资料填报页（F02～F05 / AT67：按绑定级展示排序返回页签）。
      */
     // @feature fill-workspace @rule AT67
-    @SuppressWarnings("unchecked")
     public Map<String, Object> getMaterialDetail(Long relUnitGid, String blockKey, String periodKey, int page, int pageSize) {
+        return getMaterialDetail(relUnitGid, blockKey, periodKey, page, pageSize, Map.of());
+    }
+
+    // @feature fill-workspace @rule AT67 @rule AT91
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getMaterialDetail(Long relUnitGid, String blockKey, String periodKey, int page, int pageSize,
+                                                  Map<String, Object> filters) {
         InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
         Map<String, Object> tmplDef = templateFacade.getVersionDefinition(ctx.tmplVersionGid()).toLegacyMap();
         List<Map<String, Object>> blocks = new ArrayList<>((List<Map<String, Object>>) tmplDef.get("blocks"));
@@ -247,7 +253,7 @@ public class WorkspaceQueryService {
         String effPeriod = periodResolver.normalize(periodContext, periodKey, false);
         boolean queryOnly = ctx.queryOnly();
         Map<String, Object> blockRows = (!queryOnly && activeBlock != null)
-                ? projection.loadBlockRows(relUnitGid, activeBlock, effPeriod, page, pageSize)
+                ? loadWorkspacePage(relUnitGid, activeBlock, effPeriod, page, pageSize, filters)
                 : Map.of("rows", List.of(), "total", 0);
 
         ApprovalQualification qual = queryOnly
@@ -438,6 +444,36 @@ public class WorkspaceQueryService {
             }
         }
         return mergedRows;
+    }
+
+    // @feature fill-workspace @rule AT91
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> loadWorkspacePage(Long relUnitGid, Map<String, Object> activeBlock, String effPeriod,
+                                                   int page, int pageSize, Map<String, Object> filters) {
+        Map<String, Object> effective = new LinkedHashMap<>();
+        if (filters != null) {
+            filters.forEach((key, value) -> {
+                if (value != null && !value.toString().isBlank()) effective.put(key, value);
+            });
+        }
+        if (effective.isEmpty() || !"DETAIL".equals(String.valueOf(activeBlock.get("tableType")))) {
+            return projection.loadBlockRows(relUnitGid, activeBlock, effPeriod, page, pageSize);
+        }
+
+        var loaded = projection.loadBlockRows(relUnitGid, activeBlock, effPeriod, 1, Integer.MAX_VALUE);
+        var rows = (List<Map<String, Object>>) loaded.get("rows");
+        var fields = (List<Map<String, Object>>) activeBlock.getOrDefault("fields", List.of());
+        int effPage = Math.max(1, page);
+        long offset = (long) (effPage - 1) * pageSize;
+        // 统计全部命中，只保留请求页的行。
+        List<Map<String, Object>> result = new ArrayList<>();
+        int total = 0;
+        for (var row : rows) {
+            if (!matchesFilters((Map<?, ?>) row.get("values"), fields, effective)) continue;
+            if (total >= offset && result.size() < pageSize) result.add(row);
+            total++;
+        }
+        return Map.of("rows", result, "total", total, "pageNum", effPage, "page", effPage, "pageSize", pageSize);
     }
 
     private boolean matchesFilters(Map<?, ?> values, List<Map<String, Object>> fields, Map<String, Object> filters) {

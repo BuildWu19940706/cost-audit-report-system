@@ -1829,13 +1829,14 @@
 
 ### WorkspaceQueryService
 
-`backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` · class · @Service · 21 个方法
+`backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` · class · @Service · 23 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `listMaterials` | public | — | — |
 | `listMaterials (重载2)` | public | — | `orgAdapter.listSelfAndDescendants`, `periodResolver.describe`, `periodResolver.resolve` |
-| `getMaterialDetail` | public | — | `orgAdapter.getOrg`, `periodResolver.defaultPeriod`, `periodResolver.describe`, `periodResolver.normalize`, `periodResolver.resolve` |
+| `getMaterialDetail` | public | — | — |
+| `getMaterialDetail (重载2)` | public | — | `orgAdapter.getOrg`, `periodResolver.defaultPeriod`, `periodResolver.describe`, `periodResolver.normalize`, `periodResolver.resolve` |
 | `getAllBlocksPreview` | public | — | — |
 | `getAllBlocks` | public | — | — |
 | `getMultiOrgBlockData` | public | — | — |
@@ -1844,6 +1845,7 @@
 | `loadMultiOrgFilteredRows` | public | — | — |
 | `selectedCompanies` | private | — | — |
 | `loadMultiOrgFilteredRows (重载2)` | private | — | `periodResolver.normalize`, `periodResolver.resolve` |
+| `loadWorkspacePage` | private | — | — |
 | `matchesFilters` | private | — | — |
 | `insertByCostMonitorId` | private | — | — |
 | `compareCostMonitorId` | private | — | — |

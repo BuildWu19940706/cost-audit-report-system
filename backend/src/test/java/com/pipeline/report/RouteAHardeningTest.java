@@ -519,13 +519,13 @@ class RouteAHardeningTest {
         }
         saveBlockUseCase.saveBlockData(northRel, "BLK_DTL", Map.of("periodKey", "TASK_PERIOD", "rows", bulk125));
 
-        Map<String, Object> p1 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 1, null, 50).getData().fields();
+        Map<String, Object> p1 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 1, null, 50, null).getData().fields();
         Map<String, Object> p1Data = (Map<String, Object>) p1.get("data");
         assertEquals(125, ((Number) p1Data.get("total")).intValue());
         assertEquals(1, ((Number) p1Data.get("pageNum")).intValue());
         assertEquals(50, ((List<?>) p1Data.get("rows")).size());
 
-        Map<String, Object> p3 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 3, null, 50).getData().fields();
+        Map<String, Object> p3 = materialController.getMaterial(northRel, "BLK_DTL", "TASK_PERIOD", 3, null, 50, null).getData().fields();
         Map<String, Object> p3Data = (Map<String, Object>) p3.get("data");
         assertEquals(125, ((Number) p3Data.get("total")).intValue());
         assertEquals(3, ((Number) p3Data.get("pageNum")).intValue());

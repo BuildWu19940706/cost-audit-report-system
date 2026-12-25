@@ -31,6 +31,8 @@ files:
   - frontend/src/domains/fill/composables/useWorkspaceExport.test.ts
   - frontend/src/domains/fill/composables/useFetchExecution.ts
   - frontend/src/domains/fill/composables/useMaterialWorkspace.ts
+  - frontend/src/domains/fill/composables/detailFilterState.ts
+  - frontend/src/domains/fill/composables/detailFilterState.test.ts
   - frontend/src/domains/fill/composables/blockTabMeta.ts
   - frontend/src/domains/fill/composables/blockTabMeta.test.ts
   - frontend/src/domains/fill/composables/errorMessage.ts
@@ -60,6 +62,7 @@ files:
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/main/java/com/pipeline/report/module/task/web/TaskController.java
   - frontend/src/domains/task/views/BindingSettingView.vue
+  - backend/src/test/java/com/pipeline/report/SingleOrgDetailFilterTest.java
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java
   - backend/src/test/java/com/pipeline/report/CalcAndValidateSeamTest.java
@@ -79,7 +82,7 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java
   - backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java
   - backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java
-rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, AT90, C11, F01, F02, F03, F04, F05, F06, F08, F10, F11, F12, F13, S09]
+rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, AT90, AT91, C11, F01, F02, F03, F04, F05, F06, F08, F10, F11, F12, F13, S09]
 ---
 
 # 填报工作台
@@ -112,6 +115,14 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - `WorkspaceQueryController#getAllBlocks` 返回整张资料全部数据块及业务数据预览。
 - `WorkspaceQueryController#getMultiOrgData` 接收单位、块、期间、筛选及分页参数。`WorkspaceQueryService#loadMultiOrgFilteredRows`校验管辖范围，用字段的 EQ、LIKE、RANGE 策略过滤各单位行后再分页。
 - MultiOrgBlockViewAndExportTest 与 WorkspaceQueryProjectionSeamTest 验证跨单位分页、来源、只读零 DML 及越权拒绝。
+
+## 明细显式查询（F04 / AT91）
+
+- `BlockToolbar.vue` 通过表单提交统一处理查询按钮和输入框回车。输入草稿与 `appliedFilters` 不同时提示“（条件已修改，点击查询生效）”。翻页、调整每页条数、切换查看范围及全量 CSV 沿用已生效条件。
+- `detailFilterState.ts#resolveFilterAction` 对查询（含空条件）及重置生效条件调用未保存守卫，取消保留原状。确认后重查第 1 页。没有生效条件时重置只清输入框，不影响编辑、页码和网络请求。
+- `GET /api/v1/materials/{relUnitGid}` 可传 JSON 对象字符串 `filtersJson`。`WorkspaceQueryService#loadWorkspacePage` 忽略 null 和全空白项，DTL_JSON 与 ENTITY 明细有条件时加载当期全量、复用 AT87 过滤后分页。无有效条件或非明细保留原读取路径。命中提示与分页取 `data.total`，选项卡取独立的主单位 `blockRowCounts`。
+- `useMaterialWorkspace.ts#reloadAfterWrite` 在实际保存、协同保存、取数提交（含异步）、计算、回导成功后清空两组条件并重读主单位详情与所选范围首页。未改保存保留条件和页码。`jumpToIssue` 找不到当前行时先确认，清除筛选并按未筛选总数检索。
+- 回归见 `SingleOrgDetailFilterTest`、`detailFilterState.test.ts` 和 `useWorkspaceExport.test.ts`。
 
 ## 数据块选项卡（F01 / AT71）
 
@@ -199,6 +210,8 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 预置资产名称、分区行、未使用位置及零值见 F11～13、AT29～32。实体字段长度精度及编报单位和业务单位的区别见 AT37、39。
 
 ## 变更历史
+
+- [CR-025 单单位明细服务端过滤与查询按钮](../../changes/CR-025-单单位明细服务端过滤与查询按钮.md)　单、多单位共用显式查询与未保存拦截，写后清空条件并刷新，校验定位可跳出筛选。
 
 - [CR-024 工作台数据块选项卡切换](../../changes/CR-024-工作台数据块选项卡切换.md)　按块显示主单位行数和状态，切换时保护未保存草稿。
 

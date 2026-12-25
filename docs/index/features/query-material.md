@@ -41,7 +41,7 @@ T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQuery
 | HTTP | 路径 | 处理方法 |
 |---|---|---|
 | GET | `/api/v1/materials` | `WorkspaceQueryController#listMaterials` |
-| GET | `/api/v1/materials/{relUnitGid}` | `WorkspaceQueryController#getMaterial` |
+| GET | `/api/v1/materials/{relUnitGid}` | `WorkspaceQueryController#getMaterial`，可选 `filtersJson` 为 JSON 对象字符串，仅[填报明细](fill-workspace.md)按已生效条件分页，查询类资料忽略该条件 |
 | GET | `/api/v1/materials/{relUnitGid}/all-blocks` | `WorkspaceQueryController#getAllBlocks` |
 | GET | `/api/v1/materials/{relUnitGid}/multi-org-data` | `WorkspaceQueryController#getMultiOrgData` |
 | POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` |
@@ -67,6 +67,8 @@ T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQuery
 相关流程见 [write-guard](write-guard.md)、[excel-io](excel-io.md)、[fill-workspace](fill-workspace.md)。调用方见 [API 索引](../generated/api.md)。
 
 ## 变更历史
+
+- [CR-025 单单位明细服务端过滤与查询按钮](../../changes/CR-025-单单位明细服务端过滤与查询按钮.md)　共用详情接口新增可选筛选参数，查询资料仍走原只读查询。
 
 [CR-024 工作台数据块选项卡切换](../../changes/CR-024-工作台数据块选项卡切换.md)　只读查询单块也展示选项卡。
 

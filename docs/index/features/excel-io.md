@@ -36,7 +36,7 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr021ReportTest.java
   - backend/src/test/java/com/pipeline/report/TitlePrintAreaTest.java
   - backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java
-rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E02, E03, E04, E05, E06, E07, F07]
+rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, E01, E02, E03, E04, E05, E06, E07, F07]
 ---
 
 # 数据 Excel 导入导出
@@ -97,6 +97,11 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 - 回导期间由 `PeriodResolver` 解析：导出写入当前期间元数据；回导要求文件期间等于当前工作台期间，不一致拒绝；整期资料只有末年，分份资料必须显式传 `periodKey`。
 - 回导 `EXECUTION` 写入 `PERIOD_KEY`，提交按该期间落库；旧文件中的 `TASK_PERIOD` 仅按末年别名兼容。
 
+## 本块筛选与导出（AT91）
+
+- `useWorkspaceExport.ts#exportBlockCsv` 全量明细按已生效条件逐页读取。单单位固定 `filtersJson` 和 G1 实例、块、期间、数据修订快照，多单位复核各单位修订。`exportAll=false` 直接导出已加载页。未查询的草稿不参与过滤。
+- 本块标准 Excel 单单位仍导出全量，不传 `filtersJson`。多单位沿用已生效条件。Excel 回导提交成功后工作台清空筛选回到第 1 页。
+
 ## 导出序号列（CR-012 / AT86）
 
 - 块级开关 `reportInfo.exportOptions.showRowNo`（模板设计器「报表信息与操作配置」，默认关闭）。
@@ -116,6 +121,8 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, E01, E
 导出多块定位、排除列与隐藏列、预置表回导分别对照 AT19、20、27、33。Cr021ReportTest 读回校验多块顺延、单列单位、打印设置及空明细/分隔空行预检无新增。
 
 ## 变更历史
+
+- [CR-025 单单位明细服务端过滤与查询按钮](../../changes/CR-025-单单位明细服务端过滤与查询按钮.md)　明细 CSV 只使用已生效条件，本块标准 Excel 保留单、多单位各自范围。
 
 - [CR-023 展示版列宽与打印布局](../../changes/CR-023-展示版列宽与打印布局.md)：替换表头合并导出与多资料合并导出统一整表有界列宽、A4 一页宽与打印区
 - [CR-021 整表导出总标题按首块列数合并](../../changes/CR-021-整表导出总标题按首块列数合并.md)：总标题合并宽度改为第一个数据块的渲染列数，首块单列不合并

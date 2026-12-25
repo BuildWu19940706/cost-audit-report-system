@@ -89,6 +89,7 @@ public class WorkspaceQueryController {
                 .body(stream);
     }
 
+    // @feature fill-workspace @rule AT91
     @GetMapping("/materials/{relUnitGid}")
     public ApiResponse<MaterialDetail> getMaterial(
             @PathVariable Long relUnitGid,
@@ -96,10 +97,12 @@ public class WorkspaceQueryController {
             @RequestParam(required = false) String periodKey,
             @RequestParam(required = false) Integer pageNum,
             @RequestParam(required = false) Integer page,
-            @RequestParam(defaultValue = "100") int pageSize) {
+            @RequestParam(defaultValue = "100") int pageSize,
+            @RequestParam(required = false) String filtersJson) {
         int effPageNum = pageNum != null ? pageNum : (page != null ? page : 1);
         int safePageSize = Math.max(1, Math.min(pageSize, 10000));
-        return ApiResponse.ok(new MaterialDetail(workspaceQueryService.getMaterialDetail(relUnitGid, blockKey, periodKey, effPageNum, safePageSize)));
+        return ApiResponse.ok(new MaterialDetail(workspaceQueryService.getMaterialDetail(
+                relUnitGid, blockKey, periodKey, effPageNum, safePageSize, JsonCodec.parseFilters(filtersJson))));
     }
 
     @GetMapping("/materials/{relUnitGid}/all-blocks")

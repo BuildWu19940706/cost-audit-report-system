@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { serializeFilters, type DetailFilters } from './detailFilterState.ts'
 import { exportRowsToCsv } from '../../../shared/report-grid/csvExport.ts'
 import type { GridColumn, GridRow } from '../../../shared/report-grid/types.ts'
 import type { Gid } from '../../../shared/types/index.ts'
@@ -51,11 +52,9 @@ export interface ExportCsvParams {
   periodKey: string
   dataRev: number
   pagedRows: readonly FillRow[]
-  loadedRowCount: number
-  serverTotal: number
   multiOrgReadOnly: boolean
   multiOrgParams?: () => URLSearchParams
-  filterRows?: (rows: readonly FillRow[]) => FillRow[]
+  appliedFilters?: DetailFilters
   pageSize?: number
 }
 
@@ -122,6 +121,7 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
     }
   }
 
+  // @feature fill-workspace @rule AT91
   async function exportBlockCsv(params: ExportCsvParams): Promise<number> {
     exporting.value = true
     try {
@@ -152,19 +152,21 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
             if (!chunk.length || collected.length >= result.total) break
           }
           rowsToExport = collected
-        } else if (block.tableType === 'DETAIL' && params.serverTotal > params.loadedRowCount) {
+        } else if (block.tableType === 'DETAIL') {
           const snapshot: CsvExportSnapshot = {
             relUnitGid: String(params.relUnitGid),
             blockKey: block.blockKey,
             periodKey: params.periodKey || 'TASK_PERIOD',
             dataRev: Number(params.dataRev)
           }
-          const allRows = await collectVerifiedDetailRows<FillRow>(
+          const filtersJson = serializeFilters(params.appliedFilters ?? {})
+          rowsToExport = await collectVerifiedDetailRows<FillRow>(
             snapshot,
             async (pageNum, pageSize) => {
               const res = await fetchMaterialPage(snapshot.relUnitGid, {
                 blockKey: snapshot.blockKey,
                 periodKey: snapshot.periodKey,
+                filtersJson,
                 pageNum,
                 pageSize
               })
@@ -179,7 +181,6 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
             },
             params.pageSize ?? 5000
           )
-          rowsToExport = params.filterRows ? params.filterRows(allRows) : allRows
         }
       }
 

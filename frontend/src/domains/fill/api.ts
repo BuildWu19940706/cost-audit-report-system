@@ -32,6 +32,7 @@ export interface MaterialDetailParams {
   periodKey?: string
   pageNum?: number
   pageSize?: number
+  filtersJson?: string
 }
 
 /** 数据编制台账列表。 */
