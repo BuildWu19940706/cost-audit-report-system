@@ -77,7 +77,9 @@ T14 同步说明　建立 `module.query` 受控只读投影层（`WorkspaceQuery
   - `QueryReportService#executeMaterialQuery` / `#executeTemplateQuery` 一次调用 `ExternalFetchPort` 的 `fetchPage` 传入 `CTX_ORGS` 授权单位编码数组与全部下推条件，禁止逐单位循环查询、全量扫描或当前页二次过滤；响应逐行复核 `rowOrgCodeField` 归属授权集合，缺失或越权整次拒绝；不再自动附加系统“编报单位”列，业务单位由模板映射字段展示。
   - 资料查询与导出逐单位核验同一任务、数据版本、资料、模板版本、有效绑定和编报范围。按模板执行须给出任务及数据版本。发布和执行共用 `QueryContract`，只接受契约指定的唯一 `CTX_ORGS` 映射，禁止覆盖筛选和排序。
   - 资料和按模板执行的 HTTP 查询均只返回单页，忽略旧参数 `includeAllRows`。查询每页至多 500 行，页码、序号和快照以响应为准。跨页导出按单位及资源约定的次序分页，校验页号、进度、总数、行归属及源快照连续性，声明唯一键时按单位校验。CSV 逐批写临时文件，失败清理，全部通过后交付。
-  - `QueryReportService#recheckExportScope` 在每批暂存后、下一批请求或返回结果前复核当前任务、版本、资料范围、管辖及单位编码映射。未声明行唯一键时用包含授权单位的有序原始行计算整批指纹，检测完全相同的批次重放，不按合同号合并不同单位。部分重叠或重排行仍需中台提供稳定行标识。
+  - `QueryReportService#recheckExportScope` 在每批暂存后、下一批请求或返回结果前复核当前任务、版本、资料范围、管辖及单位编码映射。导出每批 500 行，按总条数核对中台返回的总页数。总页数为 0 视为未提供，仍校验行数和后续页标记。
+  - 未声明行唯一键时，`QueryReportService#checkBatchOverlap` 记录每条原始行指纹首次出现的批次。指纹包括单位和未展示字段，与字段排列顺序无关。跨批出现完全相同的行时中止导出并提示批次，同批相同行保留。合法记录可能完全相同，或同一记录重返时字段会变化的资源，需要中台提供稳定行唯一键。
+  - 兼容下载 `POST /materials/{relUnitGid}/export` 接收 URL、表单或 JSON 中的单选 `compIds`。例如在华东实例传 `{"compIds":["ORG_NORTH"]}`，有权限时只导出华北，未知或越权单位返回 403。未指定单位时使用主实例。多选、筛选与当前页导出使用查询专用接口。
   - 查询面板提供三类普通导出下拉按钮（`ALL` / `FILTERED` / `CURRENT_PAGE` × Excel/CSV），当前页导出经 `PageSnapshotStore` 保证与页面已加载数据一致，序号跨页连续（`(pageNum-1)*pageSize + idx + 1`）。覆盖测试见 `Cr026QueryJointPaginationTest` 与 `queryExport.test.ts`。
 
 ## 测试与关联卡片

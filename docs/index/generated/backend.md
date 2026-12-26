@@ -1309,7 +1309,7 @@
 
 ### ExcelController
 
-`backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java` · class · @RestController · 12 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java` · class · @RestController · 14 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1317,6 +1317,8 @@
 | `NormalBlockExportRequest` | public | — | — |
 | `PreviewResponse` | public | — | — |
 | `CommitResponse` | public | — | — |
+| `LegacyExportSelection` | public | — | — |
+| `exportExcelJson` | public | — | — |
 | `exportExcel` | public | — | — |
 | `exportBlockNormal` | public | — | — |
 | `MergedExportRequest` | public | — | — |
@@ -1896,7 +1898,7 @@
 
 ### QueryReportService
 
-`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · @Service · 41 个方法
+`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · @Service · 42 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1927,6 +1929,7 @@
 | `mapAndVerifyRows` | private | — | — |
 | `collectJointExportRows` | private | — | — |
 | `streamJointExportRows` | private | — | — |
+| `checkBatchOverlap` | private | — | — |
 | `parsePositiveInt` | private | — | — |
 | `resolveUniqueKeyField` | private | — | — |
 | `loadResourceContract` | private | — | — |

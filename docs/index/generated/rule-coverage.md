@@ -254,7 +254,7 @@
 | AT99 | 序号联动 | excel-io, fill-workspace, query-material, template-bundle, template-designer, template-excel-import | 8 | ❌ |
 | AT100 | 中台联合分页 | fetch, query-material | 5 | Cr026QueryJointPaginationTest#at100_tenOrgsJumpToPage50CallsAdapterExactlyOnceWithAllTenCompCodesAndOver100kTotal |
 | AT101 | 筛选下推 | fetch, query-material | 2 | Cr026QueryJointPaginationTest#at98_at101_unitColumnMappedAt3rdPositionNoAutoAppendedOrgAndFilterPushdown |
-| AT102 | 查询权限与契约 | binding, fetch, query-material, template-bundle, template-publish, write-guard | 4 | Cr026QueryJointPaginationTest#at102_queryAuthPreCallAndPostCallRowValidationAndLegacy8202Isolation |
+| AT102 | 查询权限与契约 | binding, excel-io, fetch, query-material, template-bundle, template-publish, write-guard | 5 | Cr026QueryJointPaginationTest#at102_queryAuthPreCallAndPostCallRowValidationAndLegacy8202Isolation |
 | AT103 | 普通导出三种范围 | excel-io, fill-workspace, query-material | 15 | Cr026QueryJointPaginationTest#at103_at106_queryBatchExport3CallsDriftAbortsAndCurrentPageSnapshotImmutable<br>Cr026UnitDisplayAndExportImportTest#at99_103_104_105_106_scopesRowNoVisibleExportableFormatsAndPageSnapshotConsistency |
 | AT104 | 普通导出列 | excel-io, fill-workspace, query-material, template-designer | 10 | Cr026UnitDisplayAndExportImportTest#at99_103_104_105_106_scopesRowNoVisibleExportableFormatsAndPageSnapshotConsistency |
 | AT105 | 文件格式 | excel-io, query-material | 12 | Cr026UnitDisplayAndExportImportTest#at99_103_104_105_106_scopesRowNoVisibleExportableFormatsAndPageSnapshotConsistency |

@@ -647,11 +647,7 @@ class Cr026UnitDisplayAndExportImportTest {
         String url = "/api/v1/materials/" + findRel("Q-ROUTE", "ORG_EAST");
         var response = mvc.perform(post(url + "/export").header("X-User", "admin")
                         .param("compIds", "ORG_NORTH")).andExpect(status().isOk()).andReturn().getResponse();
-        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()));
-             var text = new org.apache.poi.xssf.extractor.XSSFExcelExtractor(wb)) {
-            assertTrue(text.getText().contains("华北管道分公司"));
-            assertFalse(text.getText().contains("华东管道分公司"));
-        }
+        assertExportedUnit(response.getContentAsByteArray(), "华北", "华东");
         mvc.perform(post(url + "/export").header("X-User", "admin").param("compIds", "ORG_UNKNOWN"))
                 .andExpect(status().isForbidden());
         var csv = mvc.perform(post(url + "/blocks/BLK_QRY/export").header("X-User", "admin")
@@ -661,6 +657,63 @@ class Cr026UnitDisplayAndExportImportTest {
         assertTrue(csv.getContentType().startsWith("text/csv"));
         assertTrue(csv.getContentAsString(StandardCharsets.UTF_8).contains("华北管道分公司"));
         assertFalse(csv.getContentAsString(StandardCharsets.UTF_8).contains("华东管道分公司"));
+    }
+
+    @Test
+    void at102_103_legacyQueryExportHonorsJsonUnitSelection() throws Exception {
+        login("admin");
+        long ver = catalogService.ensureDefaultQueryTemplate();
+        bindingUseCase.registerNewMaterial(1001L, "Q-JSON", "查询下载", "", ver,
+                List.of("ORG_EAST", "ORG_NORTH"), false);
+        String url = "/api/v1/materials/" + findRel("Q-JSON", "ORG_EAST");
+        for (String path : List.of("/query/export", "/export")) {
+            var response = mvc.perform(post(url + path).header("X-User", "admin")
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"compIds":["ORG_NORTH"]}
+                                """)).andExpect(status().isOk()).andReturn().getResponse();
+            assertExportedUnit(response.getContentAsByteArray(), "华北", "华东");
+            mvc.perform(post(url + path).header("X-User", "east_filler")
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"compIds":["ORG_NORTH"]}
+                                """)).andExpect(status().isForbidden());
+            mvc.perform(post(url + path).header("X-User", "admin")
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"compIds":["ORG_UNKNOWN"]}
+                                """)).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void at102_legacyQueryExportRejectsAmbiguousUnitsAndKeepsDefault() throws Exception {
+        login("admin");
+        long ver = catalogService.ensureDefaultQueryTemplate();
+        bindingUseCase.registerNewMaterial(1001L, "Q-UNIT", "查询下载", "", ver,
+                List.of("ORG_EAST", "ORG_NORTH"), false);
+        String url = "/api/v1/materials/" + findRel("Q-UNIT", "ORG_EAST") + "/export";
+        mvc.perform(post(url).header("X-User", "admin").param("compIds", "ORG_EAST")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                            {"compIds":["ORG_NORTH"]}
+                            """)).andExpect(status().isBadRequest());
+        mvc.perform(post(url).header("X-User", "admin").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"compIds\":[]}")).andExpect(status().isBadRequest());
+        var response = mvc.perform(post(url).header("X-User", "admin"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertExportedUnit(response.getContentAsByteArray(), "华东", "华北");
+        var noBody = mvc.perform(post(url).header("X-User", "admin").contentType(MediaType.APPLICATION_JSON)
+                        .param("compIds", "ORG_NORTH")).andExpect(status().isOk()).andReturn().getResponse();
+        assertExportedUnit(noBody.getContentAsByteArray(), "华北", "华东");
+        var form = mvc.perform(post(url).header("X-User", "admin").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("compIds", "ORG_NORTH")).andExpect(status().isOk()).andReturn().getResponse();
+        assertExportedUnit(form.getContentAsByteArray(), "华北", "华东");
+    }
+
+    private static void assertExportedUnit(byte[] bytes, String selected, String excluded) throws Exception {
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(bytes));
+             var text = new org.apache.poi.xssf.extractor.XSSFExcelExtractor(wb)) {
+            String content = text.getText();
+            assertTrue(content.contains(selected + "管道分公司"));
+            assertFalse(content.contains(excluded + "管道分公司"));
+        }
     }
 
     // ---- 辅助方法 ----

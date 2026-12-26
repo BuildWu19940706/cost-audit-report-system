@@ -623,6 +623,76 @@ class Cr026QueryJointPaginationTest {
     }
 
     @Test
+    void at103_singleRowOverlapWithCorrectPageNumbersStopsBothFormats() {
+        long rel = registerEastQuery("Q-OVERLAP");
+        for (String format : List.of("CSV", "EXCEL")) {
+            adapter.reset(call -> {
+                var response = batch(call.pageNo(), call.pageNo() == 1 ? 0 : 499, "1001");
+                response.setTotalCount(501);
+                if (call.pageNo() == 2) response.setRows(response.getRows().subList(0, 1));
+                return response;
+            });
+            var error = assertThrows(BizException.class, () -> exportWorkbookUseCase.exportBlockNormal(
+                    rel, "BLK_QRY", format, "ALL", "TASK_PERIOD", List.of("ORG_EAST"), Map.of(), 1, 20, null));
+            assertEquals("FETCH_FAILED", error.getCode());
+            assertTrue(error.getMessage().contains("第 1 批和第 2 批"));
+            assertEquals(2, adapter.calls.size());
+        }
+    }
+
+    @Test
+    void at103_reorderedRowsFromNonAdjacentBatchStopFilteredExport() {
+        long rel = registerEastQuery("Q-REORDER");
+        adapter.reset(call -> {
+            var response = batch(call.pageNo(), call.pageNo() == 2 ? 500 : 0, "1001");
+            response.setTotalCount(1500);
+            response.setTotalPages(3);
+            response.setHasMore(call.pageNo() < 3);
+            if (call.pageNo() == 3) Collections.reverse(response.getRows());
+            return response;
+        });
+        var error = assertThrows(BizException.class, () -> exportWorkbookUseCase.exportQueryReport(
+                rel, "BLK_QRY", List.of("ORG_EAST"), Map.of(), 1, 20));
+        assertEquals("FETCH_FAILED", error.getCode());
+        assertEquals(3, adapter.calls.size());
+    }
+
+    @Test
+    void at103_inconsistentPageCountStopsBeforeNextFetch() {
+        long rel = registerEastQuery("Q-PAGES");
+        for (int invalid : List.of(3, -1)) {
+            adapter.reset(call -> {
+                var response = batch(call.pageNo(), (call.pageNo() - 1) * 500, "1001");
+                if (call.pageNo() == 1) response.setTotalPages(invalid);
+                return response;
+            });
+            var error = assertThrows(BizException.class, () -> exportWorkbookUseCase.exportQueryReport(
+                    rel, "BLK_QRY", List.of("ORG_EAST"), Map.of(), 1, 20));
+            assertEquals("FETCH_FAILED", error.getCode());
+            assertEquals(1, adapter.calls.size());
+        }
+    }
+
+    @Test
+    void at103_sameContractWithDistinctSourceRowsAndOmittedPageCountIsAllowed() throws Exception {
+        long rel = registerEastQuery("Q-SAME");
+        adapter.reset(call -> {
+            var response = batch(call.pageNo(), 0, "1001");
+            response.setTotalPages(0);
+            response.getRows().replaceAll(row -> Map.of("compCode", "1001", "contractNo", row.get("contractNo"),
+                    "sourceLine", call.pageNo()));
+            response.getRows().set(1, response.getRows().get(0));
+            return response;
+        });
+        var file = queryReportService.exportQueryCsvToTempFile(rel, "BLK_QRY", List.of("ORG_EAST"), Map.of());
+        try {
+            assertEquals(1001, Files.readAllLines(file).size());
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
     void at103_equalContractsInDifferentUnitsAreNotRepeatedPages() throws Exception {
         login("admin");
         long version = catalogService.ensureDefaultQueryTemplate();

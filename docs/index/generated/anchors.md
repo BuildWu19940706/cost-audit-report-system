@@ -359,6 +359,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `checkBatchOverlap` | — |
 | `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `recheckExportScope` | — |
 | `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `searchDirect` | — |
 | `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `streamJointExportRows` | — |

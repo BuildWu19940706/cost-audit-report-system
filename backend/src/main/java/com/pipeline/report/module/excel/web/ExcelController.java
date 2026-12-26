@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.pipeline.report.module.excel.application.*;
 import com.pipeline.report.shared.api.ApiResponse;
+import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.jdbc.JsonCodec;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -50,6 +52,32 @@ public class ExcelController {
     public record CommitResponse(Long execGid, String status, Boolean idempotent, Integer totalUpserted,
                                  Integer totalDeleted, Integer affectedUnitCount, Integer dataRev) {}
 
+    public record LegacyExportSelection(List<String> compIds) {}
+
+    // JSON 与表单分开绑定。Optional 兼容带 JSON 请求头的空请求体，保留 consumes 对无请求头调用的区分。
+    // @feature excel-io @rule AT102 @rule AT103
+    @PostMapping(value = "/materials/{relUnitGid}/export", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> exportExcelJson(
+            @PathVariable Long relUnitGid,
+            @RequestParam(defaultValue = "TASK_PERIOD") String periodKey,
+            @RequestParam(defaultValue = "STANDARD") String exportMode,
+            @RequestParam(required = false) String blockKey,
+            @RequestParam(required = false) List<String> compIds,
+            @RequestParam(required = false) String filtersJson,
+            @RequestParam(defaultValue = "false") boolean singleBlock,
+            @RequestParam(defaultValue = "false") boolean blankTemplate,
+            @RequestBody Optional<LegacyExportSelection> selection) {
+        List<String> bodyIds = selection.map(LegacyExportSelection::compIds).orElse(null);
+        if (bodyIds != null) {
+            if (compIds != null && !compIds.equals(bodyIds)) {
+                throw new BizException("VALIDATION_ERROR", "导出参数与请求体中的单位选择不一致");
+            }
+            compIds = bodyIds;
+        }
+        return exportExcel(relUnitGid, periodKey, exportMode, blockKey, compIds, filtersJson, singleBlock, blankTemplate);
+    }
+
+    // @feature excel-io @rule AT102 @rule AT103
     @PostMapping("/materials/{relUnitGid}/export")
     public ResponseEntity<byte[]> exportExcel(
             @PathVariable Long relUnitGid,
@@ -60,6 +88,9 @@ public class ExcelController {
             @RequestParam(required = false) String filtersJson,
             @RequestParam(defaultValue = "false") boolean singleBlock,
             @RequestParam(defaultValue = "false") boolean blankTemplate) {
+        if (compIds != null && compIds.isEmpty()) {
+            throw new BizException("VALIDATION_ERROR", "导出单位列表不能为空");
+        }
         var filters = singleBlock && compIds != null && compIds.size() > 1
                 ? JsonCodec.parseFilters(filtersJson) : Map.<String, Object>of();
         return workbookResponse(exports.exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters, singleBlock, blankTemplate),

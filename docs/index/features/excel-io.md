@@ -46,7 +46,7 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr021ReportTest.java
   - backend/src/test/java/com/pipeline/report/TitlePrintAreaTest.java
   - backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java
-rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, E01, E02, E03, E04, E05, E06, E07, F07, AT99, AT103, AT104, AT105, AT106, AT107, AT108, AT109, AT110]
+rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, E01, E02, E03, E04, E05, E06, E07, F07, AT99, AT102, AT103, AT104, AT105, AT106, AT107, AT108, AT109, AT110]
 ---
 
 # 数据 Excel 导入导出
@@ -133,7 +133,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, 
 - **整表只出不进与彻底取消整表回导（AT107～AT109）**：整表导出仅按主单位 + `exportable` 生成（忽略块级多选与筛选）并强制 `reimportable=false`。`StageImportUseCase#previewImport` 强制非空 `targetBlockKey` 且校验 `singleBlockExport=true` 与 `reimportable=true`，拒绝新旧整表、普通导出文件与异块文件；`CommitImportUseCase#commitImport` 拒绝缺少 `targetBlockKey` 的历史 `PREVIEWED` 预检执行，同时保留历史 `COMMITTED` 执行的授权幂等回放。
 - 单选单位与主实例冲突时拒绝导出。明细复用 `DetailFilter`，按批读取、按命中行计限额。查询 Excel 通过不可变 `QueryFacade.QueryExportData` 传递数据，查询 CSV 分批写入，两类块共用 `ReportCsv`。当前页复用不可变 `PageContext` 比对快照。
 - 标准回导预检在创建暂存前核对任务、实例、模板版本、期间和块，单单位还校验来源单位。穿透模式只允许普通导出，拦截整表、标准文件、预检和提交。
-- 三种范围均使用工作台读取守卫，逐个检查所选来源的有效范围与穿透父单位。移除单位后拒绝复用旧快照。查询资料兼容入口 `/materials/{relUnitGid}/export` 透传单选单位，省略时使用主单位。普通块 HTTP 下载在完成校验后传输文件流，查询 CSV 的临时文件随关闭清理。仅显式要求字节数组的进程内调用才读取完整文件。
+- 三种范围均使用工作台读取守卫，逐个检查所选来源的有效范围与穿透父单位。移除单位后拒绝复用旧快照。查询资料兼容入口 `/materials/{relUnitGid}/export` 支持通过 URL、表单或 JSON 的 `compIds` 指定单个单位。`ExcelController#exportExcelJson` 核对请求体与 URL 参数后复用 `exportExcel`，两处冲突或列表为空返回 400，省略时使用主单位。普通块 HTTP 下载在完成校验后传输文件流，查询 CSV 的临时文件随关闭清理。仅显式要求字节数组的进程内调用才读取完整文件。
 - **独立标准回导入口**：块工具栏与导出中心明确分离「普通导出（全量/按当前条件/当前页）」与「下载标准回导文件 / 下载空白导入模板 / 标准 Excel 回导」。覆盖用例见 `Cr026UnitDisplayAndExportImportTest` 与 `csvExport.test.ts`。
 
 ## 验收定位

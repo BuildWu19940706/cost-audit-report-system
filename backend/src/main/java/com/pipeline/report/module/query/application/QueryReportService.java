@@ -732,7 +732,7 @@ public class QueryReportService implements QueryFacade {
         String baselineSnapshot = null;
         String uniqueKeyField = resolveUniqueKeyField(qc.contract);
         Set<String> seenUniqueKeys = new HashSet<>();
-        Set<String> seenPages = new HashSet<>();
+        Map<String, Integer> firstBatchByRow = new HashMap<>();
 
         for (int batchPage = 1; ; batchPage++) {
             if (batchPage > MAX_EXPORT_BATCH_PAGES) {
@@ -767,9 +767,8 @@ public class QueryReportService implements QueryFacade {
                 throw new BizException("FETCH_FAILED", "中台分页进度异常，已中止导出");
             }
             if (uniqueKeyField.isEmpty()) {
-                // 未声明行唯一键时仅识别整批重放。原始行含单位标识，按字段名规范化，保留行顺序。
-                if (declaredTotal > EXPORT_BATCH_SIZE && !seenPages.add(JsonCodec.sha256(resp.getRows()))) {
-                    throw new BizException("FETCH_FAILED", "中台重复返回相同批次数据，已中止导出");
+                if (declaredTotal > EXPORT_BATCH_SIZE) {
+                    checkBatchOverlap(resp.getRows(), batchPage, firstBatchByRow);
                 }
             } else {
                 for (Map<String, Object> rawRow : resp.getRows()) {
@@ -786,13 +785,28 @@ public class QueryReportService implements QueryFacade {
             }
             delivered += pageMapped.size();
             boolean more = delivered < declaredTotal;
-            if (resp.isHasMore() != more || (resp.getTotalPages() > 0 && (batchPage < resp.getTotalPages()) != more)) {
+            // 未提供总页数时端口默认为 0，空结果也兼容返回 1 页。
+            int expectedPages = declaredTotal == 0 ? 1 : 1 + (declaredTotal - 1) / EXPORT_BATCH_SIZE;
+            if (resp.isHasMore() != more || (resp.getTotalPages() != 0 && resp.getTotalPages() != expectedPages)) {
                 throw new BizException("FETCH_FAILED", "中台分页标识与总记录数不一致，已中止导出");
             }
             pageMapped.forEach(consumer);
             // 首批在构建上下文时鉴权，此后每批写入暂存后、继续请求或交付前重读有效范围。
             recheckExportScope(qc);
             if (!more) return;
+        }
+    }
+
+    // @feature query-material @rule AT103
+    private static void checkBatchOverlap(List<Map<String, Object>> rows, int batchPage,
+                                          Map<String, Integer> firstBatchByRow) {
+        // 原始行包含已核验的单位和未展示字段。无唯一键时只检查跨批重放，保留同批相同行。
+        for (var row : rows) {
+            Integer previous = firstBatchByRow.putIfAbsent(JsonCodec.sha256(row), batchPage);
+            if (previous != null && previous != batchPage) {
+                throw new BizException("FETCH_FAILED", "中台第 " + previous + " 批和第 " + batchPage
+                        + " 批存在完全相同的记录，无法确认是否重复，已中止导出。请核对分页或配置稳定行标识");
+            }
         }
     }
 
