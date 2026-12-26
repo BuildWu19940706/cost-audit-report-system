@@ -16,7 +16,7 @@ files:
   - backend/src/test/java/com/pipeline/report/TemplateBundleAndCatalogSeamTest.java
   - backend/src/test/java/com/pipeline/report/ReportSystemAcceptanceTest.java
   - backend/src/test/java/com/pipeline/report/Cr013QueryModeTest.java
-rules: [M01, M04, M17, AT01, AT87]
+rules: [M01, M04, M17, AT01, AT87, AT96, AT97, AT99]
 ---
 
 # 模板 Excel 与 T1 导入
@@ -51,6 +51,8 @@ rules: [M01, M04, M17, AT01, AT87]
 相关流程见 [template-designer](template-designer.md)、[template-publish](template-publish.md)、[excel-io](excel-io.md)。调用方见 [API 索引](../generated/api.md)。
 
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。T1/Excel 导入遵循维度强制单选与明细缺省值，标准示例查询模板升级至 `IF_MID_TRUST_REVENUE_QUERY`，不生成物理序号。
 
 [CR-012](../../changes/CR-012-实体明细字段物理化与导出序号列.md)、[CR-013](../../changes/CR-013-查询匹配方式词表统一.md)。
 

@@ -27,7 +27,7 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr016CatalogDataDrivenFillTest.java
   - backend/src/test/java/com/pipeline/report/GidAndDecimalRoundTripG5Test.java
   - backend/src/test/java/com/pipeline/report/SchemaMigratorAndUniqueIndexG6Test.java
-rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, S07, S08, V04]
+rules: [AT03, AT17, AT38, AT40, AT61, AT80, AT89, S01, S02, S03, S04, S05, S06, S07, S08, V04, AT102, AT111]
 ---
 
 # 报送设置绑定与换版
@@ -114,6 +114,8 @@ T25 前端迁移。换版预检只采用最近一次请求返回的结果，模�
 按 AT03、38、40 分别核对项目改码、公共明细字段迁移、历史实体定义与数据兼容。
 
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。新查询模板按发布换版流程切换，保留 AT80 禁代填边界与 AT111 虚拟穿透只读边界。
 
 - [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：差异并集、删除整块清值留痕、实体物理列映射迁移
 - [CR-016 实体明细目录配置化同步与数据驱动接入](../../changes/CR-016-实体目录配置化同步.md)：业务数据表清单收敛到实体目录，换版与分份判定不再硬编码实体表

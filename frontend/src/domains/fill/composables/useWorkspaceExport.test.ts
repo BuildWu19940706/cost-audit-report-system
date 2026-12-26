@@ -207,8 +207,8 @@ test('G1 useWorkspaceExport: 多单位 CSV 跨页期间任意单位修订变化�
   assert.equal(downloadCount, 0)
 })
 
-// @feature fill-workspace @rule AT91
-test('单单位全量 CSV 固定已生效条件逐页取数，当前页模式不重查', async () => {
+// @feature fill-workspace @rule AT91 @rule AT103
+test('单单位按条件 CSV 固定已生效条件逐页取数，当前页模式不重查且忽略旧 exportAll', async () => {
   const appliedFilters = { name: '合同', amount_min: '0', amount_max: ' ' }
   const requests: Array<string | undefined> = []
   const downloads: unknown[][] = []
@@ -226,15 +226,17 @@ test('单单位全量 CSV 固定已生效条件逐页取数，当前页模式不
     },
     downloadCsv: (_name, _fields, rows) => { downloads.push(rows.map((row) => row.recordKey)) }
   })
-  const block: FillBlockSchema = { blockKey: 'B', blockName: '明细', tableType: 'DETAIL', fields: [] }
+  const block: FillBlockSchema = {
+    blockKey: 'B', blockName: '明细', tableType: 'DETAIL', fields: [],
+    queryConfig: { exportAll: false }
+  }
   const params = {
     relUnitGid: '1001', materialName: '资料', block, periodKey: 'YEAR:2023', dataRev: 7,
     multiOrgReadOnly: false, appliedFilters, pageSize: 1,
     pagedRows: [{ recordKey: '当前页', values: {} }]
   }
-  assert.equal(await exporter.exportBlockCsv(params), 2)
-  block.queryConfig = { exportAll: false }
-  assert.equal(await exporter.exportBlockCsv(params), 1)
+  assert.equal(await exporter.exportBlockCsv({ ...params, exportScope: 'FILTERED' }), 2)
+  assert.equal(await exporter.exportBlockCsv({ ...params, exportScope: 'CURRENT_PAGE' }), 1)
   assert.deepEqual(requests, Array(2).fill('{"name":"合同","amount_min":"0"}'))
   assert.deepEqual(downloads, [['R1', 'R2'], ['当前页']])
 })
@@ -255,4 +257,24 @@ test('本块标准 Excel 仅多单位导出携带已生效条件', async () => {
     })
   }
   assert.deepEqual(requests, [null, '{"name":"合同"}'])
+})
+
+test('AT106 当前页下载携带与快照一致的已生效条件、页码和每页条数', async () => {
+  let count = 0
+  const exporter = useWorkspaceExport({
+    downloadNormalBlock: async (_id, _block, body) => {
+      count++
+      assert.deepEqual(body.filters, { contractNo: 'HT-E' })
+      assert.equal(body.pageSnapshotId, 'snapshot')
+      assert.equal(body.pageNum, 2)
+      assert.equal(body.pageSize, 20)
+    }
+  })
+  await exporter.exportBlockNormal({
+    relUnitGid: '1', materialName: '资料', sourceCompName: '华东', periodKey: 'YEAR:2025',
+    block: { blockKey: 'B', blockName: '明细', tableType: 'DETAIL', fields: [] },
+    format: 'CSV', scope: 'CURRENT_PAGE', compIds: ['ORG_EAST'], appliedFilters: { contractNo: 'HT-E' },
+    pageNum: 2, pageSize: 20, pageSnapshotId: 'snapshot'
+  })
+  assert.equal(count, 1)
 })

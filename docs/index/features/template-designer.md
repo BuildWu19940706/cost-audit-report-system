@@ -2,6 +2,7 @@
 id: template-designer
 title: 模板设计器
 files:
+  - backend/src/main/java/com/pipeline/report/engine/grid/QueryContract.java
   - frontend/src/domains/template/api.ts
   - frontend/src/domains/template/components/BasicMetaPane.vue
   - frontend/src/domains/template/components/BlockNavSidebar.vue
@@ -24,6 +25,9 @@ files:
   - frontend/src/domains/template/index.ts
   - frontend/src/domains/template/types.ts
   - frontend/src/domains/template/views/TemplateCenterView.vue
+  - frontend/src/shared/report-grid/blockDisplayPolicy.ts
+  - backend/src/main/java/com/pipeline/report/engine/grid/BlockDisplayPolicy.java
+  - backend/src/test/java/com/pipeline/report/engine/grid/BlockDisplayPolicyTest.java
   - backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java
   - backend/src/test/java/com/pipeline/report/engine/grid/HeaderAssemblerTest.java
   - backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java
@@ -72,7 +76,7 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr017AdjustVoucherEntityTest.java
   - database/ddl/V16__audit_adj_certs_entity_table.sql
   - backend/src/main/resources/db/h2/V16__audit_adj_certs_entity_table.sql
-rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, AT60, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M20, M21, M22, M23, M24, M25, M26, M27, M28, M29, M31, M32, M33, M34, M35, R54, R55, R56, R57, R58, R65]
+rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, AT60, AT68, AT70, AT72, AT82, AT84, AT85, AT86, AT87, AT88, AT89, AT90, M03, M04, M05, M06, M07, M08, M09, M10, M11, M12, M13, M14, M15, M16, M20, M21, M22, M23, M24, M25, M26, M27, M28, M29, M31, M32, M33, M34, M35, R54, R55, R56, R57, R58, R65, AT96, AT97, AT98, AT99, AT104]
 ---
 
 # 模板设计器
@@ -182,7 +186,13 @@ rules: [AT08, AT21, AT23, AT25, AT26, AT28, AT34, AT35, AT36, AT41, AT42, AT43, 
 
 表头与年度核对 AT25、26、28、41，字段及项目身份核对 AT23、34～36、42～43。涉及预置字典、显示精度或固定年度时，连同 R54～58、65 检查草稿、发布与历史读取。
 
+## CR-026 走查回归
+
+历史查询草稿可以开启分页，开启后锁定。查询档位上限 500，超限的可编辑草稿归一化后标记待保存，已发布版本仅兼容显示。单位参数和筛选能力在发布与执行时共用 `QueryContract`。
+
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。维度块强制单选、明细区分 `showReportingOrgColumn` 缺省值、序号列更名为「是否显示序号列」、字段列更名为「整表是否导出」、移除 `exportAll`、新增 `CTX_ORGS` 与联合查询发布校验。
 
 - [CR-022 模板动态导出与空表声明](../../changes/CR-022-模板动态导出与空表声明.md)　标题、单位、说明及字段配置用于动态导出，设计人员无需维护底板或单元格坐标。
 

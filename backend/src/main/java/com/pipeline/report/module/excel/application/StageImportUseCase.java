@@ -1,7 +1,8 @@
 package com.pipeline.report.module.excel.application;
+import com.pipeline.report.kernel.guard.WritePolicy;
 import com.pipeline.report.adapter.port.OrgNode;
-
 import com.pipeline.report.adapter.port.OrgPort;
+import com.pipeline.report.engine.grid.BlockDisplayPolicy;
 import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService.StageRow;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService;
@@ -44,7 +45,12 @@ public class StageImportUseCase {
     @SuppressWarnings("unchecked")
     public Map<String, Object> previewImport(Long relUnitGid, byte[] excelBytes, String detailImportMode,
                                              List<String> keyFields, String targetBlockKey, String currentPeriodKey) {
+        WritePolicy.requireNormalWorkspace();
         InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
+        if (targetBlockKey == null || targetBlockKey.isBlank()) {
+            throw new BizException("VALIDATION_ERROR", WHOLE_REPORT_IMPORT_DISABLED_MESSAGE);
+        }
+        String normalizedTargetBlockKey = targetBlockKey.trim();
         if (detailImportMode == null || detailImportMode.isBlank()) {
             throw new BizException("VALIDATION_ERROR", "必须显式指定回导模式");
         }
@@ -53,13 +59,11 @@ public class StageImportUseCase {
         }
 
         Map<String, Map<String, Object>> tmplBlockByKey = templateBlocksByKey(templates.getVersionDefinition(ctx.tmplVersionGid()).toLegacyMap());
-        if (targetBlockKey != null) {
-            checkExcelImportAllowed(requireFillBlock(tmplBlockByKey, targetBlockKey), true, detailImportMode);
-        }
+        checkExcelImportAllowed(requireFillBlock(tmplBlockByKey, normalizedTargetBlockKey), true, detailImportMode);
         MaterialPeriod importPeriod = periodResolver.resolve(relUnitGid);
         String periodKey = periodResolver.normalize(importPeriod, currentPeriodKey, true);
         var parsed = parser.parse(excelBytes, meta -> {
-            validateMetadata(meta, ctx, tmplBlockByKey, targetBlockKey, detailImportMode, importPeriod, periodKey);
+            validateMetadata(meta, ctx, tmplBlockByKey, normalizedTargetBlockKey, detailImportMode, importPeriod, periodKey);
             return tmplBlockByKey;
         });
         var meta = parsed.metadata();
@@ -163,14 +167,14 @@ public class StageImportUseCase {
         ctxPayload.put("expectedBindingRev", ctx.bindingRev());
         ctxPayload.put("totalRows", totalRows);
         ctxPayload.put("blocks", blockSummaries);
-        if (targetBlockKey != null) ctxPayload.put("targetBlockKey", targetBlockKey);
+        ctxPayload.put("targetBlockKey", normalizedTargetBlockKey);
         if (multiOrgUpdateOnly) {
             ctxPayload.put("multiOrgUpdateOnly", true);
             ctxPayload.put("unitExpectations", unitExpectations);
         }
 
         var execution = ExecutionLedgerService.NewExecution.builder()
-                .taskGid(ctx.taskGid()).relUnitGid(relUnitGid).periodKey(periodKey)
+                .taskGid(ctx.taskGid()).relUnitGid(relUnitGid).blockKey(normalizedTargetBlockKey).periodKey(periodKey)
                 .kind("IMPORT").requestId("IMP_" + UUID.randomUUID()).requestHash(JsonCodec.sha256(ctxPayload))
                 .state("PREVIEWED").expectedContext(ctxPayload).runConfig(Map.of())
                 .stageHash(stageHash(stages)).expiresAt(Instant.now().plusSeconds(1800))
@@ -209,30 +213,44 @@ public class StageImportUseCase {
         return JsonCodec.sha256(stages.stream().map(row -> JsonCodec.sha256(JsonCodec.toJson(row.payload()))).toList());
     }
 
-    // @feature excel-io @rule AT84
+    // @feature excel-io @rule AT84 @rule AT108 @rule AT109
     @SuppressWarnings("unchecked")
     private void validateMetadata(Map<String, Object> meta, InstanceSnapshot ctx,
             Map<String, Map<String, Object>> tmplBlockByKey, String targetBlockKey, String detailImportMode,
             MaterialPeriod importPeriod, String periodKey) {
+        if ("PRESENTATION".equals(meta.get("exportMode"))
+                || "PIPELINE_PRESENTATION_EXCEL_V1".equals(meta.get("format"))) {
+            throw new BizException("VALIDATION_ERROR", WHOLE_REPORT_IMPORT_DISABLED_MESSAGE);
+        }
+        if ("NORMAL_BLOCK".equals(meta.get("exportMode"))
+                || "PIPELINE_BLOCK_EXPORT_V1".equals(meta.get("format"))) {
+            throw new BizException("VALIDATION_ERROR",
+                    "普通数据块导出文件不支持标准回导。请进入对应数据块，下载标准回导文件后再上传。");
+        }
+        if (!Boolean.TRUE.equals(meta.get("singleBlockExport"))) {
+            throw new BizException("VALIDATION_ERROR", WHOLE_REPORT_IMPORT_DISABLED_MESSAGE);
+        }
+        if (!Boolean.TRUE.equals(meta.get("reimportable"))) {
+            throw new BizException("VALIDATION_ERROR", WHOLE_REPORT_IMPORT_DISABLED_MESSAGE);
+        }
+        if (!"PIPELINE_STANDARD_EXCEL_V1".equals(meta.get("format"))
+                || !"STANDARD".equals(meta.get("exportMode"))
+                || !targetBlockKey.equals(meta.get("targetBlockKey"))) {
+            throw new BizException("VALIDATION_ERROR", SINGLE_BLOCK_IMPORT_MESSAGE);
+        }
+
         boolean multiOrgUpdateOnly = Boolean.TRUE.equals(meta.get("multiOrgUpdateOnly"));
         if (multiOrgUpdateOnly) {
-            if (targetBlockKey == null || !"UPDATE_ONLY".equals(detailImportMode)) {
+            if (!"UPDATE_ONLY".equals(detailImportMode)) {
                 throw new BizException("VALIDATION_ERROR", "多单位合并标准 Excel 仅支持在「仅覆盖更新已有行（UPDATE_ONLY）」模式下回导");
             }
             Map<String, Object> tb = requireFillBlock(tmplBlockByKey, targetBlockKey);
+            if (!BlockDisplayPolicy.isDetail(tb) || !BlockDisplayPolicy.isMultiOrgAllowed(tb)) {
+                throw new BizException("VALIDATION_ERROR", "仅开启多单位查看的明细数据块支持多单位覆盖更新回导");
+            }
             if ("DISABLED".equals(resolveExcelImportPolicy(tb))) {
                 throw new BizException("VALIDATION_ERROR", "模板已禁止该明细块 Excel 导入");
             }
-        }
-        if (targetBlockKey != null && (!Boolean.TRUE.equals(meta.get("singleBlockExport"))
-                || !targetBlockKey.equals(meta.get("targetBlockKey")) || !Boolean.TRUE.equals(meta.get("reimportable"))
-                || !"PIPELINE_STANDARD_EXCEL_V1".equals(meta.get("format")) || !"STANDARD".equals(meta.get("exportMode")))) {
-            throw new BizException("VALIDATION_ERROR", SINGLE_BLOCK_IMPORT_MESSAGE);
-        }
-        if (Boolean.FALSE.equals(meta.get("reimportable")) || "PRESENTATION".equals(meta.get("exportMode"))
-                || "PIPELINE_PRESENTATION_EXCEL_V1".equals(meta.get("format"))) {
-            throw new BizException("VALIDATION_ERROR",
-                    "当前文件为“替换表头合并导出”的正式展示版，不支持标准回导；如需离线修改并回导，请先使用“导出原版式Excel”");
         }
         long fileTmplVer;
         try {
@@ -244,8 +262,12 @@ public class StageImportUseCase {
             throw new BizException("BINDING_CHANGED",
                     "Excel 模板版本(" + fileTmplVer + ")与当前任务采用版本(" + ctx.tmplVersionGid() + ")不符，拒绝导入");
         }
-        if (!multiOrgUpdateOnly && meta.get("sourceCompId") != null && !meta.get("sourceCompId").toString().isBlank()) {
-            String fileCompId = meta.get("sourceCompId").toString().trim();
+        if (!String.valueOf(ctx.taskGid()).equals(Objects.toString(meta.get("taskGid"), "").trim())
+                || !String.valueOf(ctx.relUnitGid()).equals(Objects.toString(meta.get("relUnitGid"), "").trim())) {
+            throw new BizException("CONTEXT_MISMATCH", "文件不属于当前任务和资料实例，请从原资料实例下载标准回导文件");
+        }
+        if (!multiOrgUpdateOnly) {
+            String fileCompId = Objects.toString(meta.get("sourceCompId"), "").trim();
             if (!fileCompId.equals(ctx.sourceCompId())) {
                 throw new BizException("CONTEXT_MISMATCH",
                         "该 Excel 导出自其他编报单位 (" + fileCompId + ")，禁止跨单位误导入至当前单位 (" + ctx.sourceCompId() + ")");

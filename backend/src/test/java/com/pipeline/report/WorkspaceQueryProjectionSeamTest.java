@@ -262,7 +262,7 @@ class WorkspaceQueryProjectionSeamTest {
         mvc.perform(post("/api/v1/query-reports/search")
                         .header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"resourceCode\":\"IF_MID_TRUST_REVENUE\",\"params\":{},\"pageNum\":1,\"pageSize\":5}"))
+                        .content("{\"resourceCode\":\"IF_MID_TRUST_REVENUE_QUERY\",\"params\":{},\"pageNum\":1,\"pageSize\":5}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("OK"));
 

@@ -1,16 +1,20 @@
 package com.pipeline.report.module.query.application;
 import com.pipeline.report.adapter.port.OrgNode;
+import com.pipeline.report.engine.grid.BlockDisplayPolicy;
 import com.pipeline.report.kernel.guard.WritePolicy;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 
 import com.pipeline.report.adapter.port.OrgPort;
 import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
-import com.pipeline.report.shared.value.DecimalUtils;
+import static com.pipeline.report.engine.grid.DetailFilter.matchesFilters;
 import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.identity.ViewContext;
 import com.pipeline.report.kernel.guard.WriteGuardService;
 import com.pipeline.report.kernel.period.MaterialPeriod;
 import com.pipeline.report.kernel.period.PeriodResolver;
+import com.pipeline.report.kernel.snapshot.PageSnapshotStore.PageContext;
+import com.pipeline.report.kernel.snapshot.PageSnapshotStore;
 import com.pipeline.report.module.approval.facade.ApprovalFacade;
 import com.pipeline.report.module.approval.facade.ApprovalQualification;
 import com.pipeline.report.module.approval.facade.QualificationSnapshot;
@@ -23,7 +27,6 @@ import com.pipeline.report.module.template.facade.TemplateFacade;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.*;
 
 /**
@@ -40,6 +43,7 @@ public class WorkspaceQueryService {
     private final ApprovalFacade approvalFacade;
     private final OrgPort orgAdapter;
     private final PeriodResolver periodResolver;
+    private final PageSnapshotStore pageSnapshotStore;
 
     /**
      * 数据编制列表（F01 / Q14：支持选择本单位及下级单位，多单位筛选时返回 multiCompReadOnly=true）。
@@ -226,7 +230,7 @@ public class WorkspaceQueryService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> getMaterialDetail(Long relUnitGid, String blockKey, String periodKey, int page, int pageSize,
                                                   Map<String, Object> filters) {
-        InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
+        InstanceSnapshot ctx = writeGuard.requireWorkspaceReadable(relUnitGid);
         Map<String, Object> tmplDef = templateFacade.getVersionDefinition(ctx.tmplVersionGid()).toLegacyMap();
         List<Map<String, Object>> blocks = new ArrayList<>((List<Map<String, Object>>) tmplDef.get("blocks"));
 
@@ -253,8 +257,28 @@ public class WorkspaceQueryService {
         String effPeriod = periodResolver.normalize(periodContext, periodKey, false);
         boolean queryOnly = ctx.queryOnly();
         Map<String, Object> blockRows = (!queryOnly && activeBlock != null)
-                ? loadWorkspacePage(relUnitGid, activeBlock, effPeriod, page, pageSize, filters)
-                : Map.of("rows", List.of(), "total", 0);
+                ? new LinkedHashMap<>(loadWorkspacePage(relUnitGid, activeBlock, effPeriod, page, pageSize, filters))
+                : new LinkedHashMap<>(Map.of("rows", List.of(), "total", 0));
+        String pageSnapshotId = null;
+        if (!queryOnly && activeBlock != null) {
+            List<Map<String, Object>> pageRows = blockRows.get("rows") instanceof List<?> rl
+                    ? (List<Map<String, Object>>) rl : List.of();
+            int total = ((Number) blockRows.getOrDefault("total", pageRows.size())).intValue();
+            int effPageNum = ((Number) blockRows.getOrDefault("pageNum", Math.max(1, page))).intValue();
+            int effPageSize = ((Number) blockRows.getOrDefault("pageSize", Math.max(1, pageSize))).intValue();
+            pageSnapshotId = pageSnapshotStore.issue(
+                    UserContext.require(),
+                    new PageContext(relUnitGid, ctx.tmplVersionGid(), activeBlockKey,
+                    effPeriod,
+                    List.of(ctx.sourceCompId()),
+                    filters == null ? Map.of() : filters,
+                    "",
+                    effPageNum,
+                    effPageSize),
+                    total,
+                    pageRows
+            );
+        }
 
         ApprovalQualification qual = queryOnly
                 ? new ApprovalQualification(false, "只读查询", null, null)
@@ -290,7 +314,10 @@ public class WorkspaceQueryService {
         res.put("businessState", ctx.businessState());
         res.put("qualified", qual.qualified());
         res.put("qualificationReason", qual.reason());
-        res.put("writable", !queryOnly && !ctx.effectiveFrozen() && WritePolicy.WRITABLE_NODES.contains(ctx.processNode()));
+        boolean drilldownReadOnly = ViewContext.isDrilldownReadOnly();
+        res.put("drilldownReadOnly", drilldownReadOnly);
+        res.put("writable", !drilldownReadOnly && !queryOnly && !ctx.effectiveFrozen()
+                && WritePolicy.WRITABLE_NODES.contains(ctx.processNode()));
 
         // CR-004 / AT79：附带当前监审数据版本在各数据块上的强制锁定取数路由
         Long tmplGid = tmplDef.get("tmplGid") != null ? ((Number) tmplDef.get("tmplGid")).longValue() : null;
@@ -315,6 +342,9 @@ public class WorkspaceQueryService {
         res.put("periods", periodInfo.get("periods"));
         res.put("defaultPeriodKey", periodInfo.get("defaultPeriodKey"));
         res.put("data", blockRows);
+        if (pageSnapshotId != null) {
+            res.put("pageSnapshotId", pageSnapshotId);
+        }
 
         // 页签行数统计（F-07，查询类由实时查询接口返回条数）
         res.put("blockRowCounts", queryOnly ? Map.of() : projection.countBlockRows(relUnitGid, blocks, effPeriod));
@@ -323,7 +353,9 @@ public class WorkspaceQueryService {
         CurrentUser curUser = UserContext.require();
         ManageableScope scope = projection.resolveManageableScope(curUser.getCompId());
         res.put("siblingInstances", projection.findSiblingInstances(
-                ctx.taskGid(), ctx.dataVersionGid(), ctx.sourceIndexGid(), scope.compNameMap(), curUser.getCompId()));
+                ctx.taskGid(), ctx.dataVersionGid(), ctx.sourceIndexGid(), scope.compNameMap(), curUser.getCompId()).stream()
+                .filter(unit -> writeGuard.withinDrilldownScope((String) unit.get("compId")))
+                .toList());
 
         // 最近取数时间（F-07）与复制汇总复核状态（F-09）
         if (!queryOnly) {
@@ -372,7 +404,7 @@ public class WorkspaceQueryService {
     // @feature fill-workspace @rule AT68
     public Map<String, Object> getMultiOrgBlockData(Long relUnitGid, String blockKey, String periodKey, List<String> compIds,
                                                     Map<String, Object> filters, Integer pageNum, Integer pageSize) {
-        InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
+        InstanceSnapshot ctx = writeGuard.requireWorkspaceReadable(relUnitGid);
         List<String> targets = selectedCompanies(ctx, compIds);
         List<Map<String, Object>> rows = loadMultiOrgFilteredRows(ctx, blockKey, periodKey, targets, filters);
         int page = pageNum == null ? 1 : Math.max(1, pageNum);
@@ -382,14 +414,30 @@ public class WorkspaceQueryService {
         Map<String, Map<String, Object>> unitRevs = projection.findUnitRevs(
                 ctx.taskGid(), ctx.dataVersionGid(), ctx.sourceIndexGid(), targets);
 
+        List<Map<String, Object>> pageRows = rows.subList(start, end);
+        String effPeriod = periodResolver.normalize(periodResolver.resolve(ctx.relUnitGid()), periodKey, false);
+        String snapshotId = pageSnapshotStore.issue(
+                UserContext.require(),
+                new PageContext(relUnitGid, ctx.tmplVersionGid(), blockKey,
+                effPeriod,
+                targets,
+                filters == null ? Map.of() : filters,
+                "",
+                page,
+                size),
+                rows.size(),
+                pageRows
+        );
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("multiOrgReadOnly", targets.size() > 1);
         out.put("selectedCompIds", targets);
         out.put("total", rows.size());
         out.put("pageNum", page);
         out.put("pageSize", size);
-        out.put("rows", rows.subList(start, end));
+        out.put("rows", pageRows);
         out.put("unitRevs", unitRevs);
+        out.put("pageSnapshotId", snapshotId);
         return out;
     }
 
@@ -402,7 +450,7 @@ public class WorkspaceQueryService {
     // @feature fill-workspace @rule AT68
     public List<Map<String, Object>> loadMultiOrgFilteredRows(Long relUnitGid, String blockKey, String periodKey,
                                                               List<String> compIds, Map<String, Object> filters) {
-        InstanceSnapshot ctx = writeGuard.requireReadable(relUnitGid);
+        InstanceSnapshot ctx = writeGuard.requireWorkspaceReadable(relUnitGid);
         return loadMultiOrgFilteredRows(ctx, blockKey, periodKey, selectedCompanies(ctx, compIds), filters);
     }
 
@@ -424,14 +472,34 @@ public class WorkspaceQueryService {
         ManageableScope scope = projection.resolveManageableScope(curUser.getCompId());
         projection.verifyManageable(curUser.getCompId(), targetComps, scope.allowedIds());
 
+        if (targetComps.size() > 1) {
+            if (BlockDisplayPolicy.isDimension(block)) {
+                throw new BizException("VALIDATION_ERROR", "维度数据块强制单位单选，不支持多单位查看");
+            }
+            if (!BlockDisplayPolicy.isMultiOrgAllowed(block)) {
+                throw new BizException("VALIDATION_ERROR", "当前数据块未开启多单位查看");
+            }
+        }
         String effPeriod = periodResolver.normalize(periodResolver.resolve(ctx.relUnitGid()), periodKey, false);
         List<Map<String, Object>> mergedRows = new ArrayList<>();
         List<Map<String, Object>> fields = (List<Map<String, Object>>) block.getOrDefault("fields", List.of());
         for (String cid : targetComps) {
             Optional<Long> relOpt = projection.findRelUnitGidByComp(
                     ctx.taskGid(), ctx.dataVersionGid(), ctx.sourceIndexGid(), cid);
-            if (relOpt.isEmpty()) continue;
-            long targetRelGid = relOpt.get();
+            long targetRelGid = relOpt.orElseThrow(() -> new BizException("FORBIDDEN", "所选单位缺少资料实例"));
+            var readable = writeGuard.requireWorkspaceReadable(targetRelGid);
+            if (readable.tmplVersionGid() != ctx.tmplVersionGid()) {
+                throw new BizException("CONTEXT_MISMATCH", "所选单位的资料版本已变更，请刷新后重试");
+            }
+            boolean writable;
+            try {
+                var source = writeGuard.requireWritable(targetRelGid, "REPORT_FILL",
+                        com.pipeline.report.kernel.guard.ChangeOrigin.MANUAL_FILL, null, null);
+                writable = !"NO_BUSINESS".equals(source.businessState());
+            } catch (BizException denied) {
+                // 只读来源仍可查询，实际保存须在事务内重新鉴权。
+                writable = false;
+            }
             Map<String, Object> loaded = projection.loadBlockRows(targetRelGid, block, effPeriod, 1, Integer.MAX_VALUE);
             List<Map<String, Object>> rows = (List<Map<String, Object>>) loaded.getOrDefault("rows", List.of());
             for (Map<String, Object> r : rows) {
@@ -440,6 +508,7 @@ public class WorkspaceQueryService {
                 copy.put("sourceCompId", cid);
                 copy.put("sourceCompName", scope.compNameMap().get(cid));
                 copy.put("relUnitGid", targetRelGid);
+                copy.put("sourceWritable", writable);
                 mergedRows.add(copy);
             }
         }
@@ -474,36 +543,6 @@ public class WorkspaceQueryService {
             total++;
         }
         return Map.of("rows", result, "total", total, "pageNum", effPage, "page", effPage, "pageSize", pageSize);
-    }
-
-    private boolean matchesFilters(Map<?, ?> values, List<Map<String, Object>> fields, Map<String, Object> filters) {
-        for (Map<String, Object> field : fields) {
-            String code = String.valueOf(field.get("fieldCode"));
-            Object value = values.get(code);
-            if ("RANGE".equals(field.get("queryMode"))) {
-                String min = Objects.toString(filters.get(code + "_min"), "").trim();
-                String max = Objects.toString(filters.get(code + "_max"), "").trim();
-                if (min.isEmpty() && max.isEmpty()) continue;
-                try {
-                    BigDecimal number = DecimalUtils.parse(value);
-                    if (number == null) return false;
-                    if (!min.isEmpty() && number.compareTo(new BigDecimal(min)) < 0) return false;
-                    if (!max.isEmpty() && number.compareTo(new BigDecimal(max)) > 0) return false;
-                } catch (NumberFormatException invalidNumber) {
-                    return false;
-                }
-            } else {
-                String filter = Objects.toString(filters.get(code), "");
-                if (filter.isEmpty()) continue;
-                String actual = Objects.toString(value, "");
-                if ("LIKE".equals(field.get("queryMode"))) {
-                    if (!actual.toLowerCase(Locale.ROOT).contains(filter.toLowerCase(Locale.ROOT))) return false;
-                } else if (!actual.equals(filter)) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     private void insertByCostMonitorId(List<Map<String, Object>> rows, Map<String, Object> row) {

@@ -2,16 +2,23 @@
 id: excel-io
 title: 数据 Excel 导入导出
 files:
+  - frontend/src/domains/fill/composables/useWorkspaceExport.test.ts
+  - backend/src/main/java/com/pipeline/report/shared/value/ImmutableData.java
+  - backend/src/main/java/com/pipeline/report/engine/grid/DetailFilter.java
+  - backend/src/main/java/com/pipeline/report/engine/grid/ReportCsv.java
+  - backend/src/main/java/com/pipeline/report/engine/grid/BlockDisplayPolicy.java
   - backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java
   - backend/src/test/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolverTest.java
   - backend/src/test/java/com/pipeline/report/DynamicHeaderExportTest.java
   - backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java
+  - backend/src/main/java/com/pipeline/report/kernel/snapshot/PageSnapshotStore.java
   - backend/src/main/java/com/pipeline/report/module/excel/application/CommitImportUseCase.java
   - backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java
   - backend/src/main/java/com/pipeline/report/module/excel/application/StageImportUseCase.java
   - backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelBlockRules.java
   - backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelRowFingerprint.java
   - backend/src/main/java/com/pipeline/report/module/excel/domain/ImportDiffPlanner.java
+  - backend/src/main/java/com/pipeline/report/module/excel/infra/BlockNormalExporter.java
   - backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelCellWriter.java
   - backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelReadProjection.java
   - backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelWorkbookParser.java
@@ -26,8 +33,11 @@ files:
   - backend/src/main/java/com/pipeline/report/kernel/period/PeriodResolver.java
   - backend/src/main/java/com/pipeline/report/kernel/execution/ExecutionLedgerService.java
   - frontend/src/domains/fill/views/MaterialWorkspaceView.vue
+  - frontend/src/shared/report-grid/blockDisplayPolicy.ts
   - frontend/src/shared/report-grid/csvExport.ts
+  - frontend/src/shared/report-grid/csvExport.test.ts
   - frontend/src/shared/report-grid/headerTree.ts
+  - backend/src/test/java/com/pipeline/report/Cr026UnitDisplayAndExportImportTest.java
   - backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailBlockControlAndSingleExportTest.java
   - backend/src/test/java/com/pipeline/report/DetailUpdateOnlyImportTest.java
@@ -36,7 +46,7 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr021ReportTest.java
   - backend/src/test/java/com/pipeline/report/TitlePrintAreaTest.java
   - backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java
-rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, E01, E02, E03, E04, E05, E06, E07, F07]
+rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, E01, E02, E03, E04, E05, E06, E07, F07, AT99, AT103, AT104, AT105, AT106, AT107, AT108, AT109, AT110]
 ---
 
 # 数据 Excel 导入导出
@@ -59,7 +69,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, 
 - `ExcelController#exportExcel` 接收工作台导出请求。`ExportWorkbookUseCase#exportMaterial` 对启用单位多选的目标块合并全量命中行，未指定块时合并所有启用块。其余块取主单位数据。
 - 表头和列顺序沿用模板。不可回导的多单位合并工作簿的隐藏表 `__META__` 标记 `multiOrgExport=true` 及 `reimportable=false`；单单位标准版继续使用原元数据格式。
 - 整表多块导出（STANDARD 整表、PRESENTATION 整表、合并导出各 Sheet）的第 0 行总标题只按**第一个数据块的渲染列数**合并居中，首块 ≤1 列不合并（CR-021）。总标题不得按跨块最大列数合并，否则次块列多时标题居中到需横向滚动才可见的位置；各块子标题单位与填报说明仍按本块列数合并。
-- `ExcelController#previewImport` 拒绝仅含 `__META__` 的合并文件。多单位、单明细块、非空白标准导出且导入策略未禁用时，使用 `__RPT_META__` 的 `multiOrgUpdateOnly` 标记，仅允许指定目标块以 `UPDATE_ONLY` 按隐藏身份和指纹回导已有行。`MaterialWorkspaceView.vue#exportCsv` 按块配置导出，文件首列沿用模板。
+- `ExcelController#previewImport` 拒绝仅含 `__META__` 的合并文件与普通导出文件。多单位、单明细块、非空白标准导出且导入策略未禁用时，使用 `__RPT_META__` 的 `multiOrgUpdateOnly` 标记，仅允许指定目标块以 `UPDATE_ONLY` 按隐藏身份和指纹回导已有行。`useMaterialWorkspace.ts#handleExportBlockNormal` 按三类范围统一导出本块普通 Excel 与 CSV。
 
 动态表头由 `DynamicHeaderExportResolver` 解析。`DynamicHeaderExportTest` 检查合并顺序及查询资料排除。实体明细字段须从生效目录核对，明细导出序号不能当隐藏记录身份。
 
@@ -107,7 +117,7 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, 
 - 块级开关 `reportInfo.exportOptions.showRowNo`（模板设计器「报表信息与操作配置」，默认关闭）。
 - `MaterialSheetRenderer#renderMaterialSheet` 仅在 `presentation=true` 且 `tableType=DETAIL` 时，在动态表头解析之后、列数计算之前向 `exportFields` 头部插入合成列 `__ROW_NO__`（表头“序号”、`role=ROW_NO`）；表头按无 `headerPath` 列在全部表头行纵向合并。
 - 编号由 `exportMaterial` / `exportMergedPresentation` 传入的同一计数器累加：同一工作簿内跨块连续，合并导出跨多 sheet 连续。
-- 标准 Excel（可回导）不插入序号列，隐藏主键列索引与 `__RPT_META__` 不变；CSV 由前端 `csvExport.ts#exportRowsToCsv` 生成，不加序号。
+- 标准 Excel（可回导）不插入序号列，隐藏主键列索引与 `__RPT_META__` 不变；普通 CSV 由服务端按网格的序号开关输出，见下方 CR-026。
 - 易错点：序号列必须在 `DynamicHeaderExportResolver` 之后插入，否则会被 `HIDE_EMPTY_COLUMNS` 当作空列剔除；计数器必须定义在 sheet 循环之外，否则每张表从 1 重开。
 
 ## 整表标准导出版式（CR-022）
@@ -116,11 +126,23 @@ rules: [AT19, AT20, AT27, AT33, AT69, AT70, AT71, AT72, AT73, AT84, AT86, AT91, 
 
 工作台「导出整表标准 Excel」按系统模板默认结构在同一 Sheet 向下动态生成，无底板、无预设坐标。整表标准、替换表头合并导出（PRESENTATION）与多资料 `exportMergedPresentation` 共用同一整表版式（CR-023）：仅标准版保留原始默认表头与名称行；三者均保留总标题，空明细仍保留子标题、多级表头与填报说明，不造数据。单列块在业务列右侧单独右对齐显示计量单位，子标题不与单位重叠；多级表头自动换行居中；合并组头按跨列分摊宽度，不把长标题压在首列；跨块同一物理列按最终渲染列（动态替换、隐藏、加序号后）取有界最大列宽，中文全角计 2、跨块同列取最大 +4、限 10-60，按 Sheet 独立收敛；总标题、合并子标题与填报说明不撑大单列，序号列仅序号时保持紧凑为 10、他块同列有业务数据时取最大；长说明换行并设行高；打印区到末个业务行与最宽物理列，A4 页边距、超过 10 列横向、适配一页宽且高度自动。样式复用，保持流式写入，不回读已刷出的行或全量重扫。标准回导元数据、展示不可回导、序号跨块跨 Sheet 连续、公式转义与权限口径均不变；单块、查询与空白模板版式不变。回导为整表元数据记录块起始行，限定扫描边界，避免前块无说明且分隔空行设行高时误读下块标题和多级表头；旧文件、空表与末块明细追加行为保留。
 
+## CR-026 普通导出、整表分离与本块回导收口（AT99 / AT103～AT110）
+
+- **数据块普通导出**：新增 `POST /api/v1/materials/{relUnitGid}/blocks/{blockKey}/export`（`ExcelController#exportBlockNormal` → `ExportWorkbookUseCase#openBlockExport` → `BlockNormalExporter`），统一支持 `ALL` / `FILTERED` / `CURRENT_PAGE` × `EXCEL` / `CSV`（维度块仅 `ALL`）。严格遵循所见即所得（按 `visible` 输出，独立于 `exportable`，序号与填报单位列由 `BlockDisplayPolicy` 统一判定），普通 Excel 元数据强制 `exportMode=NORMAL_BLOCK`、`reimportable=false`，普通 CSV 使用 UTF-8 BOM + 单行扁平中文表头 + 无字段编码行 + 原始数值精度 + 枚举显示名 + 布尔是/否 + 防公式注入（纯负数豁免）。
+- **当前页快照一致性（AT106）**：`PageSnapshotStore`（有界 2000 条、TTL 30 分钟、深拷贝不可变）在填报/查询分页时签发 `pageSnapshotId`，`CURRENT_PAGE` 导出复核用户、实例、版本、块、期间、单位范围、生效条件、排序、实际页码、页大小与访问权限；过期提示“当前页面数据已过期，请重新查询后导出。”，禁止静默重查最新数据。
+- **整表只出不进与彻底取消整表回导（AT107～AT109）**：整表导出仅按主单位 + `exportable` 生成（忽略块级多选与筛选）并强制 `reimportable=false`。`StageImportUseCase#previewImport` 强制非空 `targetBlockKey` 且校验 `singleBlockExport=true` 与 `reimportable=true`，拒绝新旧整表、普通导出文件与异块文件；`CommitImportUseCase#commitImport` 拒绝缺少 `targetBlockKey` 的历史 `PREVIEWED` 预检执行，同时保留历史 `COMMITTED` 执行的授权幂等回放。
+- 单选单位与主实例冲突时拒绝导出。明细复用 `DetailFilter`，按批读取、按命中行计限额。查询 Excel 通过不可变 `QueryFacade.QueryExportData` 传递数据，查询 CSV 分批写入，两类块共用 `ReportCsv`。当前页复用不可变 `PageContext` 比对快照。
+- 标准回导预检在创建暂存前核对任务、实例、模板版本、期间和块，单单位还校验来源单位。穿透模式只允许普通导出，拦截整表、标准文件、预检和提交。
+- 三种范围均使用工作台读取守卫，逐个检查所选来源的有效范围与穿透父单位。移除单位后拒绝复用旧快照。查询资料兼容入口 `/materials/{relUnitGid}/export` 透传单选单位，省略时使用主单位。普通块 HTTP 下载在完成校验后传输文件流，查询 CSV 的临时文件随关闭清理。仅显式要求字节数组的进程内调用才读取完整文件。
+- **独立标准回导入口**：块工具栏与导出中心明确分离「普通导出（全量/按当前条件/当前页）」与「下载标准回导文件 / 下载空白导入模板 / 标准 Excel 回导」。覆盖用例见 `Cr026UnitDisplayAndExportImportTest` 与 `csvExport.test.ts`。
+
 ## 验收定位
 
 导出多块定位、排除列与隐藏列、预置表回导分别对照 AT19、20、27、33。Cr021ReportTest 读回校验多块顺延、单列单位、打印设置及空明细/分隔空行预检无新增。
 
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。普通导出跟随网格，整表只出不进，回导限本块标准文件，当前页使用服务端快照。
 
 - [CR-025 单单位明细服务端过滤与查询按钮](../../changes/CR-025-单单位明细服务端过滤与查询按钮.md)　明细 CSV 只使用已生效条件，本块标准 Excel 保留单、多单位各自范围。
 

@@ -7,6 +7,16 @@ import type {
   GridRow,
   GridRowDeletePayload
 } from '../../../shared/report-grid/types.ts'
+import {
+  type BlockExportFormat,
+  type BlockExportScope,
+  computeRowNoStart,
+  isDetailBlock,
+  isDimensionBlock,
+  isMultiOrgAllowed,
+  shouldShowReportingOrgColumn,
+  shouldShowRowNo
+} from '../../../shared/report-grid/blockDisplayPolicy.ts'
 import { confirmAction } from '../../../shared/utils/confirmAction.ts'
 import { useAuthStore } from '../../../stores/auth.store.ts'
 import { useContextStore } from '../../../stores/context.store.ts'
@@ -50,6 +60,12 @@ import { useBlockDraft } from './useBlockDraft.ts'
 import { isAsyncJobForContext, useFetchExecution } from './useFetchExecution.ts'
 import { useWorkspaceContext } from './useWorkspaceContext.ts'
 import { useWorkspaceExport } from './useWorkspaceExport.ts'
+import {
+  buildUnitSwitchNavigation,
+  mayEditSourceRow,
+  evaluateUnsavedTransferGuard,
+  type WorkspaceDataTransferAction
+} from './workspaceGuards.ts'
 
 export interface ReportGridExposed {
   focusCell: (rowKeyOrId: string, fieldKeyOrCode: string) => Promise<void> | void
@@ -104,6 +120,8 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   const detailPageNum = ref(1)
   const detailPageSize = ref(50)
   const detailServerTotal = ref(0)
+  const hasWritableSource = ref(false)
+  const currentPageSnapshotId = ref<string | undefined>(undefined)
 
   let retryParams: [string?, number?, number?] = []
   let pendingUnitSwitch: { gid: string; blockKey: string; compId: string } | undefined
@@ -159,38 +177,48 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       locatingIssue.value
   )
 
-  const isDrilldownMode = computed(() => route.query.drilldown === '1')
+  const isDrilldownMode = computed(
+    () => route.query.drilldown === '1' || Boolean(detail.value?.drilldownReadOnly)
+  )
   const isQueryBlock = computed(() => activeBlock.value?.tableType === 'QUERY')
   const allowMultiOrg = computed(
-    () =>
-      !isQueryBlock.value &&
-      (Boolean(activeBlock.value?.queryConfig?.allowMultiOrgSelect) || isDrilldownMode.value)
+    () => isDetailBlock(activeBlock.value) && isMultiOrgAllowed(activeBlock.value)
   )
   const multiOrgReadOnly = computed(
     () => allowMultiOrg.value && selectedWorkspaceCompIds.value.length > 1
+  )
+  const showReportingOrgColumn = computed(() =>
+    shouldShowReportingOrgColumn(activeBlock.value, selectedWorkspaceCompIds.value.length)
+  )
+  const showRowNoColumn = computed(() => shouldShowRowNo(activeBlock.value))
+  const rowNoStart = computed(() =>
+    computeRowNoStart(detailPageNum.value, detailPageSize.value)
   )
   const siblingCompIds = computed<string[]>(() =>
     (detail.value?.siblingInstances ?? []).map((s) => s.compId)
   )
 
-  // AT80 上级代填下级守卫
+  // AT80 上级代填下级守卫 + AT111 虚拟穿透全程只读
   const proxyFillForbidden = computed(() => detail.value?.allowProxyFill === false)
   const selfCompId = computed(() => authStore.org?.compId || '')
   const proxyFillBlocked = computed(() => {
+    if (isDrilldownMode.value) return false
     const d = detail.value
     if (!d || !proxyFillForbidden.value) return false
     if (!selfCompId.value) return Boolean(d.delegatedFill)
     return d.sourceCompId !== selfCompId.value
   })
   function rowProxyFillBlocked(row: GridRow): boolean {
+    if (isDrilldownMode.value) return true
     if (!proxyFillForbidden.value) return false
     const self = selfCompId.value
     return Boolean(self && row.sourceCompId && row.sourceCompId !== self)
   }
-  const canModifySourceRows = (row: GridRow): boolean => !rowProxyFillBlocked(row)
-  const selectedRowsBlocked = computed(() => selectedRows.value.some(rowProxyFillBlocked))
+  const canModifySourceRows = (row: GridRow): boolean =>
+    mayEditSourceRow(isDrilldownMode.value, multiOrgReadOnly.value, row.sourceWritable) && !rowProxyFillBlocked(row)
+  const selectedRowsBlocked = computed(() => selectedRows.value.some(row => !canModifySourceRows(row)))
   const proxyFillBlockedUnitNames = computed(() => {
-    if (!proxyFillForbidden.value || !selfCompId.value) return [] as string[]
+    if (isDrilldownMode.value || !proxyFillForbidden.value || !selfCompId.value) return [] as string[]
     return (detail.value?.siblingInstances ?? [])
       .filter(
         (s) => s.compId !== selfCompId.value && selectedWorkspaceCompIds.value.includes(s.compId)
@@ -200,28 +228,32 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
 
   const noBusinessDeclared = computed(() => detail.value?.businessState === 'NO_BUSINESS')
   const canEdit = computed(
-    () => Boolean(detail.value?.writable) && !multiOrgReadOnly.value && !noBusinessDeclared.value
-  )
-  const canModifyRows = computed(
     () =>
-      !isQueryBlock.value &&
-      !proxyFillBlocked.value &&
+      !isDrilldownMode.value &&
       Boolean(detail.value?.writable) &&
+      !multiOrgReadOnly.value &&
       !noBusinessDeclared.value
   )
+  // 主实例冻结或禁代填时，其他单位的可写行仍可协同修改。
+  const canModifyRows = computed(() => {
+    if (isDrilldownMode.value || isQueryBlock.value) return false
+    if (multiOrgReadOnly.value) return hasWritableSource.value
+    return !proxyFillBlocked.value && Boolean(detail.value?.writable) && !noBusinessDeclared.value
+  })
   const isPureQueryMaterial = computed(() => {
     const blks = detail.value?.template?.blocks ?? []
     return blks.length > 0 && blks.every((b) => b.tableType === 'QUERY')
   })
 
-  const canShowSave = computed(() => !isQueryBlock.value)
+  const canShowSave = computed(() => !isDrilldownMode.value && !isQueryBlock.value)
   const canShowCalc = computed(() => {
+    if (isDrilldownMode.value) return false
     const b = activeBlock.value
     if (!b || b.tableType === 'QUERY') return false
     return (b.rules ?? []).some((r) => r.rulePurpose === 'CALC')
   })
   const canShowValidate = computed(() => {
-    if (isPureQueryMaterial.value) return false
+    if (isDrilldownMode.value || isPureQueryMaterial.value) return false
     if (detail.value?.requireValidation) return true
     for (const b of detail.value?.template?.blocks ?? []) {
       if (b.tableType === 'QUERY') continue
@@ -246,11 +278,13 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     return false
   })
   const canShowFetch = computed(() => {
+    if (isDrilldownMode.value) return false
     const b = activeBlock.value
     if (!b || b.tableType === 'QUERY') return false
     return (b.fetchPlans ?? []).length > 0
   })
   const canShowAggregate = computed(() => {
+    if (isDrilldownMode.value) return false
     const b = activeBlock.value
     if (!b || b.tableType !== 'DIMENSION') return false
     return (
@@ -259,22 +293,26 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       !b.reportInfo?.presetTable
     )
   })
-  const canShowMaterialExport = computed(() =>
-    (detail.value?.template?.blocks ?? []).some((blk) =>
-      (blk.fields ?? []).some((field) => field.exportable !== false)
-    )
+  const canShowMaterialExport = computed(
+    () =>
+      !isDrilldownMode.value &&
+      (detail.value?.template?.blocks ?? []).some((blk) =>
+        (blk.fields ?? []).some((field) => field.exportable !== false)
+      )
   )
   const canShowBlockExport = computed(() =>
-    (activeBlock.value?.fields ?? []).some((f) => f.exportable !== false)
+    (activeBlock.value?.fields ?? []).some((f) => f.visible !== false)
   )
   const hasDynamicHeaderExport = computed(() =>
     (detail.value?.template?.blocks ?? []).some((b) => b.reportInfo?.dynamicHeaderExport?.enabled)
   )
   const csvExportLabel = computed(() => {
-    if (activeBlock.value?.tableType === 'DIMENSION') return '导出CSV'
-    return activeBlock.value?.queryConfig?.exportAll === false ? '导出CSV(当前页)' : '导出CSV(全量)'
+    if (activeBlock.value?.tableType === 'DIMENSION') return '全量导出 CSV'
+    return '普通导出 CSV'
   })
-  const allowManualAdd = computed(() => activeBlock.value?.queryConfig?.allowManualAdd !== false)
+  const allowManualAdd = computed(
+    () => !isDrilldownMode.value && activeBlock.value?.queryConfig?.allowManualAdd !== false
+  )
   const excelImportPolicy = computed<'FULL' | 'UPDATE_ONLY' | 'DISABLED'>(() => {
     const b = activeBlock.value
     if (!b || b.tableType !== 'DETAIL') return 'FULL'
@@ -283,18 +321,22 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     return b.queryConfig?.allowExcelImport === false ? 'DISABLED' : 'FULL'
   })
   const canShowBlockImport = computed(
-    () => Boolean(activeBlock.value) && !isQueryBlock.value && excelImportPolicy.value !== 'DISABLED'
+    () =>
+      !isDrilldownMode.value &&
+      Boolean(activeBlock.value) &&
+      !isQueryBlock.value &&
+      excelImportPolicy.value !== 'DISABLED'
   )
   const canImportInCurrentView = computed(() => {
     if (!canShowBlockImport.value) return false
     if (multiOrgReadOnly.value) return activeBlock.value?.tableType === 'DETAIL'
-    return Boolean(detail.value?.writable)
+    return Boolean(detail.value?.writable) && !proxyFillBlocked.value && !noBusinessDeclared.value
   })
   const blockExcelExportLabel = computed(() => {
-    if (!multiOrgReadOnly.value) return '导出本块标准Excel'
+    if (!multiOrgReadOnly.value) return '下载标准回导文件'
     return activeBlock.value?.tableType === 'DETAIL' && excelImportPolicy.value !== 'DISABLED'
-      ? '导出本块标准Excel(多单位可回导)'
-      : '导出本块合并Excel(只读)'
+      ? '下载标准回导文件(多单位)'
+      : '下载标准回导文件'
   })
   const blockExcelImportLabel = computed(() => {
     if (!multiOrgReadOnly.value) return '标准Excel回导'
@@ -304,21 +346,28 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
   })
   const canShowBlankTemplate = computed(
     () =>
+      !isDrilldownMode.value &&
       activeBlock.value?.tableType === 'DETAIL' &&
       canShowBlockExport.value &&
       excelImportPolicy.value === 'FULL' &&
       !multiOrgReadOnly.value
   )
-  const canShowNoBusiness = computed(() => !isPureQueryMaterial.value)
-  const canShowFreeze = computed(() => !isPureQueryMaterial.value)
-  const canShowSubmit = computed(() => !isPureQueryMaterial.value && Boolean(detail.value?.writable))
+  const canShowNoBusiness = computed(() => !isDrilldownMode.value && !isPureQueryMaterial.value)
+  const canShowFreeze = computed(() => !isDrilldownMode.value && !isPureQueryMaterial.value)
+  const canShowSubmit = computed(
+    () => !isDrilldownMode.value && !isPureQueryMaterial.value && Boolean(detail.value?.writable)
+  )
   const canShowWithdraw = computed(
     () =>
+      !isDrilldownMode.value &&
       !isPureQueryMaterial.value &&
       ['MGMT_AUDIT', 'LEGAL_AUDIT'].includes(detail.value?.processNode ?? '')
   )
   const isDetailSelectable = computed(
-    () => activeBlock.value?.tableType === 'DETAIL' && Boolean(activeBlock.value?.queryConfig?.multiple)
+    () =>
+      !isDrilldownMode.value &&
+      activeBlock.value?.tableType === 'DETAIL' &&
+      Boolean(activeBlock.value?.queryConfig?.multiple)
   )
   const canShowBatchDelete = computed(() => isDetailSelectable.value && canModifyRows.value)
   const activeFixedParams = computed<BlockFixedParam[]>(() =>
@@ -422,11 +471,13 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     const merged = await getMultiOrgData(relUnitGid.value, params)
     if (!wsContext.isSeqCurrent(seq)) return false
 
+    hasWritableSource.value = (merged.rows ?? []).some(canModifySourceRows)
     draft.resetFromServer(merged.rows ?? [], { multiOrg: true })
     multiOrgUnitRevs.value = merged.unitRevs ?? {}
     detailServerTotal.value = merged.total
     detailPageNum.value = merged.pageNum
     detailPageSize.value = merged.pageSize
+    currentPageSnapshotId.value = merged.pageSnapshotId
     selectedRows.value = []
     return true
   }
@@ -468,6 +519,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
 
       const filtersJson = multiOrgReadOnly.value ? undefined : serializeFilters(appliedFilters.value)
       let res = await getMaterialDetail(gid, {
+        openWorkspace: !detail.value && !isDrilldownMode.value ? true : undefined,
         filtersJson,
         blockKey: reqBlockKey || undefined,
         periodKey: activePeriodKey.value || undefined,
@@ -536,6 +588,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       draft.resetFromServer(res.data?.rows ?? [], { multiOrg: false })
       detailServerTotal.value = Number(res.data?.total ?? res.data?.rows?.length ?? 0)
       detailPageNum.value = Number(res.data?.pageNum ?? reqPageNum)
+      currentPageSnapshotId.value = res.data?.pageSnapshotId ?? res.pageSnapshotId
       const blkDefaultSize = activeBlock.value?.queryConfig?.defaultPageSize ?? 50
       detailPageSize.value =
         targetPageSize ??
@@ -600,7 +653,12 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       compId
     }
     try {
-      await router.push(`/materials/${target.relUnitGid}`)
+      const targetNav = buildUnitSwitchNavigation(
+        target.relUnitGid,
+        isDrilldownMode.value,
+        route.query as Record<string, unknown>
+      )
+      await router.push(targetNav)
     } finally {
       pendingUnitSwitch = undefined
     }
@@ -655,16 +713,16 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
 
   // 受控表格补丁事件
   function onCellPatch(patch: CellPatch): void {
-    draft.applyCellPatch(patch)
+    if (canModifyRows.value) draft.applyCellPatch(patch)
   }
   function onBulkPatch(patches: CellPatch[]): void {
-    draft.applyBulkPatches(patches)
+    if (canModifyRows.value) draft.applyBulkPatches(patches)
   }
   function onPasteOutcome(outcome: BulkPatchPayload): void {
     ElMessage.success(`已粘贴填充 ${outcome.updatedCount} 个可编辑单元格`)
   }
   function addDetailRow(): void {
-    draft.addTempRow()
+    if (canEdit.value && !proxyFillBlocked.value) draft.addTempRow()
   }
   async function onDeleteDetailRow({ row }: GridRowDeletePayload): Promise<void> {
     const ok = await confirmAction(
@@ -672,7 +730,7 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
       '删除明细行',
       { type: 'warning', confirmText: '删除', cancelText: '取消', danger: true }
     )
-    if (!ok) return
+    if (!ok || !canModifyRows.value || !canModifySourceRows(row)) return
     draft.deleteRow(row)
     selectedRows.value = selectedRows.value.filter((r) => r.rowKey !== row.rowKey)
   }
@@ -680,13 +738,13 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     selectedRows.value = rows as FillRow[]
   }
   async function batchDeleteSelectedRows(): Promise<void> {
-    if (!selectedRows.value.length) return
+    if (!selectedRows.value.length || selectedRowsBlocked.value || !canModifyRows.value) return
     const ok = await confirmAction(
       `确定批量删除选中的 ${selectedRows.value.length} 条明细记录？（需点击“保存本块”后生效）`,
       '批量删除明细行',
       { type: 'warning', confirmText: '批量删除', cancelText: '取消', danger: true }
     )
-    if (!ok) return
+    if (!ok || selectedRowsBlocked.value || !canModifyRows.value) return
     draft.deleteRows(selectedRows.value)
     selectedRows.value = []
   }
@@ -940,12 +998,34 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     }
   }
 
+  function ensureNoUnsavedBusinessData(action: WorkspaceDataTransferAction): boolean {
+    const verdict = evaluateUnsavedTransferGuard(draft.isDirty.value, action)
+    if (!verdict.allowed) {
+      ElMessage.warning(verdict.message || '当前存在未保存的数据，请先保存后再操作。')
+      return false
+    }
+    return true
+  }
+
+  function openImportDialog(): void {
+    if (!ensureNoUnsavedBusinessData('EXCEL_UPLOAD_PREVIEW')) return
+    importDialogVisible.value = true
+  }
+
   async function handleExportExcel(opts: {
     exportMode: WorkspaceExportMode
     singleBlock: boolean
     blankTemplate: boolean
   }): Promise<void> {
     if (!detail.value || !activeBlock.value) return
+    const action: WorkspaceDataTransferAction = opts.blankTemplate
+      ? 'BLANK_TEMPLATE_DOWNLOAD'
+      : opts.singleBlock
+        ? 'STANDARD_REIMPORT_DOWNLOAD'
+        : opts.exportMode === 'PRESENTATION'
+          ? 'WHOLE_PRESENTATION'
+          : 'WHOLE_STANDARD'
+    if (!ensureNoUnsavedBusinessData(action)) return
     try {
       await exporter.exportExcel({
         relUnitGid: relUnitGid.value,
@@ -968,24 +1048,46 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     }
   }
 
-  async function handleExportCsv(): Promise<void> {
+  async function handleExportBlockNormal(payload: {
+    scope: BlockExportScope
+    format: BlockExportFormat
+  }): Promise<void> {
     if (!detail.value || !activeBlock.value) return
+    const action: WorkspaceDataTransferAction =
+      payload.scope === 'CURRENT_PAGE'
+        ? 'BLOCK_NORMAL_CURRENT_PAGE'
+        : payload.scope === 'FILTERED'
+          ? 'BLOCK_NORMAL_FILTERED'
+          : 'BLOCK_NORMAL_ALL'
+    if (!ensureNoUnsavedBusinessData(action)) return
     try {
-      const count = await exporter.exportBlockCsv({
+      await exporter.exportBlockNormal({
         relUnitGid: relUnitGid.value,
         materialName: detail.value.materialName,
+        sourceCompName: detail.value.sourceCompName,
         block: activeBlock.value,
         periodKey: activePeriodKey.value || detail.value.periodKey || 'TASK_PERIOD',
-        dataRev: Number(detail.value.dataRev),
-        pagedRows: draft.displayRows.value,
+        format: payload.format,
+        scope: payload.scope,
+        compIds: selectedWorkspaceCompIds.value.length
+          ? selectedWorkspaceCompIds.value
+          : [detail.value.sourceCompId],
         appliedFilters: appliedFilters.value,
-        multiOrgReadOnly: multiOrgReadOnly.value,
-        multiOrgParams: buildMultiOrgParams
+        pageNum: detailPageNum.value,
+        pageSize: detailPageSize.value,
+        pageSnapshotId: payload.scope === 'CURRENT_PAGE' ? currentPageSnapshotId.value : undefined
       })
-      ElMessage.success(`已导出 ${count} 条记录`)
+      ElMessage.success(payload.format === 'EXCEL' ? '普通 Excel 导出成功' : '普通 CSV 导出成功')
     } catch (err: unknown) {
-      ElMessage.error(getErrorMessage(err, '导出中止：数据在导出期间发生变化，请刷新后重试'))
+      ElMessage.error(getErrorMessage(err, '导出失败'))
     }
+  }
+
+  async function handleExportCsv(): Promise<void> {
+    await handleExportBlockNormal({
+      scope: isDimensionBlock(activeBlock.value) ? 'ALL' : 'FILTERED',
+      format: 'CSV'
+    })
   }
 
   async function openNoBusinessDialog(): Promise<void> {
@@ -1182,8 +1284,12 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     detailServerTotal,
     workspaceTableMaxHeight,
     selectedWorkspaceCompIds,
+    isDrilldownMode,
     allowMultiOrg,
     multiOrgReadOnly,
+    showReportingOrgColumn,
+    showRowNoColumn,
+    rowNoStart,
     selectedRows,
     selectedRowsBlocked,
     proxyFillBlocked,
@@ -1269,7 +1375,10 @@ export function useMaterialWorkspace(gridRef: Ref<ReportGridExposed | null>) {
     handleFetchPreview,
     handleFetchCommit,
     handleExportExcel,
+    handleExportBlockNormal,
     handleExportCsv,
+    ensureNoUnsavedBusinessData,
+    openImportDialog,
     openNoBusinessDialog,
     confirmNoBusiness,
     toggleFreeze,

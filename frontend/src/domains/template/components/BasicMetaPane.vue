@@ -24,14 +24,36 @@
             <strong style="font-size:13px">填报页单位控制与查询操作配置</strong>
           </template>
           <el-form label-width="175px" size="small">
-            <el-form-item label="填报页单位允许多选查看">
+            <!-- @feature template-designer @rule AT96 -->
+            <el-form-item v-if="currentBlock.tableType === 'DIMENSION'" label="填报页单位允许多选查看">
+              <el-switch :model-value="false" disabled />
+              <el-tag type="info" effect="plain" style="margin-left:8px">固定单单位查看</el-tag>
+              <span class="hint" style="margin-left:8px">
+                维度块强制单位单选，不支持多单位同屏切换；跨单位汇总仍在汇总配置中选择多个合法来源单位。
+              </span>
+            </el-form-item>
+            <el-form-item v-if="currentBlock.tableType === 'DETAIL'" label="填报页单位允许多选查看">
               <el-switch
                 v-model="currentBlock.queryConfig.allowMultiOrgSelect"
                 :disabled="editingVer.readOnly"
                 @change="markDirty"
               />
               <span class="hint" style="margin-left:8px">
-                按数据块独立生效：开启后该块在填报页展示单位多选控件，中间层级单位进入时默认全选本级及全部下级（多选只读合并查看，单选可编辑）
+                按数据块独立生效：开启后该明细块在填报页支持多单位协同修改/删除已有行（禁止新增）
+              </span>
+            </el-form-item>
+            <!-- @feature template-designer @rule AT97 -->
+            <el-form-item
+              v-if="currentBlock.tableType === 'DETAIL' && currentBlock.queryConfig.allowMultiOrgSelect"
+              label="多单位显示填报单位列"
+            >
+              <el-switch
+                :model-value="effectiveShowReportingOrgColumn"
+                :disabled="editingVer.readOnly"
+                @change="onToggleShowReportingOrgColumn"
+              />
+              <span class="hint" style="margin-left:8px">
+                {{ showReportingOrgColumnHint }}
               </span>
             </el-form-item>
             <!-- @feature template-designer @rule AT70 @rule AT72 -->
@@ -56,18 +78,18 @@
                   完整导入支持下载空白模板及新增/覆盖/追加；仅覆盖更新按隐藏主键匹配已有行（禁新增、不删未出现行、仅改可编辑列）；禁止导入将隐藏回导入口。
                 </div>
               </el-form-item>
-              <!-- @feature template-designer @rule AT86 -->
-              <el-form-item label="导出时增加序号列">
-                <el-switch
-                  :model-value="!!(currentBlock.reportInfo.exportOptions && currentBlock.reportInfo.exportOptions.showRowNo)"
-                  :disabled="editingVer.readOnly"
-                  @change="onToggleExportRowNo"
-                />
-                <div class="hint" style="line-height:1.5;margin-top:4px">
-                  仅对「正式展示版 Excel」与「合并导出 Excel」生效：明细块最前增加“序号”列，编号跨块、跨表连续；标准 Excel（可回导）与 CSV 不受影响。
-                </div>
-              </el-form-item>
             </template>
+            <!-- @feature template-designer @rule AT86 @rule AT99 -->
+            <el-form-item v-if="currentBlock.tableType !== 'DIMENSION'" label="是否显示序号列">
+              <el-switch
+                :model-value="!!(currentBlock.reportInfo.exportOptions && currentBlock.reportInfo.exportOptions.showRowNo)"
+                :disabled="editingVer.readOnly"
+                @change="onToggleExportRowNo"
+              />
+              <div class="hint" style="line-height:1.5;margin-top:4px">
+                缺省关闭。开启后在网格、普通本块导出（Excel / CSV）及正式展示版/合并导出中同步展示系统“序号”列；标准整表、本块标准回导文件与空白模板不加系统序号。
+              </div>
+            </el-form-item>
             <template v-if="currentBlock.tableType === 'DIMENSION'">
               <el-form-item label="是否为预置表（预置列）">
                 <el-switch
@@ -131,23 +153,19 @@
                     v-model="currentBlock.queryConfig.pagination"
                     active-text="分页查询"
                     inactive-text="不分页"
-                    :disabled="editingVer.readOnly"
+                    :disabled="editingVer.readOnly || (currentBlock.tableType === 'QUERY' && currentBlock.queryConfig.pagination)"
                     @change="markDirty"
                   />
                   <el-checkbox
                     v-model="currentBlock.queryConfig.multiple"
                     :disabled="editingVer.readOnly"
-                    @change="markDirty"
+                    @change="onToggleQueryMultiple"
                   >
-                    允许多选
+                    {{ currentBlock.tableType === 'QUERY' ? '查询单位允许多选' : '表格行允许多选' }}
                   </el-checkbox>
-                  <el-checkbox
-                    v-model="currentBlock.queryConfig.exportAll"
-                    :disabled="editingVer.readOnly"
-                    @change="markDirty"
-                  >
-                    全量导出查询结果
-                  </el-checkbox>
+                </div>
+                <div v-if="currentBlock.tableType === 'QUERY'" class="hint" style="line-height:1.5;margin-top:4px">
+                  查询表必须开启中台联合分页；导出范围（全量 / 按当前条件 / 当前页）由用户导出时选择。
                 </div>
               </el-form-item>
               <template v-if="currentBlock.queryConfig.pagination">
@@ -176,7 +194,7 @@
                       v-if="!editingVer.readOnly"
                       v-model="customPageSize"
                       :min="1"
-                      :max="10000"
+                      :max="pageSizeLimit"
                       :step="50"
                       controls-position="right"
                       placeholder="自定义条数"
@@ -272,11 +290,12 @@
           <el-table-column label="取值来源" width="130">
             <template #default="{ row }">
               <el-select v-model="row.sourceType" size="small" :disabled="editingVer.readOnly" @change="markDirty">
-                <el-option value="CTX_ORG" label="当前单位" />
-                <el-option value="CTX_TASK" label="当前任务" />
-                <el-option value="CTX_VERSION" label="当前数据版本" />
-                <el-option value="FIXED" label="固定常量" />
-                <el-option value="FIELD" label="查询条件字段" />
+                <el-option value="CTX_ORGS" label="选中单位编码数组(CTX_ORGS)" />
+                <el-option value="CTX_ORG" label="当前单位(CTX_ORG)" />
+                <el-option value="CTX_TASK" label="当前任务(CTX_TASK)" />
+                <el-option value="CTX_VERSION" label="当前数据版本(CTX_VERSION)" />
+                <el-option value="FIXED" label="固定常量(FIXED)" />
+                <el-option value="FIELD" label="查询条件字段(FIELD)" />
               </el-select>
             </template>
           </el-table-column>
@@ -321,10 +340,36 @@ import { ElMessage } from 'element-plus'
 import { useMetaStore } from '../../../stores/meta.store'
 import ResourceCatalog from './ResourceCatalog.vue'
 import { usePane, type PaneProps } from '../composables/usePane'
+import { isEntityDetailBlock, resolveShowReportingOrgColumn } from '../../../shared/report-grid/blockDisplayPolicy'
 
 const props = defineProps<PaneProps & { section: 'info' | 'storage' | 'interface' }>()
 const emit = defineEmits<{ change: [draft: Draft] }>()
 const { editingVer, currentBlock, markDirty } = usePane(props, next => emit('change', next))
+const effectiveShowReportingOrgColumn = computed(() => resolveShowReportingOrgColumn(currentBlock.value))
+const showReportingOrgColumnHint = computed(() => {
+  const b = currentBlock.value
+  const explicit = b?.queryConfig?.showReportingOrgColumn
+  const isEntity = isEntityDetailBlock(b)
+  if (typeof explicit !== 'boolean') {
+    return isEntity
+      ? '未显式配置（自定义实体明细默认关闭；仅实际选择多个单位且开启时显示系统“填报单位”列）'
+      : '未显式配置（公共明细默认开启；仅实际选择多个单位时显示系统“填报单位”列）'
+  }
+  return explicit
+    ? '已显式开启：仅实际选择多个单位时在页面与普通导出显示只读“填报单位”列'
+    : '已显式关闭：多单位时不附加系统“填报单位”列，业务单位由模板字段自行展示'
+})
+function onToggleShowReportingOrgColumn(val: unknown) {
+  if (!currentBlock.value?.queryConfig) return
+  currentBlock.value.queryConfig.showReportingOrgColumn = !!val
+  markDirty()
+}
+function onToggleQueryMultiple() {
+  if (currentBlock.value?.tableType === 'QUERY' && currentBlock.value?.queryConfig) {
+    currentBlock.value.queryConfig.allowMultiOrgSelect = !!currentBlock.value.queryConfig.multiple
+  }
+  markDirty()
+}
 const meta = useMetaStore()
 const apiResources = computed(() =>
   meta.resources.filter((r) => ['MID_API', 'INNER_API', 'QUERY_API', 'API'].includes(r.resourceKind ?? '') || String(r.resourceCode || '').startsWith('IF_'))
@@ -341,13 +386,14 @@ function selectHeaderSource(itemKey: string) {
 
 // 2. 报表信息分页档位与固定参数
 const customPageSize = ref<number>(100)
+const pageSizeLimit = computed(() => currentBlock.value?.tableType === 'QUERY' ? 500 : 10000)
 const pageSizeChoices = computed(() => {
   const base = [20, 50, 100, 200, 500, 1000]
   const cur: number[] = currentBlock.value?.queryConfig?.pageSizes || []
-  return Array.from(new Set([...base, ...cur])).sort((a, b) => a - b)
+  return Array.from(new Set([...base, ...cur])).filter(n => n <= pageSizeLimit.value).sort((a, b) => a - b)
 })
 function onPageSizesChange(vals: number[]) {
-  const next = Array.from(new Set((vals || []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 10000))).sort((a, b) => a - b)
+  const next = Array.from(new Set((vals || []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= pageSizeLimit.value))).sort((a, b) => a - b)
   if (!next.length) {
     ElMessage.warning('至少保留一个分页档位')
     return
@@ -360,8 +406,8 @@ function onPageSizesChange(vals: number[]) {
 }
 function addCustomPageSize() {
   const n = Number(customPageSize.value)
-  if (!Number.isInteger(n) || n < 1 || n > 10000) {
-    ElMessage.warning('自定义分页条数需为 1~10000 的整数')
+  if (!Number.isInteger(n) || n < 1 || n > pageSizeLimit.value) {
+    ElMessage.warning(`自定义分页条数需为 1~${pageSizeLimit.value} 的整数`)
     return
   }
   const cur: number[] = currentBlock.value.queryConfig.pageSizes || []

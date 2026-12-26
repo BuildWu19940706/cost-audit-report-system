@@ -11,8 +11,8 @@
 | [OOS_PC_ACCOUNT_ENTITY_REL](#oos_pc_account_entity_rel) | 监审会计主体相关性设置表 | V1 | 41 | CustomTypeRepository, EntityDataRepository, WorkspaceQueryProjection |
 | [OOS_PC_AUDIT_DATA_VERSION](#oos_pc_audit_data_version) | 监审数据版本表 | V1 | 18 | DataVersionRepository, FetchProfileRepository, MaterialInstanceRepository, OfflineTemplateRebuildService, TaskBindingRepository, WorkspaceQueryProjection |
 | [OOS_PC_AUDIT_SPEC_CERTS](#oos_pc_audit_spec_certs) | 特殊凭证明细账记录表 | V1 | 96 | CustomTypeRepository, EntityDataRepository, WorkspaceQueryProjection |
-| [OOS_PC_AUDIT_TASKS](#oos_pc_audit_tasks) | 监审任务 | V1 | 18 | MaterialContextReader, PeriodResolver, TaskRepository |
-| [OOS_PC_AUDIT_TASK_SCOPE](#oos_pc_audit_task_scope) | 监审任务范围 | V1 | 13 | AggregateReadProjection, MaterialContextReader, TaskScopeRepository |
+| [OOS_PC_AUDIT_TASKS](#oos_pc_audit_tasks) | 监审任务 | V1 | 18 | MaterialContextReader, PeriodResolver, TaskRepository, WorkspaceQueryProjection |
+| [OOS_PC_AUDIT_TASK_SCOPE](#oos_pc_audit_task_scope) | 监审任务范围 | V1 | 13 | AggregateReadProjection, MaterialContextReader, TaskScopeRepository, WorkspaceQueryProjection |
 | [OOS_PC_RPT_APPROVAL_ACTION](#oos_pc_rpt_approval_action) | 审批动作事实 | V3 | 13 | ApprovalActionRepository, OfflineTemplateRebuildService, WorkspaceQueryProjection |
 | [OOS_PC_RPT_APPROVAL_ROUND](#oos_pc_rpt_approval_round) | 资料统一审批轮次 | V3 | 13 | AggregateReadProjection, ApprovalActionRepository, ApprovalRoundRepository, CalcSnapshotLoader, MaterialContextReader, MaterialInstanceRepository, MaterialScopeRepository, OfflineTemplateRebuildService, TaskBindingRepository, WorkspaceQueryProjection |
 | [OOS_PC_RPT_ASYNC_JOB](#oos_pc_rpt_async_job) | 大明细异步作业表（导入/导出/取数/汇总进度追踪与结果回查） | V3 | 18 | AsyncJobRepository, OfflineTemplateRebuildService |

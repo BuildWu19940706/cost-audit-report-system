@@ -1,5 +1,6 @@
+import { queryPageSize, queryPageSizes } from '../../../shared/report-grid/blockDisplayPolicy.ts'
 import { buildHeaderTree } from '../../../shared/report-grid/headerTree.ts'
-import type { Block, Field, FixedItem, ReportType, TemplateVersion } from '../types'
+import type { CheckIssue, Block, Field, FixedItem, ReportType, TemplateVersion } from '../types'
 
 export interface Draft {
   version: TemplateVersion
@@ -15,7 +16,10 @@ export function copy<T>(value: T): T {
 export function loadedDraft(version: TemplateVersion): Draft {
   const snapshot = copy(version)
   normalizeBlockDefaults(snapshot)
-  return { version: snapshot, dirty: false }
+  // 旧草稿的超限档位在发布校验前须先持久化。已发布版本只做展示兼容。
+  const dirty = !version.readOnly && version.blocks.some(b => b.tableType === 'QUERY' &&
+    (b.queryConfig?.defaultPageSize > 500 || b.queryConfig?.pageSizes?.some(size => size > 500)))
+  return { version: snapshot, dirty }
 }
 
 export function editDraft(source: TemplateVersion, edit?: (version: TemplateVersion) => void): Draft {
@@ -94,19 +98,37 @@ function normalizeBlockDefaults(ver: TemplateVersion) {
         allowMultiOrgSelect: false,
         pagination: b.tableType !== 'DIMENSION',
         multiple: false,
-        exportAll: true,
         pageSizes: [20, 50, 200, 500, 1000],
         defaultPageSize: 50,
         fixedParams: []
       }
     }
-    if (b.tableType === 'DETAIL') {
+    if (b.tableType === 'DIMENSION') {
+      b.queryConfig.allowMultiOrgSelect = false
+      b.queryConfig.pagination = false
+      b.queryConfig.multiple = false
+      delete b.queryConfig.showReportingOrgColumn
+      if (b.reportInfo.exportOptions) {
+        delete (b.reportInfo.exportOptions as Record<string, unknown>).showRowNo
+      }
+    } else if (b.tableType === 'DETAIL') {
       b.queryConfig.allowManualAdd ??= true
       const rawPolicy = b.queryConfig.excelImportPolicy
       b.queryConfig.excelImportPolicy = ['FULL', 'UPDATE_ONLY', 'DISABLED'].includes(rawPolicy ?? '')
         ? rawPolicy
         : (b.queryConfig.allowExcelImport === false ? 'DISABLED' : 'FULL')
       b.queryConfig.allowExcelImport = b.queryConfig.excelImportPolicy !== 'DISABLED'
+      if (typeof b.queryConfig.showReportingOrgColumn !== 'boolean') {
+        delete b.queryConfig.showReportingOrgColumn
+      }
+    } else if (b.tableType === 'QUERY') {
+      delete b.queryConfig.showReportingOrgColumn
+      if (typeof b.queryConfig.multiple !== 'boolean') {
+        b.queryConfig.multiple = Boolean(b.queryConfig.allowMultiOrgSelect)
+      }
+      b.queryConfig.allowMultiOrgSelect = b.queryConfig.multiple
+      b.queryConfig.pageSizes = queryPageSizes(b.queryConfig.pageSizes)
+      b.queryConfig.defaultPageSize = queryPageSize(b.queryConfig.defaultPageSize)
     }
     if (!Array.isArray(b.queryConfig.pageSizes) || !b.queryConfig.pageSizes.length) {
       b.queryConfig.pageSizes = [20, 50, 200, 500, 1000]
@@ -158,7 +180,7 @@ export function buildBlock(newBlockForm: { blockKey: string, blockName: string }
     queryConfig: {
       ...(rt.tableType === 'DETAIL' ? { allowManualAdd: true, allowExcelImport: true, excelImportPolicy: 'FULL' } : {}),
       allowMultiOrgSelect: false, pagination: rt.tableType !== 'DIMENSION', multiple: false,
-      exportAll: true, pageSizes: [20, 50, 200, 500, 1000], defaultPageSize: 50, fixedParams: []
+      pageSizes: rt.tableType === 'QUERY' ? queryPageSizes() : [20, 50, 200, 500, 1000], defaultPageSize: 50, fixedParams: []
     },
     queryInterface: { resourceCode: '', paramMappings: [], resultMappings: [] },
     fields: rt.tableType === 'DIMENSION'
@@ -205,4 +227,11 @@ export function buildItem(idx: number): FixedItem {
     attrs: {},
     cellConfig: {}
   }
+}
+
+// @feature template-publish @rule AT97 @rule AT98
+export function publishWarnings(issues: readonly CheckIssue[]): string {
+  const lines = issues.filter(issue => issue.severity === 'WARNING')
+    .map(issue => (issue.blockKey ? '【' + issue.blockKey + '】' : '') + issue.message)
+  return lines.length ? '发布提醒：' + lines.join('；') + '。' : ''
 }

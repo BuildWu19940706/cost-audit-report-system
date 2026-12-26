@@ -11,8 +11,10 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import static com.pipeline.report.module.excel.infra.ExcelWorkbookParser.*;
 
@@ -59,10 +61,20 @@ final class ExcelCellWriter {
         }
     }
 
+    private static final Pattern PURE_NEGATIVE_NUMBER = Pattern.compile("^-\\d+(?:\\.\\d+)?$");
+    private static final Pattern LEADING_ZERO_CODE = Pattern.compile("^0\\d+$");
+
     // @feature excel-io @rule AT20
     static void writeTypedCell(Workbook wb, Cell cell, Map<String, Object> field, Map<String, Object> item, Object rawVal,
                                 boolean applyDisplayFormat, CellStyle textStyle, CellStyle rawNumStyle,
                                 Map<String, CellStyle> styleCache) {
+        writeTypedCell(wb, cell, field, item, rawVal, applyDisplayFormat, textStyle, rawNumStyle, styleCache, Map.of());
+    }
+
+    // @feature excel-io @rule AT20 @rule AT105
+    static void writeTypedCell(Workbook wb, Cell cell, Map<String, Object> field, Map<String, Object> item, Object rawVal,
+                                boolean applyDisplayFormat, CellStyle textStyle, CellStyle rawNumStyle,
+                                Map<String, CellStyle> styleCache, Map<String, Map<String, String>> enumLookup) {
         Map<String, Object> cellCfg = cellConfigOf(field, item);
         String kind = cellCfg.get("kind") != null && !cellCfg.get("kind").toString().isBlank()
                 ? cellCfg.get("kind").toString()
@@ -79,14 +91,17 @@ final class ExcelCellWriter {
         }
         String dt = CellPolicyEvaluator.evaluate(field, item, false).dataType();
         if ("NUMBER".equals(dt) && !"FIXED_TEXT".equals(kind)) {
+            String rawStr = rawVal.toString().trim();
             BigDecimal bd = null;
-            try {
-                bd = DecimalUtils.parse(rawVal);
-            } catch (NumberFormatException ignored) {
-                // 非数值文本回退按字符串写出，避免导出崩溃
+            if (!LEADING_ZERO_CODE.matcher(rawStr).matches()) {
+                try {
+                    bd = DecimalUtils.parse(rawVal);
+                } catch (NumberFormatException ignored) {
+                    // 非数值文本回退按字符串写出，避免导出崩溃
+                }
             }
             if (bd != null) {
-                // 超过 15 位有效数字按文本无损导出；原版式(可回导)导出保持原值不做显示格式转换；展示版与查询表按单元格/字段显示格式与小数位渲染
+                // 超过 15 位有效数字按文本无损导出；原版式(可回导)导出保持原值不做显示格式转换；展示版与普通块导出按显示格式渲染
                 if (bd.precision() > 15) {
                     cell.setCellValue(bd.toPlainString());
                     cell.setCellStyle(textStyle);
@@ -105,8 +120,45 @@ final class ExcelCellWriter {
                 return;
             }
         }
+        if (applyDisplayFormat && "BOOLEAN".equals(dt)) {
+            String t = rawVal.toString().trim().toLowerCase(Locale.ROOT);
+            if ("true".equals(t) || "1".equals(t) || "是".equals(t)) {
+                cell.setCellValue("是");
+                cell.setCellStyle(textStyle);
+                return;
+            }
+            if ("false".equals(t) || "0".equals(t) || "否".equals(t)) {
+                cell.setCellValue("否");
+                cell.setCellStyle(textStyle);
+                return;
+            }
+        }
+        if (applyDisplayFormat && "ENUM".equals(dt) && enumLookup != null && !enumLookup.isEmpty()) {
+            String enumCode = field.get("enumCode") != null && !field.get("enumCode").toString().isBlank()
+                    ? field.get("enumCode").toString().trim()
+                    : (field.get("dictCode") != null ? field.get("dictCode").toString().trim() : "");
+            Map<String, String> opts = enumLookup.get(enumCode);
+            String key = rawVal.toString().trim();
+            if (opts != null && opts.containsKey(key)) {
+                cell.setCellValue(opts.get(key));
+                cell.setCellStyle(textStyle);
+                return;
+            }
+        }
+        if (applyDisplayFormat && "DATE".equals(dt)) {
+            String rawDate = rawVal.toString().trim();
+            String isoPart = rawDate.length() >= 10 ? rawDate.substring(0, 10) : rawDate;
+            try {
+                LocalDate parsedDate = LocalDate.parse(isoPart);
+                cell.setCellValue(parsedDate);
+                cell.setCellStyle(styleCache.computeIfAbsent("DATE:yyyy-mm-dd", k -> createDataStyle(wb, "yyyy-mm-dd")));
+                return;
+            } catch (Exception ignored) {
+                // 非标准 ISO 日期回退按无损文本写出
+            }
+        }
         String textVal = rawVal.toString();
-        // 展示版与查询导出防 Excel 公式注入（CWE-1236）：危险引导符前加单引号转义；标准可回导版保持原值以保证无损回导
+        // 展示版与普通导出防 Excel 公式注入（CWE-1236）：危险引导符前加单引号转义；纯负数文本保留原样；标准可回导版保持无损原值
         if (applyDisplayFormat && isPotentialFormulaText(textVal)) {
             textVal = "'" + textVal;
         }
@@ -117,6 +169,9 @@ final class ExcelCellWriter {
     private static boolean isPotentialFormulaText(String text) {
         if (text == null || text.isEmpty()) return false;
         char first = text.charAt(0);
+        if (first == '-' && PURE_NEGATIVE_NUMBER.matcher(text.trim()).matches()) {
+            return false;
+        }
         return first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r';
     }
 

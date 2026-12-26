@@ -37,6 +37,9 @@
           {{ detail.qualified ? '具备取数资格' : detail.qualificationReason }}
         </span>
         <span v-if="detail.effectiveFrozen" class="rpt-badge rpt-badge--exceed">已冻结</span>
+        <el-tag v-if="detail.drilldownReadOnly" size="small" type="warning" effect="plain">
+          穿透只读
+        </el-tag>
         <el-tag v-if="detail.businessState === 'NO_BUSINESS'" size="small" type="info" effect="plain">
           已声明无相关业务
         </el-tag>

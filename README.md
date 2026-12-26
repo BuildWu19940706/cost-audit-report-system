@@ -37,6 +37,19 @@
 - `REPORT_T1_TEMPLATE_PATH` 指向 T1 文件，`REPORT_ENTITY_CATALOG_PATH` 可指定外部实体目录。Compose 挂载交接样例并单独开启用户列表。高斯自动迁移不含 V16，按 [DDL 说明](docs/02_高斯数据库DDL说明与变更对照.md) 核对调整凭证表与目录同步状态。
 - 现有配置有演示连接默认值，组织、菜单和取数仍使用 Mock。真实环境的身份、适配器和凭据管理须单独确认，禁止直接沿用演示配置。
 
+### 报表导出与会话配置
+
+以下为 Spring Boot 配置键及默认值，可在部署环境的外部配置中覆盖。
+
+| 配置键 | 默认值 | 作用 |
+|---|---:|---|
+| `report.export.max-rows` | 100000 | 填报块导出行数上限，按筛选实际命中行计，多单位合计 |
+| `report.query.csv-max-rows` | 50000 | 查询跨页导出上限，Excel 和 CSV 共享，页面跳页不受影响 |
+| `report.export.page-snapshot-ttl-seconds` | 1800 | 当前页快照有效秒数，到期需重查 |
+| `report.export.page-snapshot-max-entries` | 2000 | 单进程快照容量，超限淘汰最久未访问的快照 |
+
+查询 CSV 分批写入 JVM 临时目录，部署时预留写权限及磁盘空间。快照驻留 JVM，重启后失效。穿透只读依赖服务端 HTTP 会话，代理需透传会话 Cookie，多实例需保持会话亲和性。同一会话的同一用户和单位共享入口状态，详见 [ADR-0005](docs/adr/0005-workspace-drilldown-session.md)。
+
 ## 内置演示账号（右上角一键切换）
 
 | 账号 | 姓名 | 所属单位 | 角色与用途 |

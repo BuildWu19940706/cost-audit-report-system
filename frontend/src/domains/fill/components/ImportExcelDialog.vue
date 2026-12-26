@@ -114,6 +114,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { UNSAVED_EXPORT_BLOCK_MESSAGE } from '../../../shared/report-grid/blockDisplayPolicy'
 import type { Gid } from '../../../shared/types'
 import { confirmAction } from '../../../shared/utils/confirmAction'
 import { commitImportExcel, previewImportExcel } from '../api'
@@ -128,6 +129,7 @@ const props = defineProps<{
   multiOrgReadOnly: boolean
   excelImportPolicy: 'FULL' | 'UPDATE_ONLY' | 'DISABLED'
   canImport: boolean
+  dirty?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -165,12 +167,17 @@ function resetPreview(): void {
   if (fileInputRef.value) fileInputRef.value.value = ''
 }
 
-// @feature excel-io @rule AT71 @rule AT72
+// @feature excel-io @rule AT71 @rule AT72 @rule AT110
 async function onFileSelect(ev: Event): Promise<void> {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]
   importPreview.value = null
   if (!file || !props.canImport || !props.block) return
+  if (props.dirty) {
+    ElMessage.warning(UNSAVED_EXPORT_BLOCK_MESSAGE)
+    input.value = ''
+    return
+  }
 
   const fd = new FormData()
   fd.append('file', file)

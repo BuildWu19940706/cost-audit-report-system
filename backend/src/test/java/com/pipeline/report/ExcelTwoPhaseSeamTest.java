@@ -53,8 +53,8 @@ class ExcelTwoPhaseSeamTest {
                     var result = saveBlockUseCase.saveBlockData(id, key, Map.of("rows", List.of(Map.of("values", Map.of("amount", amount)))));
                     revision = ((Number) result.get("dataRev")).intValue();
                 }
-                var file = exports.exportOriginalLayout(id, "TASK_PERIOD");
-                try (var wb = new XSSFWorkbook(new ByteArrayInputStream(file))) {
+                var wholeFile = exports.exportOriginalLayout(id, "TASK_PERIOD");
+                try (var wb = new XSSFWorkbook(new ByteArrayInputStream(wholeFile))) {
                     int count = 0;
                     for (var row : wb.getSheetAt(0)) {
                         var cell = row.getCell(0);
@@ -62,11 +62,19 @@ class ExcelTwoPhaseSeamTest {
                     }
                     assertEquals(2, count);
                 }
-                var preview = stage.previewImport(id, file, "REPLACE_PERIOD", List.of(), null, null);
-                var result = commit.commitImport(((Number) preview.get("execGid")).longValue());
-                assertEquals(revision + 2, result.get("dataRev"));
-                assertEquals(2, result.get("totalUpserted"));
+                // CR-026 AT108：整表标准文件禁止回导
+                assertThrows(com.pipeline.report.shared.error.BizException.class,
+                        () -> stage.previewImport(id, wholeFile, "REPLACE_PERIOD", List.of(), "A", null));
+
+                // CR-026 AT109：逐块下载本块标准回导文件，无损回导并递进修订号
+                int expectedRev = revision;
                 for (String key : List.of("A", "B")) {
+                    var blockFile = exports.exportMaterial(id, "TASK_PERIOD", "STANDARD", key, List.of(), Map.of(), true, false);
+                    var preview = stage.previewImport(id, blockFile, "REPLACE_PERIOD", List.of(), key, null);
+                    var result = commit.commitImport(((Number) preview.get("execGid")).longValue());
+                    expectedRev++;
+                    assertEquals(expectedRev, result.get("dataRev"));
+                    assertEquals(1, result.get("totalUpserted"));
                     var rows = (List<?>) fillDataFacade.loadBlockRows(id, detail(key), preview.get("periodKey").toString(), 1, 10).get("rows");
                     assertEquals(1, rows.size());
                     assertEquals(amount, ((Map<?, ?>) ((Map<?, ?>) rows.get(0)).get("values")).get("amount"));

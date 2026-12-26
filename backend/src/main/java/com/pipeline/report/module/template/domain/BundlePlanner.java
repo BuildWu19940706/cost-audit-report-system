@@ -315,9 +315,30 @@ public final class BundlePlanner {
             Map<String, Object> agg = b.get("unitAggregation") instanceof Map<?, ?> am
                     ? new LinkedHashMap<>((Map<String, Object>) am) : new LinkedHashMap<>(Map.of("enabled", false));
             nb.put("unitAggregation", agg);
-            nb.put("reportInfo", b.get("reportInfo") instanceof Map<?, ?> rm ? new LinkedHashMap<>((Map<String, Object>) rm) : Map.of());
+            Map<String, Object> reportInfo = b.get("reportInfo") instanceof Map<?, ?> rm
+                    ? new LinkedHashMap<>((Map<String, Object>) rm) : new LinkedHashMap<>();
+            if ("DIMENSION".equals(tableType) && reportInfo.get("exportOptions") instanceof Map<?, ?> eo) {
+                Map<String, Object> opts = new LinkedHashMap<>((Map<String, Object>) eo);
+                opts.remove("showRowNo");
+                if (opts.isEmpty()) reportInfo.remove("exportOptions");
+                else reportInfo.put("exportOptions", opts);
+            }
+            nb.put("reportInfo", reportInfo);
             if (b.get("queryConfig") instanceof Map<?, ?> qm) {
-                nb.put("queryConfig", new LinkedHashMap<>((Map<String, Object>) qm));
+                Map<String, Object> qc = new LinkedHashMap<>((Map<String, Object>) qm);
+                if ("DIMENSION".equals(tableType)) {
+                    qc.put("allowMultiOrgSelect", false);
+                    qc.put("multiple", false);
+                    qc.put("pagination", false);
+                    qc.remove("showReportingOrgColumn");
+                } else if ("DETAIL".equals(tableType)) {
+                    if (!(qc.get("showReportingOrgColumn") instanceof Boolean)) {
+                        qc.remove("showReportingOrgColumn");
+                    }
+                } else if ("QUERY".equals(tableType)) {
+                    qc.remove("showReportingOrgColumn");
+                }
+                nb.put("queryConfig", qc);
             }
             if (b.get("queryInterface") instanceof Map<?, ?> qim) {
                 nb.put("queryInterface", new LinkedHashMap<>((Map<String, Object>) qim));

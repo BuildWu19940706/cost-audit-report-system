@@ -1,6 +1,8 @@
 package com.pipeline.report.module.excel.application;
 
+import com.pipeline.report.kernel.guard.WritePolicy;
 import com.pipeline.report.shared.error.BizException;
+import com.pipeline.report.engine.grid.BlockDisplayPolicy;
 import com.pipeline.report.kernel.audit.AuditLogService;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService.StageRow;
 import com.pipeline.report.kernel.execution.ExecutionLedgerService;
@@ -34,6 +36,7 @@ public class CommitImportUseCase {
 
     // @feature excel-io @rule AT20
     public Map<String, Object> commitImport(Long execGid) {
+        WritePolicy.requireNormalWorkspace();
         return transactions.execute(status -> commitLocked(execGid));
     }
 
@@ -69,6 +72,12 @@ public class CommitImportUseCase {
             throw new BizException("PREVIEW_EXPIRED", "导入预检已过期，请重新上传文件预检");
         }
 
+        String targetBlockKey = payload.get("targetBlockKey") == null ? null : payload.get("targetBlockKey").toString().trim();
+        if (targetBlockKey == null || targetBlockKey.isEmpty()) {
+            throw new BizException("VALIDATION_ERROR",
+                    "该预检记录缺少目标数据块（旧整表回导已停用），请进入目标数据块重新下载标准回导文件并预检");
+        }
+
         String periodKey = String.valueOf(payload.get("periodKey"));
         String detailMode = String.valueOf(payload.get("detailImportMode"));
         Map<Long, Integer> dataRevs = new HashMap<>();
@@ -84,10 +93,13 @@ public class CommitImportUseCase {
         var ctx = readable.snapshot(relUnitGid);
         Map<String, Map<String, Object>> tmplBlockByKey = templateBlocksByKey(templates.getVersionDefinition(ctx.tmplVersionGid()).toLegacyMap());
         Set<String> importBlocks = validateImportBlocks(tmplBlockByKey,
-                (List<Map<String, Object>>) payload.get("blocks"), (String) payload.get("targetBlockKey"), detailMode);
+                (List<Map<String, Object>>) payload.get("blocks"), targetBlockKey, detailMode);
         if (multiOrgUpdateOnly) {
-            String targetBk = (String) payload.get("targetBlockKey");
-            if (targetBk == null || "DISABLED".equals(resolveExcelImportPolicy(requireFillBlock(tmplBlockByKey, targetBk)))) {
+            Map<String, Object> tb = requireFillBlock(tmplBlockByKey, targetBlockKey);
+            if (!"UPDATE_ONLY".equals(detailMode)
+                    || !BlockDisplayPolicy.isDetail(tb)
+                    || !BlockDisplayPolicy.isMultiOrgAllowed(tb)
+                    || "DISABLED".equals(resolveExcelImportPolicy(tb))) {
                 throw new BizException("VALIDATION_ERROR", "当前明细块策略已变更，不再支持多单位覆盖更新回导");
             }
         }

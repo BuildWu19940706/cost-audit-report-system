@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { httpClient } from '../../shared/http/http.ts'
 import { queryApi } from './api.ts'
 
-test('全量 CSV 只发送已查询的块、单位、筛选条件并解包文件', async (t) => {
+test('AT103/AT106: 查询 CSV 三范围（ALL/FILTERED/CURRENT_PAGE）分别透传正确参数并解包文件', async (t) => {
   const gid = '9223372036854775806'
   const requests: unknown[] = []
   const original = httpClient.defaults.adapter
@@ -16,11 +16,18 @@ test('全量 CSV 只发送已查询的块、单位、筛选条件并解包文件
       data: new Blob(['完整数据'], { type: 'text/csv' }) }
   }
 
-  const criteria = { blockKey: 'B', compIds: ['C1', 'C2'], filters: { name: '天然气' } }
-  const file = await queryApi.csv(gid, { ...criteria, pageNum: 3, pageSize: 20 }, '备用.csv')
-  assert.deepEqual(requests, [['post', `/materials/${gid}/query/export-csv`, criteria]])
-  assert.equal(file.filename, 'export.csv')
-  assert.equal(await file.blob.text(), '完整数据')
+  const base = { blockKey: 'B', compIds: ['C1', 'C2'], filters: { name: '天然气' }, pageNum: 3, pageSize: 20 }
+  const filteredFile = await queryApi.csv(gid, { ...base, exportScope: 'FILTERED' }, '备用.csv')
+  await queryApi.csv(gid, { ...base, exportScope: 'ALL' }, '全量.csv')
+  await queryApi.csv(gid, { ...base, exportScope: 'CURRENT_PAGE', pageSnapshotId: 'snap-123' }, '当前页.csv')
+
+  assert.deepEqual(requests, [
+    ['post', `/materials/${gid}/query/export-csv`, { blockKey: 'B', compIds: ['C1', 'C2'], filters: { name: '天然气' }, exportScope: 'FILTERED' }],
+    ['post', `/materials/${gid}/query/export-csv`, { blockKey: 'B', compIds: ['C1', 'C2'], filters: {}, exportScope: 'ALL' }],
+    ['post', `/materials/${gid}/query/export-csv`, { blockKey: 'B', compIds: ['C1', 'C2'], filters: { name: '天然气' }, exportScope: 'CURRENT_PAGE', pageNum: 3, pageSize: 20, pageSnapshotId: 'snap-123' }]
+  ])
+  assert.equal(filteredFile.filename, 'export.csv')
+  assert.equal(await filteredFile.blob.text(), '完整数据')
 })
 
 test('全量导出超限时还原 JSON 错误，不重试分页下载', async (t) => {
@@ -36,7 +43,7 @@ test('全量导出超限时还原 JSON 错误，不重试分页下载', async (t
     }
   }
   await assert.rejects(queryApi.csv('9223372036854775806', {
-    blockKey: 'B', compIds: ['C1'], filters: {}, pageNum: 1, pageSize: 20
+    blockKey: 'B', compIds: ['C1'], filters: {}, pageNum: 1, pageSize: 20, exportScope: 'ALL'
   }, '查询.csv'), { code: 'VALIDATION_ERROR', message: '超出导出上限' })
   assert.equal(calls, 1)
 })

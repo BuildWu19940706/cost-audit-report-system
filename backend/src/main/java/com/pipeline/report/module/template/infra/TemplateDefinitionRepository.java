@@ -37,7 +37,10 @@ public class TemplateDefinitionRepository {
     public record BlockMeta(String type, String storageMode) {}
     public record PresetBlockRow(long gid, long versionGid, String key, String storageMode,
                                  String blockConfig, String aggConfig) {}
-    public record EnabledResourceCatalog(Set<String> validEnumCodes, Set<String> validResourceCodes) {}
+    public record EnabledResourceCatalog(
+            Set<String> validEnumCodes,
+            Set<String> validResourceCodes,
+            Map<String, Map<String, Object>> resourceContractsByCode) {}
 
     /** 事务外预规范化装配完成的整版写库载荷：短事务内仅执行确定性 SQL 落库。 */
     public record PreparedVersionBlocks(List<PreparedBlock> blocks) {}
@@ -287,13 +290,17 @@ public class TemplateDefinitionRepository {
     public EnabledResourceCatalog loadEnabledResources() {
         Set<String> validEnumCodes = new HashSet<>();
         Set<String> validResourceCodes = new HashSet<>();
+        Map<String, Map<String, Object>> resourceContractsByCode = new LinkedHashMap<>();
         for (Map<String, Object> rr : jdbcTemplate.queryForList(
                 "SELECT RESOURCE_CODE, RESOURCE_KIND, CONTRACT_JSON FROM OOS_PC_RPT_RESOURCE WHERE IS_ENABLED = 1")) {
             String rc = String.valueOf(rr.get("RESOURCE_CODE"));
             validResourceCodes.add(rc);
+            Map<String, Object> c = JsonCodec.parseMap(rr.get("CONTRACT_JSON"));
+            Map<String, Object> contract = new LinkedHashMap<>(c);
+            contract.put("resourceKind", rr.get("RESOURCE_KIND"));
+            resourceContractsByCode.put(rc, contract);
             if ("ENUM_DICT".equals(rr.get("RESOURCE_KIND"))) {
                 validEnumCodes.add(rc);
-                Map<String, Object> c = JsonCodec.parseMap(rr.get("CONTRACT_JSON"));
                 if (c.get("aliases") instanceof List<?> als) {
                     for (Object a : als) {
                         if (a != null) validEnumCodes.add(a.toString());
@@ -301,7 +308,7 @@ public class TemplateDefinitionRepository {
                 }
             }
         }
-        return new EnabledResourceCatalog(validEnumCodes, validResourceCodes);
+        return new EnabledResourceCatalog(validEnumCodes, validResourceCodes, resourceContractsByCode);
     }
 
     public List<EntityCatalogMeta> listEntityDataCatalogs() {
@@ -567,17 +574,19 @@ public class TemplateDefinitionRepository {
 
             Map<String, Object> blkCfg = new LinkedHashMap<>();
             blkCfg.put("matchFields", matchFields);
-            blkCfg.put("reportInfo", b.getOrDefault("reportInfo", Map.of()));
+            blkCfg.put("reportInfo", normalizeReportInfo(tableType, b.get("reportInfo")));
             if (b.get("queryConfig") instanceof Map<?, ?> qcMap) {
                 Map<String, Object> qc = new LinkedHashMap<>();
                 qcMap.forEach((k, v) -> qc.put(String.valueOf(k), v));
-                if ("DETAIL".equals(tableType)) {
-                    normalizeDetailQueryConfig(qc);
-                }
+                normalizeBlockQueryConfig(tableType, qc);
                 blkCfg.put("queryConfig", qc);
             } else if ("DETAIL".equals(tableType)) {
                 Map<String, Object> qc = new LinkedHashMap<>(defaultQueryConfig(tableType));
-                normalizeDetailQueryConfig(qc);
+                normalizeBlockQueryConfig(tableType, qc);
+                blkCfg.put("queryConfig", qc);
+            } else if ("DIMENSION".equals(tableType)) {
+                Map<String, Object> qc = new LinkedHashMap<>(defaultQueryConfig(tableType));
+                normalizeBlockQueryConfig(tableType, qc);
                 blkCfg.put("queryConfig", qc);
             }
             if (b.get("queryInterface") != null) {
@@ -1153,9 +1162,63 @@ public class TemplateDefinitionRepository {
     }
 
     public static Map<String, Object> defaultQueryConfig(String tableType) {
-        return Map.of("allowMultiOrgSelect", false, "pagination", !"DIMENSION".equals(tableType),
-                "multiple", false, "exportAll", true, "pageSizes", List.of(20, 50, 200, 500, 1000),
-                "defaultPageSize", 50, "fixedParams", List.of());
+        Map<String, Object> cfg = new LinkedHashMap<>();
+        cfg.put("allowMultiOrgSelect", false);
+        cfg.put("pagination", !"DIMENSION".equals(tableType));
+        cfg.put("multiple", false);
+        cfg.put("pageSizes", "QUERY".equals(tableType) ? List.of(20, 50, 200, 500) : List.of(20, 50, 200, 500, 1000));
+        cfg.put("defaultPageSize", 50);
+        cfg.put("fixedParams", List.of());
+        return cfg;
+    }
+
+    /**
+     * 按块类型规范化块级 queryConfig（CR-026）：
+     * - DIMENSION 强制单选（allowMultiOrgSelect=false），移除 showReportingOrgColumn；
+     * - DETAIL 保留显式 Boolean 的 showReportingOrgColumn，缺失/null 不写该键（以区分未配置与显式 false）；
+     * - QUERY 独立使用 multiple 与 pagination。
+     */
+    public static void normalizeBlockQueryConfig(String tableType, Map<String, Object> config) {
+        if ("DIMENSION".equals(tableType)) {
+            config.put("allowMultiOrgSelect", false);
+            config.put("multiple", false);
+            config.put("pagination", false);
+            config.remove("showReportingOrgColumn");
+            return;
+        }
+        if ("DETAIL".equals(tableType)) {
+            normalizeDetailQueryConfig(config);
+            Object rawShowOrg = config.get("showReportingOrgColumn");
+            if (rawShowOrg instanceof Boolean) {
+                config.put("showReportingOrgColumn", rawShowOrg);
+            } else {
+                config.remove("showReportingOrgColumn");
+            }
+            return;
+        }
+        if ("QUERY".equals(tableType)) {
+            config.remove("showReportingOrgColumn");
+            if (!(config.get("multiple") instanceof Boolean)) {
+                config.put("multiple", Boolean.TRUE.equals(config.get("allowMultiOrgSelect")));
+            }
+            config.put("allowMultiOrgSelect", Boolean.TRUE.equals(config.get("multiple")));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> normalizeReportInfo(String tableType, Object rawReportInfo) {
+        Map<String, Object> info = rawReportInfo instanceof Map<?, ?> m
+                ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
+        if ("DIMENSION".equals(tableType) && info.get("exportOptions") instanceof Map<?, ?> eo) {
+            Map<String, Object> opts = new LinkedHashMap<>((Map<String, Object>) eo);
+            opts.remove("showRowNo");
+            if (opts.isEmpty()) {
+                info.remove("exportOptions");
+            } else {
+                info.put("exportOptions", opts);
+            }
+        }
+        return info;
     }
 
     public static String resolveExcelImportPolicy(Map<?, ?> queryConfig) {

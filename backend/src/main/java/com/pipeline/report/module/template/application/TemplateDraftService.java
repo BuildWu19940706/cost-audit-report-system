@@ -336,6 +336,7 @@ public class TemplateDraftService {
                 blocks,
                 resources.validEnumCodes(),
                 resources.validResourceCodes(),
+                resources.resourceContractsByCode(),
                 externalTemplates,
                 externalEdges,
                 entityCatalogByBlock,

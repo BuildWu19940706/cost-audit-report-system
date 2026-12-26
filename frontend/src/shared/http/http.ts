@@ -4,6 +4,7 @@ import { ApiError, isApiError } from '../types/index.ts'
 import type { ApiResponse, ValidationIssue } from '../types/index.ts'
 
 export type AuthHeaderProvider = () => string | null | undefined
+export type ViewContextProvider = () => { drilldown?: boolean; parentCompId?: string | null } | null | undefined
 export type ErrorNotifier = (error: ApiError) => void
 
 export interface HttpRequestConfig<D = unknown> extends AxiosRequestConfig<D> {
@@ -18,6 +19,7 @@ export interface ViteRuntimeEnv {
 }
 
 let authHeaderProvider: AuthHeaderProvider | null = null
+let viewContextProvider: ViewContextProvider | null = null
 let errorNotifier: ErrorNotifier | null = null
 
 /**
@@ -25,6 +27,13 @@ let errorNotifier: ErrorNotifier | null = null
  */
 export function registerAuthHeaderProvider(provider: AuthHeaderProvider | null): void {
   authHeaderProvider = provider
+}
+
+/**
+ * 注入当前视图只读上下文（用于虚拟穿透入口向服务端传递可信穿透只读头，AT111）。
+ */
+export function registerViewContextProvider(provider: ViewContextProvider | null): void {
+  viewContextProvider = provider
 }
 
 /**
@@ -178,6 +187,13 @@ httpClient.interceptors.request.use((config) => {
   const user = resolveAuthHeaderUser()
   if (user) {
     config.headers.set('X-User', user)
+  }
+  const viewCtx = viewContextProvider?.()
+  if (viewCtx?.drilldown) {
+    config.headers.set('X-Drilldown-Mode', '1')
+    if (viewCtx.parentCompId) {
+      config.headers.set('X-Drilldown-Parent-Comp-Id', viewCtx.parentCompId)
+    }
   }
   return config
 })

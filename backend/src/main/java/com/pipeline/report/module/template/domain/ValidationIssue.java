@@ -42,6 +42,10 @@ public record ValidationIssue(
         return new ValidationIssue(SEVERITY_BLOCKING, code, blockKey, itemKey, fieldKey, ruleKey, ruleName, message);
     }
 
+    public static ValidationIssue warning(String code, String blockKey, String message) {
+        return new ValidationIssue(SEVERITY_WARNING, code, blockKey, null, null, null, null, message);
+    }
+
     public static ValidationIssue warningRule(String code, String blockKey, String fieldKey,
                                               String ruleKey, String ruleName, String message) {
         return new ValidationIssue(SEVERITY_WARNING, code, blockKey, null, fieldKey, ruleKey, ruleName, message);

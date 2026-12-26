@@ -486,11 +486,19 @@ public final class T1BlockMapper {
                 "instructions", raw.getOrDefault("instructions", ""),
                 "presetTable", false
         ));
-        if ("QUERY".equals(nt.tableType())) {
+        if ("DIMENSION".equals(nt.tableType())) {
+            b.put("queryConfig", Map.of(
+                    "allowMultiOrgSelect", false,
+                    "pagination", false,
+                    "multiple", false,
+                    "pageSizes", List.of(20, 50, 200, 500, 1000),
+                    "defaultPageSize", 50,
+                    "fixedParams", List.of()
+            ));
+        } else if ("QUERY".equals(nt.tableType())) {
             b.put("queryConfig", Map.of(
                     "pagination", true,
                     "multiple", true,
-                    "exportAll", true,
                     "allowMultiOrgSelect", true,
                     "pageSizes", List.of(20, 50, 200, 500),
                     "defaultPageSize", 20,
@@ -505,7 +513,7 @@ public final class T1BlockMapper {
                 }
                 b.put("queryInterface", Map.of(
                         "resourceCode", qResCode,
-                        "paramMappings", List.of(Map.of("paramName", "compCode", "sourceType", "CTX_ORG", "fieldCode", "")),
+                        "paramMappings", List.of(Map.of("paramName", "compCodes", "sourceType", "CTX_ORGS", "fieldCode", "")),
                         "resultMappings", rMaps
                 ));
             }

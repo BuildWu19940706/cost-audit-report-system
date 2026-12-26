@@ -135,7 +135,7 @@ public class TemplateWorkbookReader {
             String[][] blkExamples = {
                     {"STD_DIM_DEMO", "示例_管道成本维度表", "COMMON", "BLK_DIM", "成本维度主表", "DIMENSION", "2025年管道运输成本维度调查表", "单位：万元", "请按经审计口径填报各科目金额", "Y", ""},
                     {"STD_DTL_DEMO", "示例_费用公共明细表", "COMMON", "BLK_DTL", "费用明细台账", "DETAIL_JSON", "管道运维费用明细表", "单位：万元", "逐笔登记单笔10万元以上运维合同费用", "N", ""},
-                    {"STD_QRY_DEMO", "示例_成本指标查询表", "COMMON", "BLK_QRY", "成本指标查询", "QUERY", "管输单位成本指标只读查询表", "单位：万元", "只读查询表，可直接关联已注册查询接口", "N", "IF_MID_TRUST_REVENUE"}
+                    {"STD_QRY_DEMO", "示例_成本指标查询表", "COMMON", "BLK_QRY", "成本指标查询", "QUERY", "管输单位成本指标只读查询表", "单位：万元", "只读查询表，可直接关联已注册查询接口", "N", "IF_MID_TRUST_REVENUE_QUERY"}
             };
             writeDataRows(blkSheet, blkExamples, cellStyle);
             addDropdownValidation(blkSheet, 1, 500, 2, new String[]{"COMMON", "TASK"});
@@ -162,9 +162,9 @@ public class TemplateWorkbookReader {
                     {"STD_DTL_DEMO", "BLK_DTL", "signDate", "签订日期", "", "DATE", "PLAIN", "0", "Y", "Y", "Y", "N", "NONE", ""},
                     {"STD_DTL_DEMO", "BLK_DTL", "feeAmount", "含税金额", "费用信息", "NUMBER", "THOUSANDS", "2", "Y", "Y", "Y", "Y", "NONE", ""},
                     {"STD_DTL_DEMO", "BLK_DTL", "isAudit", "是否已审计", "费用信息", "BOOLEAN", "PLAIN", "0", "Y", "Y", "N", "N", "NONE", ""},
-                    {"STD_QRY_DEMO", "BLK_QRY", "orgName", "单位名称", "", "TEXT", "PLAIN", "0", "Y", "N", "N", "N", "LIKE", ""},
-                    {"STD_QRY_DEMO", "BLK_QRY", "statYear", "统计年度", "", "TEXT", "PLAIN", "0", "Y", "N", "N", "N", "EQ", ""},
-                    {"STD_QRY_DEMO", "BLK_QRY", "totalCost", "管输总成本", "成本汇总", "NUMBER", "THOUSANDS", "2", "Y", "N", "N", "N", "RANGE", ""}
+                    {"STD_QRY_DEMO", "BLK_QRY", "compName", "业务单位", "", "TEXT", "PLAIN", "0", "Y", "N", "N", "N", "LIKE", ""},
+                    {"STD_QRY_DEMO", "BLK_QRY", "contractNo", "合同编号", "", "TEXT", "PLAIN", "0", "Y", "N", "N", "N", "EQ", ""},
+                    {"STD_QRY_DEMO", "BLK_QRY", "revenueAmt", "收入金额", "收入汇总", "NUMBER", "THOUSANDS", "2", "Y", "N", "N", "N", "RANGE", ""}
             };
             writeDataRows(fldSheet, fldExamples, cellStyle);
             addDropdownValidation(fldSheet, 1, 1000, 5, new String[]{"TEXT", "NUMBER", "DATE", "BOOLEAN", "ENUM"});

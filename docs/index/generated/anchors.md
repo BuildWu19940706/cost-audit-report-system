@@ -141,15 +141,16 @@
 |---|---|---|
 | `backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java` | `DynamicHeaderExportResolver` | E01 |
 | `backend/src/main/java/com/pipeline/report/engine/grid/DynamicHeaderExportResolver.java` | `resolve` | E01 |
+| `backend/src/main/java/com/pipeline/report/engine/grid/ReportCsv.java` | `ReportCsv` | — |
+| `backend/src/main/java/com/pipeline/report/kernel/snapshot/PageSnapshotStore.java` | `PageContext` | — |
+| `backend/src/main/java/com/pipeline/report/kernel/snapshot/PageSnapshotStore.java` | `PageSnapshotStore` | — |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/CommitImportUseCase.java` | `commitImport` | AT20 |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `exportMaterial` | AT69 |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `exportMaterial` | AT71 |
-| `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `exportMaterial` | AT72 |
-| `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `exportMergedPresentation` | AT19 |
-| `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `loadMultiOrgFilteredRows` | AT69 |
+| `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `loadMatchingRows` | — |
+| `backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` | `requireSourceInstance` | — |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/StageImportUseCase.java` | `previewImport` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/excel/application/StageImportUseCase.java` | `stageMultiOrg` | AT72 |
-| `backend/src/main/java/com/pipeline/report/module/excel/application/StageImportUseCase.java` | `validateMetadata` | AT84 |
 | `backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelBlockRules.java` | `editableFieldCodes` | AT72 |
 | `backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelBlockRules.java` | `requireFillBlock` | AT71 |
 | `backend/src/main/java/com/pipeline/report/module/excel/domain/ExcelBlockRules.java` | `resolveExcelImportPolicy` | AT72 |
@@ -171,10 +172,8 @@
 | `backend/src/main/java/com/pipeline/report/module/excel/infra/MaterialSheetRenderer.java` | `trackColumnWidth` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/infra/MaterialSheetRenderer.java` | `trackGroupHeaderWidth` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/infra/PresentationExcelExporter.java` | `export` | AT86 |
-| `backend/src/main/java/com/pipeline/report/module/excel/infra/PresentationExcelExporter.java` | `exportQuery` | AT19 |
 | `backend/src/main/java/com/pipeline/report/module/excel/infra/StandardExcelExporter.java` | `export` | AT71 |
-| `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `emptyDetailWithTallSeparatorRowPreviewsNoPhantomRows` | AT19 |
-| `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `lastBlockAppendedDetailIsStillImported` | AT19 |
+| `backend/src/main/java/com/pipeline/report/shared/value/ImmutableData.java` | `ImmutableData` | — |
 | `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `singleColumnBlockShowsUnitInSeparateRightAlignedCell` | AT19 |
 | `backend/src/test/java/com/pipeline/report/Cr021ReportTest.java` | `wholeTableStandardExportStacksBlocksAndSetsPrintLayout` | AT19 |
 | `backend/src/test/java/com/pipeline/report/Cr023PresentationLayoutTest.java` | `firstBlockSingleColumnShowsRightAlignedUnitAndUnmergedTitle` | AT19 |
@@ -196,13 +195,12 @@
 | `backend/src/test/java/com/pipeline/report/ExcelTwoPhaseSeamTest.java` | `fourModesRespectExistingKeysAndProtectedValues` | AT72 |
 | `backend/src/test/java/com/pipeline/report/ExcelTwoPhaseSeamTest.java` | `parsingSuspendsCallerTransactionAndPreservesRawDecimal` | AT20 |
 | `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `multiOrgReplayAlsoChecksUnitsOtherThanTheExportingUnit` | AT73 |
-| `backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java` | `standardImportAdvancesRevisionPerBlockAndGuardsReplay` | AT20 |
-| `backend/src/test/java/com/pipeline/report/MultiOrgBlockViewAndExportTest.java` | `exportFilteredRowsWithOriginalColumns` | AT69 |
 | `backend/src/test/java/com/pipeline/report/TitlePrintAreaTest.java` | `firstBlockSingleColumnKeepsTitleUnmergedWhilePrintAreaCoversWideBlock` | AT19 |
 | `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `mergedExportTitleMergesToFirstBlockWidthPerSheet` | AT19 |
 | `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `presentationWholeTableTitleMergesToFirstBlockWidth` | AT19 |
 | `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `singleColumnFirstBlockLeavesTitleUnmerged` | AT19 |
 | `backend/src/test/java/com/pipeline/report/WholeTableTitleMergeTest.java` | `standardWholeTableTitleMergesToFirstBlockWidth` | AT19 |
+| `frontend/src/domains/fill/components/BlockToolbar.vue` | `?` | — |
 
 ## fetch
 
@@ -328,6 +326,8 @@
 | `frontend/src/domains/fill/composables/blockTabMeta.test.ts` | `test` | AT71 |
 | `frontend/src/domains/fill/composables/blockTabMeta.ts` | `buildBlockTabs` | AT71 |
 | `frontend/src/domains/fill/composables/blockTabMeta.ts` | `createBlockTabGuard` | AT71 |
+| `frontend/src/domains/fill/composables/cr026WorkspaceGuards.test.ts` | `test` | — |
+| `frontend/src/domains/fill/composables/cr026WorkspaceGuards.test.ts` | `test` | — |
 | `frontend/src/domains/fill/composables/detailFilterState.test.ts` | `test` | AT91 |
 | `frontend/src/domains/fill/composables/detailFilterState.ts` | `normalizeFilters` | AT91 |
 | `frontend/src/domains/fill/composables/detailFilterState.ts` | `resolveFilterAction` | AT91 |
@@ -336,8 +336,9 @@
 | `frontend/src/domains/fill/composables/useMaterialWorkspace.ts` | `jumpToIssue` | AT91 |
 | `frontend/src/domains/fill/composables/useMaterialWorkspace.ts` | `onFetchCommitted` | AT91 |
 | `frontend/src/domains/fill/composables/useMaterialWorkspace.ts` | `reloadAfterWrite` | AT91 |
-| `frontend/src/domains/fill/composables/useWorkspaceExport.test.ts` | `test` | AT91 |
-| `frontend/src/domains/fill/composables/useWorkspaceExport.ts` | `exportBlockCsv` | AT91 |
+| `frontend/src/domains/fill/composables/workspaceGuards.ts` | `buildUnitSwitchNavigation` | — |
+| `frontend/src/domains/fill/composables/workspaceGuards.ts` | `evaluateUnsavedTransferGuard` | — |
+| `frontend/src/domains/fill/composables/workspaceGuards.ts` | `mayEditSourceRow` | — |
 | `frontend/src/domains/fill/views/DataCompileView.vue` | `isSplitPeriodMaterial` | AT84 |
 | `frontend/src/domains/task/views/BindingSettingView.vue` | `?` | AT84 |
 
@@ -358,17 +359,15 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
-| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `QueryReportService` | M11 |
-| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `exportQueryCsvToTempFile` | M11, G01, G03 |
+| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `recheckExportScope` | — |
+| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `searchDirect` | — |
+| `backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` | `streamJointExportRows` | — |
 | `backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` | `WorkspaceQueryService` | AT68 |
-| `backend/src/main/java/com/pipeline/report/module/query/facade/QueryFacade.java` | `QueryFacade` | M11 |
 | `backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` | `WorkspaceQueryProjection` | M11 |
+| `backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` | `coversQueryScope` | — |
 | `backend/src/main/java/com/pipeline/report/module/query/web/MetaQueryController.java` | `MetaQueryController` | G01 |
-| `backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` | `QueryReportController` | M11 |
 | `backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` | `WorkspaceQueryController` | AT68 |
-| `backend/src/main/java/com/pipeline/report/module/query/web/WorkspaceQueryController.java` | `exportQueryCsv` | — |
-| `frontend/src/domains/query/api.ts` | `csv` | AT87 |
-| `frontend/src/domains/query/api.ts` | `queryApi` | M11 |
+| `frontend/src/domains/query/components/QueryMaterialPanel.vue` | `?` | — |
 | `frontend/src/domains/query/components/QueryMaterialPanel.vue` | `?` | AT71 |
 
 ## task-scope
@@ -400,6 +399,7 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/engine/grid/BlockDisplayPolicy.java` | `BlockDisplayPolicy` | AT96, AT97, AT98, AT99 |
 | `backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java` | `CellPolicyEvaluator` | R57 |
 | `backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java` | `evaluate` | R57 |
 | `backend/src/main/java/com/pipeline/report/engine/grid/HeaderAssembler.java` | `HeaderAssembler` | AT25 |
@@ -446,7 +446,8 @@
 | `backend/src/main/java/com/pipeline/report/module/template/web/TemplateVersionController.java` | `saveDraft` | AT88 |
 | `backend/src/test/java/com/pipeline/report/DetailManualAddControlTest.java` | `newDetailBlockEnablesBothControlsByDefault` | AT70 |
 | `frontend/src/domains/template/api.ts` | `list` | M04 |
-| `frontend/src/domains/template/components/BasicMetaPane.vue` | `?` | AT86 |
+| `frontend/src/domains/template/components/BasicMetaPane.vue` | `?` | AT96 |
+| `frontend/src/domains/template/components/BasicMetaPane.vue` | `?` | AT97 |
 | `frontend/src/domains/template/components/FormulaRulePane.vue` | `?` | AT84 |
 | `frontend/src/domains/template/components/FormulaRulePane.vue` | `moveRule` | AT88 |
 | `frontend/src/domains/template/components/FormulaRulePane.vue` | `ruleOrderHints` | AT88 |
@@ -496,13 +497,16 @@
 
 | 文件 | 符号 | 规则 |
 |---|---|---|
+| `backend/src/main/java/com/pipeline/report/bootstrap/WebMvcAndSecurityConfig.java` | `getSession` | — |
 | `backend/src/main/java/com/pipeline/report/kernel/guard/InstanceSnapshot.java` | `effectiveFrozen` | AT66 |
 | `backend/src/main/java/com/pipeline/report/kernel/guard/MaterialContextReader.java` | `load` | AT66 |
 | `backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java` | `verifyLockedWritable` | AT18 |
-| `backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java` | `verifyWritable` | AT80 |
+| `backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java` | `withinDrilldownScope` | — |
+| `backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java` | `requireNormalWorkspace` | — |
 | `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `lockInstances` | AT18 |
 | `backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java` | `lockWritable` | AT11 |
 | `backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java` | `lock` | AT18 |
+| `backend/src/main/java/com/pipeline/report/shared/identity/ViewContext.java` | `ViewContext` | — |
 | `backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java` | `saveCannotPassACommittedTransitionWithUnchangedRevision` | AT18 |
 | `frontend/src/shared/api/bootstrapApi.ts` | `bootstrapApi` | — |
 

@@ -124,7 +124,8 @@ export interface Block {
   unitAggregation: { enabled: boolean, forbidden: boolean, fields: string[] }
   queryConfig: {
     allowManualAdd?: boolean, allowExcelImport?: boolean, excelImportPolicy?: string,
-    allowMultiOrgSelect: boolean, pagination: boolean, multiple: boolean, exportAll: boolean,
+    allowMultiOrgSelect: boolean, showReportingOrgColumn?: boolean,
+    pagination: boolean, multiple: boolean, exportAll?: boolean,
     pageSizes: number[], defaultPageSize: number,
     fixedParams: {paramKey: string, label: string, value: string}[]
   }

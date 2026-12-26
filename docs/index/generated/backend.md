@@ -18,14 +18,18 @@
 
 ### MockExternalFetchAdapter
 
-`backend/src/main/java/com/pipeline/report/adapter/mock/MockExternalFetchAdapter.java` · class · 10 个方法
+`backend/src/main/java/com/pipeline/report/adapter/mock/MockExternalFetchAdapter.java` · class · 14 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `fetchPage` | public | — | — |
 | `expectedFieldsFor` | private | — | — |
+| `fetchJointTrustRevenueQuery` | private | — | — |
+| `matchesPushdownCriteria` | private | — | — |
+| `resolveMockCompName` | private | — | — |
 | `buildMockRows` | private | — | — |
 | `resolveCompFactor` | private | — | — |
+| `decimalFactor` | private | — | — |
 | `buildBasicInfoTableRows` | private | — | — |
 | `basicRow` | private | — | — |
 | `basicIntRow` | private | — | — |
@@ -290,6 +294,34 @@
 
 ## com.pipeline.report.engine.grid
 
+### BlockDisplayPolicy
+
+`backend/src/main/java/com/pipeline/report/engine/grid/BlockDisplayPolicy.java` · class · 21 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `BlockDisplayPolicy` | private | — | — |
+| `tableType` | public | — | — |
+| `storageMode` | public | — | — |
+| `isDimension` | public | — | — |
+| `isDetail` | public | — | — |
+| `isQuery` | public | — | — |
+| `isEntityDetail` | public | — | — |
+| `isPublicDetail` | public | — | — |
+| `queryConfig` | public | — | — |
+| `reportInfo` | public | — | — |
+| `isMultiOrgAllowed` | public | — | — |
+| `resolveShowReportingOrgColumn` | public | — | — |
+| `shouldDisplayReportingOrgColumn` | public | — | — |
+| `shouldShowRowNo` | public | — | — |
+| `computeRowNoStart` | public | — | — |
+| `visibleFields` | public | — | — |
+| `exportableFields` | public | — | — |
+| `isFieldVisible` | public | — | — |
+| `isFieldExportable` | public | — | — |
+| `hasVisibleBusinessOrgField` | public | — | — |
+| `looksLikeBusinessOrgField` | public | — | — |
+
 ### CellPolicyEvaluator
 
 `backend/src/main/java/com/pipeline/report/engine/grid/CellPolicyEvaluator.java` · class · 3 个方法
@@ -299,6 +331,15 @@
 | `CellPolicyEvaluator` | private | — | — |
 | `Policy` | public | — | — |
 | `evaluate` | public | — | — |
+
+### DetailFilter
+
+`backend/src/main/java/com/pipeline/report/engine/grid/DetailFilter.java` · class · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `DetailFilter` | private | — | — |
+| `matchesFilters` | public | — | — |
 
 ### DynamicHeaderExportResolver
 
@@ -328,6 +369,28 @@
 | `AssembledHeader` | public | — | — |
 | `parseHeaderPath` | public | — | — |
 | `assemble` | public | — | — |
+
+### QueryContract
+
+`backend/src/main/java/com/pipeline/report/engine/grid/QueryContract.java` · record · 3 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `validOrgParam` | public | — | — |
+| `parse` | public | — | — |
+| `sortBy` | public | — | — |
+
+### ReportCsv
+
+`backend/src/main/java/com/pipeline/report/engine/grid/ReportCsv.java` · class · 5 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ReportCsv` | private | — | — |
+| `buildFlatHeader` | public | — | — |
+| `formatCsvValue` | public | — | — |
+| `escapeCsvCell` | public | — | — |
+| `writeCsvRow` | public | — | — |
 
 ## com.pipeline.report.engine.period
 
@@ -535,12 +598,14 @@
 
 ### WriteGuardService
 
-`backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java` · class · @Service · 6 个方法
+`backend/src/main/java/com/pipeline/report/kernel/guard/WriteGuardService.java` · class · @Service · 8 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `loadFreshSnapshot` | public | — | — |
 | `requireReadable` | public | — | — |
+| `requireWorkspaceReadable` | public | — | — |
+| `withinDrilldownScope` | public | — | — |
 | `requireTaskAndBindingActive` | public | — | — |
 | `requireWritable` | public | — | — |
 | `verifyLockedWritable` | public | — | — |
@@ -548,10 +613,11 @@
 
 ### WritePolicy
 
-`backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java` · class · @Component · 2 个方法
+`backend/src/main/java/com/pipeline/report/kernel/guard/WritePolicy.java` · class · @Component · 3 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `requireNormalWorkspace` | public | — | — |
 | `verifyWritable` | public | — | — |
 | `requireTaskAndBindingActive` | public | — | — |
 
@@ -590,6 +656,23 @@
 | `scopedBlockKey` | public | — | — |
 | `readBlockState` | public | — | — |
 | `writeBlockState` | public | — | — |
+
+## com.pipeline.report.kernel.snapshot
+
+### PageSnapshotStore
+
+`backend/src/main/java/com/pipeline/report/kernel/snapshot/PageSnapshotStore.java` · class · @Component · 8 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `PageContext` | public | — | — |
+| `PageSnapshot` | public | — | — |
+| `issue` | public | — | — |
+| `requireValid` | public | — | — |
+| `expireForTest` | public | — | — |
+| `clearAllForTest` | public | — | — |
+| `evictExpired` | private | — | — |
+| `canonicalCompIds` | private | — | — |
 
 ## com.pipeline.report.module.aggregate.application
 
@@ -1047,22 +1130,30 @@
 
 ### ExportWorkbookUseCase
 
-`backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` · class · @Service · 12 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/application/ExportWorkbookUseCase.java` · class · @Service · 20 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `exportQueryReport` | public | — | `queryReportService.executeMaterialQuery` |
+| `exportQueryReport` | public | — | `queryReportService.loadQueryExportData` |
+| `queryInput` | private | — | — |
+| `exportQueryReport (重载2)` | public | — | — |
+| `exportBlockNormal` | public | — | — |
+| `openBlockExport` | public | — | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalizeForRead`, `queryReportService.exportQueryCsvToTempFile` |
 | `exportOriginalLayout` | public | — | — |
 | `exportPresentationLayout` | public | — | — |
 | `exportMaterial` | public | — | — |
 | `exportMaterial (重载2)` | public | — | — |
 | `exportMaterial (重载3)` | public | — | — |
-| `exportMaterial (重载4)` | public | — | `periodResolver.normalizeForRead` |
+| `exportMaterial (重载4)` | public | — | `orgAdapter.listSelfAndDescendants`, `periodResolver.normalizeForRead` |
 | `exportMergedPresentation` | public | — | `periodResolver.normalizeForRead` |
-| `prepare` | private | — | `fillService.loadBlockRows` |
+| `prepare` | private | — | — |
+| `loadAllBlockRowsWithoutSilentTruncation` | private | — | — |
+| `loadMatchingRows` | private | — | `fillService.loadBlockRows` |
 | `verifyExportRevision` | private | — | — |
-| `loadMultiOrgFilteredRows` | private | — | `fillService.loadBlockRows`, `orgAdapter.listSelfAndDescendants` |
-| `matchesFilters` | private | — | — |
+| `loadSingleOrgFilteredRowsVerified` | private | — | — |
+| `requireSourceInstance` | private | — | — |
+| `loadMultiOrgFilteredRowsVerified` | private | — | — |
+| `loadEnumLabelLookup` | private | — | — |
 
 ### StageImportUseCase
 
@@ -1116,9 +1207,23 @@
 
 ## com.pipeline.report.module.excel.infra
 
+### BlockNormalExporter
+
+`backend/src/main/java/com/pipeline/report/module/excel/infra/BlockNormalExporter.java` · class · @Component · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `NormalExportInput` | public | — | — |
+| `exportExcel` | public | — | — |
+| `exportCsv` | public | — | — |
+| `extractValues` | private | — | — |
+| `resolveCellRawValue` | private | — | — |
+| `buildItemMap` | private | — | — |
+| `resolveDimItem` | private | — | — |
+
 ### ExcelCellWriter
 
-`backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelCellWriter.java` · class · 14 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/infra/ExcelCellWriter.java` · class · 15 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1127,6 +1232,7 @@
 | `uniqueSheetName` | package | — | — |
 | `writeMetadata` | package | — | — |
 | `writeTypedCell` | package | — | — |
+| `writeTypedCell (重载2)` | package | — | — |
 | `isPotentialFormulaText` | private | — | — |
 | `resolveDisplayScale` | private | — | — |
 | `resolveNumericStyle` | private | — | — |
@@ -1185,12 +1291,11 @@
 
 ### PresentationExcelExporter
 
-`backend/src/main/java/com/pipeline/report/module/excel/infra/PresentationExcelExporter.java` · class · @Component · 2 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/infra/PresentationExcelExporter.java` · class · @Component · 1 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `export` | public | — | — |
-| `exportQuery` | public | — | — |
 
 ### StandardExcelExporter
 
@@ -1204,14 +1309,16 @@
 
 ### ExcelController
 
-`backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java` · class · @RestController · 10 个方法
+`backend/src/main/java/com/pipeline/report/module/excel/web/ExcelController.java` · class · @RestController · 12 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `QueryExportRequest` | public | — | — |
+| `NormalBlockExportRequest` | public | — | — |
 | `PreviewResponse` | public | — | — |
 | `CommitResponse` | public | — | — |
 | `exportExcel` | public | — | — |
+| `exportBlockNormal` | public | — | — |
 | `MergedExportRequest` | public | — | — |
 | `exportMerged` | public | — | — |
 | `workbookResponse` | private | — | — |
@@ -1789,47 +1896,55 @@
 
 ### QueryReportService
 
-`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · @Service · 15 个方法
+`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · @Service · 41 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
 | `executeMaterialQuery` | public | — | — |
 | `executeMaterialQuery (重载2)` | public | — | — |
-| `resolveQueryContext` | private | — | `orgAdapter.listSelfAndDescendants` |
-| `executeTemplateQuery` | public | — | — |
-| `executeTemplateQuery (重载2)` | public | — | `authAdapter.requireMenu`, `orgAdapter.getOrg` |
+| `executeTemplateQuery` | public | — | `authAdapter.requireMenu` |
+| `loadQueryExportData` | public | — | — |
+| `QueryExport` | private | — | — |
+| `pageContext` | private | — | — |
+| `prepareExport` | private | — | — |
+| `forEachExportRow` | private | — | — |
 | `exportQueryCsvToTempFile` | public | — | — |
+| `searchDirect` | public | — | `authAdapter.requireMenu`, `fetchAdapter.fetchPage`, `orgAdapter.listSelfAndDescendants` |
+| `requireRowOrg` | private | — | — |
+| `resolveMaterialQueryContext` | private | — | — |
+| `resolveTemplateQueryContext` | private | — | — |
+| `buildValidatedContext` | private | — | — |
+| `authorizeUnits` | private | — | `orgAdapter.listSelfAndDescendants` |
+| `unitCodes` | private | — | — |
+| `recheckExportScope` | private | — | `authAdapter.requireMenu` |
+| `validateNoScopeOverrideInFixedParams` | private | — | — |
+| `validateNoScopeOverrideInClientFilters` | private | — | — |
+| `buildJointQueryParams` | private | — | — |
+| `buildPushdownFilters` | private | — | — |
+| `ensurePushable` | private | — | — |
+| `invokeAndValidatePage` | private | — | `fetchAdapter.fetchPage` |
+| `validateResponse` | private | — | — |
+| `mapAndVerifyRows` | private | — | — |
+| `collectJointExportRows` | private | — | — |
+| `streamJointExportRows` | private | — | — |
+| `parsePositiveInt` | private | — | — |
+| `resolveUniqueKeyField` | private | — | — |
+| `loadResourceContract` | private | — | — |
+| `loadEnumLabelLookup` | private | — | — |
+| `extractRowValues` | private | — | — |
+| `normalizeExportScope` | private | — | — |
+| `normalizeFilterMode` | private | — | — |
+| `trimmedOrEmpty` | private | — | — |
+| `extractInValues` | private | — | — |
+| `normalizeSnapshotToken` | private | — | — |
 | `createExportTempFile` | private | — | — |
 | `deleteQuietly` | private | — | — |
-| `csvHeader` | private | — | — |
-| `csvDataLine` | private | — | — |
-| `writeCsvRow` | private | — | — |
 | `resolveQueryBlock` | private | — | — |
-| `buildResolvedParams` | private | — | — |
-| `forEachMappedRow` | private | — | `fetchAdapter.fetchPage` |
-| `matchesFilters` | private | — | — |
-
-### QueryReportService.QueryContext
-
-`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · 1 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `QueryContext` | package | — | — |
-
-### QueryReportService.QueryRows
-
-`backend/src/main/java/com/pipeline/report/module/query/application/QueryReportService.java` · class · 3 个方法
-
-| 方法 | 可见性 | 涉及表 | 跨组件调用 |
-|---|---|---|---|
-| `QueryRows` | package | — | — |
-| `add` | package | — | — |
-| `writeTo` | package | — | — |
+| `QueryContext` | private | — | — |
 
 ### WorkspaceQueryService
 
-`backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` · class · @Service · 23 个方法
+`backend/src/main/java/com/pipeline/report/module/query/application/WorkspaceQueryService.java` · class · @Service · 22 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1840,13 +1955,12 @@
 | `getAllBlocksPreview` | public | — | — |
 | `getAllBlocks` | public | — | — |
 | `getMultiOrgBlockData` | public | — | — |
-| `getMultiOrgBlockData (重载2)` | public | — | — |
+| `getMultiOrgBlockData (重载2)` | public | — | `periodResolver.normalize`, `periodResolver.resolve` |
 | `getMultiOrgData` | public | — | — |
 | `loadMultiOrgFilteredRows` | public | — | — |
 | `selectedCompanies` | private | — | — |
 | `loadMultiOrgFilteredRows (重载2)` | private | — | `periodResolver.normalize`, `periodResolver.resolve` |
 | `loadWorkspacePage` | private | — | — |
-| `matchesFilters` | private | — | — |
 | `insertByCostMonitorId` | private | — | — |
 | `compareCostMonitorId` | private | — | — |
 | `leadingNumber` | private | — | — |
@@ -1861,13 +1975,22 @@
 
 ### QueryFacade
 
-`backend/src/main/java/com/pipeline/report/module/query/facade/QueryFacade.java` · interface · 0 个方法
+`backend/src/main/java/com/pipeline/report/module/query/facade/QueryFacade.java` · interface · 2 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `executeTemplateQuery` | package | — | — |
+| `exportQueryCsvToTempFile` | package | — | — |
+
+### QueryFacade.QueryExportData
+
+`backend/src/main/java/com/pipeline/report/module/query/facade/QueryFacade.java` · record · 0 个方法
 
 ## com.pipeline.report.module.query.infra
 
 ### WorkspaceQueryProjection
 
-`backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` · class · @Repository · 32 个方法
+`backend/src/main/java/com/pipeline/report/module/query/infra/WorkspaceQueryProjection.java` · class · @Repository · 33 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -1884,9 +2007,10 @@
 | `findBindingSourcePolicy` | public | OOS_PC_RPT_TASK_BINDING | — |
 | `findMaterialName` | public | OOS_PC_SOURCE_INDEX | — |
 | `findLockedFetchRoutes` | public | OOS_PC_RPT_FETCH_PROFILE, OOS_PC_RPT_FETCH_PROFILE_ITEM, OOS_PC_RPT_VERSION_EXT | — |
-| `findSiblingInstances` | public | OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `findSiblingInstances` | public | OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_APPROVAL_ROUND, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `findLastFetchTime` | public | OOS_PC_RPT_EXECUTION | — |
 | `findCopyMeta` | public | OOS_PC_AUDIT_DATA_VERSION, OOS_PC_SOURCE_IND_REL_UNIT | — |
+| `coversQueryScope` | public | OOS_PC_AUDIT_TASKS, OOS_PC_AUDIT_TASK_SCOPE, OOS_PC_RPT_MATERIAL_SCOPE, OOS_PC_RPT_TASK_BINDING, OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `findRelUnitGidByComp` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `findUnitRevs` | public | OOS_PC_SOURCE_IND_REL_UNIT | — |
 | `loadBlockRows` | public | — | `periodResolver.defaultPeriod`, `periodResolver.resolve` |
@@ -1923,13 +2047,12 @@
 
 ### QueryReportController
 
-`backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` · class · @RestController · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/query/web/QueryReportController.java` · class · @RestController · 6 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
-| `searchQueryReport` | public | — | `authAdapter.requireMenu`, `fetchAdapter.fetchPage` |
+| `searchQueryReport` | public | — | `queryReportService.searchDirect` |
 | `executeQueryTemplate` | public | — | `queryReportService.executeTemplateQuery` |
-| `enforceManageableOrgParams` | private | — | `orgAdapter.getOrg`, `orgAdapter.listSelfAndDescendants` |
 | `SearchRequest` | public | — | — |
 | `TemplateQueryRequest` | public | — | — |
 | `resolvePageNum` | private | — | — |
@@ -2337,7 +2460,7 @@
 
 ### BlockStructureValidator
 
-`backend/src/main/java/com/pipeline/report/module/template/domain/BlockStructureValidator.java` · class · 5 个方法
+`backend/src/main/java/com/pipeline/report/module/template/domain/BlockStructureValidator.java` · class · 6 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2345,6 +2468,7 @@
 | `resolveAggFieldKeys` | package | — | — |
 | `validateQueryConfig` | private | — | — |
 | `checkDynamicHeaderExport` | private | — | — |
+| `validateQueryBlockContract` | private | — | — |
 | `isFixedItemField` | private | — | — |
 
 ### BundlePlanner
@@ -2432,10 +2556,11 @@
 
 ### TemplateCheckContext
 
-`backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckContext.java` · record · 3 个方法
+`backend/src/main/java/com/pipeline/report/module/template/domain/TemplateCheckContext.java` · record · 4 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
+| `TemplateCheckContext` | public | — | — |
 | `ExternalTemplateSnapshot` | public | — | — |
 | `EntityCatalogSnapshot` | public | — | — |
 | `RoutedFetchPlanRef` | public | — | — |
@@ -2450,7 +2575,7 @@
 
 ### ValidationIssue
 
-`backend/src/main/java/com/pipeline/report/module/template/domain/ValidationIssue.java` · record · 7 个方法
+`backend/src/main/java/com/pipeline/report/module/template/domain/ValidationIssue.java` · record · 8 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2460,6 +2585,7 @@
 | `blockingField` | public | — | — |
 | `blockingItem` | public | — | — |
 | `blockingRule` | public | — | — |
+| `warning` | public | — | — |
 | `warningRule` | public | — | — |
 
 ## com.pipeline.report.module.template.facade
@@ -2539,7 +2665,7 @@
 
 ### TemplateDefinitionRepository
 
-`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` · class · @Repository · 66 个方法
+`backend/src/main/java/com/pipeline/report/module/template/infra/TemplateDefinitionRepository.java` · class · @Repository · 68 个方法
 
 | 方法 | 可见性 | 涉及表 | 跨组件调用 |
 |---|---|---|---|
@@ -2601,6 +2727,8 @@
 | `updateBlockConfigs` | public | OOS_PC_RPT_TMPL_BLOCK | — |
 | `normalizeEntityFields` | public | — | — |
 | `defaultQueryConfig` | public | — | — |
+| `normalizeBlockQueryConfig` | public | — | — |
+| `normalizeReportInfo` | public | — | — |
 | `resolveExcelImportPolicy` | public | — | — |
 | `normalizeDetailQueryConfig` | public | — | — |
 | `normalizeQueryMode` | public | — | — |
@@ -2889,6 +3017,20 @@
 | `require` | public | — | — |
 | `clear` | public | — | — |
 
+### ViewContext
+
+`backend/src/main/java/com/pipeline/report/shared/identity/ViewContext.java` · class · 7 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `Snapshot` | public | — | — |
+| `ViewContext` | private | — | — |
+| `set` | public | — | — |
+| `get` | public | — | — |
+| `isDrilldownReadOnly` | public | — | — |
+| `drilldownParentCompId` | public | — | — |
+| `clear` | public | — | — |
+
 ## com.pipeline.report.shared.jdbc
 
 ### BatchQuery
@@ -2957,6 +3099,17 @@
 | `GidCodec` | private | — | — |
 | `toLong` | public | — | — |
 | `toPlainString` | public | — | — |
+
+### ImmutableData
+
+`backend/src/main/java/com/pipeline/report/shared/value/ImmutableData.java` · class · 4 个方法
+
+| 方法 | 可见性 | 涉及表 | 跨组件调用 |
+|---|---|---|---|
+| `ImmutableData` | private | — | — |
+| `deepCopyRows` | public | — | — |
+| `deepCopyMap` | public | — | — |
+| `deepCopyValue` | private | — | — |
 
 ### SnowflakeIdGenerator
 

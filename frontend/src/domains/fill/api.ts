@@ -28,6 +28,7 @@ import type {
 } from './types.ts'
 
 export interface MaterialDetailParams {
+  openWorkspace?: boolean
   blockKey?: string
   periodKey?: string
   pageNum?: number
@@ -42,6 +43,7 @@ export function listMaterials(params: {
   dataVersionGid: Gid
   compIds: string[]
   excludeQuery?: boolean
+  openWorkspace?: boolean
 }): Promise<MaterialListResponse> {
   const qs = new URLSearchParams()
   qs.append('taskGid', String(params.taskGid))
@@ -49,6 +51,7 @@ export function listMaterials(params: {
   for (const compId of params.compIds) {
     qs.append('compIds', compId)
   }
+  if (params.openWorkspace) qs.set('openWorkspace', 'true')
   if (params.excludeQuery) {
     qs.append('excludeQuery', 'true')
   }
@@ -236,8 +239,8 @@ export function executeAggregate(
   return httpPost<AggregateExecuteResponse>(`/materials/${relUnitGid}/aggregate/execute`, payload)
 }
 
-/** 标准/展示 Excel 导出（经 shared/http/download 自动解包 JSON 错误体）。 */
-// @feature excel-io @rule AT71 @rule AT72
+/** 标准/展示 Excel 导出（整表导出、本块标准回导文件、空白导入模板）。 */
+// @feature excel-io @rule AT71 @rule AT72 @rule AT107
 export function exportMaterialExcel(
   relUnitGid: Gid,
   params: URLSearchParams,
@@ -247,6 +250,34 @@ export function exportMaterialExcel(
     method: 'POST',
     url: `/materials/${relUnitGid}/export`,
     params,
+    fallbackFilename,
+    autoSave: true
+  })
+}
+
+export interface NormalBlockExportPayload {
+  format: 'EXCEL' | 'CSV'
+  scope: 'ALL' | 'FILTERED' | 'CURRENT_PAGE'
+  periodKey: string
+  compIds?: string[]
+  filters?: Record<string, string>
+  pageNum?: number
+  pageSize?: number
+  pageSnapshotId?: string
+}
+
+/** 数据块普通导出（ALL / FILTERED / CURRENT_PAGE × EXCEL / CSV，所见即所得且不可回导，CR-026）。 */
+// @feature excel-io @rule AT103 @rule AT104 @rule AT105 @rule AT106
+export function exportBlockNormalFile(
+  relUnitGid: Gid,
+  blockKey: string,
+  payload: NormalBlockExportPayload,
+  fallbackFilename: string
+): Promise<DownloadedFile> {
+  return downloadFile({
+    method: 'POST',
+    url: `/materials/${relUnitGid}/blocks/${encodeURIComponent(blockKey)}/export`,
+    data: payload,
     fallbackFilename,
     autoSave: true
   })

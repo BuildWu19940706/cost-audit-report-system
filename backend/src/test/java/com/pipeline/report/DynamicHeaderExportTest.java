@@ -108,13 +108,14 @@ class DynamicHeaderExportTest {
         save(places, "PLACE_NAME", Map.of("COL_C", "北京市", "COL_I_G1", "0007"));
         save(places, "ROW_9", Map.of("COL_C", "42"));
 
-        byte[] assetFile = exportWorkbookUseCase.exportMaterial(assets.rel(), PERIOD, "STANDARD", null, java.util.List.of(), Map.of(), false, false);
-        byte[] placeFile = exportWorkbookUseCase.exportMaterial(places.rel(), PERIOD, "STANDARD", null, java.util.List.of(), Map.of(), false, false);
-        try (var a = workbook(assetFile); var p = workbook(placeFile)) {
+        byte[] assetWholeFile = exportWorkbookUseCase.exportMaterial(assets.rel(), PERIOD, "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        byte[] placeWholeFile = exportWorkbookUseCase.exportMaterial(places.rel(), PERIOD, "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        try (var a = workbook(assetWholeFile); var p = workbook(placeWholeFile)) {
             for (var book : List.of(a, p)) {
                 assertEquals("PIPELINE_STANDARD_EXCEL_V1", metadata(book).get("format"));
                 assertEquals("STANDARD", metadata(book).get("exportMode"));
-                assertEquals(true, metadata(book).get("reimportable"));
+                // CR-026 AT107/AT108：整表标准 Excel 标记不可回导
+                assertEquals(false, metadata(book).get("reimportable"));
                 assertFalse(list(metadata(book), "blocks").isEmpty());
             }
             Sheet sheet = a.getSheetAt(0);
@@ -128,12 +129,19 @@ class DynamicHeaderExportTest {
             assertEquals("北京市", cell(insurance, "PLACE_NAME").getRow().getCell(4).getStringCellValue());
             assertEquals("0007", cell(insurance, "0007").getStringCellValue());
         }
+        // CR-026 AT108：即使只有一个数据块的整表标准文件也禁止回导
+        assertThrows(BizException.class, () -> stageImportUseCase.previewImport(assets.rel(), assetWholeFile, "SYNC_KEYS", List.of(), "MAIN", PERIOD));
 
+        // 本块标准回导文件（singleBlock=true）完整保留数值列中的标识文本并可无损回导
+        byte[] assetSingleFile = exportWorkbookUseCase.exportMaterial(assets.rel(), PERIOD, "STANDARD", "MAIN", java.util.List.of(), Map.of(), true, false);
+        byte[] placeSingleFile = exportWorkbookUseCase.exportMaterial(places.rel(), PERIOD, "STANDARD", "MAIN", java.util.List.of(), Map.of(), true, false);
         save(assets, "ASSET_NAME", Map.of("COL_B", "暂存值"));
         save(places, "PLACE_NAME", Map.of("COL_C", "临时地名", "COL_I_G1", "0"));
         save(places, "ROW_9", Map.of("COL_C", "1"));
-        reimport(assets, assetFile);
-        reimport(places, placeFile);
+        Map<String, Object> aPre = stageImportUseCase.previewImport(assets.rel(), assetSingleFile, "SYNC_KEYS", List.of(), "MAIN", PERIOD);
+        commitImportUseCase.commitImport(((Number) aPre.get("execGid")).longValue());
+        Map<String, Object> pPre = stageImportUseCase.previewImport(places.rel(), placeSingleFile, "SYNC_KEYS", List.of(), "MAIN", PERIOD);
+        commitImportUseCase.commitImport(((Number) pPre.get("execGid")).longValue());
         assertEquals("西气东输", values(assets, "ASSET_NAME").get("COL_B"));
         assertEquals("扩容支线", values(assets, "ASSET_NAME").get("COL_C_E1"));
         assertEquals("北京市", values(places, "PLACE_NAME").get("COL_C"));
@@ -217,10 +225,10 @@ class DynamicHeaderExportTest {
                 assertEquals(false, meta.get("reimportable"));
                 assertFalse(meta.containsKey("blocks"));
             }
-            var ex = assertThrows(BizException.class, () -> stageImportUseCase.previewImport(assets.rel(), file, "SYNC_KEYS", List.of(), null, null));
+            var ex = assertThrows(BizException.class, () -> stageImportUseCase.previewImport(assets.rel(), file, "SYNC_KEYS", List.of(), "MAIN", PERIOD));
             assertEquals("VALIDATION_ERROR", ex.getCode());
-            assertTrue(ex.getMessage().contains("不支持标准回导"));
-            assertTrue(ex.getMessage().contains("导出原版式Excel"));
+            assertTrue(ex.getMessage().contains("不支持回导"));
+            assertTrue(ex.getMessage().contains("标准回导文件"));
         }
     }
 

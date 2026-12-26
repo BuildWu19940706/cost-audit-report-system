@@ -2,6 +2,7 @@ package com.pipeline.report.kernel.guard;
 
 import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.CurrentUser;
+import com.pipeline.report.shared.identity.ViewContext;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;
@@ -10,9 +11,17 @@ import java.util.Set;
 public class WritePolicy {
     public static final Set<String> WRITABLE_NODES = Set.of("DRAFT", "MGMT_FILL", "LEGAL_FILL");
 
-    // @feature write-guard @rule AT80
+    // @feature write-guard @rule AT111
+    public static void requireNormalWorkspace() {
+        if (ViewContext.isDrilldownReadOnly()) {
+            throw new BizException("FORBIDDEN", "虚拟穿透查看模式全程只读，仅允许查看与普通导出");
+        }
+    }
+
+    // @feature write-guard @rule AT80 @rule AT111
     public void verifyWritable(InstanceSnapshot snap, CurrentUser actor, boolean isSelfOrDescendant,
                                ChangeOrigin origin, Integer expectedDataRev, Integer expectedBindingRev) {
+        requireNormalWorkspace();
         if (snap.queryOnly()) {
             throw new BizException("FORBIDDEN", "查询类资料仅支持只读查询与导出，不支持写入、取数、汇总或提报操作");
         }
@@ -46,6 +55,7 @@ public class WritePolicy {
     }
 
     public void requireTaskAndBindingActive(InstanceSnapshot snap) {
+        requireNormalWorkspace();
         if (!snap.taskActive()) {
             throw new BizException("CONTEXT_MISMATCH", "监审任务不存在、已停用或已归档");
         }

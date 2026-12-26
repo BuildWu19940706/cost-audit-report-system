@@ -274,6 +274,8 @@ class CsvExportIntegrityG1Test {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (int i = 1; i <= count; i++) {
             Map<String, Object> row = new LinkedHashMap<>();
+            row.put("compCode", "1002");
+            row.put("compName", "华北管道分公司");
             row.put("contractNo", String.format("HT-%04d", i));
             row.put("customerName", "客户" + i);
             row.put("serviceType", "管线代维");

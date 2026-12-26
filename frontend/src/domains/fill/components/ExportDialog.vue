@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="visible"
     title="数据导出中心"
-    width="560px"
+    width="620px"
     close-on-press-escape
     @update:model-value="emit('close')"
   >
@@ -10,14 +10,13 @@
       type="info"
       :closable="false"
       class="dialog-alert"
-      :title="`当前导出期间：${periodLabel || periodKey}；分份明细全量 CSV 导出自动校验期间与修订号一致性。`"
+      :title="`当前导出期间：${periodLabel || periodKey}；整表导出与本块普通导出均不可回导，回导请使用独立标准回导文件。`"
     />
 
-    <div class="export-section">
-      <div class="export-section-title">整表导出</div>
+    <div v-if="canShowMaterialExport" class="export-section">
+      <div class="export-section-title">整表导出（按主单位与模板“整表是否导出”配置，不可回导）</div>
       <div class="export-actions">
         <el-button
-          v-if="canShowMaterialExport"
           size="small"
           type="primary"
           plain
@@ -27,7 +26,7 @@
           导出整表标准 Excel
         </el-button>
         <el-button
-          v-if="canShowMaterialExport && hasDynamicHeaderExport"
+          v-if="hasDynamicHeaderExport"
           size="small"
           :loading="exporting"
           @click="emit('export-excel', { exportMode: 'PRESENTATION', singleBlock: false, blankTemplate: false })"
@@ -38,10 +37,57 @@
     </div>
 
     <div v-if="canShowBlockExport" class="export-section">
-      <div class="export-section-title">当前数据块导出（{{ blockName }}）</div>
+      <div class="export-section-title">当前数据块普通导出（{{ blockName }} · 所见即所得，不可回导）</div>
+      <div class="export-actions">
+        <el-dropdown
+          trigger="click"
+          :disabled="exporting"
+          @command="(fmt: 'EXCEL' | 'CSV') => emit('export-normal', { scope: 'ALL', format: fmt })"
+        >
+          <el-button size="small" :loading="exporting">全量导出 ▾</el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+              <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <el-dropdown
+          v-if="!isDimensionBlock"
+          trigger="click"
+          :disabled="exporting"
+          @command="(fmt: 'EXCEL' | 'CSV') => emit('export-normal', { scope: 'FILTERED', format: fmt })"
+        >
+          <el-button size="small" :loading="exporting">按当前条件导出 ▾</el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+              <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <el-dropdown
+          v-if="!isDimensionBlock"
+          trigger="click"
+          :disabled="exporting"
+          @command="(fmt: 'EXCEL' | 'CSV') => emit('export-normal', { scope: 'CURRENT_PAGE', format: fmt })"
+        >
+          <el-button size="small" :loading="exporting">导出当前页 ▾</el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+              <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
+    </div>
+
+    <div v-if="!isQueryBlock && (canShowStandardReimport || canShowBlankTemplate)" class="export-section">
+      <div class="export-section-title">本块标准回导文件（仅限本块回导，不含系统序号与填报单位列）</div>
       <div class="export-actions">
         <el-button
-          v-if="!isQueryBlock"
+          v-if="canShowStandardReimport"
           size="small"
           :loading="exporting"
           @click="emit('export-excel', { exportMode: 'STANDARD', singleBlock: true, blankTemplate: false })"
@@ -55,9 +101,6 @@
           @click="emit('export-excel', { exportMode: 'STANDARD', singleBlock: true, blankTemplate: true })"
         >
           下载空白导入模板
-        </el-button>
-        <el-button size="small" :loading="exporting" @click="emit('export-csv')">
-          {{ csvExportLabel }}
         </el-button>
       </div>
     </div>
@@ -78,12 +121,13 @@ defineProps<{
   periodLabel?: string
   blockName: string
   isQueryBlock: boolean
+  isDimensionBlock?: boolean
   canShowMaterialExport: boolean
   hasDynamicHeaderExport: boolean
   canShowBlockExport: boolean
+  canShowStandardReimport?: boolean
   canShowBlankTemplate: boolean
   blockExcelExportLabel: string
-  csvExportLabel: string
 }>()
 
 const emit = defineEmits<{
@@ -91,7 +135,7 @@ const emit = defineEmits<{
   'export-excel': [
     payload: { exportMode: WorkspaceExportMode; singleBlock: boolean; blankTemplate: boolean }
   ]
-  'export-csv': []
+  'export-normal': [payload: { scope: 'ALL' | 'FILTERED' | 'CURRENT_PAGE'; format: 'EXCEL' | 'CSV' }]
 }>()
 </script>
 

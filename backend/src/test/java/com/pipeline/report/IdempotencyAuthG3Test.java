@@ -80,23 +80,33 @@ class IdempotencyAuthG3Test {
         replay(path);
     }
 
-    // @feature excel-io @rule AT20
+    // @feature excel-io @rule AT20 @rule AT108 @rule AT109
     @Test
     void standardImportAdvancesRevisionPerBlockAndGuardsReplay() throws Exception {
         long id = material("G3_IMPORT", List.of(detail("A"), detail("B")));
         for (String block : List.of("A", "B")) {
             saveBlockUseCase.saveBlockData(id, block, Map.of("rows", List.of(Map.of("values", Map.of("contractNo", block)))));
         }
-        byte[] file = exportWorkbookUseCase.exportMaterial(id, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
-        long exec = ((Number) stageImportUseCase.previewImport(id, file, "REPLACE_PERIOD", List.of(), null, null).get("execGid")).longValue();
+        // 整表文件禁止回导（AT108）
+        byte[] wholeFile = exportWorkbookUseCase.exportMaterial(id, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        org.junit.jupiter.api.Assertions.assertThrows(com.pipeline.report.shared.error.BizException.class,
+                () -> stageImportUseCase.previewImport(id, wholeFile, "REPLACE_PERIOD", List.of(), "A", null));
+
+        // 逐块标准回导文件：修订号递增、已提交执行经鉴权可幂等重放且越权拒绝
         int rev = jdbc.queryForObject("SELECT DATA_REV FROM OOS_PC_SOURCE_IND_REL_UNIT WHERE REL_UNIT_GID = ?",
                 Integer.class, id);
-        var result = commitImportUseCase.commitImport(exec);
-        assertEquals("COMMITTED", result.get("status"));
-        assertEquals(2, result.get("totalUpserted"));
-        assertEquals(rev + 2, result.get("dataRev"));
+        long lastExec = 0L;
+        for (String blk : List.of("A", "B")) {
+            byte[] file = exportWorkbookUseCase.exportMaterial(id, "TASK_PERIOD", "STANDARD", blk, java.util.List.of(), Map.of(), true, false);
+            lastExec = ((Number) stageImportUseCase.previewImport(id, file, "REPLACE_PERIOD", List.of(), blk, null).get("execGid")).longValue();
+            var result = commitImportUseCase.commitImport(lastExec);
+            assertEquals("COMMITTED", result.get("status"));
+            assertEquals(1, result.get("totalUpserted"));
+            rev++;
+            assertEquals(rev, result.get("dataRev"));
+        }
         instanceStateUseCase.setSingleFreeze(id, true);
-        String path = "/api/v1/import-executions/" + exec + "/commit";
+        String path = "/api/v1/import-executions/" + lastExec + "/commit";
         forbidden(path, "north_filler");
         replay(path);
     }

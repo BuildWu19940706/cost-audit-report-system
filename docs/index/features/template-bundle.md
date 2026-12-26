@@ -17,7 +17,7 @@ files:
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
   - backend/src/test/java/com/pipeline/report/RouteAHardeningTest.java
   - docs/templates/标准模板配置包示例.json
-rules: [M17, M18, M30]
+rules: [M17, M18, M30, AT96, AT97, AT99, AT102]
 ---
 
 # 模板配置包迁移
@@ -50,6 +50,8 @@ rules: [M17, M18, M30]
 相关流程见 [template-designer](template-designer.md)、[template-publish](template-publish.md)、[binding](binding.md)。调用方见 [API 索引](../generated/api.md)。
 
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。配置包导入/导出强制维度单选、区分 `showReportingOrgColumn` 未配置与显式 `false`、保留 `CTX_ORGS` 与查询资源映射。
 
 [CR-006](../../changes/CR-006-full-review-fixes.md)。
 

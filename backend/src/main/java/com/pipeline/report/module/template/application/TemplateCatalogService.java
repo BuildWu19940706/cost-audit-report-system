@@ -310,17 +310,23 @@ public class TemplateCatalogService implements TemplateFacade {
             blkCfg.put("reportInfo", Map.of(
                     "title", "中台受托运维收入明细查询",
                     "unitInfo", "单位：万元",
-                    "instructions", "只读查询中台受托运维合同收入明细，支持条件筛选与导出。"));
-            blkCfg.put("queryConfig", Map.of(
-                    "pagination", true, "multiple", true, "exportAll", true, "allowMultiOrgSelect", true,
-                    "pageSizes", List.of(20, 50, 200, 500), "defaultPageSize", 20,
-                    "fixedParams", List.of(Map.of("paramKey", "year", "label", "查询年度", "value", "2025"))));
+                    "instructions", "只读查询中台受托运维合同收入明细，支持中台多单位联合分页、条件筛选与导出。"));
+            Map<String, Object> queryCfg = new LinkedHashMap<>();
+            queryCfg.put("pagination", true);
+            queryCfg.put("multiple", true);
+            queryCfg.put("allowMultiOrgSelect", true);
+            queryCfg.put("pageSizes", List.of(20, 50, 200, 500));
+            queryCfg.put("defaultPageSize", 20);
+            queryCfg.put("fixedParams", List.of(Map.of("paramKey", "year", "label", "查询年度", "value", "2025")));
+            blkCfg.put("queryConfig", queryCfg);
             blkCfg.put("queryInterface", Map.of(
-                    "resourceCode", "IF_MID_TRUST_REVENUE",
+                    "resourceCode", "IF_MID_TRUST_REVENUE_QUERY",
                     "paramMappings", List.of(
-                            Map.of("paramName", "compCode", "sourceType", "CTX_ORG", "fieldCode", ""),
+                            Map.of("paramName", "compCodes", "sourceType", "CTX_ORGS", "fieldCode", ""),
                             Map.of("paramName", "year", "sourceType", "FIXED", "fieldCode", "2025")),
                     "resultMappings", List.of(
+                            Map.of("sourceField", "compName", "targetField", "compName"),
+                            Map.of("sourceField", "compCode", "targetField", "compCode"),
                             Map.of("sourceField", "contractNo", "targetField", "contractNo"),
                             Map.of("sourceField", "customerName", "targetField", "customerName"),
                             Map.of("sourceField", "serviceType", "targetField", "serviceType"),
@@ -329,8 +335,10 @@ public class TemplateCatalogService implements TemplateFacade {
                             Map.of("sourceField", "remark", "targetField", "remark"))));
 
             definitionRepository.insertBlock(verGid, "BLK_QRY", "受托运维收入查询", "QUERY", "QUERY_ONLY",
-                    "QUERY", 8202L, 1, blkCfg, Map.of(), Map.of(), "system", now);
+                    "QUERY", 8206L, 1, blkCfg, Map.of(), Map.of(), "system", now);
             List<Map<String, Object>> qFields = List.of(
+                    Map.of("fieldKey", "FK_Q_ORG_NAME", "fieldCode", "compName", "fieldName", "业务单位", "dataType", "TEXT", "visible", true, "exportable", true, "queryable", true, "queryMode", "LIKE"),
+                    Map.of("fieldKey", "FK_Q_ORG_CODE", "fieldCode", "compCode", "fieldName", "单位编码", "dataType", "TEXT", "visible", false, "exportable", false, "queryable", true, "queryMode", "EQ"),
                     Map.of("fieldKey", "FK_Q1", "fieldCode", "contractNo", "fieldName", "合同编号", "dataType", "TEXT", "visible", true, "exportable", true, "queryable", true, "queryMode", "LIKE"),
                     Map.of("fieldKey", "FK_Q2", "fieldCode", "customerName", "fieldName", "客户名称", "dataType", "TEXT", "visible", true, "exportable", true, "queryable", true, "queryMode", "LIKE"),
                     Map.of("fieldKey", "FK_Q3", "fieldCode", "serviceType", "fieldName", "运维服务类型", "dataType", "ENUM", "enumCode", "SERVICE_TYPE", "visible", true, "exportable", true, "queryable", true, "queryMode", "EQ"),
@@ -338,7 +346,7 @@ public class TemplateCatalogService implements TemplateFacade {
                     Map.of("fieldKey", "FK_Q5", "fieldCode", "taxRate", "fieldName", "适用税率", "dataType", "NUMBER", "displayFormat", "PERCENT", "displayScale", 2, "visible", true, "exportable", true, "queryable", false),
                     Map.of("fieldKey", "FK_Q6", "fieldCode", "remark", "fieldName", "备注说明", "dataType", "TEXT", "visible", true, "exportable", true, "queryable", false)
             );
-            definitionRepository.saveBlockFields(verGid, "BLK_QRY", "QUERY", "QUERY_ONLY", 8202L, null, qFields, "system", now);
+            definitionRepository.saveBlockFields(verGid, "BLK_QRY", "QUERY", "QUERY_ONLY", 8206L, null, qFields, "system", now);
             templateRepository.updateLatestVersionDirect(tmplGid, verGid);
             return verGid;
         } catch (Exception ignored) {
@@ -464,7 +472,18 @@ public class TemplateCatalogService implements TemplateFacade {
                 if (b.get("queryConfig") instanceof Map<?, ?> supplied) {
                     supplied.forEach((key, value) -> config.put(key.toString(), value));
                 }
-                TemplateDefinitionRepository.normalizeDetailQueryConfig(config);
+                TemplateDefinitionRepository.normalizeBlockQueryConfig(tableType, config);
+                blkCfg.put("queryConfig", config);
+            } else if ("DIMENSION".equals(tableType)) {
+                Map<String, Object> config = new LinkedHashMap<>(TemplateDefinitionRepository.defaultQueryConfig(tableType));
+                TemplateDefinitionRepository.normalizeBlockQueryConfig(tableType, config);
+                blkCfg.put("queryConfig", config);
+            } else if ("QUERY".equals(tableType)) {
+                Map<String, Object> config = new LinkedHashMap<>(TemplateDefinitionRepository.defaultQueryConfig(tableType));
+                if (b.get("queryConfig") instanceof Map<?, ?> supplied) {
+                    supplied.forEach((key, value) -> config.put(key.toString(), value));
+                }
+                TemplateDefinitionRepository.normalizeBlockQueryConfig(tableType, config);
                 blkCfg.put("queryConfig", config);
             }
             definitionRepository.insertBlock(verGid, blockKey, blockName, tableType, storageMode, businessType,

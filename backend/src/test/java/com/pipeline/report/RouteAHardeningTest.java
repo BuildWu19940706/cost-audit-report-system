@@ -455,8 +455,11 @@ class RouteAHardeningTest {
                 )
         ));
 
-        // 2. 导出原版式 Excel，并修改：HT-01 改金额为 150、删除 HT-02、新增 HT-04（金额 400）
-        byte[] exported = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        // 2. 导出本块标准回导文件（并验证整表导出禁止回导），修改：HT-01 改金额为 150、删除 HT-02、新增 HT-04（金额 400）
+        byte[] wholeExported = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        assertThrows(BizException.class,
+                () -> stageImportUseCase.previewImport(eastRel, wholeExported, "SYNC_KEYS", List.of("contractNo"), "BLK_DTL", null));
+        byte[] exported = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", "BLK_DTL", java.util.List.of(), Map.of(), true, false);
         byte[] modifiedBytes;
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(exported));
              ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
@@ -484,15 +487,15 @@ class RouteAHardeningTest {
             modifiedBytes = bos.toByteArray();
         }
 
-        // 3. 跨单位拦截：华北尝试导入华东导出的 Excel 必须拒绝
+        // 3. 跨单位拦截：华北尝试导入华东导出的本块标准 Excel 必须拒绝
         login("north_filler");
         BizException crossUnitEx = assertThrows(BizException.class,
-                () -> stageImportUseCase.previewImport(northRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo"), null, null));
+                () -> stageImportUseCase.previewImport(northRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo"), "BLK_DTL", null));
         assertEquals("CONTEXT_MISMATCH", crossUnitEx.getCode());
 
         // 4. 华东按 contractNo 主键执行 SYNC_KEYS 预检并提交
         login("east_filler");
-        Map<String, Object> prev = stageImportUseCase.previewImport(eastRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo"), null, null);
+        Map<String, Object> prev = stageImportUseCase.previewImport(eastRel, modifiedBytes, "SYNC_KEYS", List.of("contractNo"), "BLK_DTL", null);
         assertEquals(1, ((Number) prev.get("insertCount")).intValue());
         assertEquals(2, ((Number) prev.get("updateCount")).intValue());
         assertEquals(1, ((Number) prev.get("deleteCount")).intValue());
@@ -923,7 +926,9 @@ class RouteAHardeningTest {
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(
                 exportWorkbookUseCase.exportQueryReport(relGid, null, null, Map.of(), 1, 1)))) {
             Set<String> exported = new HashSet<>();
-            for (Row row : workbook.getSheetAt(0)) exported.add(row.getCell(0).toString());
+            for (Row row : workbook.getSheetAt(0)) {
+                for (Cell cell : row) exported.add(cell.toString());
+            }
             for (Map<String, Object> row : all) {
                 assertTrue(exported.contains(((Map<?, ?>) row.get("values")).get("contractNo")));
             }

@@ -214,10 +214,10 @@ class Cr021ReportTest {
         }
     }
 
-    // @feature excel-io @rule AT19
+    // @feature excel-io @rule AT19 @rule AT108 @rule AT109
     @Test
     void emptyDetailWithTallSeparatorRowPreviewsNoPhantomRows() throws Exception {
-        byte[] edited;
+        byte[] wholeEdited;
         try (Workbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
                 new ByteArrayInputStream(export()));
              var out = new ByteArrayOutputStream()) {
@@ -233,19 +233,26 @@ class Cr021ReportTest {
             }
             assertTrue(hasInstruction, "空明细块仍应保留填报说明");
             wb.write(out);
-            edited = out.toByteArray();
+            wholeEdited = out.toByteArray();
         }
-        var result = stageImportUseCase.previewImport(rel, edited, "SYNC_KEYS", List.of(), null, null);
+        // CR-026 AT108：整表文件禁止回导
+        assertThrows(com.pipeline.report.shared.error.BizException.class,
+                () -> stageImportUseCase.previewImport(rel, wholeEdited, "SYNC_KEYS", List.of(), "B", null));
+
+        // 单块标准回导文件：空明细预检无幽灵行
+        byte[] singleA = exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "STANDARD", "A", List.of(), Map.of(), true, false);
+        var result = stageImportUseCase.previewImport(rel, singleA, "SYNC_KEYS", List.of(), "A", null);
         assertEquals(0, ((Number) result.get("totalRows")).intValue());
         assertEquals(0, ((Number) result.get("insertCount")).intValue());
     }
 
-    // @feature excel-io @rule AT19
+    // @feature excel-io @rule AT19 @rule AT109
     @Test
     void lastBlockAppendedDetailIsStillImported() throws Exception {
+        byte[] singleB = exportWorkbookUseCase.exportMaterial(rel, "TASK_PERIOD", "STANDARD", "B", List.of(), Map.of(), true, false);
         byte[] edited;
         try (Workbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
-                new ByteArrayInputStream(export()));
+                new ByteArrayInputStream(singleB));
              var out = new ByteArrayOutputStream()) {
             Sheet sheet = wb.getSheetAt(0);
             var blocks = metaBlocks(wb);
@@ -256,7 +263,7 @@ class Cr021ReportTest {
             wb.write(out);
             edited = out.toByteArray();
         }
-        var result = stageImportUseCase.previewImport(rel, edited, "SYNC_KEYS", List.of(), null, null);
+        var result = stageImportUseCase.previewImport(rel, edited, "SYNC_KEYS", List.of(), "B", null);
         assertEquals(1, ((Number) result.get("insertCount")).intValue());
     }
 }

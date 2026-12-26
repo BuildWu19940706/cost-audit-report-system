@@ -7,8 +7,11 @@ import java.util.*;
 public final class ExcelBlockRules {
     private ExcelBlockRules() {}
 
+    public static final String WHOLE_REPORT_IMPORT_DISABLED_MESSAGE =
+            "整表导出文件不支持回导。请进入对应数据块，下载标准回导文件后再上传。";
+
     public static final String SINGLE_BLOCK_IMPORT_MESSAGE =
-            "当前数据块仅支持回导由本块导出的单块标准 Excel，请先在本块导出标准 Excel 后再回导";
+            "当前数据块仅支持回导由本块导出的标准回导文件，请先在本块下载标准回导文件后再回导";
     @SuppressWarnings("unchecked")
     public static Map<String, Map<String, Object>> templateBlocksByKey(Map<String, Object> tmplDef) {
         Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
@@ -56,22 +59,24 @@ public final class ExcelBlockRules {
         }
     }
 
-    // @feature excel-io @rule AT71 @rule AT72
+    // @feature excel-io @rule AT71 @rule AT72 @rule AT108 @rule AT109
     public static Set<String> validateImportBlocks(Map<String, Map<String, Object>> blockByKey,
                                                      List<Map<String, Object>> blocks, String targetBlockKey, String detailMode) {
-        if (targetBlockKey != null && (blocks == null || blocks.size() != 1
-                || !targetBlockKey.equals(blocks.get(0).get("blockKey")))) {
+        if (targetBlockKey == null || targetBlockKey.isBlank()) {
+            throw new BizException("VALIDATION_ERROR", WHOLE_REPORT_IMPORT_DISABLED_MESSAGE);
+        }
+        if (blocks == null || blocks.size() != 1 || !targetBlockKey.equals(blocks.get(0).get("blockKey"))) {
             throw new BizException("VALIDATION_ERROR", SINGLE_BLOCK_IMPORT_MESSAGE);
         }
-        if (blocks == null) throw new BizException("VALIDATION_ERROR", "标准 Excel 缺少数据块元数据");
         Set<String> keys = new LinkedHashSet<>();
         for (Map<String, Object> entry : blocks) {
             String key = String.valueOf(entry.get("blockKey"));
             Map<String, Object> block = blockByKey.get(key);
-            if (block == null || !Objects.equals(block.get("tableType"), entry.get("tableType")) || !keys.add(key)) {
+            if (block == null || "QUERY".equals(block.get("tableType"))
+                    || !Objects.equals(block.get("tableType"), entry.get("tableType")) || !keys.add(key)) {
                 throw new BizException("VALIDATION_ERROR", "Excel 数据块与当前模板不符：" + key);
             }
-            checkExcelImportAllowed(block, targetBlockKey != null, detailMode);
+            checkExcelImportAllowed(block, true, detailMode);
         }
         return keys;
     }

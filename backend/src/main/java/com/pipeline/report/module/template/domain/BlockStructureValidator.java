@@ -1,5 +1,7 @@
 package com.pipeline.report.module.template.domain;
 
+import com.pipeline.report.engine.grid.QueryContract;
+import com.pipeline.report.engine.grid.BlockDisplayPolicy;
 import com.pipeline.report.engine.grid.HeaderAssembler;
 
 import java.util.*;
@@ -58,17 +60,18 @@ public final class BlockStructureValidator {
             validateQueryConfig(bk, tableType, qCfg, issues);
 
             List<Map<String, Object>> fields = (List<Map<String, Object>>) b.get("fields");
+            if ("DIMENSION".equals(tableType) && Boolean.TRUE.equals(qCfg.get("allowMultiOrgSelect"))) {
+                issues.add(ValidationIssue.blocking("DIMENSION_MULTI_ORG_FORBIDDEN", bk,
+                        "维度数据块禁止开启多单位查看，请保持单单位查看配置"));
+            }
             if ("QUERY".equals(tableType)) {
-                Map<String, Object> qi = b.get("queryInterface") instanceof Map<?, ?> qm
-                        ? (Map<String, Object>) qm : Map.of();
-                String qResCode = qi.get("resourceCode") != null ? qi.get("resourceCode").toString().trim() : "";
-                if (qResCode.isEmpty()) {
-                    issues.add(ValidationIssue.blocking("MISSING_QUERY_INTERFACE", bk,
-                            "查询表数据块发布前必须先在「查询接口配置」中绑定有效接口资源"));
-                } else if (!ctx.validResourceCodes().contains(qResCode)) {
-                    issues.add(ValidationIssue.blocking("INVALID_QUERY_INTERFACE", bk,
-                            "查询表绑定的接口资源编码不存在或未启用: " + qResCode));
-                }
+                validateQueryBlockContract(bk, b, qCfg, fields, ctx, issues);
+            }
+            if (BlockDisplayPolicy.isEntityDetail(b)
+                    && BlockDisplayPolicy.isMultiOrgAllowed(b)
+                    && !BlockDisplayPolicy.hasVisibleBusinessOrgField(b)) {
+                issues.add(ValidationIssue.warning("ENTITY_MISSING_VISIBLE_ORG_FIELD", bk,
+                        "自定义明细已启用多单位查看，当前无可见业务单位列，建议配置业务单位字段"));
             }
 
             List<Map<String, Object>> items = (List<Map<String, Object>>) b.get("items");
@@ -198,7 +201,7 @@ public final class BlockStructureValidator {
                 for (Object sObj : psList) {
                     try {
                         int n = Integer.parseInt(String.valueOf(sObj));
-                        if (n < 1 || n > 10000 || !uniq.add(n)) {
+                        if (n < 1 || n > ("QUERY".equals(tableType) ? 500 : 10000) || !uniq.add(n)) {
                             badSize = true;
                         } else {
                             sizes.add(n);
@@ -218,7 +221,7 @@ public final class BlockStructureValidator {
             }
             if (badSize || sizes.isEmpty() || !sizes.contains(defSize)) {
                 issues.add(ValidationIssue.blocking("INVALID_PAGE_SIZE", bk,
-                        "分页档位须为 1~10000 的唯一整数，且默认每页条数须包含在分页档位中"));
+                        "分页档位须为正整数且不可重复，查询块最多 500 条、明细最多 10000 条，默认值须包含在档位中"));
             }
         }
     }
@@ -246,6 +249,121 @@ public final class BlockStructureValidator {
                 .noneMatch(f -> !isFixedItemField(f) && !HeaderAssembler.parseHeaderPath(f.get("headerPath")).isEmpty()))) {
             issues.add(ValidationIssue.blocking("MISSING_HEADER_GROUP_PATH", blockKey,
                     "替换上层分组头需要至少一列业务字段配置上层表头路径"));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void validateQueryBlockContract(String bk, Map<String, Object> block, Map<String, Object> qCfg,
+                                            List<Map<String, Object>> fields, TemplateCheckContext ctx,
+                                            List<ValidationIssue> issues) {
+        if (Boolean.FALSE.equals(qCfg.get("pagination"))) {
+            issues.add(ValidationIssue.blocking("QUERY_PAGINATION_REQUIRED", bk,
+                    "查询表必须开启中台联合分页（pagination=true），不支持关闭分页全量拉取"));
+        }
+        Map<String, Object> qi = block.get("queryInterface") instanceof Map<?, ?> qm
+                ? (Map<String, Object>) qm : Map.of();
+        String qResCode = qi.get("resourceCode") != null ? qi.get("resourceCode").toString().trim() : "";
+        if (qResCode.isEmpty()) {
+            issues.add(ValidationIssue.blocking("MISSING_QUERY_INTERFACE", bk,
+                    "查询表数据块发布前必须先在「查询接口配置」中绑定有效接口资源"));
+            return;
+        }
+        if (!ctx.validResourceCodes().contains(qResCode)) {
+            issues.add(ValidationIssue.blocking("INVALID_QUERY_INTERFACE", bk,
+                    "查询表绑定的接口资源编码不存在或未启用: " + qResCode));
+            return;
+        }
+
+        Map<String, Object> contract = ctx.resourceContractsByCode().get(qResCode);
+        if (contract == null || contract.isEmpty()) {
+            issues.add(ValidationIssue.blocking("QUERY_CONTRACT_MISSING", bk,
+                    "查询接口资源 [" + qResCode + "] 缺少契约配置，请升级为支持中台多单位联合分页的查询资源"));
+            return;
+        }
+
+        if (!"QUERY_API".equals(contract.get("resourceKind"))) {
+            issues.add(ValidationIssue.blocking("QUERY_RESOURCE_KIND", bk, "查询模板必须绑定 QUERY_API 类型的资源"));
+        }
+        if (!Boolean.TRUE.equals(contract.get("supportsPaging"))) {
+            issues.add(ValidationIssue.blocking("QUERY_RESOURCE_NO_PAGING", bk,
+                    "查询接口资源 [" + qResCode + "] 不支持中台分页能力（supportsPaging!=true），请升级查询资源"));
+        }
+        String multiOrgParam = contract.get("multiOrgParam") != null
+                ? contract.get("multiOrgParam").toString().trim() : "";
+        if (!Boolean.TRUE.equals(contract.get("supportsMultiOrg")) || multiOrgParam.isEmpty()) {
+            issues.add(ValidationIssue.blocking("QUERY_RESOURCE_NO_MULTI_ORG", bk,
+                    "查询接口资源 [" + qResCode + "] 不支持多单位联合编码数组参数（supportsMultiOrg/multiOrgParam 缺失），请升级为联合分页查询资源"));
+        }
+        String rowOrgCodeField = contract.get("rowOrgCodeField") != null
+                ? contract.get("rowOrgCodeField").toString().trim() : "";
+        if (rowOrgCodeField.isEmpty()) {
+            issues.add(ValidationIssue.blocking("QUERY_RESOURCE_NO_ROW_ORG_ID", bk,
+                    "查询接口资源 [" + qResCode + "] 未声明稳定行级单位授权标识字段（rowOrgCodeField）"));
+        }
+
+        QueryContract caps = QueryContract.parse(contract, qi);
+        if (!caps.validOrgMapping()) {
+            issues.add(ValidationIssue.blocking("QUERY_MISSING_CTX_ORGS_MAPPING", bk,
+                    "须且仅须将契约单位参数 " + multiOrgParam + " 映射到 CTX_ORGS，禁止覆盖筛选和排序"));
+        }
+
+        Set<String> protectedParamNames = new HashSet<>(QueryContract.RESERVED);
+        if (!multiOrgParam.isEmpty()) {
+            protectedParamNames.add(multiOrgParam);
+        }
+        if (qCfg.get("fixedParams") instanceof List<?> fps) {
+            for (Object fpObj : fps) {
+                if (!(fpObj instanceof Map<?, ?> fp)) continue;
+                String pKey = Objects.toString(fp.get("paramKey"), "").trim();
+                if (!pKey.isEmpty() && protectedParamNames.contains(pKey)) {
+                    issues.add(ValidationIssue.blocking("QUERY_FIXED_PARAM_RESERVED", bk,
+                            "固定查询参数 [" + pKey + "] 不得覆盖系统控制或单位授权参数"));
+                }
+            }
+        }
+
+        var supportedModes = caps.supportedModes();
+        var filterableFields = caps.filterableFields();
+        var targetToSourceField = caps.targetToSourceField();
+
+        if (fields != null) {
+            for (Map<String, Object> f : fields) {
+                if (!Boolean.TRUE.equals(f.get("queryable"))) continue;
+                String mode = f.get("queryMode") == null ? "EQ" : f.get("queryMode").toString().trim().toUpperCase(Locale.ROOT);
+                if ("NONE".equals(mode)) continue;
+                String fk = Objects.toString(f.get("fieldKey"), "");
+                String fc = Objects.toString(f.get("fieldCode"), "");
+                String sourceField = targetToSourceField.getOrDefault(fc, fc);
+                if (!supportedModes.contains(mode)) {
+                    issues.add(ValidationIssue.blockingField("QUERY_FILTER_NOT_PUSHABLE", bk, fk,
+                            "查询字段 [" + f.get("fieldName") + "] 的匹配方式 [" + mode + "] 不受接口契约下推支持"));
+                } else if (!filterableFields.isEmpty() && !filterableFields.contains(sourceField) && !filterableFields.contains(fc)) {
+                    issues.add(ValidationIssue.blockingField("QUERY_FILTER_NOT_PUSHABLE", bk, fk,
+                            "查询字段 [" + f.get("fieldName") + "]（来源 " + sourceField + "）不在接口可下推筛选字段白名单中"));
+                }
+            }
+        }
+
+        // 单位列未映射或隐藏时给出非阻断提醒，允许发布（AT98）
+        String rowOrgNameField = contract.get("rowOrgNameField") != null
+                ? contract.get("rowOrgNameField").toString().trim() : "";
+        boolean hasVisibleOrgColumn = false;
+        if (fields != null) {
+            for (Map<String, Object> f : fields) {
+                if (!BlockDisplayPolicy.isFieldVisible(f)) continue;
+                String fc = Objects.toString(f.get("fieldCode"), "").trim();
+                String sf = qi.get("resultMappings") instanceof List<?> mappings && !mappings.isEmpty()
+                        ? targetToSourceField.get(fc) : fc;
+                if ((!rowOrgCodeField.isEmpty() && rowOrgCodeField.equals(sf))
+                        || (!rowOrgNameField.isEmpty() && rowOrgNameField.equals(sf))) {
+                    hasVisibleOrgColumn = true;
+                    break;
+                }
+            }
+        }
+        if (!hasVisibleOrgColumn) {
+            issues.add(ValidationIssue.warning("QUERY_MISSING_VISIBLE_ORG_FIELD", bk,
+                    "查询表未映射可见的业务单位列，页面与普通导出不会自动附加系统编报单位列（允许继续发布）"));
         }
     }
 

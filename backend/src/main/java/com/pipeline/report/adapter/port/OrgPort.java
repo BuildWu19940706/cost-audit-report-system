@@ -21,7 +21,7 @@ public interface OrgPort {
 
 
     /**
-     * 按机构编码集合批量查询机构（含排序号），返回 {@code compId -> OrgNode}。
+     * 按机构 ID 集合批量查询机构（含排序号），返回 {@code compId -> OrgNode}。
      * 用于业务范围 {@code SOURCE_COMP_ID} 关联机构名称/编码/层级/排序。
      */
     Map<String, OrgNode> findByCompIds(Collection<String> compIds);

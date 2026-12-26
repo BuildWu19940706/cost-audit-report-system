@@ -9,6 +9,7 @@ import {
   hasUnsavedChanges,
   isLocalFormPending,
   loadedDraft,
+  publishWarnings,
   previewHeaders,
   saveResult
 } from './draft.ts'
@@ -110,4 +111,22 @@ test('D-04/D-05: 新建局部表单不误置 pending，放弃或切换后脏状�
 
   // 5. 清空表单（null）时 pending 必须为 false
   assert.equal(isLocalFormPending(null, existingRuleForm), false)
+})
+
+test('AT98 查询草稿升级分页档位并展示非阻断单位提醒', () => {
+  const block = buildBlock({ blockKey: 'Q', blockName: '查询' },
+    { tableType: 'QUERY', typeCode: 'QUERY', storageMode: 'QUERY_ONLY' })
+  block.queryConfig.pageSizes = [20, 1000]
+  block.queryConfig.defaultPageSize = 1000
+  block.queryConfig.pagination = false
+  const draft = loadedDraft(freeze({ ...version, blocks: [block] }))
+  assert.equal(draft.dirty, true)
+  assert.equal(loadedDraft({ ...draft.version }).dirty, false)
+  assert.equal(loadedDraft({ ...version, readOnly: true, blocks: [block] }).dirty, false)
+  assert.deepEqual(draft.version.blocks[0].queryConfig.pageSizes, [20, 500])
+  assert.equal(draft.version.blocks[0].queryConfig.defaultPageSize, 500)
+  assert.equal(block.queryConfig.defaultPageSize, 1000)
+  assert.match(publishWarnings([{ code: 'QUERY_MISSING_VISIBLE_ORG_FIELD', severity: 'WARNING',
+    blockKey: 'Q', message: '缺少可见单位列' }]), /【Q】缺少可见单位列/)
+  assert.equal(publishWarnings([]), '')
 })

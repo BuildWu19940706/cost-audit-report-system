@@ -2,6 +2,10 @@
 id: fill-workspace
 title: 填报工作台
 files:
+  - frontend/src/shared/report-grid/types.ts
+  - backend/src/main/java/com/pipeline/report/engine/grid/DetailFilter.java
+  - backend/src/main/java/com/pipeline/report/engine/grid/BlockDisplayPolicy.java
+  - backend/src/main/java/com/pipeline/report/kernel/snapshot/PageSnapshotStore.java
   - backend/src/main/java/com/pipeline/report/module/task/application/BindingUseCase.java
   - backend/src/main/java/com/pipeline/report/module/fill/application/ApplyGeneratedBlockChanges.java
   - backend/src/main/java/com/pipeline/report/module/fill/application/BlockDataReader.java
@@ -31,6 +35,8 @@ files:
   - frontend/src/domains/fill/composables/useWorkspaceExport.test.ts
   - frontend/src/domains/fill/composables/useFetchExecution.ts
   - frontend/src/domains/fill/composables/useMaterialWorkspace.ts
+  - frontend/src/domains/fill/composables/workspaceGuards.ts
+  - frontend/src/domains/fill/composables/cr026WorkspaceGuards.test.ts
   - frontend/src/domains/fill/composables/detailFilterState.ts
   - frontend/src/domains/fill/composables/detailFilterState.test.ts
   - frontend/src/domains/fill/composables/blockTabMeta.ts
@@ -49,6 +55,8 @@ files:
   - frontend/src/domains/fill/components/ValidationDrawer.vue
   - frontend/src/domains/fill/components/BatchFetchDialog.vue
   - frontend/src/shared/report-grid/ReportGrid.vue
+  - frontend/src/shared/report-grid/blockDisplayPolicy.ts
+  - frontend/src/shared/report-grid/blockDisplayPolicy.test.ts
   - frontend/src/shared/report-grid/HeaderColumnNode.vue
   - frontend/src/shared/report-grid/headerTree.ts
   - frontend/src/shared/report-grid/headerTreeIntegration.test.ts
@@ -82,7 +90,8 @@ files:
   - backend/src/main/java/com/pipeline/report/module/fill/application/FillInstanceLockCoordinator.java
   - backend/src/main/java/com/pipeline/report/module/fill/infra/MaterialInstanceRepository.java
   - backend/src/test/java/com/pipeline/report/ConcurrencyLockOrderG2Test.java
-rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, AT90, AT91, C11, F01, F02, F03, F04, F05, F06, F08, F10, F11, F12, F13, S09]
+  - backend/src/test/java/com/pipeline/report/Cr026UnitDisplayAndExportImportTest.java
+rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, AT72, AT73, AT80, AT84, AT85, AT87, AT89, AT90, AT91, C11, F01, F02, F03, F04, F05, F06, F08, F10, F11, F12, F13, S09, AT96, AT97, AT99, AT103, AT104, AT106, AT109, AT110, AT111]
 ---
 
 # 填报工作台
@@ -119,7 +128,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 ## 明细显式查询（F04 / AT91）
 
 - 与[查询资料](query-material.md)一致，筛选栏默认展示前 4 个字段，收起时提示隐藏字段中已填写的数量。切换数据块后恢复折叠状态。表格最大高度随视口调整，计算值最低为 320px。
-- `BlockToolbar.vue` 通过表单提交统一处理查询按钮和输入框回车。输入草稿与 `appliedFilters` 不同时提示“（条件已修改，点击查询生效）”。翻页、调整每页条数、切换查看范围及全量 CSV 沿用已生效条件。
+- `BlockToolbar.vue` 通过表单提交统一处理查询按钮和输入框回车。输入草稿与 `appliedFilters` 不同时提示“（条件已修改，点击查询生效）”。翻页、调整每页条数、切换查看范围及按条件导出沿用已生效条件。全量导出忽略用户筛选。
 - `detailFilterState.ts#resolveFilterAction` 对查询（含空条件）及重置生效条件调用未保存守卫，取消保留原状。确认后重查第 1 页。没有生效条件时重置只清输入框，不影响编辑、页码和网络请求。
 - `GET /api/v1/materials/{relUnitGid}` 可传 JSON 对象字符串 `filtersJson`。`WorkspaceQueryService#loadWorkspacePage` 忽略 null 和全空白项，DTL_JSON 与 ENTITY 明细有条件时加载当期全量、复用 AT87 过滤后分页。无有效条件或非明细保留原读取路径。命中提示与分页取 `data.total`，选项卡取独立的主单位 `blockRowCounts`。
 - `useMaterialWorkspace.ts#reloadAfterWrite` 在实际保存、协同保存、取数提交（含异步）、计算、回导成功后清空两组条件并重读主单位详情与所选范围首页。未改保存保留条件和页码。`jumpToIssue` 找不到当前行时先确认，清除筛选并按未筛选总数检索。
@@ -136,7 +145,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 ## 人工覆写失效联动与并发安全（C11 / AT09）
 
 - 维度表保存时，`RowChangePlanner#invalidateStaleManualOverrides` 与 `RowChangePlanner#crossRowInvalidations` 监测规范值发生变化的输入字段，按同行链式传递依赖与跨行合计依赖自动清除受影响公式目标格过期的 `MANUAL_OVERRIDE` 状态（兼容 `FIELD_REF`/`BIN_OP`/`FUNC`/`EXPR_TEXT` 与 `AGG_RANGE`），使后续重算覆盖过期人工值；改无关字段保持覆盖值不变。
-- `WorkspaceQueryController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`；工作台单单位分份明细全量 CSV 导出经 `csvExportIntegrity.ts#collectAllDetailRows` 固定透传 `periodKey` 并逐页锁定 `relUnitGid`/`blockKey`/`periodKey`/`dataRev`，中途变更立即中止（P0-01 / G1）。
+- `WorkspaceQueryController` 对查询与填报分页参数执行上限保护（查询 `pageSize <= 500`、填报与多单位查看 `pageSize <= 10000`），并禁用对外 `includeAllRows`。单单位与多单位的明细读取及普通导出共用 `DetailFilter`，IN 条件支持逗号分隔的多个值。导出分批校验总数、进度及实例修订。
 - `FillInstanceLockCoordinator#recordAggregationBlockState` 要求目标已持锁且通过写入复核，合并当期汇总完整性、缺失单位与执行号，清除当期待更新标志，不额外递增修订。
 - `FillInstanceLockCoordinator#mergeBlockStatesWithoutRevBump` 只接受已通过写入复核的持锁实例。计算可合并块血缘，校验可合并校验状态和问题数，`validatedDataRev` 取持锁实例的当前修订。保留最新的完整性、待更新标记及末年兼容键，元数据写入不递增 `DATA_REV`。
 - `BLOCK_STATE_JSON` 更新（含下级改数标记 `dependencyStale`）前统一使用 `SELECT ... FOR UPDATE` 行锁防并发覆盖；`FillInstanceLockCoordinator#bumpRevisionAndMergeBlockState` 升级修订前先加锁重读，避免请求开始时的快照覆盖汇总写入的 `completeness`。
@@ -144,7 +153,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 - 明细/实体行（`DTL_JSON`、`ENTITY`）的删除与存在性判定统一按 `REL_UNIT_GID + BLOCK_KEY + PERIOD_KEY + RECORD_KEY` 限定本期（F04），跨期间主键不得删除或覆盖本期数据。
 - 公式人工覆盖权限（C11）仅在本次确实新产生或改写 `MANUAL_OVERRIDE` 值时校验 `OVERRIDE_FORMULA`；原样回传历史覆盖状态不再要求普通填报人具备该菜单。
 - 冻结/解冻与已办结重开（A12 / AT66 / G01）在 `requireReadable` 之后追加 `WriteGuardService#requireTaskAndBindingActive`，任务归档、范围锁定或换版迁移中的资料不得变更状态。
-- 多单位协同编辑同样受冻结与审批节点只读约束（A07/F05）：主单位不可写时前后端均不放开单元格编辑。
+- 多单位协同编辑同样受冻结与审批节点只读约束（A07/F05）：`WorkspaceQueryService` 按来源实例调用写入守卫，返回 `sourceWritable`。网格按行控制编辑、粘贴和删除，主单位只读时其他可写单位仍可修改，提交时逐一复核涉改单位。
 
 ## 上级代填下级开关（AT80）
 
@@ -190,7 +199,7 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 ## 查询筛选语义（CR-013 / AT87）
 
-- `WorkspaceQueryService#matchesFilters`：`LIKE` 按忽略大小写的包含匹配，`RANGE` 按 `字段_min`/`字段_max` 数值区间，其余（`EQ` 及历史值）按全等匹配。
+- `DetailFilter#matchesFilters` 处理网格与导出的筛选。`IN` 按中英文逗号拆分多个候选值，`LIKE` 按忽略大小写的包含匹配，`RANGE` 按 `字段_min`/`字段_max` 数值区间，其余（`EQ` 及历史值）按全等匹配。
 - 旧 `FUZZY` 字段经 V15 归一为 `LIKE` 后，填报页筛选从全等变为包含；`EXACT`/`PERIOD` 归一为 `EQ`。
 - 易错点：填报页过滤暂不支持 `IN`（查询报表支持），设计器仍提供该选项时按全等处理。
 
@@ -210,7 +219,13 @@ rules: [AT09, AT29, AT30, AT31, AT32, AT37, AT39, AT65, AT67, AT68, AT70, AT71, 
 
 预置资产名称、分区行、未使用位置及零值见 F11～13、AT29～32。实体字段长度精度及编报单位和业务单位的区别见 AT37、39。
 
+## 读取范围与穿透导出（AT106、AT111）
+
+详情、同资料单位选择器和多单位行读取均须过滤已移出范围的单位。明确请求无权读取的单位时整次拒绝，先核验读取范围再计算 `sourceWritable`。普通导出与页面受同一穿透父单位约束。回归见 `Cr026UnitDisplayAndExportImportTest`。
+
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。维度单选（前后端强制），明细按 `BlockDisplayPolicy` 区分 ENTITY/DTL_JSON 填报单位列缺省值与跨页序号，虚拟穿透 `drilldown=1` 全程只读（单单位切换保留穿透参数），未保存业务草稿统一拦截导出与回导（`workspaceGuards.ts`）。
 
 - [CR-025 单单位明细服务端过滤与查询按钮](../../changes/CR-025-单单位明细服务端过滤与查询按钮.md)　单、多单位共用显式查询与未保存拦截，写后清空条件并刷新，校验定位可跳出筛选。
 

@@ -73,12 +73,23 @@ class WriteGuardHttpSeamTest {
                 "mappings", List.of(Map.of("sourceField", "revenueAmt", "targetField", "amt"))
         )));
 
+        Map<String, Object> detailBlock = new LinkedHashMap<>();
+        detailBlock.put("blockKey", "BLK_D");
+        detailBlock.put("blockName", "明细块");
+        detailBlock.put("tableType", "DETAIL");
+        detailBlock.put("storageMode", "DTL_JSON");
+        detailBlock.put("fields", List.of(
+                Map.of("fieldKey", "FK_D_CODE", "fieldCode", "code", "fieldName", "编码", "dataType", "TEXT", "visible", true, "editable", true),
+                Map.of("fieldKey", "FK_D_AMT", "fieldCode", "amt", "fieldName", "金额", "dataType", "NUMBER", "visible", true, "editable", true)
+        ));
+        detailBlock.put("queryConfig", Map.of("allowMultiOrgSelect", true, "pagination", true, "pageSizes", List.of(20, 50), "defaultPageSize", 20));
+
         Map<String, Object> created = templateCatalogService.createTemplate(Map.of(
                 "tmplCode", "WG_HTTP_MATRIX", "tmplName", "写入守卫矩阵测试表", "scopeType", "COMMON"
         ));
         long verGid = ((Number) created.get("tmplVersionGid")).longValue();
         Map<String, Object> saved = templateDraftService.saveDraft(verGid, Map.of(
-                "expectedDraftRev", created.get("draftRev"), "blocks", List.of(block)
+                "expectedDraftRev", created.get("draftRev"), "blocks", List.of(block, detailBlock)
         ));
         templatePublishService.publishDraft(verGid, ((Number) saved.get("draftRev")).intValue(), "PUB-WG-HTTP");
         bindingUseCase.registerNewMaterial(1001L, "WG-HTTP-01", "守卫矩阵资料", "", verGid, List.of("ORG_EAST"), false);
@@ -187,11 +198,19 @@ class WriteGuardHttpSeamTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("PROXY_FILL_FORBIDDEN"));
 
-        // 禁代填后：上级在多单位协同模式下保存下级单位 -> 403 PROXY_FILL_FORBIDDEN
+        // CR-026 AT96：维度块多单位协同保存始终被拒绝 -> 400 VALIDATION_ERROR
         mvc.perform(patch(baseUrl + "/blocks/BLK_A/multi-org-save").header("X-User", "admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"periodKey\":\"TASK_PERIOD\",\"units\":[{\"relUnitGid\":" + eastRel
                                 + ",\"rows\":[{\"itemKey\":\"IK_1\",\"values\":{\"amt\":\"3\"}}]}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // 禁代填后：上级在明细块多单位协同模式下保存下级单位 -> 403 PROXY_FILL_FORBIDDEN (AT80)
+        mvc.perform(patch(baseUrl + "/blocks/BLK_D/multi-org-save").header("X-User", "admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodKey\":\"TASK_PERIOD\",\"units\":[{\"relUnitGid\":" + eastRel
+                                + ",\"rows\":[{\"recordKey\":\"RK_1\",\"values\":{\"code\":\"C1\",\"amt\":\"3\"}}]}]}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("PROXY_FILL_FORBIDDEN"));
 
@@ -218,6 +237,58 @@ class WriteGuardHttpSeamTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reportBasis\":\"MANAGEMENT\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void at111_sessionRemainsReadOnlyWithoutClientFlagUntilNormalReentry() throws Exception {
+        var opened = mvc.perform(get(baseUrl).param("drilldown", "1").header("X-User", "admin"))
+                .andExpect(status().isOk()).andReturn();
+        var session = (org.springframework.mock.web.MockHttpSession) opened.getRequest().getSession(false);
+        org.junit.jupiter.api.Assertions.assertNotNull(session);
+        mvc.perform(post(baseUrl + "/export").session(session).header("X-User", "admin"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/import-executions/999/commit").session(session).header("X-User", "admin"))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(baseUrl + "/import/preview")
+                        .file("file", new byte[]{1}).session(session).header("X-User", "admin"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(baseUrl + "/freeze").session(session).header("X-User", "admin"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(baseUrl).session(session).header("X-User", "admin"))
+                .andExpect(jsonPath("$.data.drilldownReadOnly").value(true));
+        mvc.perform(get(baseUrl).session(session).param("openWorkspace", "true").header("X-User", "admin"))
+                .andExpect(jsonPath("$.data.writable").value(true));
+        mvc.perform(post(baseUrl + "/freeze").session(session).header("X-User", "admin"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void drilldownModeIsStrictlyReadOnlyAcrossAllWriteEndpoints_AT111() throws Exception {
+        // 穿透查看单家下级实例：详情标记 drilldownReadOnly=true 且 writable=false
+        mvc.perform(get(baseUrl + "?drilldown=1&parentCompId=ORG_HQ").header("X-User", "admin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.drilldownReadOnly").value(true))
+                .andExpect(jsonPath("$.data.writable").value(false));
+
+        // 穿透上下文下：保存、协同保存、取数、计算、无业务、冻结、提报全部返回 403 FORBIDDEN
+        mvc.perform(patch(baseUrl + "/blocks/BLK_A").header("X-User", "admin").header("X-Drilldown-Mode", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodKey\":\"TASK_PERIOD\",\"rows\":[{\"itemKey\":\"IK_1\",\"values\":{\"amt\":\"1\"}}]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(post(baseUrl + "/calculate").header("X-User", "admin").header("X-Drilldown-Mode", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockKey\":\"BLK_A\",\"periodKey\":\"TASK_PERIOD\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(post(baseUrl + "/freeze").header("X-User", "admin").header("X-Drilldown-Mode", "1"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(post(baseUrl + "/submit").header("X-User", "admin").header("X-Drilldown-Mode", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reportBasis\":\"MANAGEMENT\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     private List<MockHttpServletRequestBuilder> allWriteRequests() {

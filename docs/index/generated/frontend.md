@@ -47,7 +47,7 @@
 
 ### frontend/src/domains/fill/api.ts
 
-- 函数：`listMaterials`、`getMaterialDetail`、`getAllBlocksPreview`、`getMultiOrgData`、`saveBlock`、`saveMultiOrgBlock`、`calculateMaterial`、`validateMaterial`、`previewValidationSource`、`setBusinessState`、`freezeMaterial`、`unfreezeMaterial`、`reopenMaterial`、`reviewCopiedAggregation`、`submitMaterial`、`withdrawMaterial`、`getApprovalHistory`、`batchSubmitMaterials`、`previewFetch`、`commitFetch`、`batchFetchMaterials`、`getAggregateCandidates`、`previewAggregate`、`executeAggregate`、`exportMaterialExcel`、`exportMergedExcel`、`previewImportExcel`、`commitImportExcel`
+- 函数：`listMaterials`、`getMaterialDetail`、`getAllBlocksPreview`、`getMultiOrgData`、`saveBlock`、`saveMultiOrgBlock`、`calculateMaterial`、`validateMaterial`、`previewValidationSource`、`setBusinessState`、`freezeMaterial`、`unfreezeMaterial`、`reopenMaterial`、`reviewCopiedAggregation`、`submitMaterial`、`withdrawMaterial`、`getApprovalHistory`、`batchSubmitMaterials`、`previewFetch`、`commitFetch`、`batchFetchMaterials`、`getAggregateCandidates`、`previewAggregate`、`executeAggregate`、`exportMaterialExcel`、`exportBlockNormalFile`、`exportMergedExcel`、`previewImportExcel`、`commitImportExcel`
 
 ### frontend/src/domains/fill/components/AggregateDialog.vue
 
@@ -105,6 +105,10 @@
 
 - 函数：`buildBlockTabs`、`createBlockTabGuard`
 
+### frontend/src/domains/fill/composables/cr026WorkspaceGuards.test.ts
+
+- 函数：`makeDetailBlock`
+
 ### frontend/src/domains/fill/composables/detailFilterState.test.ts
 
 - 函数：`guard`、`guard`
@@ -133,8 +137,8 @@
 
 ### frontend/src/domains/fill/composables/useMaterialWorkspace.ts
 
-- 函数：`useMaterialWorkspace`、`rowProxyFillBlocked`、`canModifySourceRows`、`updateDetailFilter`、`clearDetailFilters`、`isBlockingIssue`、`buildMultiOrgParams`、`runAction`、`fetchMergedPage`、`loadDetail`、`retryDetail`、`onPeriodChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`handleFilterAction`、`onDetailPageChange`、`onDetailPageSizeChange`、`onCellPatch`、`onBulkPatch`、`onPasteOutcome`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`reloadAfterWrite`、`saveAndReload`、`undoDraft`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`openFetchDialog`、`onFetchCommitted`、`handleFetchPreview`、`handleFetchCommit`、`handleExportExcel`、`handleExportCsv`、`openNoBusinessDialog`、`confirmNoBusiness`、`toggleFreeze`、`reviewCopiedAgg`、`openApprovalDialog`、`handleSubmitMaterial`、`handleReopenMaterial`、`handleWithdraw`、`handleAggExecuted`、`handleImportCommitted`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
-- 计算属性：`relUnitGid`、`activeBlockKey`、`activeBlock`、`isActiveJobForCurrentContext`、`currentContextActiveJob`、`currentContextIsPollingJob`、`currentContextJobStatus`、`currentContextJobState`、`currentContextJobError`、`workspaceBusy`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`multiOrgReadOnly`、`siblingCompIds`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`activePeriodLabel`、`queryableFields`、`activeFilterCount`、`filtersDirty`、`workspaceTableMaxHeight`、`valBlockingCount`、`activeBlockIssueMap`
+- 函数：`useMaterialWorkspace`、`rowProxyFillBlocked`、`canModifySourceRows`、`updateDetailFilter`、`clearDetailFilters`、`isBlockingIssue`、`buildMultiOrgParams`、`runAction`、`fetchMergedPage`、`loadDetail`、`retryDetail`、`onPeriodChange`、`onWorkspaceOrgSingleChange`、`onWorkspaceOrgMultiChange`、`handleFilterAction`、`onDetailPageChange`、`onDetailPageSizeChange`、`onCellPatch`、`onBulkPatch`、`onPasteOutcome`、`addDetailRow`、`onDeleteDetailRow`、`onTableSelectionChange`、`batchDeleteSelectedRows`、`persistCurrentBlock`、`reloadAfterWrite`、`saveAndReload`、`undoDraft`、`saveCurrentBlock`、`runCalc`、`runValidate`、`jumpToIssue`、`matchesRow`、`openFetchDialog`、`onFetchCommitted`、`handleFetchPreview`、`handleFetchCommit`、`ensureNoUnsavedBusinessData`、`openImportDialog`、`handleExportExcel`、`handleExportBlockNormal`、`handleExportCsv`、`openNoBusinessDialog`、`confirmNoBusiness`、`toggleFreeze`、`reviewCopiedAgg`、`openApprovalDialog`、`handleSubmitMaterial`、`handleReopenMaterial`、`handleWithdraw`、`handleAggExecuted`、`handleImportCommitted`、`goBack`、`handleBeforeUnload`、`handleSaveShortcut`
+- 计算属性：`relUnitGid`、`activeBlockKey`、`activeBlock`、`isActiveJobForCurrentContext`、`currentContextActiveJob`、`currentContextIsPollingJob`、`currentContextJobStatus`、`currentContextJobState`、`currentContextJobError`、`workspaceBusy`、`isDrilldownMode`、`isQueryBlock`、`allowMultiOrg`、`multiOrgReadOnly`、`showReportingOrgColumn`、`showRowNoColumn`、`rowNoStart`、`siblingCompIds`、`proxyFillForbidden`、`selfCompId`、`proxyFillBlocked`、`selectedRowsBlocked`、`proxyFillBlockedUnitNames`、`noBusinessDeclared`、`canEdit`、`canModifyRows`、`isPureQueryMaterial`、`canShowSave`、`canShowCalc`、`canShowValidate`、`canShowFetch`、`canShowAggregate`、`canShowMaterialExport`、`canShowBlockExport`、`hasDynamicHeaderExport`、`csvExportLabel`、`allowManualAdd`、`excelImportPolicy`、`canShowBlockImport`、`canImportInCurrentView`、`blockExcelExportLabel`、`blockExcelImportLabel`、`canShowBlankTemplate`、`canShowNoBusiness`、`canShowFreeze`、`canShowSubmit`、`canShowWithdraw`、`isDetailSelectable`、`canShowBatchDelete`、`activeFixedParams`、`currentBlockState`、`activePeriodLabel`、`queryableFields`、`activeFilterCount`、`filtersDirty`、`workspaceTableMaxHeight`、`valBlockingCount`、`activeBlockIssueMap`
 
 ### frontend/src/domains/fill/composables/useWorkspaceContext.test.ts
 
@@ -147,7 +151,11 @@
 
 ### frontend/src/domains/fill/composables/useWorkspaceExport.ts
 
-- 函数：`useWorkspaceExport`、`exportExcel`、`exportBlockCsv`
+- 函数：`useWorkspaceExport`、`exportExcel`、`exportBlockNormal`、`exportBlockCsv`
+
+### frontend/src/domains/fill/composables/workspaceGuards.ts
+
+- 函数：`evaluateUnsavedTransferGuard`、`buildUnitSwitchNavigation`、`mayEditSourceRow`
 
 ### frontend/src/domains/fill/types.ts
 
@@ -162,7 +170,7 @@
 ### frontend/src/domains/fill/views/MaterialWorkspaceView.vue
 
 - 引用组件：`AggregateDialog ← ../components/AggregateDialog.vue`、`ApprovalDialog ← ../components/ApprovalDialog.vue`、`BlockTabsBar ← ../components/BlockTabsBar.vue`、`BlockToolbar ← ../components/BlockToolbar.vue`、`ExportDialog ← ../components/ExportDialog.vue`、`FetchDialog ← ../components/FetchDialog.vue`、`ImportExcelDialog ← ../components/ImportExcelDialog.vue`、`NoBusinessDialog ← ../components/NoBusinessDialog.vue`、`ValidationDrawer ← ../components/ValidationDrawer.vue`、`ValidationSummary ← ../components/ValidationSummary.vue`、`WorkspaceHeaderBar ← ../components/WorkspaceHeaderBar.vue`
-- 函数：`onWorkspaceOrgMultiChange`、`runCalc`、`openFetchDialog`、`openAggDialog`、`exportCsv`
+- 函数：`onWorkspaceOrgMultiChange`、`runCalc`、`openFetchDialog`、`openAggDialog`
 
 ### frontend/src/domains/job/api.ts
 
@@ -188,8 +196,8 @@
 
 ### frontend/src/domains/query/components/QueryMaterialPanel.vue
 
-- 函数：`enumOptions`、`modePlaceholder`、`clearDraftFilters`、`initFromDetail`、`queryRequest`、`executeQuery`、`submitQuery`、`resetFilters`、`onSwitchBlock`、`onSingleOrgChange`、`onMultiOrgChange`、`exportExcel`、`exportCsv`
-- 计算属性：`queryBlocks`、`activeBlock`、`siblingInstances`、`siblingCompIds`、`allowMultiOrg`、`multiOrgMode`、`queryableFields`、`activeFixedParams`、`hasExtraFilters`、`visibleQueryableFields`、`hiddenFilledFilterCount`、`activeFilterCount`、`filtersDirty`、`exportAllFlag`、`tableMaxHeight`
+- 函数：`enumOptions`、`modePlaceholder`、`clearDraftFilters`、`initFromDetail`、`queryRequest`、`executeQuery`、`submitQuery`、`resetFilters`、`onSwitchBlock`、`onSingleOrgChange`、`onMultiOrgChange`、`exportWithScope`
+- 计算属性：`queryBlocks`、`activeBlock`、`siblingInstances`、`siblingCompIds`、`allowMultiOrg`、`multiOrgMode`、`showRowNoColumn`、`rowNoStart`、`queryableFields`、`activeFixedParams`、`hasExtraFilters`、`visibleQueryableFields`、`hiddenFilledFilterCount`、`activeFilterCount`、`filtersDirty`、`tableMaxHeight`
 
 ### frontend/src/domains/query/queryPanelState.ts
 
@@ -240,8 +248,8 @@
 ### frontend/src/domains/template/components/BasicMetaPane.vue
 
 - 引用组件：`ResourceCatalog ← ./ResourceCatalog.vue`
-- 函数：`selectHeaderSource`、`onPageSizesChange`、`addCustomPageSize`、`addFixedParam`、`onExcelImportPolicyChange`、`onToggleExportRowNo`、`onTogglePresetTable`、`addQueryParamMapping`、`addQueryResultMapping`
-- 计算属性：`apiResources`、`pageSizeChoices`、`storageMappingPreview`
+- 函数：`onToggleShowReportingOrgColumn`、`onToggleQueryMultiple`、`selectHeaderSource`、`onPageSizesChange`、`addCustomPageSize`、`addFixedParam`、`onExcelImportPolicyChange`、`onToggleExportRowNo`、`onTogglePresetTable`、`addQueryParamMapping`、`addQueryResultMapping`
+- 计算属性：`effectiveShowReportingOrgColumn`、`showReportingOrgColumnHint`、`apiResources`、`pageSizeLimit`、`pageSizeChoices`、`storageMappingPreview`
 
 ### frontend/src/domains/template/components/BlockNavSidebar.vue
 
@@ -303,7 +311,7 @@
 
 ### frontend/src/domains/template/composables/draft.ts
 
-- 函数：`copy`、`loadedDraft`、`editDraft`、`saveResult`、`isLocalFormPending`、`hasUnsavedChanges`、`previewHeaders`、`isFixedField`、`normalizeBlockDefaults`、`computeDefaultReadonlyByPurpose`、`buildBlock`、`buildField`、`buildItem`
+- 函数：`copy`、`loadedDraft`、`editDraft`、`saveResult`、`isLocalFormPending`、`hasUnsavedChanges`、`previewHeaders`、`isFixedField`、`normalizeBlockDefaults`、`computeDefaultReadonlyByPurpose`、`buildBlock`、`buildField`、`buildItem`、`publishWarnings`
 
 ### frontend/src/domains/template/composables/useDesignerEnums.ts
 
@@ -364,7 +372,7 @@
 
 ### frontend/src/shared/http/http.ts
 
-- 函数：`registerAuthHeaderProvider`、`registerErrorNotifier`、`readRuntimeEnv`、`isDemoAuthFallbackAllowed`、`resolveAuthHeaderUser`、`isRecord`、`extractIssues`、`normalizeApiError`、`normalizeAxiosError`、`isApiEnvelope`、`notifyIfRegistered`、`unwrapResponse`、`httpRequest`、`httpGet`、`httpPost`、`httpPut`、`httpPatch`、`httpDelete`
+- 函数：`registerAuthHeaderProvider`、`registerViewContextProvider`、`registerErrorNotifier`、`readRuntimeEnv`、`isDemoAuthFallbackAllowed`、`resolveAuthHeaderUser`、`isRecord`、`extractIssues`、`normalizeApiError`、`normalizeAxiosError`、`isApiEnvelope`、`notifyIfRegistered`、`unwrapResponse`、`httpRequest`、`httpGet`、`httpPost`、`httpPut`、`httpPatch`、`httpDelete`
 
 ### frontend/src/shared/report-grid/CellEditor.vue
 
@@ -379,8 +387,12 @@
 ### frontend/src/shared/report-grid/ReportGrid.vue
 
 - 引用组件：`HeaderColumnNode ← ./HeaderColumnNode.vue`
-- 函数：`canEditRow`、`stableRowKey`、`cellKey`、`policyCacheKey`、`getCellPolicy`、`canEditCell`、`setActiveCell`、`emitCellPatch`、`moveToAdjacentCell`、`pasteMatrix`、`onSelectionChange`、`issueCellDomId`、`findCellElement`、`focusCell`
+- 函数：`selectableRow`、`canEditRow`、`stableRowKey`、`cellKey`、`policyCacheKey`、`getCellPolicy`、`canEditCell`、`setActiveCell`、`emitCellPatch`、`moveToAdjacentCell`、`pasteMatrix`、`onSelectionChange`、`issueCellDomId`、`findCellElement`、`focusCell`
 - 计算属性：`tableRows`、`resolvedAriaLabel`、`fields`、`headerTree`、`leafFields`、`rowPositions`、`fieldPositions`、`itemMap`、`enumMap`、`cacheByColumn`、`policyCache`
+
+### frontend/src/shared/report-grid/blockDisplayPolicy.ts
+
+- 函数：`blockTableType`、`blockStorageMode`、`isDimensionBlock`、`isDetailBlock`、`isQueryBlock`、`isEntityDetailBlock`、`isPublicDetailBlock`、`isMultiOrgAllowed`、`resolveShowReportingOrgColumn`、`shouldShowReportingOrgColumn`、`shouldShowRowNo`、`computeRowNoStart`、`computeRowNo`、`getVisibleFields`、`getExportableFields`、`allowedNormalExportScopes`、`queryPageSize`、`queryPageSizes`
 
 ### frontend/src/shared/report-grid/cellPolicy.ts
 
@@ -388,7 +400,7 @@
 
 ### frontend/src/shared/report-grid/csvExport.ts
 
-- 函数：`escapeCsvCell`、`buildCsvContent`、`createCsvBlob`、`exportRowsToCsv`
+- 函数：`escapeCsvCell`、`formatCsvFieldHeader`、`formatCsvFieldValue`、`buildCsvContent`、`createCsvBlob`、`exportRowsToCsv`
 
 ### frontend/src/shared/report-grid/headerTree.ts
 

@@ -2,6 +2,9 @@
 id: template-publish
 title: 模板发布与版本历史
 files:
+  - backend/src/main/java/com/pipeline/report/engine/grid/QueryContract.java
+  - frontend/src/domains/template/composables/useTemplateDesigner.test.ts
+  - frontend/src/domains/template/composables/draft.ts
   - frontend/src/domains/template/api.ts
   - frontend/src/domains/template/components/PublishCheckDrawer.vue
   - frontend/src/domains/template/components/VersionHistoryDialog.vue
@@ -21,7 +24,7 @@ files:
   - backend/src/test/java/com/pipeline/report/TemplateValidateSeamTest.java
   - backend/src/test/java/com/pipeline/report/TemplateValidateAndPublishSeamTest.java
   - backend/src/test/java/com/pipeline/report/Cr006TemplateGovernanceTest.java
-rules: [M02, M17, M18, M19, AT02, AT24, AT88]
+rules: [M02, M17, M18, M19, AT02, AT24, AT88, AT96, AT97, AT98, AT102]
 ---
 
 # 模板发布与版本历史
@@ -57,7 +60,13 @@ rules: [M02, M17, M18, M19, AT02, AT24, AT88]
 
 相关流程见 [template-designer](template-designer.md)、[binding](binding.md)。调用方见 [API 索引](../generated/api.md)。
 
+## CR-026 走查回归
+
+设计器与发布中心均先校验并在确认框展示警告。多选实体明细缺少可见业务单位列、查询缺少可见业务单位映射时允许确认后继续。系统列或无映射的同名字段不能代替业务单位映射。查询分页关闭、档位超过 500、单位参数冲突则阻断。
+
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。发布前校验维度多选阻断、自定义明细缺业务单位列提醒、查询联合分页/CTX_ORGS/筛选下推/禁止覆盖保留参数阻断与缺业务单位提醒。
 
 [CR-006](../../changes/CR-006-full-review-fixes.md)、[CR-014](../../changes/CR-014-计算规则查重与规则执行顺序显式化.md)。
 

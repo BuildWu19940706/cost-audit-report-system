@@ -102,7 +102,12 @@
     <el-table-column label="必填" width="52" align="center">
       <template #default="{ row }"><el-checkbox v-model="row.required" :disabled="editingVer.readOnly" @change="markDirty" /></template>
     </el-table-column>
-    <el-table-column label="导出" width="52" align="center">
+    <el-table-column width="98" align="center">
+      <template #header>
+        <el-tooltip content="仅控制整表导出字段；普通本块导出跟随「显示」列" placement="top">
+          <span>整表是否导出</span>
+        </el-tooltip>
+      </template>
       <template #default="{ row }"><el-checkbox v-model="row.exportable" :disabled="editingVer.readOnly" @change="markDirty" /></template>
     </el-table-column>
     <el-table-column v-if="currentBlock.tableType !== 'DIMENSION'" label="查询条件 / 匹配方式" width="155">

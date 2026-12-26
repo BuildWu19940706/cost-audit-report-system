@@ -179,11 +179,12 @@ class DetailBlockControlAndSingleExportTest {
             assertNotEquals(true, meta.get("singleBlockExport"));
             assertEquals(3, metadataBlocks(meta).size());
         }
-        for (var bytes : List.of(whole, export("A"))) {
-            mvc.perform(preview(bytes, "B", "SYNC_KEYS")).andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                    .andExpect(jsonPath("$.message").value("当前数据块仅支持回导由本块导出的单块标准 Excel，请先在本块导出标准 Excel 后再回导"));
-        }
+        mvc.perform(preview(whole, "B", "SYNC_KEYS")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("整表导出文件不支持回导。请进入对应数据块，下载标准回导文件后再上传。"));
+        mvc.perform(preview(export("A"), "B", "SYNC_KEYS")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("当前数据块仅支持回导由本块导出的标准回导文件，请先在本块下载标准回导文件后再回导"));
     }
 
     // @feature excel-io @rule AT71
@@ -206,7 +207,7 @@ class DetailBlockControlAndSingleExportTest {
                 .andExpect(jsonPath("$.message").value("模板已禁止该明细块 Excel 导入"));
         mvc.perform(preview(export(null), null, "APPEND")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.message").value("模板已禁止明细块「合同块C」Excel 导入"));
+                .andExpect(jsonPath("$.message").value("整表导出文件不支持回导。请进入对应数据块，下载标准回导文件后再上传。"));
         mvc.perform(preview(export("A"), "A", "SYNC_KEYS")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.updateCount").value(1));
     }

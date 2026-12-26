@@ -229,10 +229,12 @@ class ReportSystemAcceptanceTest {
         assertEquals(3, ((Number) fetchPre.get("insertCount")).intValue());
         fetchCommitUseCase.commitFetch(((Number) fetchPre.get("execGid")).longValue(), null);
 
-        // AT20 / AT44：原版式 Excel 导出并原样回导，验证不导出列 internalNote 不被隐式清空
-        byte[] xlsx = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
-        assertTrue(xlsx.length > 0);
-        Map<String, Object> impPre = stageImportUseCase.previewImport(eastRel, xlsx, "SYNC_KEYS", List.of("contractNo"), null, null);
+        // AT20 / AT44 / AT108 / AT109：整表标准 Excel 禁止回导；本块标准回导文件原样回导并保留不导出列 internalNote
+        byte[] wholeXlsx = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", null, java.util.List.of(), Map.of(), false, false);
+        assertTrue(wholeXlsx.length > 0);
+        assertThrows(BizException.class, () -> stageImportUseCase.previewImport(eastRel, wholeXlsx, "SYNC_KEYS", List.of("contractNo"), "BLK_DIM", null));
+        byte[] dimXlsx = exportWorkbookUseCase.exportMaterial(eastRel, "TASK_PERIOD", "STANDARD", "BLK_DIM", java.util.List.of(), Map.of(), true, false);
+        Map<String, Object> impPre = stageImportUseCase.previewImport(eastRel, dimXlsx, "SYNC_KEYS", List.of("contractNo"), "BLK_DIM", null);
         commitImportUseCase.commitImport(((Number) impPre.get("execGid")).longValue());
         Map<String, Object> eastAfterImp = workspaceQuery.getMaterialDetail(eastRel, "BLK_DIM", "TASK_PERIOD", 1, 50);
         List<Map<String, Object>> rowsAfterImp = (List<Map<String, Object>>) ((Map<String, Object>) eastAfterImp.get("data")).get("rows");
@@ -366,10 +368,10 @@ class ReportSystemAcceptanceTest {
         assertTrue(Boolean.TRUE.equals(detail.get("queryOnly")));
         assertFalse(Boolean.TRUE.equals(detail.get("writable")));
 
-        // 3. 管理员代看华北单位(ORG_NORTH, compCode=1002)：接口 CTX_ORG 严格解析为 1002（非管理员自身 1000）
+        // 3. 管理员代看华北单位(ORG_NORTH, compCode=1002)：接口 CTX_ORGS 严格解析为 ["1002"]（非管理员自身 1000）
         Map<String, Object> qRes = queryReportService.executeMaterialQuery(northQryRel, null, null, Map.of("serviceType", "管线代维"), 1, 20);
         Map<String, Object> resolved = (Map<String, Object>) qRes.get("resolvedParams");
-        assertEquals("1002", resolved.get("compCode"));
+        assertEquals(List.of("1002"), resolved.get("compCodes"));
         List<Map<String, Object>> qRows = (List<Map<String, Object>>) qRes.get("rows");
         assertEquals(1, qRows.size());
         assertEquals("180.75", ((Map<String, Object>) qRows.get(0).get("values")).get("revenueAmt")); // 120.50 * 1.5

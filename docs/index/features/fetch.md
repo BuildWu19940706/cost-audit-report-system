@@ -28,7 +28,7 @@ files:
   - backend/src/main/resources/db/gaussdb/V17__register_basic_indicators_audit_contract.sql
   - database/gaussdb/V17__register_basic_indicators_audit_contract.sql
   - backend/src/test/java/com/pipeline/report/IdempotencyAuthG3Test.java
-rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09]
+rules: [AT10, AT48, AT49, AT50, AT51, AT52, AT53, AT54, AT57, AT58, AT59, AT79, AT83, AT84, DQ01, DQ02, DQ03, DQ04, R61, R62, R63, T01, T02, T03, T04, T05, T06, T08, T09, AT100, AT101, AT102]
 ---
 
 # 接口取数与按规则的取数方案路由
@@ -114,6 +114,8 @@ T14 同步说明　取数预览、提交及批量取数已迁入独立控制器 
 接口规则与空集分支见 R61～63。按 DQ01～04、AT10、57 验证同名记录、组合键、来源空值以及清理范围，避免跨版本或跨期。
 
 ## 变更历史
+
+- [CR-026 报表单位展示、联合分页及导入导出优化](../../changes/CR-026-报表单位展示、联合分页及导入导出优化.md)　已开发自测完成，待独立验收。查询走 V20 新增资源 `8206 IF_MID_TRUST_REVENUE_QUERY`（`QUERY_API`）多编码联合分页，保持既有填报取数资源 `8202 IF_MID_TRUST_REVENUE`（`FETCH_API`）零改动。
 - 2026-12-12 缺陷修复：`IF_MID_BASIC_INDICATORS_AUDIT`（中台-基本情况财务指标接口，审定口径）此前只在 `MockExternalFetchAdapter#buildMockRows` 增加了分支，未在 `OOS_PC_RPT_RESOURCE` 登记资源与 `CONTRACT_JSON`，导致配置界面无法选取该接口、映射来源字段无候选、运行时只能依赖适配器硬编码字段。V17 迁移补登记 `8205` 契约（与 `8201` 同构，只补数据不改表结构），并新增 `FetchContractInventoryTest` 防止同类"只有 Mock 分支、没有契约"的接口再次进入基线。
 - 2026-12-12 取数规则「返回字段映射」的来源字段改为契约下拉（`CONTRACT_JSON.returnFields`），契约缺失降级手填；新增按同名补全、失效映射修复/移除与落库前汇总确认，降低来源键填错后静默写空值的风险。纯前端，未改后端口径。
 - [CR-018 验收整改第一批：取数空集、计算空值、汇总重算与换版迁移](../../changes/CR-018-验收整改第一批数据正确性修复.md)：成功空集按写入策略联合判定，`CLEAR_FIELDS_WRITE + CLEAR_SCOPE` 保留原数据

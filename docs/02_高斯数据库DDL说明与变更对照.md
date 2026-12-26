@@ -2,7 +2,7 @@
 
 ## 1. 脚本清单与执行顺序
 
-[常规高斯交付目录](../database/gaussdb/)与[应用内高斯脚本](../backend/src/main/resources/db/gaussdb/)的 V1～V15、V17、V19 逐个同名对应，V16、V18 为 DBA 独立交付（见下）。下表前四项记录初始基线，后续迁移按数字顺序叠加。目标产品及版本兼容性须在获准测试库验证。
+[常规高斯交付目录](../database/gaussdb/)与[应用内高斯脚本](../backend/src/main/resources/db/gaussdb/)的 V1～V15、V17、V19、V20 逐个同名对应，V16、V18 为 DBA 独立交付（见下）。下表前四项记录初始基线，后续迁移按数字顺序叠加。目标产品及版本兼容性须在获准测试库验证。
 
 | 执行顺序 | 脚本文件 | 说明 |
 |---|---|---|
@@ -17,10 +17,11 @@
 | 17 | [V17 审定口径取数契约](../database/gaussdb/V17__register_basic_indicators_audit_contract.sql) | 登记 `IF_MID_BASIC_INDICATORS_AUDIT`（8205）为 `FETCH_API` 并写入契约；存量已登记但契约缺失时同样补齐，无表结构变更。 |
 | 18 | [调整凭证列注释修正](../database/ddl/V18__fix_adj_certs_comments.sql) | DBA 独立交付，幂等补正 `OOS_PC_AUDIT_ADJ_CERTS` 全部 89 个列的中文 `COMMENT ON COLUMN`（本地 H2 同步执行，应用内高斯迁移不执行）。 |
 | 19 | [V19 H2 唯一索引对齐](../database/gaussdb/V19__align_h2_unique_indexes.sql) | 将本地 H2 中退化的 `UK_REL_UNIT_NEW_LINK` 升级为 `UNIQUE INDEX`（利用 H2 允许多个 `NULL` `DATA_VERSION_GID` 保持与高斯部分唯一语义一致）；高斯侧仅幂等声明 `CREATE UNIQUE INDEX IF NOT EXISTS ... WHERE DATA_VERSION_GID IS NOT NULL`，不破坏既有索引，并由 `sync_ddl.py` 镜像对齐版本号。 |
+| 20 | [V20 联合分页查询资源登记](../database/gaussdb/V20__register_query_trust_revenue_resource.sql) | 幂等登记独立逻辑查询资源 `8206 IF_MID_TRUST_REVENUE_QUERY`（`RESOURCE_KIND='QUERY_API'`），声明中台多单位联合分页与筛选下推契约（`supportsPaging`、`supportsMultiOrg`、`multiOrgParam="compCodes"`、`rowOrgCodeField="compCode"`、`supportedFilterModes`、`filterableFields`、`returnFields`），与既有填报取数资源 `8202 IF_MID_TRUST_REVENUE` 彻底隔离，无表结构变更（CR-026）。 |
 
 ### 迁移与目录核对
 
-- `local` 由 Flyway 加载 [H2 目录](../backend/src/main/resources/db/h2/) V1～V19。`gaussdb` 禁用 Flyway，`bootstrap.GaussDbSchemaMigrator#migrate` 扫描 `classpath:db/gaussdb/V*.sql`，按版本号数值排序，幂等维护 `OOS_PC_RPT_SCHEMA_HISTORY`（含 `CHECKSUM VARCHAR(64)` SHA-256 指纹：历史空值首轮自动回填，脚本字节被篡改立即阻断启动，新脚本与历史记账在同一数据库连接事务内原子提交/回滚）。切勿将交付镜像作为第二轮自动迁移重复执行。V4 含演示种子，真实环境的基线和初始化范围须经 DBA 核准。
+- `local` 由 Flyway 加载 [H2 目录](../backend/src/main/resources/db/h2/) V1～V20。`gaussdb` 禁用 Flyway，`bootstrap.GaussDbSchemaMigrator#migrate` 扫描 `classpath:db/gaussdb/V*.sql`，按版本号数值排序，幂等维护 `OOS_PC_RPT_SCHEMA_HISTORY`（含 `CHECKSUM VARCHAR(64)` SHA-256 指纹：历史空值首轮自动回填，脚本字节被篡改立即阻断启动，新脚本与历史记账在同一数据库连接事务内原子提交/回滚）。切勿将交付镜像作为第二轮自动迁移重复执行。V4 含演示种子，真实环境的基线和初始化范围须经 DBA 核准。
 - [ADR 0001](adr/0001-entity-catalog.md) 说明实体物理表的独立交付。[索引校验例外](../tools/index/check_exceptions.json)登记 V16、V18 对应的 H2 脚本。常规新迁移仍需三处同步，版本号跨目录查重。
 - 启动时 `EntityCatalogSyncService` 校验配置并同步目录和类型。使用默认[目录全集](../backend/src/main/resources/entity-catalogs.json)时，核对 `GET /api/v1/entity-catalogs/sync-status` 四项结果和 `ENTITY_CATALOG_SYNC` 审计。调整凭证缺表时可能跳过该项，不能以服务启动成功代替验收。
 - [自动表索引](index/generated/db.md)按高斯应用脚本解析 37 张表，独立 V16 和迁移器创建的历史表不在此统计内。核对实际列、默认值及索引应继续查脚本。

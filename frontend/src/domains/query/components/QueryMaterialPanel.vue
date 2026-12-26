@@ -112,24 +112,52 @@
             >
               刷新查询
             </el-button>
-            <el-button
-              size="small"
-              :loading="exportingCsv"
-              :disabled="!result || loading"
-              @click="exportCsv"
+            <!-- @feature query-material @rule AT103 -->
+            <el-dropdown
+              trigger="click"
+              :disabled="!result || loading || exportingExcel || exportingCsv"
+              @command="(fmt: 'EXCEL' | 'CSV') => exportWithScope('ALL', fmt)"
             >
-              {{ exportAllFlag ? '全量导出 CSV' : '导出当前页 CSV' }}
-            </el-button>
-            <el-button
-              size="small"
-              type="primary"
-              plain
-              :loading="exportingExcel"
-              :disabled="!result || loading"
-              @click="exportExcel"
+              <el-button size="small" :loading="exportingScope === 'ALL'" :disabled="!result || loading">
+                全量导出 ▾
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+                  <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <el-dropdown
+              trigger="click"
+              :disabled="!result || loading || exportingExcel || exportingCsv"
+              @command="(fmt: 'EXCEL' | 'CSV') => exportWithScope('FILTERED', fmt)"
             >
-              {{ exportAllFlag ? '全量导出 Excel' : '导出当前页 Excel' }}
-            </el-button>
+              <el-button size="small" :loading="exportingScope === 'FILTERED'" :disabled="!result || loading">
+                按当前条件导出 ▾
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+                  <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <el-dropdown
+              trigger="click"
+              :disabled="!result || loading || exportingExcel || exportingCsv"
+              @command="(fmt: 'EXCEL' | 'CSV') => exportWithScope('CURRENT_PAGE', fmt)"
+            >
+              <el-button size="small" type="primary" plain :loading="exportingScope === 'CURRENT_PAGE'" :disabled="!result || loading">
+                导出当前页 ▾
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+                  <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
         </div>
 
@@ -146,7 +174,7 @@
           show-icon
           :closable="false"
           class="ws-alert"
-          :title="`当前正在合并查询 ${selectedCompIds.length} 家单位的实时接口数据，结果列表与导出文件将自动附带「编报单位」列。`"
+          :title="`当前正在执行 ${selectedCompIds.length} 家单位的中台联合分页查询，业务单位列按模板字段映射展示。`"
         />
 
         <!-- 按模板字段动态生成的查询条件表单（与 BlockToolbar 筛选栏统一风格） -->
@@ -223,19 +251,37 @@
         </div>
       </div>
 
-      <!-- 查询结果表（真多级表头 + 格式化数值 + 多单位列 + 动态视口高度） -->
+      <!-- 查询结果表（真多级表头 + 格式化数值 + 按配置显示序号 + 不附加编报单位列） -->
       <div v-loading="loading" class="query-result-wrap">
+        <el-alert
+          v-if="queryError"
+          type="error"
+          show-icon
+          :closable="false"
+          class="ws-alert"
+          :title="queryError"
+        />
+        <el-alert
+          v-else-if="result?.outOfRange"
+          type="warning"
+          show-icon
+          :closable="false"
+          class="ws-alert"
+          :title="`当前第 ${pageNo} 页超出有效结果范围（共 ${result.total} 条），请返回有效页码。`"
+        />
         <ReportGrid
           v-if="activeBlock && result"
           :block="activeBlock"
           :rows="result.rows || []"
           :editable="false"
           :enums="meta.enums"
-          :selectable="!!result.queryConfig?.multiple"
-          :show-org-column="multiOrgMode"
+          :selectable="false"
+          :show-row-no="showRowNoColumn"
+          :row-no-start="rowNoStart"
+          :show-org-column="false"
           :max-height="tableMaxHeight"
         />
-        <div v-else-if="!loading" class="rpt-empty">
+        <div v-else-if="!loading && !queryError" class="rpt-empty">
           <p class="rpt-empty-title">暂无查询结果</p>
           <p class="rpt-empty-desc">请调整上方查询条件后点击「查询」获取实时接口数据。</p>
         </div>
@@ -260,10 +306,10 @@
           </el-button>
         </span>
         <el-pagination
-          v-if="result && result.queryConfig?.pagination !== false"
+          v-if="result"
           v-model:current-page="pageNo"
           v-model:page-size="pageSize"
-          :page-sizes="result.queryConfig?.pageSizes || [20, 50, 200, 500]"
+          :page-sizes="queryPageSizes(result.queryConfig?.pageSizes)"
           :total="result.total || 0"
           layout="total, sizes, prev, pager, next"
           size="small"
@@ -295,7 +341,16 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { queryApi } from '../api'
 import { useMetaStore } from '../../../stores/meta.store'
-import { ReportGrid, exportRowsToCsv } from '../../../shared/report-grid'
+import { ReportGrid } from '../../../shared/report-grid'
+import {
+  type BlockExportFormat,
+  type BlockExportScope,
+  queryPageSize,
+  queryPageSizes,
+  computeRowNoStart,
+  isMultiOrgAllowed,
+  shouldShowRowNo
+} from '../../../shared/report-grid/blockDisplayPolicy'
 import type { BlockFixedParam } from '../../fill'
 import {
   computeQueryTableMaxHeight,
@@ -326,8 +381,10 @@ const paramDialogVisible = ref(false)
 const pageNo = ref(1)
 const pageSize = ref(20)
 const loading = ref(false)
+const queryError = ref('')
 const exportingExcel = ref(false)
 const exportingCsv = ref(false)
+const exportingScope = ref<BlockExportScope | null>(null)
 let querySequence = 0
 let lastQuery: ReturnType<typeof queryRequest> | undefined
 const result = ref<QueryResult | null>(null)
@@ -340,8 +397,10 @@ const activeBlock = computed(() =>
 )
 const siblingInstances = computed(() => props.detail?.siblingInstances || [])
 const siblingCompIds = computed(() => siblingInstances.value.map((s) => s.compId))
-const allowMultiOrg = computed(() => !!activeBlock.value?.queryConfig?.allowMultiOrgSelect)
+const allowMultiOrg = computed(() => isMultiOrgAllowed(activeBlock.value))
 const multiOrgMode = computed(() => allowMultiOrg.value && selectedCompIds.value.length > 1)
+const showRowNoColumn = computed(() => shouldShowRowNo(activeBlock.value))
+const rowNoStart = computed(() => computeRowNoStart(pageNo.value, pageSize.value))
 const queryableFields = computed(() =>
   (activeBlock.value?.fields || []).filter((f) => f.queryable)
 )
@@ -367,7 +426,6 @@ const hiddenFilledFilterCount = computed(() => {
 })
 const activeFilterCount = computed(() => countQueryActiveFilters(appliedFilters.value))
 const filtersDirty = computed(() => isQueryFiltersDirty(filters, appliedFilters.value))
-const exportAllFlag = computed(() => result.value?.queryConfig?.exportAll !== false)
 const tableMaxHeight = computed(() =>
   computeQueryTableMaxHeight({
     hasTabs: queryBlocks.value.length > 0,
@@ -396,7 +454,7 @@ async function initFromDetail() {
   paramDialogVisible.value = false
   activeBlockKey.value = props.detail.activeBlockKey || queryBlocks.value[0]?.blockKey || ''
   selectedCompIds.value = props.detail.sourceCompId ? [props.detail.sourceCompId] : []
-  pageSize.value = activeBlock.value?.queryConfig?.defaultPageSize || 20
+  pageSize.value = queryPageSize(activeBlock.value?.queryConfig?.defaultPageSize)
   await executeQuery(1)
 }
 
@@ -419,15 +477,22 @@ async function executeQuery(targetPage = pageNo.value) {
   const sequence = ++querySequence
   const request = queryRequest(activeBlock.value.blockKey)
   loading.value = true
-  result.value = null
+  queryError.value = ''
   try {
     const response = await queryApi.execute(request.gid, request.body)
     if (sequence === querySequence) {
       result.value = response
-      lastQuery = request
+      pageSize.value = queryPageSize(response.pageSize ?? request.body.pageSize)
+      pageNo.value = response.pageNum ?? request.body.pageNum
+      lastQuery = { ...request, body: { ...request.body, pageNum: pageNo.value, pageSize: pageSize.value } }
     }
   } catch (error) {
-    if (sequence === querySequence) ElMessage.error(error instanceof Error ? error.message : '操作失败')
+    if (sequence === querySequence) {
+      const msg = error instanceof Error ? error.message : '查询接口调用失败'
+      queryError.value = msg
+      result.value = null
+      ElMessage.error(msg)
+    }
   } finally {
     if (sequence === querySequence) loading.value = false
   }
@@ -456,7 +521,7 @@ function onSwitchBlock(bk: string | number) {
   if (!allowMultiOrg.value) {
     selectedCompIds.value = props.detail.sourceCompId ? [props.detail.sourceCompId] : []
   }
-  pageSize.value = activeBlock.value?.queryConfig?.defaultPageSize || 20
+  pageSize.value = queryPageSize(activeBlock.value?.queryConfig?.defaultPageSize)
   executeQuery(1)
 }
 
@@ -478,41 +543,40 @@ function onMultiOrgChange(compIds: string[]) {
   executeQuery(1)
 }
 
-async function exportExcel() {
-  if (!result.value || !lastQuery) return
-  exportingExcel.value = true
-  try {
-    const unitTag = multiOrgMode.value ? `多单位(${lastQuery.body.compIds.length}家)` : (props.detail.sourceCompName || '')
-    await queryApi.excel(lastQuery.gid, lastQuery.body, `${props.detail.materialName}_${unitTag}_查询导出.xlsx`)
-    ElMessage.success('原版式 Excel 导出成功')
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '操作失败')
-  } finally {
-    exportingExcel.value = false
-  }
+const SCOPE_LABELS: Record<BlockExportScope, string> = {
+  ALL: '全量',
+  FILTERED: '按条件',
+  CURRENT_PAGE: '当前页'
 }
 
-async function exportCsv() {
+async function exportWithScope(scope: BlockExportScope, format: BlockExportFormat) {
   if (!result.value || !activeBlock.value || !lastQuery) return
   const request = lastQuery
-  const includeOrg = multiOrgMode.value
-  const unitTag = includeOrg ? `多单位(${request.body.compIds.length}家)` : (props.detail.sourceCompName || '')
-  const filename = `${props.detail.materialName}_${unitTag}_查询导出.csv`
-  const fields = activeBlock.value.fields || []
-  exportingCsv.value = true
+  const unitTag = multiOrgMode.value ? `多单位(${request.body.compIds.length}家)` : (props.detail.sourceCompName || '')
+  const ext = format === 'EXCEL' ? 'xlsx' : 'csv'
+  const filename = `${props.detail.materialName}_${unitTag}_${SCOPE_LABELS[scope]}查询导出.${ext}`
+  const exportReq = {
+    ...request.body,
+    filters: scope === 'ALL' ? {} : request.body.filters,
+    exportScope: scope,
+    pageSnapshotId: scope === 'CURRENT_PAGE' ? result.value.pageSnapshotId : undefined
+  }
+  exportingScope.value = scope
+  if (format === 'EXCEL') exportingExcel.value = true
+  else exportingCsv.value = true
   try {
-    if (!exportAllFlag.value) {
-      // 导出当前页：保留前端直接生成 CSV 的既有行为
-      const rowsToExport = result.value.rows || []
-      exportRowsToCsv(filename, fields, rowsToExport, includeOrg)
-      ElMessage.success(`已导出 ${rowsToExport.length} 条记录`)
-      return
+    if (format === 'EXCEL') {
+      await queryApi.excel(request.gid, exportReq, filename)
+      ElMessage.success(`${SCOPE_LABELS[scope]} Excel 导出成功`)
+    } else {
+      await queryApi.csv(request.gid, exportReq, filename)
+      ElMessage.success(`${SCOPE_LABELS[scope]} CSV 导出成功`)
     }
-    await queryApi.csv(request.gid, request.body, filename)
-    ElMessage.success('CSV 导出成功')
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '操作失败')
+    ElMessage.error(error instanceof Error ? error.message : '导出失败')
   } finally {
+    exportingScope.value = null
+    exportingExcel.value = false
     exportingCsv.value = false
   }
 }

@@ -30,7 +30,8 @@ public class StandardExcelExporter {
             Map<String, Object> meta = new LinkedHashMap<>();
             meta.put("format", "PIPELINE_STANDARD_EXCEL_V1");
             meta.put("exportMode", "STANDARD");
-            meta.put("reimportable", !multiOrg || multiOrgUpdateOnlyReimportable);
+            // CR-026 AT107/AT108：仅单块标准回导文件允许回导；整表标准 Excel 一律标记 reimportable=false
+            meta.put("reimportable", singleBlock && (!multiOrg || multiOrgUpdateOnlyReimportable));
             if (singleBlock) {
                 meta.put("singleBlockExport", true);
                 meta.put("targetBlockKey", blockKey);

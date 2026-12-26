@@ -1,7 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { useAuthStore } from './stores/auth.store'
-import { registerAuthHeaderProvider } from './shared/http/http'
+import { registerAuthHeaderProvider, registerViewContextProvider } from './shared/http/http'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
@@ -19,6 +19,14 @@ for (const [key, component] of Object.entries({ Document, Promotion, OfficeBuild
 app.use(createPinia())
 const auth = useAuthStore()
 registerAuthHeaderProvider(() => auth.currentUsername)
+registerViewContextProvider(() => {
+  const q = router.currentRoute.value?.query
+  if (q?.drilldown === '1') {
+    const parent = typeof q.parentCompId === 'string' ? q.parentCompId : null
+    return { drilldown: true, parentCompId: parent }
+  }
+  return null
+})
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 app.mount('#app')

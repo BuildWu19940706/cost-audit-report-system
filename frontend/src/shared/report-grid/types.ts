@@ -99,6 +99,7 @@ export interface GridRow {
   readonly itemCode?: string
   readonly itemName?: string
   readonly recordKey?: string
+  readonly sourceWritable?: boolean
   readonly sourceCompId?: string
   readonly sourceCompName?: string
   readonly values?: Readonly<Record<string, GridCellValue>>

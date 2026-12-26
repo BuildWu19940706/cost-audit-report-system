@@ -283,7 +283,12 @@ public class WorkspaceQueryProjection {
                                                           Map<String, String> manageableNameMap, String operatorCompId) {
         return jdbcTemplate.query(
                 "SELECT u.REL_UNIT_GID, u.SOURCE_COMP_ID, r.PROCESS_NODE " +
-                "FROM OOS_PC_SOURCE_IND_REL_UNIT u LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
+                "FROM OOS_PC_SOURCE_IND_REL_UNIT u " +
+                "JOIN OOS_PC_RPT_TASK_BINDING b ON b.TASK_GID=u.TASK_GID AND b.SOURCE_INDEX_GID=u.SOURCE_INDEX_GID " +
+                "JOIN OOS_PC_RPT_MATERIAL_SCOPE m ON m.BINDING_GID=b.BINDING_GID AND m.SOURCE_COMP_ID=u.SOURCE_COMP_ID AND m.IS_ACTIVE=1 " +
+                "JOIN OOS_PC_AUDIT_TASK_SCOPE s ON s.TASK_GID=u.TASK_GID AND s.SOURCE_COMP_ID=u.SOURCE_COMP_ID " +
+                "AND s.IS_PUBLISH=1 AND s.IS_DELETE=0 AND s.IS_LOCKED=0 " +
+                "LEFT JOIN OOS_PC_RPT_APPROVAL_ROUND r ON u.CURRENT_ROUND_GID = r.ROUND_GID " +
                 "WHERE u.TASK_GID = ? AND u.DATA_VERSION_GID = ? AND u.SOURCE_INDEX_GID = ? ORDER BY u.SOURCE_COMP_ID",
                 (rs, i) -> {
                     String cid = rs.getString("SOURCE_COMP_ID");
@@ -319,6 +324,30 @@ public class WorkspaceQueryProjection {
             return Optional.empty();
         }
         return Optional.of(new CopyMeta(copyMeta.get(0).get("COPIED_FROM_REL_UNIT_GID"), copyMeta.get(0).get("SETTLE_VERSION_NAME")));
+    }
+
+    /** 校验整组选中单位同属一份有效资料，禁止将不同资料的单位范围拼接。 */
+    // @feature query-material @rule AT102
+    public boolean coversQueryScope(long task, long version, long template, Long material, List<String> units) {
+        if (units.isEmpty()) return false;
+        String slots = String.join(",", java.util.Collections.nCopies(units.size(), "?"));
+        List<Object> args = new ArrayList<>(List.of(task, version, template));
+        if (material != null) args.add(material);
+        args.addAll(units);
+        args.add(units.size());
+        String sql = """
+                SELECT u.SOURCE_INDEX_GID FROM OOS_PC_SOURCE_IND_REL_UNIT u
+                JOIN OOS_PC_AUDIT_TASKS t ON t.TASK_GID=u.TASK_GID
+                JOIN OOS_PC_AUDIT_TASK_SCOPE s ON s.TASK_GID=u.TASK_GID AND s.SOURCE_COMP_ID=u.SOURCE_COMP_ID
+                JOIN OOS_PC_RPT_TASK_BINDING b ON b.TASK_GID=u.TASK_GID AND b.SOURCE_INDEX_GID=u.SOURCE_INDEX_GID
+                JOIN OOS_PC_RPT_MATERIAL_SCOPE m ON m.BINDING_GID=b.BINDING_GID AND m.SOURCE_COMP_ID=u.SOURCE_COMP_ID
+                WHERE u.TASK_GID=? AND u.DATA_VERSION_GID=? AND u.TMPL_VERSION_GID=?
+                AND t.IS_ENABLED=1 AND t.IS_DELETE=0 AND t.ARCHIVAL_STATUS=0
+                AND s.IS_PUBLISH=1 AND s.IS_DELETE=0 AND s.IS_LOCKED=0 AND m.IS_ACTIVE=1
+                AND b.BINDING_STATE='READY' AND b.TMPL_VERSION_GID=u.TMPL_VERSION_GID AND b.BINDING_REV=u.BINDING_REV
+                """ + (material == null ? "" : " AND u.SOURCE_INDEX_GID=? ")
+                + " AND u.SOURCE_COMP_ID IN (" + slots + ") GROUP BY u.SOURCE_INDEX_GID HAVING COUNT(DISTINCT u.SOURCE_COMP_ID)=?";
+        return !jdbcTemplate.queryForList(sql, Long.class, args.toArray()).isEmpty();
     }
 
     /** 查询指定单位对应的资料实例主键。 */

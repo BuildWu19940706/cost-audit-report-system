@@ -1,4 +1,5 @@
 import type { GridRow } from '../../shared/report-grid/types.ts'
+import type { BlockExportScope } from '../../shared/report-grid/blockDisplayPolicy.ts'
 import type { BlockQueryConfig, MaterialDetail } from '../fill/index.ts'
 
 export type QueryDetail = Pick<MaterialDetail,
@@ -13,9 +14,19 @@ export interface QueryPage {
   pageSize: number
 }
 
+export interface QueryExportRequest extends QueryPage {
+  exportScope: BlockExportScope
+  pageSnapshotId?: string
+}
+
 export interface QueryResult {
   rows: GridRow[]
   total: number
+  totalPages?: number
+  pageNum?: number
+  pageSize?: number
+  outOfRange?: boolean
+  pageSnapshotId?: string
   queryConfig?: BlockQueryConfig
   resourceCode: string
   resolvedParams: Record<string, unknown>

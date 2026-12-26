@@ -77,9 +77,11 @@
         :can-show-fetch="ws.canShowFetch.value"
         :can-show-aggregate="ws.canShowAggregate.value"
         :can-show-block-export="ws.canShowBlockExport.value"
+        :can-show-blank-template="ws.canShowBlankTemplate.value"
         :can-show-block-import="ws.canShowBlockImport.value"
         :can-import-in-current-view="ws.canImportInCurrentView.value"
         :block-excel-import-label="ws.blockExcelImportLabel.value"
+        :exporting="ws.exporter.exporting.value"
         :allow-manual-add="ws.allowManualAdd.value"
         :can-show-batch-delete="ws.canShowBatchDelete.value"
         :selected-row-count="ws.selectedRows.value.length"
@@ -96,8 +98,11 @@
         @calc="runCalc"
         @open-fetch="openFetchDialog"
         @open-aggregate="openAggDialog"
-        @open-import="ws.importDialogVisible.value = true"
+        @open-import="ws.openImportDialog"
         @open-export="ws.exportDialogVisible.value = true"
+        @download-standard-reimport="ws.handleExportExcel({ exportMode: 'STANDARD', singleBlock: true, blankTemplate: false })"
+        @download-blank-template="ws.handleExportExcel({ exportMode: 'STANDARD', singleBlock: true, blankTemplate: true })"
+        @export-normal="ws.handleExportBlockNormal"
         @add-row="ws.addDetailRow"
         @batch-delete="ws.batchDeleteSelectedRows"
         @undo="ws.undoDraft"
@@ -114,7 +119,9 @@
         :enums="ws.enums.value"
         :issue-map="ws.activeBlockIssueMap.value"
         :selectable="ws.isDetailSelectable.value"
-        :show-org-column="ws.multiOrgReadOnly.value"
+        :show-row-no="ws.showRowNoColumn.value"
+        :row-no-start="ws.rowNoStart.value"
+        :show-org-column="ws.showReportingOrgColumn.value"
         :show-row-delete="ws.activeBlock.value.tableType === 'DETAIL' && ws.canModifyRows.value"
         :max-height="ws.workspaceTableMaxHeight.value"
         @cell-patch="ws.onCellPatch"
@@ -200,6 +207,7 @@
       :multi-org-read-only="ws.multiOrgReadOnly.value"
       :excel-import-policy="ws.excelImportPolicy.value"
       :can-import="ws.canImportInCurrentView.value"
+      :dirty="ws.draft.isDirty.value"
       @close="ws.importDialogVisible.value = false"
       @committed="ws.handleImportCommitted"
     />
@@ -211,15 +219,16 @@
       :period-label="ws.activePeriodLabel.value"
       :block-name="ws.activeBlock.value?.blockName || ''"
       :is-query-block="ws.isQueryBlock.value"
+      :is-dimension-block="ws.activeBlock.value?.tableType === 'DIMENSION'"
       :can-show-material-export="ws.canShowMaterialExport.value"
       :has-dynamic-header-export="ws.hasDynamicHeaderExport.value"
       :can-show-block-export="ws.canShowBlockExport.value"
+      :can-show-standard-reimport="ws.canShowBlockImport.value"
       :can-show-blank-template="ws.canShowBlankTemplate.value"
       :block-excel-export-label="ws.blockExcelExportLabel.value"
-      :csv-export-label="ws.csvExportLabel.value"
       @close="ws.exportDialogVisible.value = false"
       @export-excel="ws.handleExportExcel"
-      @export-csv="exportCsv"
+      @export-normal="ws.handleExportBlockNormal"
     />
     <ApprovalDialog
       v-if="ws.approvalDialogVisible.value"
@@ -279,7 +288,6 @@ function onWorkspaceOrgMultiChange(compIds: string[]) { return ws.onWorkspaceOrg
 function runCalc() { return ws.runCalc() }
 function openFetchDialog() { ws.openFetchDialog() }
 function openAggDialog() { ws.aggDialogVisible.value = true }
-function exportCsv() { return ws.handleExportCsv() }
 </script>
 
 <style scoped>

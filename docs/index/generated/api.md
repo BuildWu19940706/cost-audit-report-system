@@ -2,7 +2,7 @@
 
 # API 端点清单
 
-共 89 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
+共 90 个端点。统一前缀 `/api/v1`，前端 axios baseURL 已包含该前缀。
 
 「下游调用」为处理方法体内对 *Service / *Adapter 等组件的调用；「前端调用方」格式为 `文件#所在函数`。
 
@@ -56,6 +56,7 @@
 |---|---|---|---|---|
 | POST | `/api/v1/import-executions/{execGid}/commit` | `ExcelController#commitImport` | — | — |
 | POST | `/api/v1/materials/export-merged` | `ExcelController#exportMerged` | — | — |
+| POST | `/api/v1/materials/{relUnitGid}/blocks/{blockKey}/export` | `ExcelController#exportBlockNormal` | — | — |
 | POST | `/api/v1/materials/{relUnitGid}/export` | `ExcelController#exportExcel` | — | — |
 | POST | `/api/v1/materials/{relUnitGid}/import/preview` | `ExcelController#previewImport` | — | — |
 | POST | `/api/v1/materials/{relUnitGid}/query/export` | `ExcelController#exportQueryExcel` | — | — |
@@ -134,7 +135,7 @@
 | HTTP | 路径 | 处理方法 | 下游调用 | 前端调用方 |
 |---|---|---|---|---|
 | POST | `/api/v1/query-reports/execute-template` | `QueryReportController#executeQueryTemplate` | `queryReportService.executeTemplateQuery` | — |
-| POST | `/api/v1/query-reports/search` | `QueryReportController#searchQueryReport` | `authAdapter.requireMenu`<br>`fetchAdapter.fetchPage` | — |
+| POST | `/api/v1/query-reports/search` | `QueryReportController#searchQueryReport` | `queryReportService.searchDirect` | — |
 
 ## TaskController
 

@@ -235,6 +235,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { templateApi as api } from '../api'
 import type { VersionSummary } from '../types'
+import { publishWarnings } from '../composables/draft'
 import { confirmAction } from '../../../shared/utils/confirmAction'
 
 const router = useRouter()
@@ -288,14 +289,20 @@ async function loadOverview() {
 }
 
 async function confirmPublish(row: VersionSummary) {
-  const ok = await confirmAction(
-    `确定发布模板「${row.tmplName}」V${row.versionNo} 吗？发布后将固定为不可变版本且无法撤回，发布前会自动执行结构与循环依赖检查；已有监审任务绑定不会自动升级。`,
-    `发布不可变版本 V${row.versionNo}`,
-    { type: 'info', confirmText: `发布 V${row.versionNo}`, cancelText: '取消' }
-  )
-  if (!ok) return
   publishingId.value = String(row.tmplVersionGid)
   try {
+    const issues = await api.check(row.tmplVersionGid)
+    const blocked = issues.filter(issue => issue.severity === 'BLOCKING')
+    if (blocked.length) {
+      ElMessage.error(blocked.map(issue => issue.message).join('；'))
+      return
+    }
+    const ok = await confirmAction(
+      `${publishWarnings(issues)}确定发布模板「${row.tmplName}」V${row.versionNo} 吗？发布后版本不可变，已有任务绑定不会自动升级。`,
+      `发布不可变版本 V${row.versionNo}`,
+      { type: 'info', confirmText: `发布 V${row.versionNo}`, cancelText: '取消' }
+    )
+    if (!ok) return
     await api.publish(row)
     ElMessage.success(`模板「${row.tmplName}」V${row.versionNo} 已发布`)
     await loadOverview()

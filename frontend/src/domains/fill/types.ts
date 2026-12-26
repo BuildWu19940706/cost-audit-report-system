@@ -56,6 +56,7 @@ export interface BlockQueryConfig {
   defaultPageSize?: number
   pageSizes?: number[]
   allowMultiOrgSelect?: boolean
+  showReportingOrgColumn?: boolean
   allowManualAdd?: boolean
   allowExcelImport?: boolean
   excelImportPolicy?: 'FULL' | 'UPDATE_ONLY' | 'DISABLED'
@@ -73,6 +74,9 @@ export interface BlockRuleSummary {
 /** 块级报表头扩展信息。 */
 export interface FillBlockReportInfo extends GridReportInfo {
   presetTable?: boolean
+  exportOptions?: {
+    showRowNo?: boolean
+  }
   dynamicHeaderExport?: {
     enabled?: boolean
   }
@@ -140,6 +144,7 @@ export interface MaterialBlockDataPage {
   total: number
   pageNum?: number
   pageSize?: number
+  pageSnapshotId?: string
 }
 
 /** 资料模板定义摘要。 */
@@ -179,6 +184,7 @@ export interface MaterialDetail {
   businessState: 'HAS_DATA' | 'NO_BUSINESS' | (string & {})
   qualified: boolean
   qualificationReason: string
+  drilldownReadOnly?: boolean
   writable: boolean
   lockedFetchRoutes?: Record<string, LockedFetchRoute>
   blockStates?: Record<string, BlockStateInfo>
@@ -190,6 +196,7 @@ export interface MaterialDetail {
   periods?: MaterialPeriodOption[]
   defaultPeriodKey?: string
   data: MaterialBlockDataPage
+  pageSnapshotId?: string
   blockRowCounts?: Record<string, number>
   siblingInstances?: SiblingInstance[]
   lastFetchTime?: string | null
@@ -264,6 +271,7 @@ export interface MultiOrgDataResponse {
   pageNum: number
   pageSize: number
   unitRevs: Record<string, MultiOrgUnitRev>
+  pageSnapshotId?: string
 }
 
 export interface SaveBlockRowPayload {

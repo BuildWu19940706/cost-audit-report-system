@@ -631,6 +631,7 @@ async function loadMaterials(): Promise<void> {
   loadingList.value = true
   try {
     const res = await listMaterials({
+      openWorkspace: true,
       taskGid: contextStore.activeTaskGid,
       dataVersionGid: contextStore.activeDataVersionGid,
       compIds: [selectedCompId.value]

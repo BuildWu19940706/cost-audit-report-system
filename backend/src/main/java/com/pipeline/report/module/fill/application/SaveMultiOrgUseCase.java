@@ -1,5 +1,6 @@
 package com.pipeline.report.module.fill.application;
 import com.pipeline.report.adapter.port.OrgNode;
+import com.pipeline.report.engine.grid.BlockDisplayPolicy;
 import com.pipeline.report.kernel.guard.InstanceSnapshot;
 import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.UserContext;
@@ -41,7 +42,10 @@ public class SaveMultiOrgUseCase {
                 .filter(b -> blockKey.equals(b.get("blockKey")))
                 .findFirst()
                 .orElseThrow(() -> new BizException("CONTEXT_MISMATCH", "数据块不存在于当前采用模板中: " + blockKey));
-        if (!(block.get("queryConfig") instanceof Map<?, ?> qc && Boolean.TRUE.equals(qc.get("allowMultiOrgSelect")))) {
+        if (BlockDisplayPolicy.isDimension(block)) {
+            throw new BizException("VALIDATION_ERROR", "维度数据块强制单位单选，不支持多单位协同保存");
+        }
+        if (!BlockDisplayPolicy.isMultiOrgAllowed(block)) {
             throw new BizException("VALIDATION_ERROR", "当前数据块未开启多单位查看，不支持多单位保存");
         }
         if ("QUERY".equals(block.get("tableType"))) {

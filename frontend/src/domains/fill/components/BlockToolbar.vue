@@ -77,18 +77,78 @@
         <el-button
           v-if="canShowBlockImport"
           size="small"
-          :disabled="!canImportInCurrentView || proxyFillBlocked || proxyFillBlockedUnitNames.length > 0 || noBusinessDeclared"
+          :loading="exporting"
+          :disabled="!canImportInCurrentView"
+          @click="emit('download-standard-reimport')"
+        >
+          下载标准回导文件
+        </el-button>
+        <el-button
+          v-if="canShowBlankTemplate"
+          size="small"
+          :loading="exporting"
+          @click="emit('download-blank-template')"
+        >
+          下载空白导入模板
+        </el-button>
+        <el-button
+          v-if="canShowBlockImport"
+          size="small"
+          :disabled="!canImportInCurrentView"
           @click="emit('open-import')"
         >
           {{ blockExcelImportLabel }}
         </el-button>
-        <el-button
-          v-if="canShowBlockExport"
-          size="small"
-          @click="emit('open-export')"
-        >
-          本块导出
-        </el-button>
+        <!-- @feature excel-io @rule AT103 -->
+        <template v-if="canShowBlockExport">
+          <el-dropdown
+            trigger="click"
+            :disabled="exporting"
+            @command="(fmt: 'EXCEL' | 'CSV') => emit('export-normal', { scope: 'ALL', format: fmt })"
+          >
+            <el-button size="small" :loading="exporting">
+              全量导出 ▾
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+                <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-dropdown
+            v-if="block.tableType !== 'DIMENSION'"
+            trigger="click"
+            :disabled="exporting"
+            @command="(fmt: 'EXCEL' | 'CSV') => emit('export-normal', { scope: 'FILTERED', format: fmt })"
+          >
+            <el-button size="small" :loading="exporting">
+              按当前条件导出 ▾
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+                <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-dropdown
+            v-if="block.tableType !== 'DIMENSION'"
+            trigger="click"
+            :disabled="exporting"
+            @command="(fmt: 'EXCEL' | 'CSV') => emit('export-normal', { scope: 'CURRENT_PAGE', format: fmt })"
+          >
+            <el-button size="small" :loading="exporting">
+              导出当前页 ▾
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="EXCEL">导出 Excel</el-dropdown-item>
+                <el-dropdown-item command="CSV">导出 CSV</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </template>
         <el-button
           v-if="block.tableType === 'DETAIL' && allowManualAdd && canEdit && !proxyFillBlocked"
           size="small"
@@ -103,7 +163,7 @@
           size="small"
           type="danger"
           plain
-          :disabled="!selectedRowCount || proxyFillBlocked || selectedRowsBlocked"
+          :disabled="!selectedRowCount || selectedRowsBlocked"
           @click="emit('batch-delete')"
         >
           批量删除选中({{ selectedRowCount }})
@@ -144,7 +204,7 @@
       show-icon
       :closable="false"
       class="ws-alert"
-      :title="`当前数据块选中了 ${selectedCompIds.length} 家单位，支持直接修改或删除已有数据并保存，以及多单位覆盖更新回导；不支持新增行与导入新增（如需新增请点“仅本级”或单选 1 家单位）。`"
+      :title="`当前数据块选中了 ${selectedCompIds.length} 家单位，仅可修改或删除有权限的已有行。只读行不可编辑，多单位不支持新增。`"
     />
     <el-alert
       v-if="currentBlockState?.dependencyStale"
@@ -207,7 +267,7 @@
           <el-input
             v-else
             :model-value="readFilter(f.fieldCode)"
-            :placeholder="f.queryMode === 'LIKE' ? '模糊匹配' : '精确值'"
+            :placeholder="f.queryMode === 'LIKE' ? '模糊匹配' : f.queryMode === 'IN' ? '逗号分隔多值' : '精确值'"
             clearable
             style="width:145px"
             @update:model-value="(v: string) => emit('update-filter', { key: f.fieldCode, value: v })"
@@ -278,9 +338,11 @@ const props = defineProps<{
   canShowFetch: boolean
   canShowAggregate: boolean
   canShowBlockExport: boolean
+  canShowBlankTemplate?: boolean
   canShowBlockImport: boolean
   canImportInCurrentView: boolean
   blockExcelImportLabel: string
+  exporting?: boolean
   allowManualAdd: boolean
   canShowBatchDelete: boolean
   selectedRowCount: number
@@ -302,6 +364,9 @@ const emit = defineEmits<{
   'open-aggregate': []
   'open-import': []
   'open-export': []
+  'download-standard-reimport': []
+  'download-blank-template': []
+  'export-normal': [payload: { scope: 'ALL' | 'FILTERED' | 'CURRENT_PAGE'; format: 'EXCEL' | 'CSV' }]
   'add-row': []
   'batch-delete': []
   undo: []

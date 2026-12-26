@@ -6,6 +6,8 @@ import com.pipeline.report.adapter.port.ExternalFetchPort;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.*;
 
@@ -19,6 +21,9 @@ public class MockExternalFetchAdapter implements ExternalFetchPort {
 
     @Override
     public FetchPageResponse fetchPage(String resourceCode, Map<String, Object> params, int pageNo, int pageSize) {
+        if ("IF_MID_TRUST_REVENUE_QUERY".equals(resourceCode)) {
+            return fetchJointTrustRevenueQuery(params, pageNo, pageSize);
+        }
         String scenario = params != null && params.get("mockScenario") != null
                 ? params.get("mockScenario").toString() : "NORMAL";
         String compCode = params != null && params.get("compCode") != null
@@ -86,9 +91,203 @@ public class MockExternalFetchAdapter implements ExternalFetchPort {
         return switch (resourceCode) {
             case "IF_MID_BASIC_INDICATORS", "IF_MID_BASIC_INDICATORS_AUDIT" -> List.of("itemCode", "itemName", "val2023", "val2024", "val2025", "remark");
             case "IF_MID_TRUST_REVENUE" -> List.of("contractNo", "customerName", "serviceType", "revenueAmt", "taxRate", "remark");
+            case "IF_MID_TRUST_REVENUE_QUERY" -> List.of("compCode", "compName", "contractNo", "customerName", "serviceType", "revenueAmt", "taxRate", "remark");
             case "IF_MID_RENTAL_ASSETS" -> List.of("assetCode", "assetName", "assetType", "originalValue", "netValue", "depreciationYear");
             case "IF_INNER_COST_SUMMARY" -> List.of("itemCode", "totalAmount");
             default -> List.of("code", "value");
+        };
+    }
+
+    /**
+     * CR-026 中台多单位联合分页查询 Mock（IF_MID_TRUST_REVENUE_QUERY）：
+     * 一次接收多单位编码集合 compCodes，下推执行 EQ/LIKE/RANGE/IN 筛选与稳定排序，返回真实 totalCount 与当前页行。
+     * 注意：Mock 不伪造带时间戳的 sourceBatch 作为稳定快照标识。
+     */
+    @SuppressWarnings("unchecked")
+    private FetchPageResponse fetchJointTrustRevenueQuery(Map<String, Object> params, int pageNo, int pageSize) {
+        String scenario = params != null && params.get("mockScenario") != null
+                ? params.get("mockScenario").toString() : "NORMAL";
+        String year = params != null && params.get("year") != null
+                ? params.get("year").toString() : "2025";
+        List<String> expectedFields = expectedFieldsFor("IF_MID_TRUST_REVENUE_QUERY");
+
+        if ("API_ERROR".equals(scenario)) {
+            return FetchPageResponse.builder()
+                    .success(false)
+                    .errorMessage("模拟中台联合查询接口调用异常")
+                    .build();
+        }
+        if ("EMPTY_RESULT".equals(scenario)) {
+            return FetchPageResponse.builder()
+                    .success(true)
+                    .pageNo(Math.max(1, pageNo))
+                    .totalPages(0)
+                    .totalCount(0)
+                    .hasMore(false)
+                    .expectedFields(expectedFields)
+                    .rows(List.of())
+                    .build();
+        }
+
+        List<String> compCodes = new ArrayList<>();
+        if (params != null && params.get("compCodes") instanceof Collection<?> col) {
+            for (Object item : col) {
+                if (item != null && !item.toString().isBlank()) {
+                    compCodes.add(item.toString().trim());
+                }
+            }
+        } else if (params != null && params.get("compCode") != null && !params.get("compCode").toString().isBlank()) {
+            compCodes.add(params.get("compCode").toString().trim());
+        }
+        if (compCodes.isEmpty()) {
+            return FetchPageResponse.builder()
+                    .success(false)
+                    .errorMessage("缺少必需的单位编码集合参数 compCodes")
+                    .build();
+        }
+
+        List<Map<String, Object>> criteria = params != null && params.get("filters") instanceof List<?> fl
+                ? (List<Map<String, Object>>) fl : List.of();
+        int safePageNo = Math.max(1, pageNo);
+        int safePageSize = Math.max(1, pageSize);
+
+        // 构造确定性多单位数据集（含跨单位同合同号与有效零金额记录）
+        List<Map<String, Object>> allRows = new ArrayList<>();
+        for (String cc : compCodes) {
+            String cname = resolveMockCompName(cc);
+            BigDecimal factor = decimalFactor(cc);
+            allRows.add(row(
+                    "compCode", cc, "compName", cname,
+                    "contractNo", "HT-" + year + "-001",
+                    "customerName", "华东燃气集团",
+                    "serviceType", "管线代维",
+                    "revenueAmt", new BigDecimal("120.50").multiply(factor).setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    "taxRate", "0.06",
+                    "remark", "中台联合同步-" + cc
+            ));
+            allRows.add(row(
+                    "compCode", cc, "compName", cname,
+                    "contractNo", "HT-" + year + "-002",
+                    "customerName", "江苏能源公司",
+                    "serviceType", "站场巡检",
+                    "revenueAmt", new BigDecimal("85.00").multiply(factor).setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    "taxRate", "0.06",
+                    "remark", null
+            ));
+            allRows.add(row(
+                    "compCode", cc, "compName", cname,
+                    "contractNo", "HT-" + year + "-003",
+                    "customerName", "浙江管输公司",
+                    "serviceType", "应急抢修",
+                    "revenueAmt", "0",
+                    "taxRate", "0.09",
+                    "remark", "零金额有效值"
+            ));
+        }
+
+        // 筛选条件下推（分页前执行）
+        List<Map<String, Object>> filtered = allRows.stream()
+                .filter(r -> matchesPushdownCriteria(r, criteria))
+                .sorted(Comparator
+                        .comparing((Map<String, Object> r) -> String.valueOf(r.getOrDefault("compCode", "")))
+                        .thenComparing(r -> String.valueOf(r.getOrDefault("contractNo", ""))))
+                .toList();
+
+        int total = filtered.size();
+        int totalPages = total == 0 ? 0 : (total + safePageSize - 1) / safePageSize;
+        long fromLong = (long) (safePageNo - 1) * safePageSize;
+        List<Map<String, Object>> pageRows;
+        if (fromLong >= total) {
+            pageRows = List.of();
+        } else {
+            int from = (int) fromLong;
+            int to = Math.min(from + safePageSize, total);
+            pageRows = new ArrayList<>(filtered.subList(from, to));
+        }
+
+        if ("OUT_OF_SCOPE_ROW".equals(scenario) && !pageRows.isEmpty()) {
+            Map<String, Object> rogue = new LinkedHashMap<>(pageRows.get(0));
+            rogue.put("compCode", "9999_UNAUTH");
+            rogue.put("compName", "越权外部单位");
+            pageRows.set(0, rogue);
+        } else if ("MISSING_ORG_ID".equals(scenario) && !pageRows.isEmpty()) {
+            Map<String, Object> broken = new LinkedHashMap<>(pageRows.get(0));
+            broken.remove("compCode");
+            pageRows.set(0, broken);
+        }
+
+        return FetchPageResponse.builder()
+                .success(true)
+                .sourceBatch(null)
+                .pageNo(safePageNo)
+                .totalPages(totalPages)
+                .totalCount(total)
+                .hasMore(totalPages > 0 && safePageNo < totalPages)
+                .expectedFields(expectedFields)
+                .rows(pageRows)
+                .build();
+    }
+
+    private boolean matchesPushdownCriteria(Map<String, Object> row, List<Map<String, Object>> criteria) {
+        if (criteria == null || criteria.isEmpty()) return true;
+        for (Map<String, Object> c : criteria) {
+            if (c == null) continue;
+            String field = c.get("field") == null ? "" : c.get("field").toString().trim();
+            String mode = c.get("mode") == null ? "EQ" : c.get("mode").toString().trim().toUpperCase(Locale.ROOT);
+            if (field.isEmpty() || "NONE".equals(mode)) continue;
+            Object rv = row.get(field);
+            if ("RANGE".equals(mode)) {
+                String minStr = c.get("min") == null ? "" : c.get("min").toString().trim();
+                String maxStr = c.get("max") == null ? "" : c.get("max").toString().trim();
+                if (minStr.isEmpty() && maxStr.isEmpty()) continue;
+                if (rv == null || rv.toString().isBlank()) return false;
+                try {
+                    java.math.BigDecimal v = new java.math.BigDecimal(rv.toString().trim());
+                    if (!minStr.isEmpty() && v.compareTo(new java.math.BigDecimal(minStr)) < 0) return false;
+                    if (!maxStr.isEmpty() && v.compareTo(new java.math.BigDecimal(maxStr)) > 0) return false;
+                } catch (Exception ignored) {
+                    String sv = rv.toString().trim();
+                    if (!minStr.isEmpty() && sv.compareTo(minStr) < 0) return false;
+                    if (!maxStr.isEmpty() && sv.compareTo(maxStr) > 0) return false;
+                }
+            } else if ("IN".equals(mode)) {
+                Set<String> allowed = new HashSet<>();
+                if (c.get("values") instanceof Collection<?> col) {
+                    for (Object v : col) {
+                        if (v != null && !v.toString().isBlank()) allowed.add(v.toString().trim().toLowerCase(Locale.ROOT));
+                    }
+                } else if (c.get("value") != null && !c.get("value").toString().isBlank()) {
+                    for (String part : c.get("value").toString().split("[,，]")) {
+                        if (!part.isBlank()) allowed.add(part.trim().toLowerCase(Locale.ROOT));
+                    }
+                }
+                if (allowed.isEmpty()) continue;
+                if (rv == null || !allowed.contains(rv.toString().trim().toLowerCase(Locale.ROOT))) return false;
+            } else {
+                String fv = c.get("value") == null ? "" : c.get("value").toString().trim();
+                if (fv.isEmpty()) continue;
+                if (rv == null) return false;
+                String sv = rv.toString().trim();
+                if ("LIKE".equals(mode)) {
+                    if (!sv.toLowerCase(Locale.ROOT).contains(fv.toLowerCase(Locale.ROOT))) return false;
+                } else {
+                    if (!sv.equalsIgnoreCase(fv)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private String resolveMockCompName(String compCode) {
+        return switch (compCode) {
+            case "1000" -> "国家管网集团总部";
+            case "1001" -> "华东管道分公司";
+            case "1002" -> "华北管道分公司";
+            case "1003" -> "西部管道分公司";
+            case "100101" -> "江苏输气管理处";
+            case "100102" -> "浙江输气管理处";
+            case "100201" -> "北京输气管理处";
+            default -> "单位-" + compCode;
         };
     }
 
@@ -123,12 +322,16 @@ public class MockExternalFetchAdapter implements ExternalFetchPort {
     }
 
     private double resolveCompFactor(String compCode) {
-        if (compCode == null || compCode.isBlank()) return 1.0;
-        if (compCode.endsWith("0") || compCode.contains("HQ")) return 2.8;
-        if (compCode.endsWith("1") || compCode.contains("EAST")) return 1.25;
-        if (compCode.endsWith("2") || compCode.contains("NORTH")) return 1.5;
-        if (compCode.endsWith("3") || compCode.contains("WEST")) return 0.85;
-        return 1.0;
+        return decimalFactor(compCode).doubleValue();
+    }
+
+    private BigDecimal decimalFactor(String compCode) {
+        if (compCode == null || compCode.isBlank()) return new BigDecimal("1.0");
+        if (compCode.endsWith("0") || compCode.contains("HQ")) return new BigDecimal("2.8");
+        if (compCode.endsWith("1") || compCode.contains("EAST")) return new BigDecimal("1.25");
+        if (compCode.endsWith("2") || compCode.contains("NORTH")) return new BigDecimal("1.5");
+        if (compCode.endsWith("3") || compCode.contains("WEST")) return new BigDecimal("0.85");
+        return new BigDecimal("1.0");
     }
 
     /**

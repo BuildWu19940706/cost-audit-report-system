@@ -61,9 +61,9 @@ public class WorkspaceQueryController {
     }
 
     /**
-     * 查询类资料全量 CSV 受控导出（封堵 P0-02 静默少行）。
+     * 查询类资料普通 CSV 受控导出（支持 ALL / FILTERED / CURRENT_PAGE 与页快照一致性，AT103/AT105/AT106）。
      */
-    // @feature query-material
+    // @feature query-material @rule AT103 @rule AT105 @rule AT106
     @PostMapping("/materials/{relUnitGid}/query/export-csv")
     public ResponseEntity<StreamingResponseBody> exportQueryCsv(
             @PathVariable Long relUnitGid,
@@ -71,7 +71,12 @@ public class WorkspaceQueryController {
         String blockKey = req == null ? null : req.blockKey();
         List<String> compIds = req == null ? null : req.compIds();
         Map<String, Object> filters = req == null || req.filters() == null ? Map.of() : req.filters();
-        Path temp = queryReportService.exportQueryCsvToTempFile(relUnitGid, blockKey, compIds, filters);
+        String exportScope = req == null ? "FILTERED" : req.exportScope();
+        int pageNum = req == null ? 1 : req.effectivePage();
+        int pageSize = req == null || req.pageSize() == null ? 500 : Math.max(1, Math.min(req.pageSize(), 500));
+        String pageSnapshotId = req == null ? null : req.pageSnapshotId();
+        Path temp = queryReportService.exportQueryCsvToTempFile(
+                relUnitGid, blockKey, compIds, filters, exportScope, pageNum, pageSize, pageSnapshotId);
         String encoded = URLEncoder.encode("query_report_" + relUnitGid + ".csv", StandardCharsets.UTF_8);
         StreamingResponseBody stream = outputStream -> {
             try (InputStream in = Files.newInputStream(temp)) {
@@ -127,7 +132,8 @@ public class WorkspaceQueryController {
     }
 
     public record MaterialQueryRequest(String blockKey, List<String> compIds, Map<String, Object> filters,
-                                       Integer pageNum, Integer pageNo, Integer page, Integer pageSize) {
+                                       Integer pageNum, Integer pageNo, Integer page, Integer pageSize,
+                                       String exportScope, String pageSnapshotId) {
         int effectivePage() {
             if (pageNum != null) return pageNum;
             if (pageNo != null) return pageNo;
@@ -150,13 +156,14 @@ public class WorkspaceQueryController {
 
     public record MultiOrgPage(boolean multiOrgReadOnly, List<?> selectedCompIds, int total,
                                int pageNum, int pageSize, List<?> rows,
-                               Map<?,?> unitRevs) {
+                               Map<?,?> unitRevs, String pageSnapshotId) {
         static MultiOrgPage from(Map<String, Object> data) {
             return new MultiOrgPage(
                     (boolean) data.get("multiOrgReadOnly"), (List<?>) data.get("selectedCompIds"),
                     (int) data.get("total"), (int) data.get("pageNum"),
                     (int) data.get("pageSize"), (List<?>) data.get("rows"),
-                    (Map<?,?>) data.get("unitRevs"));
+                    (Map<?,?>) data.get("unitRevs"),
+                    data.get("pageSnapshotId") == null ? null : String.valueOf(data.get("pageSnapshotId")));
         }
     }
 }

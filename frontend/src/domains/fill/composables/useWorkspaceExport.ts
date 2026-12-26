@@ -1,13 +1,20 @@
 import { ref } from 'vue'
-import { serializeFilters, type DetailFilters } from './detailFilterState.ts'
-import { exportRowsToCsv } from '../../../shared/report-grid/csvExport.ts'
+import {
+  type BlockExportFormat,
+  type BlockExportScope,
+  computeRowNoStart,
+  shouldShowReportingOrgColumn,
+  shouldShowRowNo
+} from '../../../shared/report-grid/blockDisplayPolicy.ts'
+import { exportRowsToCsv, type CsvExportOptions } from '../../../shared/report-grid/csvExport.ts'
 import type { GridColumn, GridRow } from '../../../shared/report-grid/types.ts'
-import type { Gid } from '../../../shared/types/index.ts'
+import type { EnumDict, Gid } from '../../../shared/types/index.ts'
 import {
   collectAllDetailRows as collectVerifiedDetailRows,
   type CsvExportSnapshot
 } from '../../../shared/utils/csvExportIntegrity.ts'
 import {
+  exportBlockNormalFile,
   exportMaterialExcel,
   getMaterialDetail,
   getMultiOrgData,
@@ -20,6 +27,7 @@ import type {
   MultiOrgDataResponse,
   WorkspaceExportMode
 } from '../types.ts'
+import { serializeFilters, type DetailFilters } from './detailFilterState.ts'
 
 export { collectVerifiedDetailRows }
 export type {
@@ -37,11 +45,12 @@ export interface WorkspaceExportDeps {
     params: URLSearchParams
   ) => Promise<MultiOrgDataResponse>
   downloadExcel?: typeof exportMaterialExcel
+  downloadNormalBlock?: typeof exportBlockNormalFile
   downloadCsv?: (
     filename: string,
     fields: readonly GridColumn[],
     rows: readonly GridRow[],
-    includeOrg: boolean
+    options: boolean | CsvExportOptions
   ) => void
 }
 
@@ -53,9 +62,13 @@ export interface ExportCsvParams {
   dataRev: number
   pagedRows: readonly FillRow[]
   multiOrgReadOnly: boolean
+  selectedCompIds?: readonly string[]
   multiOrgParams?: () => URLSearchParams
   appliedFilters?: DetailFilters
+  exportScope?: BlockExportScope
+  pageNum?: number
   pageSize?: number
+  enums?: readonly EnumDict[]
 }
 
 export interface ExportExcelParams {
@@ -72,20 +85,43 @@ export interface ExportExcelParams {
   multiOrgParams?: () => URLSearchParams
 }
 
+export interface ExportNormalBlockParams {
+  relUnitGid: Gid
+  materialName: string
+  sourceCompName: string
+  block: FillBlockSchema
+  periodKey: string
+  format: BlockExportFormat
+  scope: BlockExportScope
+  compIds: readonly string[]
+  appliedFilters?: DetailFilters
+  pageNum: number
+  pageSize: number
+  pageSnapshotId?: string
+}
+
+const SCOPE_LABEL: Record<BlockExportScope, string> = {
+  ALL: '全量',
+  FILTERED: '按条件',
+  CURRENT_PAGE: '当前页'
+}
+
 /**
- * 工作台导入导出 Composable（G1 跨期 CSV 完整性 + shared/http/download 错误还原）。
+ * 工作台导入导出 Composable（CR-026：整表导出 / 本块标准回导文件 / 本块普通三范围导出彻底分离）。
  */
-// @feature excel-io @rule AT71 @rule AT72
+// @feature excel-io @rule AT71 @rule AT72 @rule AT103 @rule AT106 @rule AT107
 export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
   const fetchMaterialPage = deps.fetchMaterialPage ?? getMaterialDetail
   const fetchMultiOrgPage = deps.fetchMultiOrgPage ?? getMultiOrgData
   const downloadExcel = deps.downloadExcel ?? exportMaterialExcel
+  const downloadNormalBlock = deps.downloadNormalBlock ?? exportBlockNormalFile
   const downloadCsv =
     deps.downloadCsv ??
-    ((filename, fields, rows, includeOrg) => exportRowsToCsv(filename, fields, rows, includeOrg))
+    ((filename, fields, rows, options) => exportRowsToCsv(filename, fields, rows, options))
 
   const exporting = ref(false)
 
+  /** 整表导出（STANDARD / PRESENTATION）或本块标准回导文件 / 空白导入模板下载。 */
   async function exportExcel(params: ExportExcelParams): Promise<void> {
     exporting.value = true
     try {
@@ -108,11 +144,13 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
 
       const suffix = blankTemplate
         ? '_空白导入模板'
-        : params.exportMode === 'PRESENTATION'
-          ? '_正式展示版'
-          : ''
+        : singleBlock
+          ? '_标准回导文件'
+          : params.exportMode === 'PRESENTATION'
+            ? '_正式展示版'
+            : '_整表标准'
       const blockPart = singleBlock && params.blockName ? `_${params.blockName}` : ''
-      const orgPart = merged ? '多单位合并' : params.sourceCompName
+      const orgPart = merged ? '多单位' : params.sourceCompName
       const fallbackFilename = `${params.materialName}${blockPart}_${orgPart}${suffix}.xlsx`
 
       await downloadExcel(params.relUnitGid, qs, fallbackFilename)
@@ -121,17 +159,63 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
     }
   }
 
-  // @feature fill-workspace @rule AT91
+  /** 数据块普通导出（ALL / FILTERED / CURRENT_PAGE × EXCEL / CSV，经后端统一渲染与页快照校验）。 */
+  // @feature excel-io @rule AT103 @rule AT104 @rule AT105 @rule AT106
+  async function exportBlockNormal(params: ExportNormalBlockParams): Promise<void> {
+    exporting.value = true
+    try {
+      const ext = params.format === 'EXCEL' ? 'xlsx' : 'csv'
+      const orgTag = params.compIds.length > 1 ? `多单位(${params.compIds.length}家)` : params.sourceCompName
+      const filename = `${params.materialName}_${params.block.blockName}_${orgTag}_${SCOPE_LABEL[params.scope]}.${ext}`
+      const cleanFilters: Record<string, string> = {}
+      if (params.scope !== 'ALL' && params.appliedFilters) {
+        for (const [k, v] of Object.entries(params.appliedFilters)) {
+          if (v !== null && v !== undefined && String(v).trim() !== '') {
+            cleanFilters[k] = String(v)
+          }
+        }
+      }
+      await downloadNormalBlock(
+        params.relUnitGid,
+        params.block.blockKey,
+        {
+          format: params.format,
+          scope: params.scope,
+          periodKey: params.periodKey,
+          compIds: [...params.compIds],
+          filters: cleanFilters,
+          pageNum: params.pageNum,
+          pageSize: params.pageSize,
+          pageSnapshotId: params.scope === 'CURRENT_PAGE' ? params.pageSnapshotId : undefined
+        },
+        filename
+      )
+    } finally {
+      exporting.value = false
+    }
+  }
+
+  // 保留纯前端跨页校验 CSV 导出辅助（供单测与兼容路径调用，遵循 CR-026 三范围与列显示规则）
+  // @feature fill-workspace @rule AT91 @rule AT103 @rule AT104 @rule AT105
   async function exportBlockCsv(params: ExportCsvParams): Promise<number> {
     exporting.value = true
     try {
       const { block } = params
-      const filename = `${params.materialName}_${block.blockName}.csv`
+      const scope: BlockExportScope = params.exportScope ?? 'FILTERED'
+      const selectedCount = params.selectedCompIds?.length ?? (params.multiOrgReadOnly ? 2 : 1)
+      const showReportingOrg = shouldShowReportingOrgColumn(block, selectedCount)
+      const showRowNo = shouldShowRowNo(block)
+      const rowNoStart = scope === 'CURRENT_PAGE'
+        ? computeRowNoStart(params.pageNum ?? 1, params.pageSize ?? 50)
+        : 1
+      const filename = `${params.materialName}_${block.blockName}_${SCOPE_LABEL[scope]}.csv`
       let rowsToExport: readonly FillRow[] = params.pagedRows
 
-      if (block.queryConfig?.exportAll !== false) {
+      if (scope !== 'CURRENT_PAGE') {
+        const effFilters = scope === 'ALL' ? {} : (params.appliedFilters ?? {})
         if (params.multiOrgReadOnly && params.multiOrgParams) {
           const qs = params.multiOrgParams()
+          if (scope === 'ALL') qs.delete('filtersJson')
           qs.set('pageSize', String(params.pageSize ?? 10000))
           const collected: FillRow[] = []
           let baselineUnitRevSig: string | null = null
@@ -159,7 +243,7 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
             periodKey: params.periodKey || 'TASK_PERIOD',
             dataRev: Number(params.dataRev)
           }
-          const filtersJson = serializeFilters(params.appliedFilters ?? {})
+          const filtersJson = serializeFilters(effFilters)
           rowsToExport = await collectVerifiedDetailRows<FillRow>(
             snapshot,
             async (pageNum, pageSize) => {
@@ -184,7 +268,12 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
         }
       }
 
-      downloadCsv(filename, block.fields ?? [], rowsToExport, params.multiOrgReadOnly)
+      downloadCsv(filename, block.fields ?? [], rowsToExport, {
+        showReportingOrg,
+        showRowNo,
+        rowNoStart,
+        enums: params.enums
+      })
       return rowsToExport.length
     } finally {
       exporting.value = false
@@ -194,6 +283,7 @@ export function useWorkspaceExport(deps: WorkspaceExportDeps = {}) {
   return {
     exporting,
     exportExcel,
+    exportBlockNormal,
     exportBlockCsv
   }
 }

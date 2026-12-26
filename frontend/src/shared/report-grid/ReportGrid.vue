@@ -21,20 +21,23 @@
       :max-height="maxHeight"
       @selection-change="onSelectionChange"
     >
-      <el-table-column v-if="selectable" type="selection" width="44" fixed="left" />
+      <el-table-column v-if="selectable" type="selection" :selectable="selectableRow" width="44" fixed="left" />
+      <el-table-column
+        v-if="showRowNo"
+        label="序号"
+        width="64"
+        align="center"
+        fixed="left"
+      >
+        <template #default="{ $index }">
+          {{ rowNoStart + $index }}
+        </template>
+      </el-table-column>
       <el-table-column
         v-if="showOrgColumn"
         prop="sourceCompName"
-        label="所属单位"
+        label="填报单位"
         width="145"
-        fixed="left"
-      />
-      <el-table-column
-        v-if="block?.tableType !== 'DIMENSION'"
-        type="index"
-        label="#"
-        width="48"
-        align="center"
         fixed="left"
       />
 
@@ -47,7 +50,7 @@
       />
 
       <el-table-column
-        v-if="showRowDelete && editable"
+        v-if="(showRowDelete && editable) || rows.some(row => row.sourceWritable === false)"
         label="操作"
         width="72"
         align="center"
@@ -55,7 +58,7 @@
       >
         <template #default="{ $index, row }">
           <el-button
-            v-if="canEditRow(row)"
+            v-if="showRowDelete && canEditRow(row)"
             link
             type="danger"
             size="small"
@@ -64,6 +67,7 @@
           >
             删除
           </el-button>
+          <span v-else-if="row.sourceWritable === false" class="rpt-muted">只读</span>
           <span v-else class="rpt-muted">-</span>
         </template>
       </el-table-column>
@@ -120,6 +124,8 @@ const props = withDefaults(
     issueMap?: Readonly<Record<string, string>>
     highlight?: GridValidationHighlight | null
     selectable?: boolean
+    showRowNo?: boolean
+    rowNoStart?: number
     showOrgColumn?: boolean
     showRowDelete?: boolean
     showHeaderMeta?: boolean
@@ -133,6 +139,8 @@ const props = withDefaults(
     issueMap: undefined,
     highlight: null,
     selectable: false,
+    showRowNo: false,
+    rowNoStart: 1,
     showOrgColumn: false,
     showRowDelete: false,
     showHeaderMeta: true,
@@ -153,6 +161,10 @@ const tableRows = computed<GridRow[]>(() => [...props.rows])
 const resolvedAriaLabel = computed(
   () => props.ariaLabel || props.block?.reportInfo?.title || props.block?.blockName || '动态填报表格'
 )
+
+function selectableRow(row: GridRow): boolean {
+  return row.sourceWritable !== false
+}
 
 function canEditRow(row: GridRow): boolean {
   return props.editable && (!props.rowEditable || props.rowEditable(row))

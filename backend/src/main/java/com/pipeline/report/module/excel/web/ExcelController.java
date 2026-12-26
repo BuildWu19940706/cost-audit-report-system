@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.pipeline.report.module.excel.application.*;
 import com.pipeline.report.shared.api.ApiResponse;
 import com.pipeline.report.shared.jdbc.JsonCodec;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -12,9 +13,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @RestController
@@ -27,7 +30,12 @@ public class ExcelController {
     private final CommitImportUseCase commit;
 
     public record QueryExportRequest(String blockKey, List<String> compIds, Map<String, Object> filters,
-                                     Integer pageNum, Integer pageNo, Integer pageSize) {}
+                                     Integer pageNum, Integer pageNo, Integer pageSize,
+                                     String exportScope, String pageSnapshotId) {}
+
+    public record NormalBlockExportRequest(String format, String scope, String periodKey,
+                                           List<String> compIds, Map<String, Object> filters,
+                                           Integer pageNum, Integer pageSize, String pageSnapshotId) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -52,9 +60,38 @@ public class ExcelController {
             @RequestParam(required = false) String filtersJson,
             @RequestParam(defaultValue = "false") boolean singleBlock,
             @RequestParam(defaultValue = "false") boolean blankTemplate) {
-        var filters = compIds != null && compIds.size() > 1 ? JsonCodec.parseFilters(filtersJson) : Map.<String, Object>of();
+        var filters = singleBlock && compIds != null && compIds.size() > 1
+                ? JsonCodec.parseFilters(filtersJson) : Map.<String, Object>of();
         return workbookResponse(exports.exportMaterial(relUnitGid, periodKey, exportMode, blockKey, compIds, filters, singleBlock, blankTemplate),
                 "report_" + relUnitGid + ".xlsx");
+    }
+
+    /**
+     * 数据块普通导出统一入口（ALL / FILTERED / CURRENT_PAGE × EXCEL / CSV，CR-026）。
+     */
+    // @feature excel-io @rule AT103 @rule AT104 @rule AT105 @rule AT106
+    @PostMapping("/materials/{relUnitGid}/blocks/{blockKey}/export")
+    public void exportBlockNormal(
+            @PathVariable Long relUnitGid,
+            @PathVariable String blockKey,
+            @RequestBody(required = false) NormalBlockExportRequest req,
+            HttpServletResponse response) throws IOException {
+        var body = req == null
+                ? new NormalBlockExportRequest("EXCEL", "ALL", "TASK_PERIOD", null, null, 1, 50, null)
+                : req;
+        String format = body.format() == null || body.format().isBlank() ? "EXCEL" : body.format().trim().toUpperCase(Locale.ROOT);
+        try (var data = exports.openBlockExport(
+                relUnitGid, blockKey, format, body.scope(), body.periodKey(),
+                body.compIds(), body.filters() == null ? Map.of() : body.filters(),
+                body.pageNum(), body.pageSize(), body.pageSnapshotId())) {
+            boolean csv = "CSV".equals(format);
+            String filename = "block_" + blockKey + "_" + relUnitGid + (csv ? ".csv" : ".xlsx");
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                    "attachment; filename*=UTF-8''" + URLEncoder.encode(filename, StandardCharsets.UTF_8));
+            response.setContentType(csv ? "text/csv;charset=UTF-8"
+                    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            data.transferTo(response.getOutputStream());
+        }
     }
 
     public record MergedExportRequest(List<Long> relUnitGids, String periodKey) {}
@@ -77,12 +114,13 @@ public class ExcelController {
     public ResponseEntity<byte[]> exportQueryExcel(
             @PathVariable Long relUnitGid,
             @RequestBody(required = false) QueryExportRequest req) {
-        var body = req == null ? new QueryExportRequest(null, null, null, null, null, null) : req;
+        var body = req == null ? new QueryExportRequest(null, null, null, null, null, null, "FILTERED", null) : req;
         Integer page = body.pageNum() == null ? body.pageNo() : body.pageNum();
         int pageNum = page == null ? 1 : Math.max(1, page);
-        int size = body.pageSize() == null ? 20 : Math.max(1, Math.min(body.pageSize(), 5000));
+        int size = body.pageSize() == null ? 20 : Math.max(1, Math.min(body.pageSize(), 500));
         byte[] bytes = exports.exportQueryReport(relUnitGid, body.blockKey(), body.compIds(),
-                body.filters() == null ? Map.of() : body.filters(), pageNum, size);
+                body.filters() == null ? Map.of() : body.filters(),
+                body.exportScope(), pageNum, size, body.pageSnapshotId());
         return workbookResponse(bytes, "query_report_" + relUnitGid + ".xlsx");
     }
 

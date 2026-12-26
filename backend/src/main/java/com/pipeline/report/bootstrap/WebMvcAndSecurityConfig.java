@@ -5,6 +5,7 @@ import com.pipeline.report.adapter.port.ExternalFetchPort;
 import com.pipeline.report.adapter.port.OrgPort;
 import com.pipeline.report.shared.error.BizException;
 import com.pipeline.report.shared.identity.UserContext;
+import com.pipeline.report.shared.identity.ViewContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -141,11 +142,59 @@ public class WebMvcAndSecurityConfig implements WebMvcConfigurer {
                                 authPort.loadTrustedPrincipal(principal.getName()));
                     }
                 }
+                String drillHeader = request.getHeader("X-Drilldown-Mode");
+                String drillParam = request.getParameter("drilldown");
+                boolean drilldown = "1".equals(drillHeader) || "true".equalsIgnoreCase(drillHeader)
+                        || "1".equals(drillParam) || "true".equalsIgnoreCase(drillParam);
+                String parentCompId = request.getHeader("X-Drilldown-Parent-Comp-Id");
+                if (parentCompId == null || parentCompId.isBlank()) {
+                    parentCompId = request.getParameter("parentCompId");
+                }
+                // @feature write-guard @rule AT111
+                // 报表详情成功打开后才提交会话切换。后续请求缺失只读头时继续使用服务端记录。
+                var session = request.getSession(false);
+                String key = workspaceKey();
+                boolean detail = "GET".equals(request.getMethod())
+                        && request.getRequestURI().matches(".*/api/v1/materials/[0-9]+");
+                boolean ledger = "GET".equals(request.getMethod()) && request.getRequestURI().endsWith("/api/v1/materials");
+                boolean normalEntry = (detail || ledger) && !drilldown
+                        && "true".equals(request.getParameter("openWorkspace"));
+                // 同一穿透会话内刷新、切块或换单位时，不允许请求清空或扩大已授权的父单位范围。
+                if (!normalEntry && session != null && session.getAttribute(key) instanceof String parent) {
+                    drilldown = true;
+                    if (!parent.isBlank()) parentCompId = parent;
+                }
+                boolean entering = (detail && drilldown) || normalEntry;
+                if (entering) {
+                    // 响应体写出后容器可能已提交响应，须在此时创建会话以便下发 Cookie。
+                    if (drilldown && session == null) request.getSession();
+                    request.setAttribute("report.workspace.entry", key);
+                }
+                ViewContext.set(drilldown, parentCompId);
                 return true;
+            }
+
+            private String workspaceKey() {
+                var actor = UserContext.require();
+                return "report.drilldown." + actor.getUsername() + "." + actor.getCompId();
+            }
+
+            @Override
+            public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler,
+                                   org.springframework.web.servlet.ModelAndView view) {
+                if (!(request.getAttribute("report.workspace.entry") instanceof String key)
+                        || response.getStatus() != 200) return;
+                if (ViewContext.isDrilldownReadOnly()) {
+                    String parent = ViewContext.drilldownParentCompId();
+                    request.getSession().setAttribute(key, parent == null ? "" : parent);
+                } else if (request.getSession(false) != null) {
+                    request.getSession(false).removeAttribute(key);
+                }
             }
 
             @Override
             public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+                ViewContext.clear();
                 UserContext.clear();
             }
         }).addPathPatterns("/api/**");

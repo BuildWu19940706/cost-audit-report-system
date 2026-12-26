@@ -145,37 +145,62 @@ class MultiOrgBlockViewAndExportTest {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mvc.perform(post(url + "/export").header("X-User", "east_filler").param("blockKey", "B").param("compIds", EAST, NORTH))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
-        mvc.perform(post(url + "/export").param("blockKey", "A").param("compIds", EAST, NORTH))
+        mvc.perform(post(url + "/export").param("blockKey", "A").param("singleBlock", "true").param("compIds", EAST, NORTH))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 
-    // @feature excel-io @rule AT69
+    // @feature excel-io @rule AT69 @rule AT107 @rule AT108 @rule AT109
     @Test
     void exportFilteredRowsWithOriginalColumns() throws Exception {
-        for (boolean specifyBlock : List.of(true, false)) {
-            var request = post(url + "/export").param("compIds", EAST, NORTH).param("filtersJson", FILTERS);
-            if (specifyBlock) request.param("blockKey", "B");
-            byte[] bytes = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-            try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(bytes))) {
-                var meta = metadata(wb, "__META__");
-                assertEquals(false, meta.get("reimportable"));
-                assertEquals(true, meta.get("multiOrgExport"));
-                assertBlock(wb, meta, "B", List.of("AbC-华东", "ABC-华北"));
-                assertBlock(wb, meta, "A", List.of("主单位单选块"));
-            }
-            mvc.perform(multipart(url + "/import/preview")
-                            .file(new MockMultipartFile("file", "合并.xlsx", "application/octet-stream", bytes))
-                            .param("detailImportMode", "SYNC_KEYS"))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("多单位")));
-        }
-        byte[] single = mvc.perform(post(url + "/export").param("compIds", EAST).param("filtersJson", FILTERS))
+        // 1. CR-026 AT107/AT108：整表标准导出始终仅按主单位全表导出、忽略块选多单位与临时筛选，且标记 reimportable=false 禁止回导
+        byte[] wholeBytes = mvc.perform(post(url + "/export").param("compIds", EAST, NORTH).param("filtersJson", FILTERS))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(single))) {
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(wholeBytes))) {
+            var meta = metadata(wb, "__RPT_META__");
+            assertEquals(false, meta.get("reimportable"));
+            assertFalse(meta.containsKey("multiOrgExport"));
+            assertBlock(wb, meta, "B", List.of("AbC-华东", "abc-类别不同", "其他名称", "abc-偏小"));
+            assertBlock(wb, meta, "A", List.of("主单位单选块"));
+        }
+        mvc.perform(multipart(url + "/import/preview")
+                        .file(new MockMultipartFile("file", "整表.xlsx", "application/octet-stream", wholeBytes))
+                        .param("targetBlockKey", "B")
+                        .param("detailImportMode", "SYNC_KEYS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("整表导出文件不支持回导")));
+
+        // 2. CR-026 AT109：多单位单块标准回导文件按已生效条件导出命中行，标记 singleBlockExport=true + multiOrgUpdateOnly=true，仅允许 UPDATE_ONLY
+        byte[] multiBlockStd = mvc.perform(post(url + "/export")
+                        .param("blockKey", "B").param("singleBlock", "true")
+                        .param("compIds", EAST, NORTH).param("filtersJson", FILTERS))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(multiBlockStd))) {
             var meta = metadata(wb, "__RPT_META__");
             assertEquals(true, meta.get("reimportable"));
-            assertFalse(meta.containsKey("multiOrgExport"));
+            assertEquals(true, meta.get("singleBlockExport"));
+            assertEquals("B", meta.get("targetBlockKey"));
+            assertEquals(true, meta.get("multiOrgUpdateOnly"));
+            assertBlock(wb, meta, "B", List.of("AbC-华东", "ABC-华北"));
+        }
+        mvc.perform(multipart(url + "/import/preview")
+                        .file(new MockMultipartFile("file", "多单位本块.xlsx", "application/octet-stream", multiBlockStd))
+                        .param("targetBlockKey", "B")
+                        .param("detailImportMode", "SYNC_KEYS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("UPDATE_ONLY")));
+
+        // 3. 单单位本块标准回导文件（singleBlock=true）忽略页面筛选，输出本块全量且可回导
+        byte[] singleBlockStd = mvc.perform(post(url + "/export")
+                        .param("blockKey", "B").param("singleBlock", "true")
+                        .param("compIds", EAST).param("filtersJson", FILTERS))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(singleBlockStd))) {
+            var meta = metadata(wb, "__RPT_META__");
+            assertEquals(true, meta.get("reimportable"));
+            assertEquals(true, meta.get("singleBlockExport"));
+            assertEquals("B", meta.get("targetBlockKey"));
             assertBlock(wb, meta, "B", List.of("AbC-华东", "abc-类别不同", "其他名称", "abc-偏小"));
         }
     }

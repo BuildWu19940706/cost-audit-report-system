@@ -6,7 +6,7 @@ import { useMetaStore } from '../../../stores/meta.store'
 import { collectMappingIssues } from '../../fetch/utils/fetchMapping'
 import { templateApi as api } from '../api'
 import type { Id, TemplateSummary, VersionSummary, CheckIssue } from '../types'
-import { hasUnsavedChanges, loadedDraft, saveResult, type Draft } from './draft'
+import { hasUnsavedChanges, publishWarnings, loadedDraft, saveResult, type Draft } from './draft'
 
 interface DesignerOptions {
   visible: boolean
@@ -214,7 +214,7 @@ export function useTemplateDesigner(
       }
       try {
         await ElMessageBox.confirm(
-          `确定将「${editingVer.value.tmplName}」V${editingVer.value.versionNo} 发布为不可变版本吗？发布后已有任务绑定不会自动升级，需在报送设置中预检换版。`,
+          `${publishWarnings(issues)}确定将「${editingVer.value.tmplName}」V${editingVer.value.versionNo} 发布为不可变版本吗？发布后已有任务绑定不会自动升级，需在报送设置中预检换版。`,
           '发布确认',
           { confirmButtonText: '确认发布', cancelButtonText: '取消', type: 'info' }
         )
